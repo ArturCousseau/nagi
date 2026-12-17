@@ -62,6 +62,8 @@ Singleton {
   property string output: ""
   // the monitor the bar is on: the focused one when the layer opened
   property string home: ""
+  // 43a, for the capture log: "<monitor>:<workspace>@HH:MM:SS.mmm" when the layer opened
+  property string opened: ""
 
   readonly property var bounds: C.boundsOf(Quickshell.screens.map(s => ({ x: s.x, y: s.y, w: s.width, h: s.height })))
   readonly property var hoveredWindow: root.windows.find(w => w.address === root.hovered) || null
@@ -94,6 +96,8 @@ Singleton {
       const m = Hyprland.focusedMonitor
       root.home = m ? m.name : Quickshell.screens.length ? Quickshell.screens[0].name : ""
       root.output = root.home
+      const ws = m && m.activeWorkspace ? m.activeWorkspace.id : "?"
+      root.opened = m ? C.formatOpened(root.home, ws, Qt.formatDateTime(new Date(), "HH:mm:ss.zzz")) : ""
       const screen = Quickshell.screens.find(s => s.name === root.home)
       const last = C.parsePrefs(file.text()).region
       root.region = screen ? C.rememberedRegion(last, { x: screen.x, y: screen.y, w: screen.width, h: screen.height }) : null
@@ -104,7 +108,7 @@ Singleton {
       root._show()
     } else root._refresh()
     console.info("capture: open " + root.mode + (root.record ? " record" : "") + " on " + root.home
-                 + (C.freezes(root) ? " frozen" : " live"))
+                 + (root.opened ? " (" + root.opened + ")" : "") + (C.freezes(root) ? " frozen" : " live"))
     return ""
   }
 
@@ -189,7 +193,7 @@ Singleton {
     else if (t && root.mode === "window") chosen = { address: t.address, geometry: t.geometry }
     else if (t) chosen = { output: root.output }
     const argv = C.uiArgv({ mode: root.mode, record: root.record, audio: root.audio, mic: root.mic, camera: root.camera, delay: root.delay, extra: root.extra,
-                           freeze: root.freeze, frozen: root.still ? root.frozen.dir : "" }, chosen)
+                           freeze: root.freeze, frozen: root.still ? root.frozen.dir : "", opened: root.opened }, chosen)
     if (!argv) return
     const change = { mode: root.mode, record: root.record }
     if (root.mode === "region") change.region = t

@@ -80,7 +80,7 @@ function onlyFor(o, key, flag, mode) {
   return o[key] !== "" && o.mode !== mode ? flag + " is only for " + mode : ""
 }
 
-const CAPTURE_USAGE = "usage: nagi capture region|window|screen [--geometry \"X,Y WxH\"] [--address 0x…] [--output <monitor>] [--delay <s>] [--copy|--no-copy] [--no-save] [--edit] [--frozen <dir>] | ui [region|window|screen] [--record] [--audio] [--freeze|--no-freeze] | config get|set … | cancel | folder"
+const CAPTURE_USAGE = "usage: nagi capture region|window|screen [--geometry \"X,Y WxH\"] [--address 0x…] [--output <monitor>] [--delay <s>] [--copy|--no-copy] [--no-save] [--edit] [--frozen <dir>] [--opened <monitor>:<ws>@<time>] | ui [region|window|screen] [--record] [--audio] [--freeze|--no-freeze] | config get|set … | cancel | folder"
 
 function parseCapture(args) {
   const mode = args[0] || ""
@@ -88,10 +88,10 @@ function parseCapture(args) {
   if (mode === "ui") return parseUi(args.slice(1))
   if (CAPTURE_MODES.indexOf(mode) < 0) return { error: CAPTURE_USAGE }
   // copy null: as configured (settings.json capture.copy; with --no-save: yes)
-  const o = { mode: mode, geometry: "", address: "", output: "", delay: "", copy: null, save: true, edit: false, frozen: "" }
+  const o = { mode: mode, geometry: "", address: "", output: "", delay: "", copy: null, save: true, edit: false, frozen: "", opened: "" }
   let err = readArgs(args.slice(1), o,
     { "--copy": ["copy", true], "--no-copy": ["copy", false], "--no-save": ["save", false], "--edit": ["edit", true] },
-    { "--geometry": "geometry", "--address": "address", "--output": "output", "--delay": "delay", "--frozen": "frozen" })
+    { "--geometry": "geometry", "--address": "address", "--output": "output", "--delay": "delay", "--frozen": "frozen", "--opened": "opened" })
   err = err || onlyFor(o, "geometry", "--geometry", "region") || onlyFor(o, "address", "--address", "window") ||
     onlyFor(o, "output", "--output", "screen")
   if (!err && o.geometry !== "") {
@@ -104,8 +104,28 @@ function parseCapture(args) {
   // a frozen frame is cut by rectangle or by monitor, and was taken before any delay
   if (!err && o.frozen !== "" && (mode === "window" || (mode === "region" && o.geometry === "") || o.delay !== ""))
     err = "--frozen goes with region --geometry or screen, without --delay"
+  // 43a: where the selection layer opened (only for the log)
+  if (!err && o.opened !== "" && !parseOpened(o.opened)) err = "bad --opened '" + o.opened + "' (<monitor>:<ws>@HH:MM:SS.mmm)"
   if (!err && o.copy === false && !o.save && !o.edit) err = "--no-copy with --no-save: nothing would be left of the capture"
   return err ? { error: err } : o
+}
+
+// the selection layer's opening, as the shell passes it: "<monitor>:<ws id>@HH:MM:SS.mmm"
+function parseOpened(v) {
+  const m = /^([A-Za-z0-9._-]+):(-?\d+)@(\d\d:\d\d:\d\d\.\d{3})$/.exec(v || "")
+  return m ? { monitor: m[1], workspace: Number(m[2]), at: m[3] } : null
+}
+
+function formatOpened(monitor, workspace, at) {
+  return monitor + ":" + workspace + "@" + at
+}
+
+// epoch ms as local HH:MM:SS.mmm (the log's clock)
+function clockOf(ms) {
+  const d = new Date(Number(ms))
+  const two = n => (n < 10 ? "0" : "") + n
+  const ms3 = d.getMilliseconds()
+  return two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds()) + "." + (ms3 < 10 ? "00" : ms3 < 100 ? "0" : "") + ms3
 }
 
 function delayError(d) {
@@ -208,7 +228,20 @@ function logLine(e, monitors) {
   const focused = (monitors || []).find(m => m.focused)
   return [e.time, e.kind, e.mode, "region " + (e.geometry || (e.output ? "whole " + e.output : "?")),
     "on " + (seen.join(", ") || "no monitor"), "focused " + (focused ? focused.name : "?"),
-    "source " + e.source + (e.source === "frozen" ? " (frame of " + e.frameAt + ")" : "")].concat(logTail(e)).join(" | ")
+    "source " + e.source + (e.source === "frozen" ? " (frame of " + e.frameAt + ")" : "")].concat(logTiming(e), logTail(e)).join(" | ")
+}
+
+// 43a, "an image of another workspace": where the layer opened (monitor, workspace, when), when
+// grim took the image (fresh: its start and end) and when the last workspace switch of this
+// Hyprland was over (the settle file). An image older than the switch shows here. No window names
+function logTiming(e) {
+  const t = []
+  const o = parseOpened(e.opened)
+  if (o) t.push("opened " + o.monitor + " ws " + o.workspace + " at " + o.at)
+  if (Number(e.imageStart) > 0) t.push("image " + clockOf(e.imageStart) + (Number(e.imageEnd) > 0 ? "-" + clockOf(e.imageEnd) : ""))
+  if (Number(e.settled) > 0) t.push("switch over " + clockOf(e.settled) +
+    (Number(e.imageStart) > 0 && Number(e.imageStart) < Number(e.settled) ? " (AFTER the image)" : ""))
+  return t
 }
 
 // 38b: what was made and what went where, as short hashes (sha256, 12 hex): the file and its
@@ -558,6 +591,7 @@ function uiArgv(c, target) {
       : ["capture", "screen", "--output", target.output]
     a = a.concat(c.extra || [])
   }
+  if (!c.record && c.opened) a.push("--opened", c.opened)
   if (c.delay > 0) a.push("--delay", String(c.delay))
   return a
 }

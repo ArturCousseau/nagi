@@ -98,9 +98,18 @@ panel, the countdown, the preview toast and the OSD (task 26c).
   <12 hex>`, `frame <sha of the frozen frames> <folder>` (frozen only), `preview <sha>` (what the
   notice shows: the file). A second line a moment later, `clipboard | file … | copied <sha> |
   read back <sha> | match | DIFFERENT` (`wl-paste` after `wl-copy`: a manager that puts an older
-  selection back shows as DIFFERENT). Nothing of the image. A
+  selection back shows as DIFFERENT). 43a adds, for an image: `opened <monitor> ws <id> at <time>`
+  (the layer's opening; the shell passes `--opened <monitor>:<ws>@<time>`), `image <start>-<end>`
+  (grim, fresh only; frozen: `frame of`) and `switch over <time>` (the settle file: when the last
+  workspace switch ended; `(AFTER the image)` when grim ran before that). Nothing of the image. A
   frozen window capture is logged as its region. The shell's `capture:` lines (journal) say on
   which monitor the layer opened and whether the remembered region came back.
+
+- 43a, "an image of another workspace": not reproduced in nested (220 captures; see report).
+  `dev/nested/capture-ws-loop.sh setup|run` repeats it: solid terminals per workspace, switch, wait,
+  capture, check the pixel of file and clipboard. Known: Hyprland's screencopy hands back the
+  **last presented frame**; a nested output that draws nothing (hidden outer window, no
+  `render_unfocused`) gives an old picture while `hyprctl` names the new workspace.
 
 ## Screenshots
 

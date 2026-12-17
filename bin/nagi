@@ -2722,6 +2722,13 @@ cap_settle() {
   sleep "$(printf '%d.%03d' $((ms / 1000)) $((ms % 1000)))"
 }
 
+# when the last workspace switch of this Hyprland is (was) over, epoch ms ("" unknown): for the log
+cap_settled() {
+  local file=${XDG_RUNTIME_DIR:-}/nagi/settle-${HYPRLAND_INSTANCE_SIGNATURE:-none} v
+  [[ -r $file ]] && v=$(<"$file") && [[ $v =~ ^[0-9]+$ ]] && printf '%s' "$v"
+  return 0
+}
+
 cap_freeze_root() { printf '%s' "${XDG_RUNTIME_DIR:?}/nagi/capture"; }
 
 # the frames of every monitor, for a frozen selection (the shell runs this before the layer
@@ -3052,8 +3059,8 @@ cmd_capture() {
   fi
   geometry=$(jq -r .geometry <<<"$o") address=$(jq -r .address <<<"$o") output=$(jq -r .output <<<"$o")
   delay=$(jq -r .delay <<<"$o") copy=$(jq -r .copy <<<"$o") save=$(jq -r .save <<<"$o") edit=$(jq -r .edit <<<"$o")
-  local frozen
-  frozen=$(jq -r .frozen <<<"$o")
+  local frozen opened
+  frozen=$(jq -r .frozen <<<"$o") opened=$(jq -r .opened <<<"$o")
   if [[ -n $frozen ]]; then
     # removed afterwards: only ever one of our own frame folders
     [[ $frozen == "$(cap_freeze_root)"/freeze-?????? && -r $frozen/frames.json ]] || cap_die "no frozen frames in $frozen"
@@ -3126,7 +3133,7 @@ cmd_capture() {
     (umask 077; mkdir -p -- "$tmp")
     file=$(cap_file "$tmp" capture)
   fi
-  local source=fresh shown frame_at="" frame_hash="" frame_dir="" file_hash=""
+  local source=fresh shown frame_at="" frame_hash="" frame_dir="" file_hash="" image_start="" image_end=""
   if [[ -n $frozen ]]; then
     # the frame taken when the selection began: nothing is shot now
     node "$NAGI_PATH/bin/nagi-capture.mjs" crop "$frozen" "${output:-$geometry}" "$file" >/dev/null || cap_die "can't cut the frozen frame"
@@ -3134,7 +3141,9 @@ cmd_capture() {
     frame_hash=$(cat "$frozen"/*.ppm 2>/dev/null | sha256sum | cut -c1-12) frame_dir=${frozen##*/}
   else
     shown=$(hyprctl -j monitors)
+    image_start=$(date +%s%3N)
     "${shot[@]}" "$file" || cap_die "grim failed"
+    image_end=$(date +%s%3N)
   fi
   # what this capture is, before anything can touch the file again
   file_hash=$(cap_hash "$file")
@@ -3165,8 +3174,9 @@ cmd_capture() {
   # last: nothing the user waits for
   # a fresh shot is its own frame; the notice previews the file itself (a saved one)
   cap_log shot "$mode" "$geometry" "$output" "$source" "$shown" "$frame_at" "$(jq -cn --arg f "$file" --arg h "$file_hash" \
-    --arg fh "$frame_hash" --arg fd "$frame_dir" --arg s "$save" '{file: $f, fileHash: $h, frameHash: $fh, frameDir: $fd,
-    previewHash: (if $s == "true" then $h else "" end)}')"
+    --arg fh "$frame_hash" --arg fd "$frame_dir" --arg s "$save" --arg op "$opened" --arg is "$image_start" --arg ie "$image_end" \
+    --arg st "$(cap_settled)" '{file: $f, fileHash: $h, frameHash: $fh, frameDir: $fd,
+    previewHash: (if $s == "true" then $h else "" end), opened: $op, imageStart: $is, imageEnd: $ie, settled: $st}')"
 }
 
 record_state_dir() { printf '%s' "${NAGI_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nagi}"; }

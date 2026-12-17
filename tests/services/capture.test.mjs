@@ -387,3 +387,20 @@ test("log line: file, hashes, preview; the clipboard read back", () => {
   assert.match(C.clipLine("T", "/f", "abc", "def"), /DIFFERENT$/)
   assert.match(C.clipLine("T", "/f", "abc", ""), /read back nothing \| DIFFERENT$/)
 })
+
+test("log line (43a): where the layer opened, when the image was taken, when the switch was over", () => {
+  assert.equal(C.parseCapture(["region", "--geometry", "1,2 3x4", "--opened", "HDMI-A-1:2@19:00:50.123"]).opened, "HDMI-A-1:2@19:00:50.123")
+  assert.match(C.parseCapture(["region", "--geometry", "1,2 3x4", "--opened", "A:2"]).error, /bad --opened/)
+  assert.equal(C.formatOpened("A", -98, "01:02:03.004"), "A:-98@01:02:03.004")
+  const c = { mode: "region", record: false, extra: [], delay: 0, opened: "A:2@01:02:03.004" }
+  assert.deepEqual(plain(C.uiArgv(c, { geometry: "1,2 3x4" })).slice(-2), ["--opened", "A:2@01:02:03.004"])
+  assert.ok(!C.uiArgv({ ...c, record: true }, { geometry: "1,2 3x4" }).includes("--opened"))
+  const at = h => new Date(2026, 11, 17, 19, 0, 53, h).getTime()
+  assert.equal(C.clockOf(at(7)), "19:00:53.007")
+  const mon = [{ name: "A", x: 0, y: 0, width: 40, height: 20, scale: 1, focused: true, activeWorkspace: { id: 2 } }]
+  const e = { time: "T", kind: "shot", mode: "region", geometry: "1,1 5x5", source: "fresh", opened: "A:1@19:00:50.000",
+    imageStart: String(at(900)), imageEnd: String(at(950)), settled: String(at(500)), file: "/f", fileHash: "a" }
+  assert.match(C.logLine(e, mon), /on A ws 2 scale 1 \| focused A \| source fresh \| opened A ws 1 at 19:00:50\.000 \| image 19:00:53\.900-19:00:53\.950 \| switch over 19:00:53\.500 \| file \/f/)
+  assert.match(C.logLine({ ...e, settled: String(at(990)) }, mon), /switch over 19:00:53\.990 \(AFTER the image\)/)
+  assert.ok(!/opened|image|switch/.test(C.logLine({ time: "T", kind: "shot", mode: "screen", output: "A", source: "fresh" }, mon)))
+})
