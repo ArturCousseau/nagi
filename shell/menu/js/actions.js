@@ -1,0 +1,133 @@
+// An item's actions: the first one is ↵, ctrl K lists them all. Types:
+//   run       argv, no shell ("nagi" as argv[0] is this repo's bin/nagi)
+//   copy      text, to the clipboard (the menu stays)
+//   open      target: a file or URL, in its default app (`nagi open`)
+//   push      level: a category id, or items (+ listTitle): a list inside the menu
+//   favorite  add / remove the item
+// Optional: key ("ctrl e", "ctrl shift d"), confirm (true, or { title, detail, button }):
+// Nagi's dialog asks first. Plain JS, no Qt globals, no imports.
+
+var TYPES = ["run", "copy", "open", "push", "favorite"]
+// the menu's own keys
+var RESERVED = ["ctrl k", "ctrl n", "ctrl p"]
+
+function isObject(v) {
+  return v !== null && typeof v === "object" && !Array.isArray(v)
+}
+
+function str(v) {
+  return typeof v === "string" ? v : ""
+}
+
+// "ctrl shift d" → { ctrl, shift, alt, key } (ctrl or alt, one letter or digit), or null
+function parseKey(spec) {
+  const parts = str(spec).trim().toLowerCase().split(/\s+/)
+  const key = parts.pop()
+  if (!/^[a-z0-9]$/.test(key) || parts.some(p => p !== "ctrl" && p !== "shift" && p !== "alt")) return null
+  const k = { ctrl: parts.indexOf("ctrl") >= 0, shift: parts.indexOf("shift") >= 0, alt: parts.indexOf("alt") >= 0, key: key }
+  return k.ctrl || k.alt ? k : null
+}
+
+function canonical(k) {
+  return (k.ctrl ? "ctrl " : "") + (k.alt ? "alt " : "") + (k.shift ? "shift " : "") + k.key
+}
+
+// the key cap: "ctrl shift D"
+function keyLabel(spec) {
+  const k = parseKey(spec)
+  if (!k) return ""
+  const s = canonical(k)
+  return s.slice(0, -1) + k.key.toUpperCase()
+}
+
+// the index of the action this key press runs, -1: none
+function find(actions, ctrl, shift, alt, key) {
+  const want = canonical({ ctrl: ctrl, shift: shift, alt: alt, key: String(key).toLowerCase() })
+  for (let i = 0; i < (actions || []).length; i++) {
+    const k = parseKey(actions[i].key)
+    if (k && canonical(k) === want) return i
+  }
+  return -1
+}
+
+function strings(v) {
+  return Array.isArray(v) && v.length > 0 && v.every(s => typeof s === "string")
+}
+
+// one action as written → a clean one, or null (and why, to warn)
+function normalize(raw, warn) {
+  const say = warn || (() => {})
+  if (!isObject(raw) || TYPES.indexOf(raw.type) < 0) {
+    say("an action without a known type (" + TYPES.join(", ") + ")")
+    return null
+  }
+  const a = { id: str(raw.id), title: str(raw.title), type: raw.type, key: "", confirm: null }
+  if (a.title === "") {
+    say("a " + raw.type + " action without a title")
+    return null
+  }
+  const bad = why => {
+    say("action '" + a.title + "': " + why)
+    return null
+  }
+  if (a.type === "run") {
+    if (!strings(raw.argv) || raw.argv[0] === "") return bad("run needs argv, a list of strings")
+    a.argv = raw.argv.slice()
+  } else if (a.type === "copy") {
+    if (typeof raw.text !== "string") return bad("copy needs text")
+    a.text = raw.text
+  } else if (a.type === "open") {
+    if (str(raw.target) === "" || raw.target.charAt(0) === "-") return bad("open needs a target")
+    a.target = raw.target
+  } else if (a.type === "push") {
+    if (str(raw.level) !== "") a.level = raw.level
+    else if (Array.isArray(raw.items)) {
+      a.items = raw.items
+      a.listTitle = str(raw.listTitle) || a.title
+    } else return bad("push needs level or items")
+  }
+  if (str(raw.key) !== "") {
+    const k = parseKey(raw.key)
+    if (!k || RESERVED.indexOf(canonical(k)) >= 0) say("action '" + a.title + "': key '" + raw.key + "' can't be used")
+    else a.key = canonical(k)
+  }
+  if (raw.confirm === true || isObject(raw.confirm)) {
+    const c = isObject(raw.confirm) ? raw.confirm : {}
+    a.confirm = { title: str(c.title), detail: str(c.detail), button: str(c.button) }
+  }
+  return a
+}
+
+// a list of actions as written: the bad ones left out, ids and keys unique
+function list(raws, warn) {
+  const out = []
+  for (const r of Array.isArray(raws) ? raws : []) {
+    const a = normalize(r, warn)
+    if (!a) continue
+    if (a.id === "" || out.some(o => o.id === a.id)) a.id = a.type + "-" + out.length
+    if (a.key !== "" && out.some(o => o.key === a.key)) a.key = ""
+    out.push(a)
+  }
+  return out
+}
+
+// what the dialog says for an action that asks first (null: it doesn't)
+function confirmSpec(action, itemTitle) {
+  const c = action.confirm
+  if (!c) return null
+  return { title: c.title || action.title + "?", detail: c.detail || itemTitle, button: c.button || action.title }
+}
+
+// what the shell does for an action
+function plan(action, nagiPath) {
+  if (action.type === "run") {
+    const argv = action.argv.slice()
+    if (argv[0] === "nagi") argv[0] = nagiPath
+    return { type: "run", argv: argv, line: action.argv.join(" ") }
+  }
+  if (action.type === "open") return { type: "run", argv: [nagiPath, "open", action.target], line: "nagi open " + action.target }
+  if (action.type === "copy") return { type: "copy", text: action.text }
+  if (action.type === "push")
+    return action.level ? { type: "push", level: action.level } : { type: "push", items: action.items, title: action.listTitle }
+  return { type: "favorite" }
+}

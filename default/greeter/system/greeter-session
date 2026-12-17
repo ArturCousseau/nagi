@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# greetd's default_session (install/greeter.sh): the greeter in a Hyprland of its own.
+# Three failures in a row (Hyprland or the greeter: no exit 0 of the greeter) and the
+# text login takes over: tuigreet with the same default session, else greetd's agreety.
+# The way out is never only another console. docs/agents/greeter.md.
+#
+# The state folder (0711, by tmpfiles.d): everything in it 0600, but last-boot.json (0644:
+# "ok" or "fallback", when, which attempt), which nagi doctor reads.
+#
+# NAGI_GREETER_STATE_DIR, NAGI_GREETER_START_WAIT, NAGI_GREETER_EXIT_WAIT, NAGI_TTY
+# (where the escapes go, instead of a terminal on stdout): tests.
+
+set -u
+
+dir=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+state=${NAGI_GREETER_STATE_DIR:-/var/lib/nagi-greeter}
+start_wait=${NAGI_GREETER_START_WAIT:-20}   # s for Hyprland to start the greeter
+exit_wait=${NAGI_GREETER_EXIT_WAIT:-10}     # s for Hyprland to leave after it
+session_command='uwsm start -e -D Hyprland hyprland.desktop'
+
+# the VT blank and without a cursor while Hyprland comes and goes; what is written after
+# this goes to the log, never to the console
+tty_write() {
+  if [[ -n ${NAGI_TTY:-} ]]; then
+    printf '%s' "$1" >>"$NAGI_TTY"
+  elif [[ -t 3 ]]; then
+    printf '%s' "$1" >&3
+  fi
+}
+exec 3>&1 4>&2
+tty_write $'\033[?25l\033[H\033[2J\033[3J'
+
+umask 077
+# no state folder (tmpfiles.d didn't run): still a greeter, without memory
+[[ -d $state && -w $state ]] || state=$(mktemp -d)
+run=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/nagi-greeter.XXXXXX") || run=$(mktemp -d)
+log=$state/greeter.log
+# the greeter user's home is / (not writable; dconf: "failed to create file
+# /.config/dconf/user.…"): its home, caches and the like go beside the memory
+export HOME=$state/home XDG_CACHE_HOME=$state/cache XDG_STATE_HOME=$state/state XDG_CONFIG_HOME=$state/config XDG_DATA_HOME=$state/data
+export NAGI_GREETER_STARTED=$run/started NAGI_GREETER_RESULT=$run/result NAGI_GREETER_LOG=$log
+mkdir -p "$HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
+: >"$log"
+# made before the umask by an older greeter-session
+chmod 600 "$log"
+[[ ! -f $state/state.json ]] || chmod 600 "$state/state.json"
+exec >>"$log" 2>&1
+
+note() { echo "greeter-session: $*" >>"$log"; }
+
+# what D-Bus starts for the greeter (dconf-service) runs with the user manager's
+# environment, not this one: give it the same folders
+if [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} || -S ${XDG_RUNTIME_DIR:-/nonexistent}/bus ]] \
+  && command -v dbus-update-activation-environment >/dev/null; then
+  dbus-update-activation-environment --systemd HOME XDG_CACHE_HOME XDG_STATE_HOME XDG_CONFIG_HOME XDG_DATA_HOME \
+    || note "could not pass the folders to D-Bus"
+fi
+
+# last_boot <ok|fallback> <attempt>: for anyone to read (nagi doctor)
+last_boot() {
+  local file=$state/last-boot.json
+  printf '{"result":"%s","date":"%s","attempt":%d}\n' "$1" "$(date -Iseconds)" "$2" >"$file.new" \
+    && chmod 644 "$file.new" && mv -f "$file.new" "$file"
+}
+
+# one Hyprland with the greeter: 0 when the greeter ended well
+attempt() {
+  local hypr waited=0 done_for=0
+  rm -f "$NAGI_GREETER_STARTED" "$NAGI_GREETER_RESULT"
+  Hyprland -c "$dir/hyprland.lua" >>"$log" 2>&1 </dev/null &
+  hypr=$!
+  # a Hyprland that stays up without the greeter would be a black screen for good
+  while kill -0 "$hypr" 2>/dev/null; do
+    sleep 0.5
+    if [[ -e $NAGI_GREETER_RESULT ]]; then
+      done_for=$((done_for + 1))
+      ((done_for > exit_wait * 2)) && { note "Hyprland didn't leave"; kill -KILL "$hypr" 2>/dev/null; }
+    elif [[ ! -e $NAGI_GREETER_STARTED ]]; then
+      waited=$((waited + 1))
+      ((waited > start_wait * 2)) && { note "Hyprland didn't start the greeter"; kill -KILL "$hypr" 2>/dev/null; }
+    fi
+  done
+  wait "$hypr" 2>/dev/null
+  [[ $(cat "$NAGI_GREETER_RESULT" 2>/dev/null) == 0 ]]
+}
+
+for n in 1 2 3; do
+  if attempt; then
+    rm -rf "$run"
+    last_boot ok "$n"
+    exit 0
+  fi
+  note "attempt $n failed (greeter exit: $(cat "$NAGI_GREETER_RESULT" 2>/dev/null || echo none))"
+done
+rm -rf "$run"
+last_boot fallback 3
+
+note "falling back to the text login"
+# the console back, with its cursor
+fallback() {
+  note "$1"
+  exec >&3 2>&4 3>&- 4>&-
+  tty_write $'\033[?25h'
+}
+if command -v tuigreet >/dev/null; then
+  fallback "tuigreet"
+  exec tuigreet --time --sessions /usr/share/wayland-sessions --cmd "$session_command"
+fi
+fallback "no tuigreet: agreety"
+exec agreety --cmd "$session_command"

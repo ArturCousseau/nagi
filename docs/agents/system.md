@@ -1,0 +1,186 @@
+**Read when** the task touches the system commands behind the settings pages (`nagi wifi`,
+`airplane`, `network`, `bluetooth`, `audio outputs|inputs|output|input|mute`, `volume`,
+`nagi snapshot`, `nagi-update` / `nagi update`,
+`power profile`, `battery`, `timezone`, `locale`, `default-app`), their tools (nmcli,
+rfkill, bluetoothctl, pactl, wpctl, powerprofilesctl, upower, timedatectl, xdg-mime,
+xdg-settings), or the fake system the tests run them against (`tests/fake-bin`).
+
+# System commands
+
+Task 27e-a. `bin/nagi-system.mjs` (node) does Wi-Fi, network, Bluetooth, audio devices,
+power profiles, battery, time zone, locale and default apps; `bin/nagi` passes these words
+to it (`sys_js`). `nagi volume` and `nagi audio mute|volume|mic-mute` stay in bash
+(`cmd_audio`, `cmd_volume`: wpctl). The settings pages only call these commands
+(`settings.md`); the lists (networks, devices) have their own views since 27e-b. `bin/nagi`
+`exec`s node for them, so a signal (the page stopping a scan or a pairing) reaches it.
+
+## Rules
+
+- **Reads never need root.** A write the system refuses (polkit, rfkill, a wrong
+  password, a missing device) exits 1 with one line: `nagi: <what>: <the tool's reason>`.
+  Nothing asks with `--no-ask-password`: a polkit agent may ask, and a "no" is a clean
+  failure.
+- Every list takes `--json`. A list of choices (`audio outputs`, `power profile list`,
+  `timezone list`, `default-app list`) carries `value` and `label` on each item, so a
+  settings row can use it as its `optionsCommand` as it is.
+- A state with no argument prints `on|off` (or the value), as a row's `get` wants; `[on|off]`
+  sets it and prints `nagi: …`.
+- Info commands print words a row can show as they are ("Not connected", "No battery",
+  "None"); `--json` gives the raw values (null when there is none).
+- **The Wi-Fi password** only comes on stdin (`--password-stdin`, one line) and goes to
+  nmcli on stdin (`passwd-file /dev/stdin`): never an argument, a file, a log or the
+  shell's log. Destructive commands (`wifi forget`, `bluetooth forget`) ask first in the
+  window (`confirm`, 27e-b); the command itself doesn't ask.
+
+## Commands
+
+| Command | Tool | Notes |
+|---|---|---|
+| `nagi wifi radio [on\|off]` | `nmcli radio wifi` | |
+| `nagi wifi list [--rescan] [--json]` | `nmcli -t … device wifi list [--rescan yes]`, `connection show`, `device show`, `networking connectivity` | `ssid, signal, security, known, active, inRange, ip, portal`; `portal`: the active one is behind a captive portal (NetworkManager's connectivity "portal"; the fake: state `connectivity`); one entry per SSID in range (the strongest), active first, then signal; then the saved ones out of range (`inRange: false`, signal 0, security from the profile's key-mgmt). `ip`: the active one's (IPv4, no prefix), else null. `--rescan`: nmcli scans first and waits |
+| `nagi wifi connect <ssid> [--password-stdin]` | nmcli | a saved network: `connection up uuid …`; an open one: `device wifi connect`; a secured new one: `connection add` (key-mgmt `wpa-psk`, `sae` when WPA3 only) then `connection up … passwd-file /dev/stdin`; a failure deletes the profile it just added. 802.1X: refused |
+| `nagi wifi disconnect` | `nmcli device disconnect` | not connected: says so, exit 0 |
+| `nagi wifi login [--print]` | `busctl` (NetworkManager's `ConnectivityCheckUri`), `nagi open` | the captive portal's login page (the portal redirects the check URI); no URI: `http://neverssl.com`. The Wi-Fi panel's login icon (35b) |
+| `nagi wifi forget <ssid>` | `nmcli connection delete uuid …` | every saved profile with that SSID |
+| `nagi airplane [on\|off]` | `rfkill -J`, `rfkill block\|unblock all` | on = every radio soft-blocked |
+| `nagi network info [ip\|gateway\|dns\|iface\|ssid\|wired] [--json]` | nmcli | the device in use: a connected wired one first, else Wi-Fi. `wired`: Connected / Not connected / No wired port |
+| `nagi bluetooth power\|discoverable [on\|off]` | `bluetoothctl show`, `power`, `discoverable` | no adapter: exit 1 "no Bluetooth adapter" |
+| `nagi bluetooth adapter [--json]` | `bluetoothctl show` | its alias; "None" without one (exit 0; the page's info row) |
+| `nagi bluetooth visible-as` | `bluetoothctl show` | `Visible as “<alias>”` ("No adapter"): the Discoverable row's `detailCommand` |
+| `nagi bluetooth devices [--json]` | `bluetoothctl devices`, `info` | `name, address, icon, named, paired, connected, battery` (battery: % or null; `named` false: the device gave no name, `name` is BlueZ's alias, the address with dashes). Discovered ones are there too, not paired |
+| `nagi bluetooth scan [seconds]` | `bluetoothctl --timeout N scan on` | discovery for N s (10, 1–120); SIGTERM / SIGINT end it at once (bluetoothctl exits, BlueZ stops the discovery it began). Bluetooth off: exit 1 |
+| `nagi bluetooth pair <address> [--no-connect]` | `bluetoothctl` (interactive: commands on stdin) | `default-agent`, `pair`; a code from the agent prints `nagi: code N` (a "Confirm passkey" is answered yes: the device confirms; a code to type here is refused); then `trust` (`nagi: paired <address>`) and `connect` (`nagi: connected <address>`; not with `--no-connect`, 27e-c). SIGTERM / SIGINT / 60 s while pairing: `cancel-pairing`, exit 1. Paired but the connection failed: exit 1, `nagi: connect <address>: <reason>` on stderr, it stays paired. Only run against the shim so far |
+| `nagi bluetooth connect\|disconnect\|forget <address>` | bluetoothctl | `forget` = `remove`. bluetoothctl's "Failed…" lines count as failures whatever its exit code |
+| `nagi audio outputs\|inputs [--json]` | `pactl -f json list sinks\|sources` | `value` = `id` = the sink / source name (stable), `label` = description, `default, volume, muted`; monitor sources left out. Needs pactl ≥ 16 |
+| `nagi audio output\|input [<id>]` | `pactl get-default-*`, `set-default-*` | an unknown id is refused |
+| `nagi audio mute output\|input [on\|off\|toggle]` | wpctl | no state: `on\|off`. `nagi audio mute [toggle\|on\|off]` (the output) still works |
+| `nagi volume get [--input]` | `wpctl get-volume` | an integer 0–100 |
+| `nagi volume set <0-100> [--input]` | wpctl | the output: `nagi audio volume N` (the same `-l 1` cap) |
+| `nagi power profile [list [--json] \| <profile>]` | powerprofilesctl | labels Power saver, Balanced, Performance |
+| `nagi battery info [percent\|state\|time\|health] [--json]` | `upower -e`, `-i` | the first `battery_*`; health = capacity %. `time`: "3 h 24 min left" / "… to full". None: "No battery" |
+| `nagi timezone [list [--json] \| <zone>]` | timedatectl | label: `_` as spaces |
+| `nagi locale [LANG\|LC_…] [--json]` | the environment | read only; an unset one: "Not set" |
+| `nagi default-app roles [--json]` | | browser, files, editor, image, video, audio, pdf, mail, terminal |
+| `nagi default-app list <role> [--json]` | desktop entries | the apps that can take the role (below); `value` = desktop id, `label` = Name |
+| `nagi default-app <role>` | xdg-mime / xdg-settings / settings.json | the desktop id ("" when none) |
+| `nagi default-app set <role> <desktop-id>` | the same | only an app of `list <role>` |
+
+## Default apps
+
+Desktop entries come from `$XDG_DATA_HOME/applications`, then each `$XDG_DATA_DIRS`
+(`NAGI_APP_DIRS`, a `:` list of data folders, replaces both: tests and nested
+`--fake-system`); the first of each id; `Hidden=true` and non-`Application` left out.
+
+| Role | An app fits when | `set` writes |
+|---|---|---|
+| browser | `MimeType` has `x-scheme-handler/http(s)` | `xdg-settings set default-web-browser` |
+| files | `inode/directory` | `xdg-mime default <id> inode/directory` |
+| editor | `text/plain` | text/plain, then those of text/markdown, text/x-log, application/json, application/x-shellscript, text/x-python, text/x-csrc, text/x-chdr, text/x-c++src, application/xml, text/css, text/javascript, application/toml, application/yaml the app lists |
+| image | `image/png` | image/png, then jpeg, gif, webp, bmp, svg+xml, tiff, avif, heic it lists |
+| video | `video/mp4` | video/mp4, then x-matroska, webm, quicktime, x-msvideo, mpeg, ogg it lists |
+| audio | `audio/mpeg` | audio/mpeg, then flac, ogg, x-wav, wav, mp4, aac, opus, x-vorbis+ogg it lists |
+| pdf | `application/pdf` | application/pdf |
+| mail | `x-scheme-handler/mailto` | x-scheme-handler/mailto |
+| terminal | `Categories` has `TerminalEmulator` | `settings.json` `apps.terminal` (through `nagi settings set`) |
+
+`get` asks for the first MIME type of the role (`xdg-mime query default`). The terminal is
+used by `nagi open --editor` (its `Exec` program with `-e`, before xdg-terminal-exec,
+`$TERMINAL` and the known ones); unset: as before.
+
+## Snapshots and update
+
+Task 33. **Claude never runs `nagi-update`, `nagi snapshot`
+or `yay` for real** (`safety.md`): tests only, on the shims.
+
+`nagi snapshot [--json] <description>`: `snapper -c root create --type single`, the
+description prefixed `nagi: `, userdata `nagi=1`; prints the number. `nagi snapshot list
+[--json]`: only those with `nagi=1` (number, date, description). snapper's root config
+answers only to root, so both go through `sudo`. No snapper or no
+`/etc/snapper/configs/root`: one line, exit 1.
+
+Decided: no repository frozen by date; the normal mirrors, Arch and CachyOS together,
+never in part (no `IgnorePkg`); yay, paru without it.
+
+`nagi-update` (`bin/nagi-update`; `nagi update` with no argument), interactive:
+
+| Step | What | Stops when |
+|---|---|---|
+| a. checks | `nagi doctor`; its `snapshots` check must be ok; `nmcli networking connectivity check` (`full` or `unknown`) | a doctor fail (free space is one), snapshots not whole, no network |
+| b. what comes | `checkupdates` and `yay -Qua` (nothing there: "AUR: none"); central packages marked `*`, release notes for Hyprland and Quickshell; asks, default no | nothing to update (exit 0), a no, a failed check |
+| c. config copy | `~/.config/nagi` and the real files (no links) of `~/.config/hypr`; `heads.txt`: the commits of the Nagi repo and `~/dotfiles`, with a warning when uncommitted | |
+| d. snapshot | `nagi snapshot pre-update` | no snapshot, no update |
+| e. update | `yay -Syu`, with its own questions | it fails (a "no" to it too) |
+| f. greeter | only when the installed copy's hash differs: shows `sudo …/install/greeter.sh --from-update` (no snapshot of its own: "pre-update" is there), asks | the script fails |
+| g. smoke test | an installed `nagi-shell.service` that differs from the repo's: the diff, copied + `daemon-reload` only on a yes; offers `nagi shell restart` when quickshell or qt6-base changed or the unit was copied; `nagi doctor`, `hyprctl version`, `nagi shell status`; recommends a reboot when the kernel, Mesa, Hyprland or Aquamarine changed. Never restarts Hyprland or the machine | |
+| h. record | `last-update.json` | |
+
+The central packages: `is_central` in `bin/nagi-update`. `NAGI_DRY_RUN=1`: a to c's reads
+run, every change is only printed, nothing is written.
+
+State, in `$NAGI_STATE_DIR` (default `${XDG_STATE_HOME:-~/.local/state}/nagi`):
+
+- `updates/<AAAA-MM-DD-HHMM>[-n]/`: `nagi-config/`, `hypr/`, `heads.txt`. The last 6
+  (`KEEP_COPIES`); other folders there are left alone.
+- `last-update.json`: `date` (ISO 8601), `snapshot`, `packages` (central ones: `{before,
+  after}`), `smoke` (`result, doctor, hyprctl, shell`), `greeter` (`current`, `reinstalled`,
+  `outdated`, `not installed`), `shellRestarted`, `rebootRecommended`, `configCopy`.
+  Written once the update ran, a failed smoke test included; not when `yay` failed.
+  `nagi doctor` warns when its date is over 35 days old.
+
+### Going back
+
+Any stop after the snapshot prints its number and the config copy. Here the way is Limine →
+Snapshots → boot it → `limine-snapper-restore` (or its "Restore now"). **Not `snapper
+rollback`**: the root mounts `subvol=/@` by name and `limine-snapper-sync` restores by
+`replace`; rollback needs an openSUSE layout. `/home` (the config) is not in the snapshot:
+that is what the copy is for.
+
+## Fake system (tests and nested)
+
+**No test changes the real Wi-Fi, Bluetooth, audio, power profile, time zone, mimeapps or
+Hyprland** (`safety.md`). `tests/fake-bin/` has one shim per tool above (nmcli, rfkill,
+bluetoothctl, wpctl, pactl, powerprofilesctl, upower, timedatectl, xdg-mime, xdg-settings, and pacman, paru, yay, sudo, systemctl, gsettings, dconf for `install.md`,
+snapper, checkupdates, df, pkexec for the update);
+each runs `tests/fake-system.mjs`, which answers as much as `bin/nagi` asks from a state
+file and appends `{ tool, args }` to a log (stdin, where a password goes, is never logged).
+
+- `NAGI_FAKE_SYSTEM`: the folder (default `$XDG_RUNTIME_DIR/nagi-dev/fake-system`):
+  `state.json` (made from the seed in `fake-system.mjs` when missing: four networks
+  "Nagi Home" (saved, active) / "Nagi Cafe" (open) / "Nagi Office" (WPA2 WPA3) / "Nagi Lab"
+  (WPA3, 22 %: weak), both with the password `nagitest`, and "Nagi Hotspot" saved out of
+  range; three test Bluetooth devices (headphones connected 80 %, a mouse that takes
+  `connectMs` 2500 to connect, a speaker not paired whose pairing asks to confirm the code
+  482913) and two more a scan finds (`nearby`: a phone that pairs but never connects,
+  `connectFails`, and a nameless one); two sinks and a
+  mic, three power profiles, a battery at 76 %, six time zones), `calls.log`.
+- Slow on purpose (ms, in the state, to see the in-between states): `wifi.scanMs` (1500, a
+  `--rescan`), a device's `connectMs`, `bluetooth.pairMs` (4000, after the code is
+  confirmed). bluetoothctl's `--timeout N scan on` adds `nearby` to the devices after 1 s and
+  lasts N s; its end goes into calls.log as `{ tool, event: "scan ended", by: "SIGTERM" |
+  "timeout" }`. bluetoothctl without arguments is its interactive mode: each stdin command
+  is logged as `{ tool, args }`; its `connect` honours `connectMs` and `connectFails`.
+  `device wifi connect` saves a profile for the network, as NetworkManager does.
+- Failures to try: `"denied": ["timedatectl", "powerprofilesctl", "rfkill"]` in the state
+  → "Access denied" (as polkit); a wrong password; `rfkill.bluetooth: true` → Blocked.
+- `tests/fake-apps/applications/`: test desktop entries for `default-app`
+  (`NAGI_APP_DIRS=tests/fake-apps`).
+- Tests (`tests/system/`, `tests/settings/engine.test.mjs`): `PATH=<a fake hyprctl>:tests/fake-bin:$PATH` (checked by
+  `assertFakes`, `tests/fake-guard.mjs`, in every setup),
+  temporary `NAGI_CONFIG_DIR`, `XDG_CONFIG_HOME`, `XDG_RUNTIME_DIR`, `NAGI_FAKE_SYSTEM`,
+  `NAGI_APP_DIRS`; they check the log and the state. hyprctl has no shim in fake-bin (the
+  nested shell needs the real one): tests write their own, getoption only.
+- Nested: `nagi-dev nested start --fake-system` puts fake-bin first in `PATH` of the nested
+  Hyprland, its shell and `nested run`, with `NAGI_FAKE_SYSTEM=$XDG_RUNTIME_DIR/nagi-dev/nested/fake-system`
+  and `NAGI_APP_DIRS`. The shell's own services (PipeWire volume in the bar, UPower,
+  Bluetooth applet) still read the real system: only what goes through `nagi` is fake. The
+  Wi-Fi and Bluetooth PANELS (35b) read and act only through `nagi wifi` / `nagi bluetooth`,
+  so in nested with `--fake-system` they show and change the fake state; their bar icons
+  still read the real one (draw a state with `settings.simulate`, `applets/README.md`).
+- `tests/fake-session/`: qs, quickshell, hyprctl, uwsm, app2unit, for `nagi shell restart`
+  and `nagi-update` (`assertSessionFakes`). Apart from `fake-bin`: a nested session needs
+  the real ones. The only processes those tests signal are sleepers they start.
+- Reading the real system is allowed (no shims), but what it shows (SSIDs, device
+  names, addresses, IPs) never goes into a report or a screenshot.
+
+The extra applets' tools (docker, tailscale, gh, lsblk, udisksctl, localsend, claude, ssh)
+are faked too (36a, `extra-applets.md`).

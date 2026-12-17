@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Other Browser
+Exec=other-browser %U
+MimeType=x-scheme-handler/http;x-scheme-handler/https;

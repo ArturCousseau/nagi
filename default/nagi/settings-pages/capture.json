@@ -1,0 +1,108 @@
+{
+  "id": "capture",
+  "title": "Capture",
+  "kanji": "撮",
+  "icon": "camera",
+  "order": 65,
+  "sections": [
+    {
+      "id": "screenshots",
+      "title": "Screenshots",
+      "rows": [
+        {
+          "id": "folder",
+          "type": "folder",
+          "label": "Folder",
+          "key": "settings.capture.folder",
+          "allowEmpty": true,
+          "pattern": "((/|~/).*|~)?",
+          "detailCommand": "nagi capture config get folder"
+        },
+        {
+          "id": "copy",
+          "type": "toggle",
+          "label": "Also copy to clipboard",
+          "key": "settings.capture.copy",
+          "detail": "The picture itself"
+        },
+        {
+          "id": "freeze",
+          "type": "toggle",
+          "label": "Freeze the screen",
+          "key": "settings.capture.freeze",
+          "detail": "The default for each capture; F in the capture bar changes only that one"
+        }
+      ]
+    },
+    {
+      "id": "recordings",
+      "title": "Recordings",
+      "rows": [
+        {
+          "id": "recordings-folder",
+          "type": "folder",
+          "label": "Folder",
+          "key": "settings.capture.recordingsFolder",
+          "allowEmpty": true,
+          "pattern": "((/|~/).*|~)?",
+          "detailCommand": "nagi capture config get recordings-folder"
+        },
+        {
+          "id": "recording-copy",
+          "type": "toggle",
+          "label": "Also copy to clipboard",
+          "key": "settings.capture.recordingCopy",
+          "detail": "The file, to paste in a file manager or a chat"
+        },
+        {
+          "id": "camera",
+          "type": "toggle",
+          "label": "Camera window",
+          "key": "settings.capture.camera",
+          "detail": "A small window of the camera, over everything, while recording. Drag it anywhere; it comes back there. The camera button in the capture bar changes only one recording",
+          "requires": [
+            "mpv"
+          ]
+        },
+        {
+          "id": "camera-device",
+          "type": "select",
+          "label": "Camera",
+          "key": "settings.capture.cameraDevice",
+          "optionsCommand": "nagi capture camera options",
+          "emptyLabel": "No camera found"
+        },
+        {
+          "id": "camera-corner",
+          "type": "select",
+          "label": "First corner",
+          "detail": "Where the window opens until you move it",
+          "key": "settings.capture.cameraCorner",
+          "options": [
+            { "value": "top-left", "label": "Top left" },
+            { "value": "top-right", "label": "Top right" },
+            { "value": "bottom-left", "label": "Bottom left" },
+            { "value": "bottom-right", "label": "Bottom right" }
+          ]
+        },
+        {
+          "id": "camera-size",
+          "type": "select",
+          "label": "Size",
+          "key": "settings.capture.cameraSize",
+          "detail": "Small is 15 % of the screen's width, medium 25 %",
+          "options": [
+            { "value": "small", "label": "Small" },
+            { "value": "medium", "label": "Medium" }
+          ]
+        },
+        {
+          "id": "camera-mirror",
+          "type": "toggle",
+          "label": "Mirror",
+          "key": "settings.capture.cameraMirror"
+        }
+      ]
+    }
+  ]
+}

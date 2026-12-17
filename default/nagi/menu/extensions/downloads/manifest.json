@@ -1,0 +1,10 @@
+{
+  "id": "downloads",
+  "title": "Downloads",
+  "icon": "folder",
+  "requires": ["jq"],
+  "backend": "backend.sh",
+  "rootSearch": true,
+  "minQuery": 2,
+  "timeoutMs": 2000
+}

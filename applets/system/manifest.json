@@ -1,0 +1,11 @@
+{
+  "id": "system",
+  "name": "System",
+  "version": "0.1.0",
+  "requires": [],
+  "mode": "none",
+  "section": "left",
+  "collapsible": false,
+  "settings": {},
+  "fixed": true
+}

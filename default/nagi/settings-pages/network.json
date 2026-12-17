@@ -1,0 +1,54 @@
+{
+  "id": "network",
+  "title": "Network",
+  "kanji": "網",
+  "icon": "wifi",
+  "order": 10,
+  "view": "network",
+  "command": "nagi wifi list",
+  "refresh": 5,
+  "sections": [
+    {
+      "id": "wifi",
+      "title": "Wi-Fi",
+      "requires": [
+        "nmcli"
+      ],
+      "rows": [
+        {
+          "id": "wifi",
+          "type": "toggle",
+          "label": "Wi-Fi",
+          "get": "nagi wifi radio",
+          "set": "nagi wifi radio {value}"
+        }
+      ]
+    },
+    {
+      "id": "general",
+      "title": "General",
+      "rows": [
+        {
+          "id": "airplane",
+          "type": "toggle",
+          "label": "Airplane mode",
+          "get": "nagi airplane",
+          "set": "nagi airplane {value}",
+          "detail": "Turns every radio off",
+          "requires": [
+            "rfkill"
+          ]
+        },
+        {
+          "id": "wired",
+          "type": "info",
+          "label": "Wired",
+          "command": "nagi network info wired",
+          "requires": [
+            "nmcli"
+          ]
+        }
+      ]
+    }
+  ]
+}

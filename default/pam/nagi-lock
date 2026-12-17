@@ -1,0 +1,6 @@
+#%PAM-1.0
+# Nagi lock screen (shell/lock). Goes to /etc/pam.d/nagi-lock, by hand (a root step:
+# install.sh only prints the command). Until it is there the lock screen uses "login",
+# which is what this file includes: the same stack as a console login, faillock included.
+auth       include      login
+account    include      login

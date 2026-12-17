@@ -1,0 +1,16 @@
+{
+  "left": [
+    "workspaces"
+  ],
+  "center": [
+    "clock",
+    "toggles"
+  ],
+  "right": [
+    "audio",
+    "battery",
+    "bluetooth",
+    "network",
+    "notifications"
+  ]
+}

@@ -1,0 +1,587 @@
+#!/usr/bin/env bash
+# nagi doctor [--json]: is this installation whole? One line per check: ok, warn or fail,
+# and how to fix it. Read only. Exit 1 when something fails. Bash only, on purpose: it has
+# to run when node or jq are what is missing. docs/agents/install.md.
+#
+# Tests only: NAGI_SYSROOT, put in front of the system files it reads (/etc, /usr/lib).
+
+set -uo pipefail
+
+REPO=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+# shellcheck source=install/greeter-files.sh
+. "$REPO/install/greeter-files.sh"
+SYSROOT=${NAGI_SYSROOT:-}
+CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
+HYPR_MAIN=$CONFIG_HOME/hypr/hyprland.lua
+USER_LUA=$CONFIG_HOME/hypr/user.lua
+
+# Free space under these is a fail (nagi-update doesn't start). /boot holds the kernels,
+# and limine-snapper-sync keeps older ones there for the snapshots
+MIN_BOOT_MIB=500
+MIN_ROOT_MIB=10240
+# older than this, the last nagi-update is worth a warning
+MAX_UPDATE_DAYS=35
+
+JSON=0
+case "$#:${1:-}" in
+  0:) ;;
+  1:--json) JSON=1 ;;
+  *) echo "usage: nagi doctor [--json]" >&2; exit 2 ;;
+esac
+
+IDS=() STATES=() TEXTS=() FIXES=()
+FAILS=0 WARNS=0
+
+# check <id> <ok|warn|fail> <text> [how to fix]
+check() {
+  IDS+=("$1") STATES+=("$2") TEXTS+=("$3") FIXES+=("${4:-}")
+  case $2 in
+    fail) FAILS=$((FAILS + 1)) ;;
+    warn) WARNS=$((WARNS + 1)) ;;
+  esac
+}
+
+# ------------------------------------------------------------------ packages
+
+# check_packages <list> <install command>: `pacman -T` knows providers too
+check_packages() {
+  local file=$1 how=$2 p
+  local -a all missing=()
+  mapfile -t all < <(sed 's/#.*//' "$REPO/$file" | awk 'NF { print $1 }')
+  if ! command -v pacman >/dev/null; then
+    check "packages:$file" fail "$file: no pacman to check with" "Nagi is for CachyOS / Arch"
+    return
+  fi
+  mapfile -t missing < <(pacman -T "${all[@]}" 2>/dev/null)
+  if ((${#missing[@]} == 0)); then
+    check "packages:$file" ok "$file: ${#all[@]} of ${#all[@]} installed"
+    return
+  fi
+  for p in "${missing[@]}"; do
+    check "package:$p" fail "package $p is not installed ($file)" "$how -S --needed $p"
+  done
+}
+
+# ------------------------------------------------------------------ user files
+
+check_command() {
+  local found
+  found=$(command -v nagi || true)
+  if [[ -z $found ]]; then
+    check command fail "nagi is not in PATH" "./install.sh, and ~/.local/bin in your PATH"
+  elif [[ $(readlink -f "$found") != "$REPO/bin/nagi" ]]; then
+    check command warn "nagi in PATH is another one: $found" "$REPO/install.sh"
+  else
+    check command ok "nagi in PATH: $found"
+  fi
+}
+
+check_hypr_main() {
+  local line path
+  line=$(grep -E '^[[:space:]]*dofile\(.*/default/hypr/hyprland\.lua' "$HYPR_MAIN" 2>/dev/null | head -n1)
+  if [[ -z $line ]]; then
+    check hypr-config fail "$HYPR_MAIN does not load Nagi's base config" "./install.sh"
+    return
+  fi
+  path=${line#*\"}
+  path=${path%\"*}
+  path=${path//\\\"/\"}
+  path=${path//\\\\/\\}
+  if [[ ! -f $path ]]; then
+    check hypr-config fail "$HYPR_MAIN loads a file that is not there: $path" "$REPO/install.sh"
+  elif [[ $(readlink -f "$path") != "$REPO/default/hypr/hyprland.lua" ]]; then
+    check hypr-config warn "$HYPR_MAIN loads another clone: $path" "$REPO/install.sh"
+  else
+    check hypr-config ok "$HYPR_MAIN loads Nagi's base config"
+  fi
+}
+
+check_user_lua() {
+  local luac out
+  if [[ ! -f $USER_LUA ]]; then
+    check user-lua warn "no $USER_LUA" "cp $REPO/default/hypr/user-template.lua $USER_LUA"
+    return
+  fi
+  luac=$(command -v luac || command -v luac5.4 || true)
+  if [[ -z $luac ]]; then
+    check user-lua ok "$USER_LUA is there (syntax not checked: no luac)"
+  elif out=$("$luac" -p "$USER_LUA" 2>&1); then
+    check user-lua ok "$USER_LUA is there, syntax ok"
+  else
+    check user-lua fail "$USER_LUA: ${out#*: }" "fix that line"
+  fi
+}
+
+check_portals() {
+  local dir=$CONFIG_HOME/xdg-desktop-portal
+  local source=$REPO/default/xdg-desktop-portal/hyprland-portals.conf
+  if [[ -f $dir/hyprland-portals.conf ]]; then
+    if cmp -s "$dir/hyprland-portals.conf" "$source"; then
+      check portals ok "portals: $dir/hyprland-portals.conf is Nagi's"
+    else
+      check portals ok "portals: $dir/hyprland-portals.conf is yours"
+    fi
+  elif [[ -f $dir/portals.conf ]]; then
+    check portals ok "portals: your $dir/portals.conf"
+  else
+    check portals warn "no $dir/hyprland-portals.conf (the system's choice of portals applies)" "$REPO/install.sh"
+  fi
+}
+
+# ------------------------------------------------------------------ services
+
+check_user_service() {
+  local unit=$1 id="service:${1%.service}"
+  if ! command -v systemctl >/dev/null || ! systemctl --user cat "$unit" >/dev/null 2>&1; then
+    check "$id" fail "user service $unit is not installed" "./install.sh"
+  elif systemctl --user is-active --quiet "$unit" 2>/dev/null; then
+    check "$id" ok "user service $unit is running"
+  elif ! systemctl --user is-enabled --quiet "$unit" 2>/dev/null; then
+    check "$id" fail "user service $unit is not enabled" "systemctl --user enable --now $unit"
+  elif [[ ${NAGI_HYPR:-} == 1 && ${NAGI_NESTED:-} != 1 ]]; then
+    check "$id" warn "user service $unit is enabled but not running" "systemctl --user start $unit; journalctl --user -u $unit"
+  else
+    check "$id" ok "user service $unit is enabled (starts with the Nagi session)"
+  fi
+}
+
+# the installed nagi-shell.service against the repo's (default/systemd): an older copy
+# lacks what the shell counts on (the polkit fallback's ExecStopPost). A missing one is
+# check_user_service's; a link to the repo's file is always the same
+check_shell_unit() {
+  local unit=nagi-shell.service
+  local repo=$REPO/default/systemd/$unit mine=$CONFIG_HOME/systemd/user/$unit
+  local fix="cp '$repo' '$mine' && systemctl --user daemon-reload && nagi shell restart"
+  [[ -e $mine ]] || return 0
+  if ! cmp -s "$repo" "$mine"; then
+    check unit:nagi-shell warn "$mine differs from the repo's (default/systemd/$unit)" "$fix"
+  elif command -v systemctl >/dev/null \
+    && [[ $(systemctl --user show --property=NeedDaemonReload --value "$unit" 2>/dev/null) == yes ]]; then
+    check unit:nagi-shell warn "$unit changed on disk; systemd still has the old one" "systemctl --user daemon-reload && nagi shell restart"
+  else
+    check unit:nagi-shell ok "$unit is the repo's"
+  fi
+}
+
+# the folder color's overlay (`nagi theme icons --folders`) is links into the package: an
+# update that renames a file leaves a link to nothing
+check_icon_overlay() {
+  local cfg=${NAGI_CONFIG_DIR:-$CONFIG_HOME/nagi} dir=${XDG_DATA_HOME:-$HOME/.local/share}/icons/Nagi-Gruvbox color
+  [[ -f $cfg/theme.json ]] && grep -q '"iconTheme"[[:space:]]*:[[:space:]]*"Nagi-Gruvbox"' "$cfg/theme.json" || return 0
+  color=$(sed -n 's/.*"folderColor"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$cfg/theme.json" | head -1)
+  local fix="nagi theme icons --folders ${color:-blue}"
+  if [[ ! -f $dir/index.theme ]]; then
+    check icon-overlay warn "the folder color's theme is gone ($dir)" "$fix"
+  elif [[ -n $(find "$dir" -xtype l -print -quit 2>/dev/null) ]]; then
+    check icon-overlay warn "Nagi-Gruvbox links to icons that no longer exist (the package renamed them?)" "$fix"
+  else
+    check icon-overlay ok "the ${color:-colored} folders' links are good"
+  fi
+}
+
+# the files `nagi theme apps` generated, against the tokens as they are now; nothing to say
+# until it was applied once
+check_theme_apps() {
+  local cfg=${NAGI_CONFIG_DIR:-$CONFIG_HOME/nagi} out bad
+  [[ -f $cfg/theme.json ]] && grep -q '"apps"' "$cfg/theme.json" || return 0
+  command -v node >/dev/null && command -v jq >/dev/null || return 0
+  out=$("$REPO/bin/nagi" theme apps status --json 2>/dev/null) || {
+    check theme-apps warn "can't read the apps' colors state" "nagi theme apps status"
+    return 0
+  }
+  bad=$(jq -r '[.targets[] | select(.state != "applied" and .state != "unavailable") | "\(.label) \(.state)"] | join(", ")' <<<"$out")
+  if [[ -n $bad ]]; then
+    check theme-apps warn "Nagi's colors in the apps: $bad" "nagi theme apps"
+  else
+    check theme-apps ok "the apps have Nagi's current colors"
+  fi
+}
+
+# the picture behind the windows (`nagi theme wallpaper`) still there; nothing to say with none
+check_wallpaper() {
+  command -v node >/dev/null || return 0
+  local now
+  now=$("$REPO/bin/nagi" theme wallpaper 2>/dev/null) || return 0
+  [[ -n $now ]] || return 0
+  [[ $now != "~/"* ]] || now=$HOME/${now#"~/"}
+  if [[ -f $now ]]; then
+    check wallpaper ok "wallpaper: $now"
+  else
+    check wallpaper warn "the wallpaper's file is gone: $now" "choose another in Settings > Appearance, or: nagi theme wallpaper none"
+  fi
+}
+
+# the icon theme of GTK (gsettings, settings.ini), qt6ct and the shell: `nagi theme icons`
+# writes them all; one set by hand (gsettings alone, qt6ct) leaves them apart. The shell
+# takes it at start (QS_ICON_THEME from <config>/theme.json, else qt6ct), so the running
+# one is read from its environment.
+check_icon_theme() {
+  local cfg=${NAGI_CONFIG_DIR:-$CONFIG_HOME/nagi} state= gs= g3 g4 qt shell pid want
+  [[ -f $cfg/theme.json ]] && state=$(sed -n 's/.*"iconTheme"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$cfg/theme.json" | head -1)
+  command -v gsettings >/dev/null && gs=$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null)
+  gs=${gs//\'/}
+  g3=$(sed -n 's/^gtk-icon-theme-name=//p' "$CONFIG_HOME/gtk-3.0/settings.ini" 2>/dev/null | head -1)
+  g4=$(sed -n 's/^gtk-icon-theme-name=//p' "$CONFIG_HOME/gtk-4.0/settings.ini" 2>/dev/null | head -1)
+  qt=$(sed -n 's/^icon_theme=//p' "$CONFIG_HOME/qt6ct/qt6ct.conf" 2>/dev/null | head -1)
+  shell=${state:-$qt}
+  want=${state:-$shell}
+  local fix="nagi theme icons ${state:-${gs:-${qt:-Gruvbox-Plus-Dark}}}"
+  local places="gtk (gsettings) '${gs:--}', gtk-3.0 '${g3:--}', gtk-4.0 '${g4:--}', qt6ct '${qt:--}', shell '${shell:--}'"
+  local got
+  for got in "$gs" "$g3" "$g4" "$qt"; do
+    if [[ -n $got && $got != "$want" ]]; then
+      check icon-theme warn "the icon themes differ: $places" "$fix"
+      return 0
+    fi
+  done
+  pid=$(systemctl --user show --property=MainPID --value nagi-shell.service 2>/dev/null)
+  if [[ ${pid:-0} =~ ^[0-9]+$ && ${pid:-0} -gt 0 && -r /proc/$pid/environ ]]; then
+    got=$(tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | sed -n 's/^QS_ICON_THEME=//p' | head -1)
+    got=${got:-$qt}
+    if [[ -n $want && $got != "$want" ]]; then
+      check icon-theme warn "the running shell uses the icon theme '${got:--}', the settings say '$want'" "nagi shell restart"
+      return 0
+    fi
+  fi
+  check icon-theme ok "the icon theme is ${want:-the default} in GTK, qt6ct and the shell"
+}
+
+# the polkit agent: hyprpolkitagent, or Nagi's shell while it runs (then the old one is
+# stopped on purpose: `nagi polkit takeover`, docs/agents/polkit.md)
+check_polkit() {
+  local unit=hyprpolkitagent.service shell=nagi-shell.service
+  if command -v systemctl >/dev/null && systemctl --user cat "$unit" >/dev/null 2>&1 \
+    && ! systemctl --user is-active --quiet "$unit" 2>/dev/null \
+    && systemctl --user is-active --quiet "$shell" 2>/dev/null \
+    && [[ $(systemctl --user show --property=ExecStopPost --value "$shell" 2>/dev/null) == *"$unit"* ]]; then
+    check "service:hyprpolkitagent" ok "polkit agent: Nagi's shell ($unit stands by)"
+    return
+  fi
+  check_user_service "$unit"
+}
+
+check_system_service() {
+  local unit=$1 id="service:${1%.service}"
+  if systemctl is-active --quiet "$unit" 2>/dev/null; then
+    check "$id" ok "$unit is running"
+  else
+    check "$id" fail "$unit is not running" "sudo systemctl enable --now $unit"
+  fi
+}
+
+# ------------------------------------------------------------------ root's steps
+
+check_pam() {
+  local file=$SYSROOT/etc/pam.d/nagi-lock
+  local source=$REPO/default/pam/nagi-lock
+  local fix="sudo install -Dm644 ${source@Q} /etc/pam.d/nagi-lock"
+  if [[ ! -f $file ]]; then
+    check pam warn "no /etc/pam.d/nagi-lock (the lock screen uses \"login\")" "$fix"
+  elif ! cmp -s "$file" "$source"; then
+    check pam warn "/etc/pam.d/nagi-lock differs from the repo's" "$fix"
+  else
+    check pam ok "/etc/pam.d/nagi-lock is the repo's"
+  fi
+}
+
+check_keyring_pam() {
+  if grep -qs '^[^#]*pam_gnome_keyring\.so' "$SYSROOT/etc/pam.d/greetd" "$SYSROOT/etc/pam.d/login"; then
+    check keyring-pam ok "the login opens the keyring (pam_gnome_keyring)"
+  else
+    check keyring-pam warn "no pam_gnome_keyring in /etc/pam.d/greetd or login: the keyring asks for its password" \
+      "add its auth and session lines (./install.sh offers it)"
+  fi
+}
+
+# the HandlePowerKey logind ends up with: the main file, then the drop-ins by name (one of
+# the same name in /etc hides /run's and /usr/lib's)
+power_key() {
+  local main="" dir f
+  local -A drop=()
+  for f in "$SYSROOT/etc/systemd/logind.conf" "$SYSROOT/usr/lib/systemd/logind.conf"; do
+    [[ -f $f ]] && { main=$f; break; }
+  done
+  for dir in usr/lib run etc; do
+    for f in "$SYSROOT/$dir/systemd/logind.conf.d"/*.conf; do
+      [[ -f $f ]] && drop[${f##*/}]=$f
+    done
+  done
+  {
+    [[ -n $main ]] && cat "$main"
+    while IFS= read -r f; do
+      [[ -n $f ]] && { echo; cat "${drop[$f]}"; }
+    done < <(((${#drop[@]})) && printf '%s\n' "${!drop[@]}" | LC_ALL=C sort)
+  } 2>/dev/null | sed -n 's/^[[:space:]]*HandlePowerKey[[:space:]]*=[[:space:]]*//p' | tail -n1
+}
+
+# middle-click paste (Hyprland misc:middle_click_paste): Nagi turns it off; only said when on
+check_middle_click() {
+  command -v hyprctl >/dev/null && [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || return 0
+  local v
+  v=$(hyprctl getoption misc:middle_click_paste -j 2>/dev/null | jq -r '.bool // .int // empty' 2>/dev/null)
+  [[ $v == true || $v == 1 ]] || return 0
+  check middle-click ok "middle-click paste is on (Settings › Input › Middle-click paste turns it off)"
+}
+
+check_power_key() {
+  local v
+  v=$(power_key)
+  if [[ $v == ignore ]]; then
+    check power-key ok "logind ignores the power button (HandlePowerKey=ignore)"
+  else
+    check power-key warn "HandlePowerKey is ${v:-unset (poweroff)}: the button never reaches the power menu" \
+      "set HandlePowerKey=ignore in /etc/systemd/logind.conf.d/50-nagi.conf, then reboot"
+  fi
+}
+
+check_snapshots() {
+  local -a why=()
+  systemctl is-active --quiet limine-snapper-sync.service 2>/dev/null || why+=("limine-snapper-sync is not active")
+  if ! command -v snapper >/dev/null; then
+    why+=("snapper is not installed")
+  elif [[ ! -f $SYSROOT/etc/snapper/configs/root ]]; then
+    why+=("snapper has no \"root\" config")
+  fi
+  if ((${#why[@]} == 0)); then
+    check snapshots ok "snapshots: limine-snapper-sync active, snapper config root"
+  else
+    local text=${why[0]}
+    ((${#why[@]} > 1)) && text+="; ${why[1]}"
+    check snapshots warn "snapshots: $text" "CachyOS with Btrfs + Limine: sudo pacman -S --needed inotify-tools; sudo systemctl enable --now limine-snapper-sync.service"
+  fi
+}
+
+# ------------------------------------------------------------------ updates
+
+# check_space <id> <path> <minimum MiB>
+check_space() {
+  local id=$1 path=$2 min=$3 free
+  free=$(df -B1 --output=avail "$SYSROOT$path" 2>/dev/null | awk 'NR == 2 { print $1 }')
+  if [[ ! $free =~ ^[0-9]+$ ]]; then
+    check "$id" warn "could not read the free space of $path"
+    return
+  fi
+  free=$((free / 1048576))
+  if ((free < min)); then
+    check "$id" fail "$path: $free MiB free, under $min" "free some space in $path (old snapshots: nagi snapshot list; the package cache: paccache)"
+  else
+    check "$id" ok "$path: $free MiB free"
+  fi
+}
+
+check_last_update() {
+  local file=${NAGI_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nagi}/last-update.json
+  local when at days
+  if [[ ! -f $file ]]; then
+    check last-update ok "no nagi-update recorded yet"
+    return
+  fi
+  when=$(sed -n 's/.*"date"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$file" | head -n1)
+  if [[ -z $when ]] || ! at=$(date -d "$when" +%s 2>/dev/null); then
+    check last-update warn "$file has no readable date" "nagi-update"
+    return
+  fi
+  days=$((($(date +%s) - at) / 86400))
+  if ((days > MAX_UPDATE_DAYS)); then
+    check last-update warn "last nagi-update $days days ago" "nagi-update"
+  else
+    check last-update ok "last nagi-update $days days ago"
+  fi
+}
+
+# ------------------------------------------------------------------ Quickshell
+
+# Quickshell uses Qt's private API: built against another Qt it may crash. It says so
+# itself (--private-check-compat). Only a warn: the fix is a rebuilt package
+check_quickshell_qt() {
+  local qs out
+  # tests: only the one under the sysroot, never the real one
+  if [[ -n $SYSROOT ]]; then qs=$SYSROOT/usr/bin/quickshell; else qs=$(command -v quickshell || true); fi
+  [[ -n $qs && -x $qs ]] || return 0
+  out=$("$qs" --private-check-compat 2>&1 | sed 's/\x1b\[[0-9;]*m//g')
+  if [[ $out =~ built\ against\ Qt\ ([0-9.]+[0-9])\ but\ the\ system\ has\ updated\ to\ Qt\ ([0-9.]+[0-9]) ]]; then
+    check quickshell-qt warn "Quickshell was built against Qt ${BASH_REMATCH[1]}, the system has Qt ${BASH_REMATCH[2]}: it may crash" \
+      "a rebuilt quickshell package (nagi-update, once the repositories have it)"
+  else
+    check quickshell-qt ok "Quickshell and Qt match"
+  fi
+}
+
+# ------------------------------------------------------------------ the greeter
+
+# NAGI_GREETER_USER (tests): who must own the greeter's memory
+# `watch` streams (applets, the dock's trash) whose shell is gone: their parent is init or
+# the user's systemd. Tests only: NAGI_PROC_DIR
+check_orphans() {
+  local proc=${NAGI_PROC_DIR:-/proc} dir args ppid parent
+  local -a pids=()
+  for dir in "$proc"/[0-9]*; do
+    [[ -O $dir ]] || continue
+    args=$(tr '\0' ' ' <"$dir/cmdline" 2>/dev/null) || continue
+    [[ $args =~ nagi-(extra-applets\.mjs\ (docker|media)|trash\.mjs)\ watch ]] || continue
+    ppid=$(sed -n 's/^PPid:[[:space:]]*//p' "$dir/status" 2>/dev/null)
+    parent=$(cat "$proc/$ppid/comm" 2>/dev/null)
+    [[ $ppid == 1 || $parent == systemd ]] && pids+=("${dir##*/}")
+  done
+  if ((${#pids[@]} == 0)); then
+    check orphans ok "no watch processes left behind by an old shell"
+  else
+    check orphans warn "${#pids[@]} watch processes left behind by an old shell" "kill ${pids[*]}"
+  fi
+}
+
+check_greeter() {
+  local share=$SYSROOT/usr/local/share/nagi-greeter state=$SYSROOT/var/lib/nagi-greeter
+  local owner=${NAGI_GREETER_USER:-greeter} install="nagi greeter install" copied recorded now got same qs starts why dir
+
+  # greetd: only said. The TTY login is as good as it until you enable it
+  if [[ ! -x $SYSROOT/usr/bin/greetd ]]; then
+    check greetd ok "greetd is not installed (login on the TTY)"
+  elif systemctl is-enabled --quiet greetd.service 2>/dev/null; then
+    check greetd ok "greetd is installed and enabled"
+  else
+    check greetd ok "greetd is installed, not enabled (sudo systemctl enable greetd.service)"
+  fi
+
+  if [[ ! -f $share/VERSION ]]; then
+    check greeter-copy warn "the greeter is not installed ($share)" "$install"
+  else
+    # VERSION: the commit, then "files <hash>" of what was copied. Only the hash counts:
+    # a commit that touched nothing copied changes nothing
+    copied=$(head -n1 "$share/VERSION")
+    recorded=$(sed -n 's/^files //p' "$share/VERSION")
+    now=$(greeter_hash "$REPO" 2>/dev/null)
+    if [[ -n $recorded && $recorded == "$now" ]]; then same=1; else same=0; fi
+    # does it start? (40a2: a copy that didn't fell back to tuigreet at boot)
+    if [[ -n $SYSROOT ]]; then qs=$SYSROOT/usr/bin/quickshell; else qs=$(command -v quickshell || true); fi
+    starts=""
+    if [[ -n $qs && -x $qs ]]; then
+      if why=$(NAGI_QS=$qs greeter_check "$share" "$REPO" 2>&1); then starts=yes; else starts=no; fi
+      for dir in "$SYSROOT/usr" "$SYSROOT/usr/local" "$SYSROOT/usr/local/share"; do
+        [[ $(stat -c '%A' "$dir" 2>/dev/null) == ?????????[xt] ]] && continue
+        starts=no why="not open to the greeter user: $dir"$'\n'"$why"
+      done
+    fi
+    if [[ $starts == no ]]; then
+      # the first line and the deepest cause (the last of the chain)
+      [[ $why != *$'\n'* ]] || why="${why%%$'\n'*} … ${why##*$'\n'}"
+      if ((same)); then
+        check greeter-copy fail "the greeter's copy has the repo's files but doesn't start: $why" \
+          "fix the repo's greeter (tests/greeter/start.test.mjs), then $install"
+      else
+        check greeter-copy fail "the greeter's copy (${copied:0:7}) doesn't start, and differs from the repo: $why" \
+          "$install (from a repo whose tests pass)"
+      fi
+    elif [[ -z $recorded ]]; then
+      check greeter-copy warn "the greeter's copy (${copied:0:7}) has no record of its files: an older install" "$install"
+    elif ((same)); then
+      check greeter-copy ok "the greeter's copy has the repo's files (installed at ${copied:0:7})${starts:+, and starts}"
+    else
+      check greeter-copy warn "the greeter's copy differs from the repo (installed at ${copied:0:7})" "$install"
+    fi
+    # the main display (task 41b): the greeter has the one of the last install; the names
+    # stay out of the line (they hold a serial)
+    local mine theirs=""
+    mine=$(greeter_primary "${NAGI_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/nagi}/settings.json")
+    [[ -r $share/display.json ]] && theirs=$(jq -r '.primary // ""' "$share/display.json" 2>/dev/null)
+    if [[ $mine == "$theirs" ]]; then
+      if [[ -n $mine ]]; then check greeter-display ok "the greeter has your main display"
+      else check greeter-display ok "no main display, here or in the greeter"; fi
+    elif [[ ! -f $share/display.json ]]; then
+      check greeter-display warn "the greeter's copy has no main display (an older install)" "$install"
+    else
+      check greeter-display warn "the greeter's main display differs from yours (nagi display primary)" "$install"
+    fi
+  fi
+
+  if [[ ! -d $state ]]; then
+    check greeter-state warn "no $state (the greeter remembers nothing)" "$install"
+  else
+    got=$(stat -c '%U %a' "$state" 2>/dev/null)
+    if [[ $got == "$owner 711" ]]; then
+      check greeter-state ok "$state: $owner, 0711"
+    else
+      check greeter-state warn "$state is \"$got\", not \"$owner 711\"" "$install"
+    fi
+  fi
+
+  # the last boot, as greeter-session wrote it (readable by all; greeter.log is not)
+  if [[ -f $share/VERSION ]]; then
+    local boot=$state/last-boot.json result date attempt
+    if [[ ! -r $boot ]]; then
+      check greeter-boot ok "no boot of the greeter recorded yet"
+    else
+      result=$(jq -r '.result // empty' "$boot" 2>/dev/null)
+      date=$(jq -r '.date // "?"' "$boot" 2>/dev/null)
+      attempt=$(jq -r '.attempt // "?"' "$boot" 2>/dev/null)
+      case $result in
+        ok) check greeter-boot ok "the greeter started at the last boot ($date, attempt $attempt)" ;;
+        fallback) check greeter-boot warn "at the last boot ($date) the greeter failed 3 times: the text login took over" \
+          "sudo cat $state/greeter.log" ;;
+        *) check greeter-boot warn "$boot: not understood" "sudo cat $state/greeter.log" ;;
+      esac
+    fi
+  fi
+
+  if [[ -x $SYSROOT/usr/bin/tuigreet ]]; then
+    check tuigreet ok "tuigreet is there (the greeter's way out)"
+  else
+    check tuigreet warn "no tuigreet: a failing greeter would fall back to agreety" "sudo pacman -S --needed greetd-tuigreet"
+  fi
+}
+
+# ------------------------------------------------------------------ run, print
+
+check_packages packages.txt "sudo pacman"
+check_packages packages-aur.txt "$(command -v yay >/dev/null && echo yay || echo paru)"
+check_command
+check_hypr_main
+check_user_lua
+check_user_service nagi-shell.service
+check_shell_unit
+check_icon_theme
+check_icon_overlay
+check_theme_apps
+check_wallpaper
+check_user_service hyprmoncfgd.service
+check_portals
+check_polkit
+check_user_service gnome-keyring-daemon.socket
+check_system_service NetworkManager.service
+check_system_service bluetooth.service
+check_pam
+check_keyring_pam
+check_power_key
+check_middle_click
+check_snapshots
+check_quickshell_qt
+check_orphans
+check_space space:boot /boot "$MIN_BOOT_MIB"
+check_space space:root / "$MIN_ROOT_MIB"
+check_last_update
+check_greeter
+
+json_string() {
+  local s=${1//\\/\\\\}
+  s=${s//\"/\\\"}
+  s=${s//$'\n'/\\n}
+  s=${s//$'\t'/\\t}
+  printf '"%s"' "${s//[[:cntrl:]]/}"
+}
+
+if ((JSON)); then
+  printf '{"fail":%d,"warn":%d,"checks":[' "$FAILS" "$WARNS"
+  for i in "${!IDS[@]}"; do
+    ((i)) && printf ','
+    printf '{"id":%s,"status":%s,"text":%s,"fix":%s}' "$(json_string "${IDS[i]}")" "$(json_string "${STATES[i]}")" \
+      "$(json_string "${TEXTS[i]}")" "$(json_string "${FIXES[i]}")"
+  done
+  printf ']}\n'
+else
+  for i in "${!IDS[@]}"; do
+    printf '%-4s  %s\n' "${STATES[i]}" "${TEXTS[i]}"
+    [[ ${STATES[i]} == ok || -z ${FIXES[i]} ]] || printf '      fix: %s\n' "${FIXES[i]}"
+  done
+  printf '\n%d fail, %d warn\n' "$FAILS" "$WARNS"
+fi
+((FAILS == 0))

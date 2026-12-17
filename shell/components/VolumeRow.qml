@@ -1,0 +1,98 @@
+import QtQuick
+import Quickshell
+import qs
+
+// Volume line for the applet panels: number (font.display, applet.valueSize) in a fixed-width
+// column that fits "100", then a BlockMeter. The column is snapped to whole physical
+// px, so every VolumeRow puts its meter at the same x whatever the number of digits.
+// Click or drag on block k (1-based) asks for k/blocks; scroll asks for ±1 step
+// (natural scrolling aware, touchpad deltas add up to a notch). The owner applies it:
+//   onSetRequested: fraction => …      onStepRequested: direction => …  (+1 / -1)
+// Muted: number color.offMuted, meter color.offDim.
+// Read-only use (battery): interactive: false (no click, drag or scroll), a unit after
+// the number ("%", applet.unitSize, on the number's baseline), meterColor for the fill,
+// and aligned: false: no fixed column. The meter (applet.blockSize) is applet.valueGap after
+// the number's column.
+Item {
+  id: root
+
+  property real value: 0          // 0–1
+  property bool muted: false
+  property bool interactive: true
+  property string unit: ""
+  property bool aligned: true
+  property color meterColor: Theme.color.fg
+  signal setRequested(real fraction)
+  signal stepRequested(int direction)
+
+  readonly property real dpr: QsWindow.window ? QsWindow.window.devicePixelRatio : 1
+  // aligned: the fixed column that fits "100"; else the number + unit as drawn
+  readonly property real numberWidth: Math.ceil((aligned ? widest.advanceWidth
+                                                 : number.implicitWidth + unitLabel.implicitWidth) * dpr) / dpr
+  readonly property real gap: Theme.applet.valueGap
+
+  implicitWidth: numberWidth + gap + meter.width
+  implicitHeight: Math.max(number.implicitHeight, meter.height)
+
+  TextMetrics {
+    id: widest
+    text: "100"
+    font: number.font
+  }
+
+  Label {
+    id: number
+    anchors.verticalCenter: parent.verticalCenter
+    text: Math.round(root.value * 100)
+    font.family: Theme.font.display
+    font.weight: Theme.font.displayWeight
+    font.pixelSize: Theme.applet.valueSize
+    color: root.muted ? Theme.color.offMuted : Theme.color.fg
+  }
+
+  Label {
+    id: unitLabel
+    visible: root.unit !== ""
+    x: number.implicitWidth
+    anchors.baseline: number.baseline
+    text: root.unit
+    font.family: Theme.font.display
+    font.weight: Theme.font.displayWeight
+    font.pixelSize: Theme.applet.unitSize
+    color: number.color
+  }
+
+  BlockMeter {
+    id: meter
+    x: root.numberWidth + root.gap
+    // whole physical px, so the glyph grid starts on a pixel boundary
+    y: Math.round((root.height - height) / 2 * root.dpr) / root.dpr
+    value: root.value
+    targetSize: Theme.applet.blockSize
+    // what is left of the panel's content after the number (the widest one, so the count
+    // doesn't change with the value)
+    maxWidth: root.parent ? root.parent.width - Math.ceil((widest.advanceWidth + (root.unit !== "" ? unitLabel.implicitWidth : 0)) * root.dpr) / root.dpr - root.gap : 0
+    fillColor: root.muted ? Theme.color.offDim : root.meterColor
+
+    MouseArea {
+      anchors.fill: parent
+      enabled: root.interactive
+      visible: root.interactive
+      cursorShape: Qt.PointingHandCursor
+      property real acc: 0
+      function setFrom(x) {
+        const k = Math.max(1, Math.min(meter.count, Math.ceil(x / width * meter.count)))
+        root.setRequested(k / meter.count)
+      }
+      onPressed: mouse => setFrom(mouse.x)
+      onPositionChanged: mouse => { if (pressed) setFrom(mouse.x) }
+      onWheel: wheel => {
+        acc += wheel.inverted ? -wheel.angleDelta.y : wheel.angleDelta.y
+        while (Math.abs(acc) >= 120) {
+          root.stepRequested(acc > 0 ? 1 : -1)
+          acc -= acc > 0 ? 120 : -120
+        }
+      }
+    }
+  }
+}

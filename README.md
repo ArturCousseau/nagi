@@ -1,0 +1,88 @@
+<img src="docs/images/nagi-overview.jpg" alt="Nagi overview: a grid of its parts (applets, dock, workspaces, alt-tab, capture, wallpapers, OSD, doctor and lock screen) around the Nagi wordmark on a sunset wallpaper" width="100%">
+
+*A render of the design, not a screenshot.*
+
+# Nagi (凪)
+
+凪, *nagi*: the wind stopped, a calm sea.
+
+A personal Linux desktop: Hyprland (Lua config), a shell written in Quickshell (QML/JS) and
+the `nagi` command line. Inspired by [Omarchy](https://omarchy.org), not a fork: it doesn't
+use or need Omarchy.
+
+## Two parts, one repo
+
+- **nagi-shell**: everything Nagi needs to work. The interface (top bar and its applets,
+  dock, launcher menu, alt-tab, overview, OSD, lock screen, settings, greeter, polkit agent),
+  the theme and wallpapers, and the base: the installer, the Hyprland config, `nagi doctor`,
+  `nagi-update`, snapshots and the `nagi` CLI.
+- **nagi-extras**: everything optional, in [`extras/`](extras/README.md). The shell works
+  without any extra; an extra may use the shell's commands, never the reverse.
+  The extra bar applets (Docker, Tailscale, GitHub, LocalSend, Agents, Removable media) are
+  in development and come switched off.
+
+## Milestones
+
+- **Shell V1**: what exists today, reviewed. Tagged v1.0, when the repo goes public.
+- **Extras V1**: `nagi pkg install|remove|update`, a package installer TUI, web apps, a
+  default zsh.
+- **Shell V2**: new Settings and launcher.
+- Later: **Shell V3** (skills and agents, Raycast extensions) and **Extras V2** (a notes app
+  and other apps).
+
+## Status
+
+Work in progress, in daily use on one laptop.
+
+## Requirements
+
+- [CachyOS](https://cachyos.org), installed with **Btrfs + Limine** (for snapshots).
+- Hyprland with the Lua config (0.57 or later) and Quickshell 0.3. The installer
+  installs them, with the rest of [`packages.txt`](packages.txt) and
+  [`packages-aur.txt`](packages-aur.txt).
+
+## Installation
+
+1. Install CachyOS, choosing **Btrfs + Limine** (for snapshots), and update it
+   (`sudo pacman -Syu`).
+2. Clone this repository where you want it to stay, then run `./install.sh` from a TTY
+   (`./install.sh --dry-run` shows what it would do).
+3. Answer its root steps at the end (each is shown first), and set up a login.
+4. Reboot. `nagi doctor` tells what is still missing.
+
+## The HYPR key
+
+Nagi's shortcuts use a modifier called **HYPR**: `CTRL + ALT + SUPER` held together (for
+example `HYPR + SPACE` opens the launcher). Nobody has that key, so the author remaps Caps
+Lock to it with [keyd](https://github.com/rvaiya/keyd), which Nagi does not install or
+configure. An example `/etc/keyd/default.conf` (not shipped, not tested here):
+
+```
+[ids]
+*
+
+[main]
+capslock = layer(hyper)
+
+[hyper:C-A-M]
+```
+
+Or change the binds in `default/hypr/bindings.lua`. Your own keyboard layout and monitor
+layout go in `~/.config/hypr/user.lua` (start from `default/hypr/user-template.lua`); the
+defaults are `us` and Hyprland's automatic monitor placement.
+
+## A note before you try it
+
+Nagi is a personal project, made in my free time. It is developed with AI (Claude Code),
+and it is tested only on my own machine. It comes without any promise of support: issues
+and ideas are welcome, but I may not get to them.
+
+## License
+
+- **Code:** [MIT](LICENSE).
+- **Brand and wallpapers** (`branding/`, `default/wallpapers/`):
+  [CC BY-SA 4.0](branding/LICENSE), © 2026 Artur Cousseau. How to credit:
+  [branding/README.md](branding/README.md#license).
+
+Third-party material (bundled fonts and adapted code) keeps its own license: see
+[THIRD_PARTY.md](THIRD_PARTY.md).

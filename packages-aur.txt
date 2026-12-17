@@ -1,0 +1,8 @@
+# Nagi's packages from the AUR (yay, or paru; install.sh prefers yay). Same rules as packages.txt.
+
+hyprmoncfg-bin            # hyprmoncfg and hyprmoncfgd: nagi monitor, Settings > Displays
+gruvbox-plus-icon-theme   # Gruvbox-Plus-Dark: Nagi's icon theme (dock, menu, GTK, Qt; nagi theme icons)
+
+# Optional (not installed by install.sh: remove the # to have it, or `yay -S vicinae-bin`):
+# nothing in the defaults needs it (HYPR + SPACE opens the menu on Apps without it).
+# vicinae-bin            # launcher and clipboard history; autostart.lua starts its server

@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+# nagi-logind: the logind side of the shell's idle service (shell/services/Idle.qml).
+# The shell runs it as a child process and talks to it in lines; nothing else should.
+#
+#   - holds a "delay" sleep inhibitor (systemd-inhibit), so logind waits before a
+#     suspend (lid, menu, systemctl: any path) until the lock screen is up;
+#   - watches login1 on the system bus: Manager.PrepareForSleep and this session's
+#     Lock / Unlock signals (`loginctl lock-session`).
+#
+# Out, on stdout:
+#   ready <session object path> <logind's max delay, ms>
+#   inhibitor on | inhibitor off <why>
+#   sleep                 PrepareForSleep(true): lock now, answer "locked"
+#   released <ms> <why>   the inhibitor let go, <ms> after "sleep" (why: locked | timeout)
+#   resume                PrepareForSleep(false); the inhibitor is taken again
+#   lock | unlock         the session's Lock / Unlock signals
+#   error <text>
+# In, on stdin:
+#   locked                the lock screen is confirmed: let the sleep go on
+# stdin closed (the shell quit or died) or TERM: let go and exit.
+#
+# Why a process with a pipe: logind keeps a delay inhibitor for as long as an fd it
+# handed out stays open. systemd-inhibit holds that fd while its child runs; the child
+# here is `cat` reading a pipe whose only write end is this script's. Closing it lets go
+# at once, and so does this script dying in any way (even SIGKILL: the kernel closes the
+# fd, cat sees EOF). The shell going away closes stdin, which ends the script at once.
+# logind lets go by itself after InhibitDelayMaxSec anyway.
+#
+# Tests only (dev/logind, `nagi-dev nested logind-test`): with NAGI_NESTED=1 and
+# NAGI_LOGIND_BUS=session, login1 is read from the session bus (the nested session's
+# private one, where a fake login1 runs). The inhibitor is always the real one.
+
+set -uo pipefail
+
+LOGIN1=org.freedesktop.login1
+MANAGER=/org/freedesktop/login1
+WHO=Nagi
+WHY="Lock the screen before sleep"
+
+bus=--system
+if [[ ${NAGI_NESTED:-} == 1 && ${NAGI_LOGIND_BUS:-} == session ]]; then
+  bus=--session
+fi
+
+say() { printf '%s\n' "$*"; }
+now_ms() { local t=${EPOCHREALTIME/./}; echo $((t / 1000)); }
+
+for c in gdbus systemd-inhibit setpriv mkfifo; do
+  command -v "$c" >/dev/null || { say "error needs $c"; exit 1; }
+done
+
+# ------------------------------------------------------------------ login1
+
+l1_call() {
+  gdbus call "$bus" --dest "$LOGIN1" --object-path "$1" --method "$2" "${@:3}" 2>/dev/null
+}
+
+# "(objectpath '/org/freedesktop/login1/session/_31',)" → the path
+first_path() { sed -n "s/^(objectpath '\([^']*\)'.*/\1/p"; }
+
+# this session: $XDG_SESSION_ID, else the session of this process, else the user's
+# display session ("(('1', objectpath '/org/…'),)")
+session_path() {
+  local p=""
+  if [[ -n ${XDG_SESSION_ID:-} ]]; then
+    p=$(l1_call "$MANAGER" $LOGIN1.Manager.GetSession "$XDG_SESSION_ID" | first_path)
+  fi
+  [[ -n $p ]] || p=$(l1_call "$MANAGER" $LOGIN1.Manager.GetSessionByPID "$$" | first_path)
+  [[ -n $p ]] || p=$(l1_call "$MANAGER/user/self" org.freedesktop.DBus.Properties.Get $LOGIN1.User Display \
+    | sed -n "s/.*objectpath '\([^']*\)'.*/\1/p")
+  echo "$p"
+}
+
+# InhibitDelayMaxUSec in ms ("(<uint64 15000000>,)"); 5000 (logind's default) if unknown
+delay_max_ms() {
+  local v
+  v=$(l1_call "$MANAGER" org.freedesktop.DBus.Properties.Get $LOGIN1.Manager InhibitDelayMaxUSec \
+    | sed -n 's/^(<uint64 \([0-9]*\)>,)$/\1/p')
+  if [[ $v =~ ^[0-9]+$ ]] && ((v > 0)); then echo $((v / 1000)); else echo 5000; fi
+}
+
+# ------------------------------------------------------------------ inhibitor
+
+hold_fd=""
+hold_pid=""
+
+take() {
+  [[ -z $hold_pid ]] || return 0
+  exec {hold_fd}> >(exec systemd-inhibit --what=sleep --mode=delay --who="$WHO" --why="$WHY" -- cat >/dev/null)
+  hold_pid=$!
+  # polkit may refuse it: then systemd-inhibit exits at once
+  sleep 0.2
+  if [[ -d /proc/$hold_pid ]]; then
+    say "inhibitor on"
+  else
+    exec {hold_fd}>&-
+    hold_fd="" hold_pid=""
+    say "error inhibitor: systemd-inhibit --what=sleep --mode=delay failed (no lock before sleep)"
+  fi
+}
+
+# let go: close the pipe (cat sees EOF, systemd-inhibit exits) and wait for it to be gone
+release() {
+  local i
+  [[ -n $hold_pid ]] || return 0
+  exec {hold_fd}>&-
+  for ((i = 0; i < 100; i++)); do
+    [[ -d /proc/$hold_pid ]] || break
+    sleep 0.01
+  done
+  [[ ! -d /proc/$hold_pid ]] || kill "$hold_pid" 2>/dev/null
+  hold_fd="" hold_pid=""
+}
+
+# ------------------------------------------------------------------ main
+
+# ------------------------------------------------------------------ events
+# Everything the loop reacts to comes as whole lines through one pipe, read with a plain
+# blocking `read` (never `read -t`: bash reads a pipe byte by byte, and a timeout firing in
+# the middle of a line throws the part already read away. After a suspend the overdue
+# timer fired just as PrepareForSleep(false) arrived, and the resume was lost).
+#   /org/freedesktop/login1…   gdbus monitor's lines
+#   in <line>                  a line from the shell (stdin); "in-eof" when it closes
+#   deadline <n>               logind's delay for sleep n is over
+#   monitor-ended              gdbus monitor exited
+# The pipe is a FIFO opened read-write (so it never reads EOF) and unlinked at once. The
+# writers run under setpriv --pdeathsig: they end with this script even after a SIGKILL.
+
+dir=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/nagi-logind.XXXXXX") || { say "error mktemp failed"; exit 1; }
+mkfifo "$dir/events" && exec {ev}<>"$dir/events"
+rm -rf "$dir"
+[[ -n ${ev:-} ]] || { say "error no event pipe"; exit 1; }
+
+writers=()
+deadline_pid=""
+cleanup() {
+  release
+  [[ -z $deadline_pid ]] || kill "$deadline_pid" 2>/dev/null
+  ((${#writers[@]} == 0)) || kill "${writers[@]}" 2>/dev/null
+}
+trap cleanup EXIT
+trap 'exit 0' TERM INT HUP
+
+session=$(session_path)
+[[ -n $session ]] || say "error no logind session found (Lock / Unlock not watched)"
+delay=$(delay_max_ms)
+
+# the writers first: they must not inherit the inhibitor's pipe (they would keep it open)
+# shellcheck disable=SC2016 # expanded by the inner bash
+setpriv --pdeathsig TERM -- bash -c '
+  setpriv --pdeathsig TERM -- gdbus monitor "$1" --dest "$2" 2>&1
+  echo monitor-ended' nagi-logind-monitor "$bus" "$LOGIN1" >&"$ev" &
+writers+=($!)
+# stdin given explicitly: a background command would get /dev/null
+# shellcheck disable=SC2016 # expanded by the inner bash
+setpriv --pdeathsig TERM -- bash -c '
+  while IFS= read -r l; do printf "in %s\n" "$l"; done
+  echo in-eof' nagi-logind-stdin <&0 >&"$ev" &
+writers+=($!)
+exec </dev/null
+
+take
+say "ready ${session:--} $delay"
+
+sleeping=no   # between "sleep" and "locked" / deadline / resume
+slept_at=0
+sleep_n=0     # which sleep a deadline line belongs to
+
+# logind's delay is over: a line on the event pipe. Without the inhibitor's fd (it would
+# keep the inhibitor alive until this ends)
+start_deadline() {
+  local secs
+  secs=$(awk -v ms="$delay" 'BEGIN { printf "%.3f", ms / 1000 }')
+  # shellcheck disable=SC2016 # expanded by the inner bash
+  setpriv --pdeathsig TERM -- bash -c 'sleep "$1" && echo "deadline $2"' nagi-logind-deadline \
+    "$secs" "$sleep_n" >&"$ev" {hold_fd}>&- &
+  deadline_pid=$!
+}
+
+stop_deadline() {
+  [[ -z $deadline_pid ]] || kill "$deadline_pid" 2>/dev/null
+  deadline_pid=""
+}
+
+let_go() {
+  release
+  stop_deadline
+  sleeping=no
+  say "released $(($(now_ms) - slept_at)) $1"
+  say "inhibitor off $2"
+}
+
+on_dbus() {
+  local line=$1
+  case $line in
+    "$MANAGER: $LOGIN1.Manager.PrepareForSleep (true,)")
+      sleeping=yes
+      slept_at=$(now_ms)
+      sleep_n=$((sleep_n + 1))
+      say sleep
+      if [[ -n $hold_pid ]]; then start_deadline; else sleeping=no; say "released 0 no-inhibitor"; fi
+      ;;
+    "$MANAGER: $LOGIN1.Manager.PrepareForSleep (false,)")
+      [[ $sleeping == no ]] || let_go resume resume
+      say resume
+      take
+      ;;
+    "$session: $LOGIN1.Session.Lock ()")
+      [[ -n $session ]] && say lock ;;
+    "$session: $LOGIN1.Session.Unlock ()")
+      [[ -n $session ]] && say unlock ;;
+    *PrepareForSleep* | *Session.Lock* | *Session.Unlock*)
+      # ours or another session's; logged so that a missed signal shows
+      [[ $line == *"/session/"* && $line != "$session:"* ]] || say "error unmatched login1 line: $line" ;;
+  esac
+}
+
+while IFS= read -r -u "$ev" line; do
+  case $line in
+    /*) on_dbus "$line" ;;
+    "in locked") [[ $sleeping == no ]] || let_go locked sleeping ;;
+    in-eof) exit 0 ;;
+    "deadline $sleep_n") [[ $sleeping == no ]] || let_go timeout sleeping ;;
+    monitor-ended) say "error gdbus monitor ended"; exit 1 ;;
+  esac
+done

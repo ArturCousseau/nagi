@@ -1,0 +1,92 @@
+{
+  "id": "sound",
+  "title": "Sound",
+  "kanji": "音",
+  "icon": "volume",
+  "order": 30,
+  "refresh": 2,
+  "sections": [
+    {
+      "id": "output",
+      "title": "Output",
+      "rows": [
+        {
+          "id": "outputDevice",
+          "type": "select",
+          "label": "Device",
+          "get": "nagi audio output",
+          "set": "nagi audio output {value}",
+          "optionsCommand": "nagi audio outputs --json",
+          "emptyLabel": "No output",
+          "requires": [
+            "pactl"
+          ]
+        },
+        {
+          "id": "outputVolume",
+          "type": "slider",
+          "label": "Volume",
+          "min": 0,
+          "max": 100,
+          "step": 5,
+          "get": "nagi volume get",
+          "set": "nagi volume set {value}",
+          "requires": [
+            "wpctl"
+          ]
+        },
+        {
+          "id": "outputMute",
+          "type": "toggle",
+          "label": "Mute",
+          "get": "nagi audio mute output",
+          "set": "nagi audio mute output {value}",
+          "requires": [
+            "wpctl"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "input",
+      "title": "Input",
+      "rows": [
+        {
+          "id": "inputDevice",
+          "type": "select",
+          "label": "Device",
+          "get": "nagi audio input",
+          "set": "nagi audio input {value}",
+          "optionsCommand": "nagi audio inputs --json",
+          "emptyLabel": "No input",
+          "requires": [
+            "pactl"
+          ]
+        },
+        {
+          "id": "inputVolume",
+          "type": "slider",
+          "label": "Volume",
+          "min": 0,
+          "max": 100,
+          "step": 5,
+          "get": "nagi volume get --input",
+          "set": "nagi volume set {value} --input",
+          "requires": [
+            "wpctl"
+          ]
+        },
+        {
+          "id": "inputMute",
+          "type": "toggle",
+          "label": "Mute",
+          "get": "nagi audio mute input",
+          "set": "nagi audio mute input {value}",
+          "requires": [
+            "wpctl"
+          ]
+        }
+      ]
+    }
+  ]
+}

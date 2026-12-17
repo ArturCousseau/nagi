@@ -1,0 +1,117 @@
+# shellcheck shell=bash
+# What the greeter's copy is made of, how it is laid out, and whether it starts. Sourced by
+# install/greeter.sh (it copies, records the hash), bin/nagi-doctor (compares, checks the
+# installed copy), dev/bin/nagi-dev check and tests/greeter/start.test.mjs (check a copy
+# made here exactly as the installer makes it).
+
+GREETER_SHELL_PARTS=(greeter.qml greeter Theme.qml components icons fonts js)
+GREETER_BIN=(bin/nagi default/greeter/system/greeter-session default/greeter/system/greeter-run
+  default/greeter/system/nagi-session)
+GREETER_HYPR=default/greeter/system/hyprland.lua
+
+# greeter_primary <settings.json>: the main display it names (displays.primary, a
+# "desc:<make model serial>" or a port; task 41b), "" for none or no readable file. The
+# greeter can't read ~/.config: install/greeter.sh writes it to the copy's display.json,
+# nagi doctor compares the two
+greeter_primary() {
+  [[ -r $1 ]] || { echo ""; return 0; }
+  jq -r 'if (.displays.primary | type) == "string" then .displays.primary else "" end' "$1" 2>/dev/null || echo ""
+}
+
+# the copied files, as paths of the repo
+greeter_sources() { printf '%s\n' "${GREETER_SHELL_PARTS[@]/#/shell/}" themes branding "${GREETER_BIN[@]}" "$GREETER_HYPR"; }
+
+# greeter_hash <repo>: one hash of their names and contents
+greeter_hash() (
+  cd "$1" || exit 1
+  set -o pipefail
+  mapfile -t sources < <(greeter_sources)
+  find "${sources[@]}" -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1
+)
+
+# greeter_copy <repo> <dir>: the copy's files, laid out as the greeter runs them (the
+# installation adds machine.lua and VERSION, then greeter_modes)
+greeter_copy() {
+  local repo=$1 dir=$2 p
+  mkdir -p "$dir/shell" "$dir/bin" || return 1
+  for p in "${GREETER_SHELL_PARTS[@]}"; do cp -r "$repo/shell/$p" "$dir/shell/" || return 1; done
+  cp -r "$repo/themes" "$repo/branding" "$dir/" || return 1
+  for p in "${GREETER_BIN[@]}"; do cp "$repo/$p" "$dir/bin/" || return 1; done
+  cp "$repo/$GREETER_HYPR" "$dir/"
+}
+
+# greeter_modes <dir>: the `greeter` user reads everything, runs the scripts
+greeter_modes() {
+  chmod -R u=rwX,go=rX "$1" && chmod 755 "$1"/bin/* "$1/shell/greeter/sessions.sh"
+}
+
+# GREETER CHECK
+# ─────────────
+# greeter_check <copy> <repo>: what greetd would meet at boot, without greetd (40a2: a
+# greeter that imported a folder the copy doesn't carry fell back to tuigreet).
+#   - every file readable by another user, every folder open to one (it runs as `greeter`);
+#     no link (it would point at a home the greeter can't read)
+#   - the copy's greeter.qml started offscreen, as nobody's session (env -i: no Wayland, no
+#     Hyprland, no D-Bus of the session), with the pretend greetd and the repo's demo users,
+#     in its ordinary window (no layer shell offscreen: the layer window is only compiled)
+#     and the Restart confirmation open. It must say "Configuration Loaded", compile the
+#     layer window and reach the confirmation, with no type unavailable or not a type,
+#     module not installed, unresolvable import, ReferenceError, TypeError or binding loop,
+#     and not leave by itself
+# Prints each problem; returns 1 when there is one. Reads the copy only.
+# NAGI_QS: the quickshell to run (default: quickshell in PATH).
+greeter_check() (
+  copy=${1%/} repo=$2
+  qs=${NAGI_QS:-$(command -v quickshell)}
+  problems=0
+  problem() { echo "$*"; problems=$((problems + 1)); }
+
+  [[ -f $copy/shell/greeter.qml ]] || { echo "no $copy/shell/greeter.qml"; exit 1; }
+  while IFS= read -r -d '' f; do
+    problem "not readable by the greeter user: ${f#"$copy"/}"
+  done < <(find "$copy" \( \( -type d ! -perm -o=rx \) -o \( -type f ! -perm -o=r \) \) -print0)
+  while IFS= read -r -d '' f; do
+    problem "a link in the copy: ${f#"$copy"/}"
+  done < <(find "$copy" -type l -print0)
+
+  [[ -n $qs && -x $qs ]] || { echo "no quickshell to start the greeter with"; exit 1; }
+  tmp=$(mktemp -d) || exit 1
+  trap 'kill -TERM "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; rm -rf "$tmp"' EXIT
+  mkdir -m 700 "$tmp/run" "$tmp/home"
+  log=$tmp/greeter.log
+  env -i PATH="$PATH" HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" LANG=C.UTF-8 \
+    QT_QPA_PLATFORM=offscreen QS_DISABLE_CRASH_HANDLER=1 QS_NO_RELOAD_POPUP=1 \
+    NAGI_GREETER_DEMO=1 NAGI_GREETER_WINDOWED=1 NAGI_GREETER_CONFIRM=reboot NAGI_GREETER_STATE="$tmp/state.json" \
+    NAGI_GREETER_PASSWD="$repo/default/greeter/demo/passwd" NAGI_GREETER_SHELLS="$repo/default/greeter/demo/shells" \
+    "$qs" -p "$copy/shell/greeter.qml" >"$log" 2>&1 </dev/null &
+  pid=$!
+  # the lines that say why, without the terminal's colours
+  bad() {
+    sed 's/\x1b\[[0-9;]*m//g' "$log" \
+      | grep -E 'unavailable|is not a type|is not installed|unresolvable import|Failed to load|doesn.t compile|ReferenceError|TypeError|[Bb]inding loop|Cannot assign|not loaded' \
+      | sed 's/^ *//' | head -n 20
+  }
+  # up: loaded, the layer window compiled, the confirmation shown (the deepest part of the
+  # screen); 15 s at most, less when it already says what is wrong
+  up=0
+  for _ in $(seq 150); do
+    kill -0 "$pid" 2>/dev/null || break
+    if grep -q 'Configuration Loaded' "$log" && grep -q 'greeter: asks before reboot' "$log" \
+      && grep -q 'greeter: GreeterWindow compiles' "$log"; then up=1; break; fi
+    [[ -z $(bad) ]] || break
+    sleep 0.1
+  done
+  # late errors of what loads after it
+  sleep 0.5
+  if ! kill -0 "$pid" 2>/dev/null; then
+    wait "$pid"
+    problem "the greeter left by itself (exit $?)"
+  elif ((!up)); then
+    problem "the greeter didn't come up"
+  fi
+  kill -TERM "$pid" 2>/dev/null
+  wait "$pid" 2>/dev/null
+  bad >"$tmp/bad"
+  while IFS= read -r line; do problem "$line"; done <"$tmp/bad"
+  ((problems == 0))
+)

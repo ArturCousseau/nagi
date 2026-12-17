@@ -1,0 +1,292 @@
+**Read when** the task adds or changes a behaviour option, `settings.json`, `Settings.qml`, how user config files are merged, `nagi settings`, or a settings page.
+
+# Settings
+
+## Settings
+
+Behaviour options (not design: design is tokens) live in `settings.json`, read by the
+`Settings` singleton (`shell/Settings.qml`): `default/nagi/settings.json` from the repo,
+then `<config>/settings.json` on top, object by object at any depth (`{"osd": {"capsLock": true}}`
+overrides only that key, `{"idle": {"battery": {"dim": 60}}}` only that time; arrays and plain
+values replace). Live reload; missing user file = defaults; invalid JSON = warning, defaults.
+`<config>` is `$NAGI_CONFIG_DIR` when set (tests), else `${XDG_CONFIG_HOME:-~/.config}/nagi`,
+for `bar.json` and `applets/` too, in the shell and in `bin/nagi`.
+
+| Key | Default | Use |
+|---|---|---|
+| `wallpaper` | `""` | the older place of the wallpaper: read only while `theme.json` has no `wallpaper` (`nagi theme wallpaper`, `theme.md`) |
+| `appearance.surfaceBorders` | `true` | the thin border on panels, the menu, the dock, dialogs, toasts and the OSD (`Settings.surfaceBorders`, token `border.surface`, `components/SurfaceBorder`); Settings > Appearance > Surface borders |
+| `osd.capsLock` | `false` | Caps Lock OSD. Off = no LED poll at all (`CapsLock` doesn't list or read the LEDs); `nagi osd caps` still works |
+| `idle.ac` | `dim 240, lock 300, screenOff 360, suspend 0` | idle stages on AC, seconds since the last activity, `0` = off (see Idle in `lock-idle.md`). Not a number ≥ 0: warning, the default |
+| `idle.battery` | `dim 120, lock 180, screenOff 240, suspend 600` | the same on battery (UPower `onBattery`); a change of power source switches sets live |
+| `brightness.minPercent` | `5` | `nagi brightness` never goes below this % of the backlight's maximum (converted to brightnessctl's raw value, rounded up; 1 raw step is the absolute floor). Not 0–100: warning, 5. Read by `bin/nagi` (jq), not by the shell |
+| `workspaces.style` | `"kanji"` | the workspace labels (bar, panel, alt-tab, overview): `"kanji"`, `"numbers"`, `"custom"` (`workspaces.labels`; none: the number) |
+| `workspaces.layout` | `"monitors"` | the bar: one square per monitor, or `"list"` (1…`shown`, then any above in use) |
+| `workspaces.shown` | `5` | the list's workspaces always there, 1–10 |
+| `displays.primary` | `""` | the main display (task 41b, `monitors.md`): `"desc:<make model serial>"`, or a port for an output without a description. Set by `nagi display primary` / Settings › Displays › Main display, never by hand. Local only: it holds the serial, never in the repo, a test or a report |
+| `displays.primaryWorkspaces` | `[1, 2, 3, 4]` | the main workspaces (whole ids 1–99): on the main display. Personal ones (e.g. Q = 6, W = 7) go in the user's file |
+| `workspaces.labels` | `{}` | `{ "<id>": "<text>" }`, ids 1–10, up to 32 characters. With `style` `"custom"` they are also written to `<config>/hypr/settings.lua` as workspace `default_name`s |
+| `clock.format` | `"24h"` | the bar clock: `"24h"` (`14:00`) or `"12h"` (`2:00 pm`). Read by `Settings.clock.hour12` (applets/clock) |
+| `clock.weekStart` | `"sunday"` | the calendar's first column: `"sunday"` or `"monday"` (`Settings.clock.mondayFirst`). Was the clock applet's `bar.json` setting until 27e-a |
+| `apps.terminal` | (none) | a terminal's desktop id (`nagi default-app set terminal`); none: the first found (`system.md`) |
+| `thumbnails.maxLive` | `4` | live window captures (a copy on every frame) running at once, for every part of the shell (`ThumbnailGate`); one more is refused (the thumbnail stays still). The dock uses none (still frames only) |
+
+The dock's `dock.json` (same merge) is in `dock.md`.
+
+## The settings app
+
+QML inside the shell, written from scratch (task 27a: the base; 27b the window; 27c monitors' data and commands; 27d the Displays page; 27e-a the system pages; 27e-b the Network and Bluetooth lists). omarchy-settings-manager is only a reference for which
+pages exist: nothing of it is copied.
+
+### Files
+
+| File | What |
+|---|---|
+| `default/nagi/settings-pages/<id>.json` | the shipped pages, one per file |
+| `<config>/settings-pages/*.json` | the user's, merged on top by id |
+| `shell/settings/js/pages.js` | merge, checks, lookup (pure, `tests/settings/`) |
+| `shell/settings/js/values.js` | values, key paths, the Hyprland file (pure) |
+| `shell/settings/js/nav.js` | sidebar, page path, search, keys, a row's `nagi` line (pure) |
+| `shell/js/wifi.js` | the Wi-Fi model shared by this page and the bar's Wi-Fi panel (41c): sections, order, 5 saved out of range + "Show all (N)" (pure, `tests/shell/wifi.test.mjs`) |
+| `shell/settings/js/lists.js` | the Network and Bluetooth lists: order, a line's state, its commands (pure, `tests/settings/lists.test.mjs`) |
+| `shell/settings/*.qml` | the window (below) |
+| `bin/nagi-settings.mjs` | files and commands behind `nagi settings` (needs node) |
+
+### Commands
+
+- `nagi settings open [page]`: opens the window (shell IPC `settings open`), or brings it to
+  the workspace in view, focuses it and shows the page. No page: the one shown last (first time: the first category). An
+  unknown page warns and opens anyway (exit 0). `nagi about` (no argument) is `settings
+  open about`.
+- `nagi settings close`; `nagi settings status [--json]`: open, page, path, search, the
+  page's values and refused changes.
+- `nagi settings values <page>`: JSON, every row of the page that holds or shows a value:
+  `{ "<row>": { value } | { value: null } (not set) | { error } | { unavailable: "<cmd>" } }`
+  (command rows run at once, in parallel); a row with `detailCommand` also gets `detail` (its
+  output's first line, when it printed one); a button with a `detailCommand` is read too
+  (its state, e.g. Apply Nagi colors to apps). A select also gets `options` when they come from
+  its `optionsCommand` (an empty list stays `[]`), or when its value isn't one of them (the
+  list plus `{ value, label: "<value> (current)" }`); a failing `optionsCommand`:
+  `optionsError` and `options: []`. The window reads a page with this one call.
+- `nagi settings pages [--json]`: the merged, checked pages (`--json`: the whole definitions).
+- `nagi settings get <name>`: stdout is the value as it applies (default + user): toggles
+  `on|off`, lists and objects as JSON. A key nobody set and with no default: empty stdout,
+  "is not set" on stderr. `get` reads any key of the known files; `set` only a row's.
+- `nagi settings set <name> <value>`: checked against the row, then written (or the row's
+  `set` command run). Refused with the reason, exit 1.
+- `nagi settings reset <name|page>`: the keys leave the user's file (objects that empty go
+  too), so the default applies; a command row runs `set` with its `default`, and is left
+  alone without one. It doesn't ask: a window offering it must.
+
+`<name>` is a key (`dock.autohide`, `settings.osd.capsLock`) or, for a row that runs
+commands, `<page>.<row>` (`notifications.dnd`).
+
+### A page
+
+```json
+{ "id": "dock", "title": "Dock", "kanji": "港", "icon": "dock", "order": 51,
+  "parent": "appearance",
+  "sections": [ { "id": "behaviour", "title": "Behaviour", "rows": [
+    { "id": "magnify", "type": "toggle", "label": "Magnification", "key": "dock.magnify" } ] } ] }
+```
+
+| Field | Use |
+|---|---|
+| `id` | lowercase letters, digits, `-`; the file's name when missing |
+| `title` | required, English |
+| `kanji` | optional, decoration only |
+| `symbol` | `true`: the Nagi symbol (`components/NagiSymbol`) after the title instead of a kanji (About) |
+| `icon` | an icon name of the shell (as in `menu.json`) |
+| `order` | number, ascending (missing: 1000; ties by title) |
+| `parent` | optional: the page it sits under (unknown: top level, a warning) |
+| `view` | a page with its own UI: `"bar"` (BarView), `"displays"` (DisplaysView, `monitors.md`). An unknown view shows the placeholder. `"network"`, `"bluetooth"` (27e-b): the page's sections stay, the view is drawn at the end of the first one (below) |
+| `placeholder` | a page with nothing yet: the line under "Not here yet." |
+| `command` | the `nagi` line shown in the header (default `nagi settings open <id>`) |
+| `sections` | `[{ id, title?, requires?, rows }]`; a section without usable rows isn't shown. Section ids are unique in a file (a twin merges into the first). `requires` goes onto each of its rows |
+| `refresh` | optional, seconds > 0: while the page is shown, the window reads its values again this often (stops on another page or when closed; skipped while a change is being written). Sound 2, Power 10, Network 5, Bluetooth 5 (their lists too) |
+
+The sidebar (task 27b, from the canvas, with Appearance and Notifications added): Network 10,
+Bluetooth 20, Sound 30, Displays 40, Appearance 50 (Dock 51, Bar 52, Workspaces 53 under it),
+Notifications 60, Capture 65 (38a), Input 70, Power 80, Language & region 90, Default apps 100, About 110.
+There is no System page. Since 27e-a every page has rows; their commands are in `system.md`:
+
+| Page | Sections and rows |
+|---|---|
+| Capture | Screenshots: Folder, Also copy to clipboard, Freeze the screen · Recordings: Folder, Also copy to clipboard, Camera in the video, Camera (optionsCommand), Corner, Size, Mirror (`settings.capture.*`, `capture.md`) |
+| Network (view network, refresh 5) | Wi-Fi (requires nmcli): Wi-Fi toggle, then the list (NetworkView) · General: Airplane mode (rfkill), Wired. Header: `nagi wifi list` |
+| Bluetooth (view bluetooth, refresh 5) | Bluetooth (requires bluetoothctl): Bluetooth, Discoverable (detail from `nagi bluetooth visible-as`), then My devices / Other devices (BluetoothView). Header: `nagi bluetooth devices` |
+| Sound (refresh 2) | Output / Input: Device (optionsCommand, pactl), Volume 0–100 step 5, Mute (wpctl) |
+| Input | Keyboard: Layout, Variant (text), Repeat rate 10–100/5, Repeat delay 150–1000/50 · Touchpad: Natural scroll, Tap to click, Disable while typing · Pointer: Sensitivity −1–1/0.1, Acceleration (Default "" / Adaptive / Flat). All `hypr.input.*` |
+| Power (refresh 10) | Battery (requires upower): Level, State, Health · Profile: Power profile (optionsCommand, powerprofilesctl) · On power / On battery: Dim, Lock, Screen off, Suspend (`settings.idle.ac\|battery.*`: Never, 1, 2, 3, 4, 5, 6, 10, 15, 30 min) |
+| Language & region | Language: Language (LANG) · Region: Time zone (optionsCommand, timedatectl), Clock, First day of week (`settings.clock.*`) |
+| Default apps | Apps: Web browser, Files, Text editor, Images, Video, Music, PDF, Mail (optionsCommand + `nagi default-app`), Terminal (`settings.apps.terminal`, optionsCommand) |
+
+### Rows
+
+Every row: `id` (unique in its page), `type`, `label`; optional `detail`, `detailCommand` (a
+`nagi …` line: its output replaces `detail` in the window; failing or empty: `detail`), and `requires:
+["cmd", …]` (commands that must be in `PATH`; one missing: the row shows, off, detail
+"Needs <cmd>", no control; `values` gives `{ unavailable }`, `get` / `set` refuse it).
+
+| `type` | Holds a value | Fields |
+|---|---|---|
+| `toggle` | yes | `key`, or `get` + `set`. Takes `on|off|true|false` |
+| `select` | yes | the same, and `options: [{ value, label }]` (string, number or boolean), or `optionsCommand`: a `nagi …` line printing that list as JSON (read with the values; `set` checks against it). Optional `emptyLabel`: shown when the list is empty (the row is off) |
+| `slider` | yes | the same, and `min`, `max`, `step` (a value must be a step from `min`) |
+| `text` | yes | the same, and optional `allowEmpty`, `maxLength`, `pattern` (whole value) |
+| `folder` | yes | as `text`; the control adds "Choose…", the system's folder picker (FolderControl) |
+| `link` | no | `page` (a page id) or `command` |
+| `button` | no | `command`; optional `buttonLabel`, and `confirm: { title, button, detail? }`: the window asks first. Anything destructive has one |
+| `info` | read only | `command` (its output) or `key` |
+
+- `key`: `<file>.<name>[.<name>…]` (a name may be a number), file `settings`, `dock` or `hypr`
+  (`<config>/<file>.json` over `default/nagi/<file>.json`).
+- `get` / `set` / `command`: a `nagi …` line, nothing else. Words and quotes, no shell.
+  `set` has a `{value}` word, replaced by the checked value as one argument. `get` prints
+  the value as `set` would take it.
+- `default`: only on command rows, what `reset` sets. A key row's default is the repo file.
+- A `set` on `settings.idle.*` that leaves a set (ac / battery) out of order is refused with
+  the reason: the stages that are on (not 0) come dim ≤ lock ≤ screen off ≤ suspend
+  (`Values.idleOrderError`).
+- A new key needs its reader (`Settings.qml`, `DockConfig.qml`…) and, unless "absent" means
+  something, its default in `default/nagi/<file>.json`. Never a design value: those are tokens.
+- A row that doesn't pass these checks is dropped with a warning.
+
+### User pages
+
+Merged by id, as `menu.json`: a known page, section or row id changes that one (a row is
+found in any section of its page), its fields override; `hidden: true` takes it out;
+`after: "<id>"` moves it ("": first); a new id is added at the end. Giving a row a `key`
+drops its `get` / `set`, and the other way round. An invalid file: a warning, ignored.
+
+### Writing
+
+- Atomic (temp file in the same folder, renamed), through symlinks (a config kept in
+  dotfiles stays a link). Every other key is kept; the file is re-indented (2 spaces).
+- An invalid user file is never replaced: the write is refused.
+- One `set` / `reset` at a time (`$XDG_RUNTIME_DIR/nagi-settings.lock`).
+- The shell isn't told: whoever reads a file watches it (`Settings`, `DockConfig`).
+
+### Hyprland overrides
+
+Keys `hypr.<section>.<option>` live in `<config>/hypr.json`; each write regenerates
+`<config>/hypr/settings.lua` (one `hl.config` table, then one `hl.workspace_rule` per custom
+workspace label, then the main display's global `nagi_display` and one persistent rule per main
+workspace, `displayRules`), which is never read back or edited by hand. A write to `settings.json`
+regenerates it too, and writes and reloads only when the file comes out different. The user's main Hyprland config is never touched. Nagi's base config
+(`default/hypr/hyprland.lua`, `hypr.md`) loads that file last, after its defaults and
+`~/.config/hypr/user.lua`: the pages always win. Nested's default mode loads it too.
+`nagi settings` runs `hyprctl reload` only with `NAGI_HYPR=1` (the base config sets it) or
+`NAGI_NESTED=1`. The key path is the option's: `hypr.input.touchpad.natural_scroll`
+is `input:touchpad:natural_scroll` (checked on 0.56 with `hyprctl getoption`).
+
+A `hypr` key the user didn't set shows **Hyprland's live value** (`hyprctl getoption <option>
+-j`, read only; `[[EMPTY]]` is ""), in `values` and `get`; `reset` takes the key out of
+`hypr.json`, so the live value shows again. There is no `default/nagi/hypr.json`: no design
+values for Hyprland in the repo. The Input page (27e-a) is the first with `hypr` keys. An
+empty `input.accel_profile` ("Default") is left out of `settings.lua`. Its Pointer section has
+"Middle-click paste" (`hypr.misc.middle_click_paste`, 35b): off in the base config
+(`default/hypr/input.lua`, and nested's own), on only when the user turns it on here.
+
+## The window
+
+`shell/settings/`, task 27b. Canvas: "Configurações — telas" (sidebar + Displays page); the
+other rows follow its look.
+
+- **A toplevel**: Quickshell `FloatingWindow`, title "Settings", class `nagi-settings`
+  (`//@ pragma AppId` in shell.qml, which names every toplevel of the shell: only this one),
+  with `default/share/applications/nagi-settings.desktop` ("Nagi Settings"; `env.lua` and
+  `nagi shell run` add `default/share` to `XDG_DATA_DIRS`), so it
+  shows in alt-tab and the dock and can be moved, resized, tiled. Opens at
+  `settings.width × height`, never smaller than `minWidth × minHeight`.
+  `default/hypr/windows.lua` makes it float, centred (loaded by the base config and by the
+  nested session).
+- **One**: shell.qml loads it while `SettingsState.open`. A second `open` finds it among
+  `hyprctl clients` (this process's pid and the title) and brings it
+  (`Windows.bring`: moved to the workspace in view, or restored there; the view stays). Closed by the compositor (dock, killactive): the state follows.
+- **Data**: pages from `nagi settings pages --json` (again on every `open`, and when
+  `<config>/settings-pages/` changes); values from `nagi settings values <page>` (again
+  every `refresh` seconds on a page that has it); a select's options from
+  `Nav.withOptions(row, entry)`; a change is
+  `nagi settings set` (shown at once; refused: the old value comes back and the reason shows
+  under the row in `color.warning`); one command at a time, in order. No "Apply" button.
+- **Outside changes**: while open, `<config>/settings.json`, `dock.json`, `hypr.json`,
+  `bar.json` and the folder are watched; a change reloads the page's values (150 ms debounce).
+  Command rows (Do not disturb) are read when the page opens and after each change.
+- **Sidebar**: Search, then the top-level pages. The current one `surfaceAlt` with the stamp;
+  a sub-page keeps its parent marked. A sub-page's header: ←, the parents' titles (`off`,
+  clickable) and "›", then its title.
+- **Header**: title (`settings.titleSize`), kanji superscript; at the right in `font.monoSmall`
+  the `nagi` line of the hovered or focused row (`nagi settings set dock.magnify on`), else
+  the page's `command`.
+- **Rows**: label `fgMuted`, detail `textSmall` `off`. toggle: the pixel switch. select: a
+  row of choices (font.display, chosen `fg` + stamp) when it has ≤ 4 options of ≤ 24
+  characters in all, else a box with › that opens a menu. slider: value + track + square
+  knob, written on release (keys: after 400 ms). text: a box, written on Enter or leaving
+  it; Esc puts the saved value back. link: the whole row, ›. button: outline Button
+  labelled with `buttonLabel`, else `confirm.button`, else "Run"; `confirm` asks in the Nagi dialog
+  (`Dialogs.ask`). info: the value, `fgSubtle`; a failing command: "unavailable".
+- **A row that can't be used** (`Nav.rowState`): `requires` missing → label `off`, detail
+  "Needs <cmd>" in `warning` (as the Bar page's applets that need a tool; 27e-b), no control; an `optionsCommand` with nothing → label `off` and its
+  `emptyLabel` (else "None") in `textSmall` `off` where the control goes. An
+  `optionsCommand` select shows no control until its options came (`Nav.waitsForOptions`),
+  so it never changes kind under the pointer; a change keeps the row's `options`.
+- **Reset to defaults**: at the end of a page with a key row (or a command row with a
+  `default`): asks in the Nagi dialog, then `nagi settings reset <page>`.
+- **Search** (Ctrl+F or a click): every word in the page path, section title, label or
+  detail; results with their place ("Appearance › Dock · Behaviour"); opening one flashes
+  the row (`settings.flash`).
+- **Keys**: ↑↓ on the sidebar change the page; Tab / Enter / → go into the page; Tab moves
+  through the controls (and back to the sidebar); Space / Enter use one; ←→ change a select
+  or slider; Esc: a menu closes, a sub-page goes to its parent, the page goes back to the
+  sidebar, the sidebar closes the window. In search: ↑↓ pick, Enter opens, Esc clears.
+- **Bar** (`view: "bar"`): `nagi applet list --json` (the fixed applets left out); the switch
+  runs `nagi applet enable <id> <manifest section>` / `disable <id>`. Reloads on `bar.json`.
+- **Displays** (`view: "displays"`, 27d): its own state and commands, all in
+  `monitors.md` ("The Displays page"). It has an Apply button, unlike every other page: a
+  monitor change is a preview the daemon reverts unless kept. `SelectBox` / `SelectSegments`
+  take a `pick` function instead of `nagi settings set` for it.
+- **Wallpaper** (`view: "wallpaper"`, 40b, `WallpaperView`): the grid, the referenced folders
+  and "Add image…" / "Add folder…" under the first section of Appearance (`theme.md`).
+- **Placeholder**: a page without sections or with an unknown view: "Not here yet." and
+  its `placeholder`.
+- **Focus ring**: a button (a row's, a device's) and a toggle show it only when reached with
+  the keyboard (Tab); a click doesn't give them focus (27e-c: after a click the ring looked like a
+  double border).
+- **A change and a read**: a values read that was under way when a change was made is
+  dropped and done again (it saw the old value). `SettingsState.busy`: a `nagi` command
+  running or queued.
+- **Network** (`view: "network"`, 27e-b, `NetworkView`):
+  under the Wi-Fi toggle, "known" (the active
+  network: `fg` + stamp + "Connected · <IP>"; the saved ones by signal; saved and out of
+  range: "Saved") and "available" (by signal), small lowercase labels (`ListHeading`); every
+  saved one that isn't active says "Saved" (27e-c). At the right of a line: × (a saved one,
+  not the active one, on hover: Forget, after the Nagi dialog, `nagi wifi forget`) or the
+  outline Disconnect button (the active one, on hover: `nagi wifi disconnect`, no dialog),
+  the lock (secured), the signal (`SignalIcon`); weak (< 30 %): greyed. The active network is
+  forgotten only after disconnecting it (or with the CLI). A click
+  connects (`nagi wifi connect <ssid>`: open or saved), or on a secured one opens the
+  password field under it (dots; Enter = Connect (red), Esc = Cancel). The password goes from
+  the field to the stdin of `nagi wifi connect <ssid> --password-stdin` when the process has
+  started, the field is emptied: never an argument, a property kept, or a log line. A
+  refusal stays in the line as its detail ("Wrong password", `warning`), the field open.
+  Reading: `nagi wifi list --json` when the page opens, then `--rescan` ("↻ searching…" by
+  "available"; again when Wi-Fi comes on), then every `refresh` seconds while shown. Wi-Fi
+  off: "Wi-Fi is off". The hovered line's `nagi` line shows in the header (none for the
+  active one or a saved one out of range: clicking them does nothing).
+- **Bluetooth** (`view: "bluetooth"`, `BluetoothView`):
+  "My devices" (paired; connected first):
+  the type's icon (`headphones`, `keyboard`, `mouse`, `phone`, `speaker`, else `bluetooth`),
+  name, stamp, "Connected · 80%" / "Not connected"; Connect / Disconnect (`nagi bluetooth
+  connect|disconnect`; while it runs "Connecting…", the button greyed); × on hover = Forget
+  after the dialog. "Other devices" (not paired; nameless last: "Unknown device", the short
+  address, all greyed): Pair runs `nagi bluetooth pair` in its own process; its "nagi: code
+  N" line shows "Pairing… confirm the code 482 913 on the device" and the button becomes
+  Cancel (SIGTERM to that process: the pairing is cancelled). Its "nagi: paired" line moves
+  the device up to My devices as "Connecting…"; then "Connected" (27e-c: `pair` connects).
+  A failure (a connection after pairing too) shows its reason as the detail, `warning`, for
+  `settings.noticeHold` ms, then the line's state ("Not connected"). While the page is shown,
+  Bluetooth is on and no change is being written, `nagi bluetooth scan 20` runs again and
+  again ("↻ scanning…" by "Other devices"); leaving the page, closing the window or turning
+  Bluetooth off sends it SIGTERM. Devices read when the page opens and every `refresh`
+  seconds. Bluetooth off: "Bluetooth is off".

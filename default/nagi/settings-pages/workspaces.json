@@ -1,0 +1,150 @@
+{
+  "id": "workspaces",
+  "title": "Workspaces",
+  "kanji": "場",
+  "icon": "apps",
+  "order": 53,
+  "parent": "appearance",
+  "sections": [
+    {
+      "id": "bar",
+      "title": "On the bar",
+      "rows": [
+        {
+          "id": "style",
+          "type": "select",
+          "label": "Labels",
+          "key": "settings.workspaces.style",
+          "options": [
+            {
+              "value": "kanji",
+              "label": "Kanji"
+            },
+            {
+              "value": "numbers",
+              "label": "Numbers"
+            },
+            {
+              "value": "custom",
+              "label": "Custom"
+            }
+          ]
+        },
+        {
+          "id": "layout",
+          "type": "select",
+          "label": "Layout",
+          "detail": "One square per monitor, or every workspace in a row",
+          "key": "settings.workspaces.layout",
+          "options": [
+            {
+              "value": "monitors",
+              "label": "Monitors"
+            },
+            {
+              "value": "list",
+              "label": "List"
+            }
+          ]
+        },
+        {
+          "id": "shown",
+          "type": "slider",
+          "label": "Always in the list",
+          "detail": "Workspaces 1 to this; higher ones while in use",
+          "key": "settings.workspaces.shown",
+          "min": 1,
+          "max": 10,
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "labels",
+      "title": "Custom labels",
+      "rows": [
+        {
+          "id": "label1",
+          "type": "text",
+          "label": "Workspace 1",
+          "key": "settings.workspaces.labels.1",
+          "allowEmpty": true,
+          "maxLength": 32,
+          "detail": "Empty: its number"
+        },
+        {
+          "id": "label2",
+          "type": "text",
+          "label": "Workspace 2",
+          "key": "settings.workspaces.labels.2",
+          "allowEmpty": true,
+          "maxLength": 32
+        },
+        {
+          "id": "label3",
+          "type": "text",
+          "label": "Workspace 3",
+          "key": "settings.workspaces.labels.3",
+          "allowEmpty": true,
+          "maxLength": 32
+        },
+        {
+          "id": "label4",
+          "type": "text",
+          "label": "Workspace 4",
+          "key": "settings.workspaces.labels.4",
+          "allowEmpty": true,
+          "maxLength": 32
+        },
+        {
+          "id": "label5",
+          "type": "text",
+          "label": "Workspace 5",
+          "key": "settings.workspaces.labels.5",
+          "allowEmpty": true,
+          "maxLength": 32
+        },
+        {
+          "id": "label6",
+          "type": "text",
+          "label": "Workspace 6",
+          "key": "settings.workspaces.labels.6",
+          "allowEmpty": true,
+          "maxLength": 32
+        },
+        {
+          "id": "label7",
+          "type": "text",
+          "label": "Workspace 7",
+          "key": "settings.workspaces.labels.7",
+          "allowEmpty": true,
+          "maxLength": 32
+        },
+        {
+          "id": "label8",
+          "type": "text",
+          "label": "Workspace 8",
+          "key": "settings.workspaces.labels.8",
+          "allowEmpty": true,
+          "maxLength": 32
+        },
+        {
+          "id": "label9",
+          "type": "text",
+          "label": "Workspace 9",
+          "key": "settings.workspaces.labels.9",
+          "allowEmpty": true,
+          "maxLength": 32
+        },
+        {
+          "id": "label10",
+          "type": "text",
+          "label": "Workspace 10",
+          "key": "settings.workspaces.labels.10",
+          "allowEmpty": true,
+          "maxLength": 32
+        }
+      ]
+    }
+  ]
+}

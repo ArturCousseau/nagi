@@ -1,0 +1,4 @@
+// Every test file imports this first: the session's NAGI_PATH (and the nested run's) must not
+// leak into what the tests spawn, or bin/nagi runs from another checkout (the main repo, from a
+// worktree). Without it bin/nagi finds the repo it sits in.
+delete process.env.NAGI_PATH

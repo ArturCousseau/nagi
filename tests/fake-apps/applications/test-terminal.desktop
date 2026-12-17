@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Test Terminal
+Exec=foot %U
+Categories=System;TerminalEmulator;

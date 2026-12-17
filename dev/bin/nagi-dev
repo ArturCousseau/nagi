@@ -1,0 +1,1222 @@
+#!/usr/bin/env bash
+# nagi-dev: dev tooling. `nagi-dev nested …`: a Hyprland in a window of the session, with
+# its own D-Bus session bus and a Nagi shell inside, for what can't be tried on the real
+# one (lock, idle, notifications, synthetic input). docs/agents/nested.md.
+
+set -euo pipefail
+
+# the checkout this script is in (a git worktree tests itself, 36a). NAGI_PATH too: the
+# session's own points at the main repo, and bin/nagi inside would run that one's code
+NAGI_DEV_PATH="${NAGI_DEV_PATH:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)}"
+export NAGI_PATH="$NAGI_DEV_PATH"
+RUNTIME="${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is not set}"
+STATE_DIR="$RUNTIME/nagi-dev"
+
+usage() {
+  cat <<EOF
+Usage: nagi-dev <command>
+
+  wallpapers [--out <dir>]
+                        render default/wallpapers/src/*.svg to the PNGs (versioned)
+  nested start [--base] [--idle]
+                        Hyprland in a window (own D-Bus session bus), Nagi shell inside;
+                        --base: Nagi's base config (default/hypr/hyprland.lua) with only
+                        the dev's own on top, user files in the nested hypr-user/;
+                        animations on (default/hypr/animations.lua), NAGI_NESTED_ANIMATIONS=0: off;
+                        idle inhibited (stay awake, kept across shell restarts) unless --idle;
+                        --fake-system: nmcli, bluetoothctl, wpctl… are tests/fake-bin shims
+  nested stop           close only the nested Hyprland; nothing is left behind
+  nested status [--json]
+  nested monitord start|stop|status|log
+                        a test hyprmoncfgd for the nested Hyprland only (nagi monitor)
+  nested run <cmd…>     run a command against the nested Hyprland (its Wayland display,
+                        instance, session bus, NAGI_NESTED=1, repo bin/ in PATH)
+  nested mode [click|shot]  the nested output, live: click = 1280x720 @1, the pointer
+                        exact (default); shot = 1920x1080 @1.5, the real screen's pixels,
+                        the pointer at 2/3 (aquamarine 0.15.1). No argument: print it
+  nested shot <file.png> [-g "X,Y WxH"]   grim on the nested output (in shot mode, then
+                        back to the mode before; Hyprland's animations off meanwhile)
+  nested pointer move <x> <y> | click <x> <y> [left|right|middle] | dblclick <x> <y> | drag <x1> <y1> <x2> <y2> [steps]
+                        a virtual pointer on the nested display only (logical x, y):
+                        real motion, clicks and drags inside; refused anywhere else
+  nested shell-restart [NAGI_X=value…]   restart only the Nagi shell inside (the
+                        variables go into its environment: NAGI_CONFIG_DIR=<dir> for a test
+                        settings.json, HOME / XDG_*_HOME too; dropped by the next restart)
+  nested greeter [stop] [--window] [NAGI_GREETER_X=value…]
+                        the greeter in demo mode (a pretend greetd) over the nested desktop,
+                        fixture users; log in nested/greeter.log; again: restarts it
+  nested polkit [one|two|cancel|caps|long]
+                        the polkit window with the pretend polkit (password nagitest)
+  nested type [--on <target>] <text>
+  nested key [--on <target>] <combo>…   (Tab, shift+Tab, ctrl+a, Return, Escape; "shift" alone)
+                        synthetic keys inside, the only way: each one first checks that the
+                        target is the nested instance and that the focus is where <target>
+                        says, else refuses. <target>: terminal (default: the focused window
+                        is a test terminal, no layer or lock over it) | greeter | greeter-window |
+                        layer:<namespace> | lock (text and Return only with a test PAM)
+  nested press [--on <target>] <step>…
+                        real key presses and releases (dev/nested/vkeyboard.py), which fire
+                        Hyprland's binds (wtype's don't): +alt / -alt hold and let go, tab
+                        taps, sleep:<ms> waits. Keys: alt shift ctrl super tab grave return
+                        escape. The same check as nested key, once, before the first step
+  nested pam-test <service>|off   restart it with a test PAM service from dev/pam (lock tests)
+  nested logind-test on|off|emit <lock|unlock|sleep|resume>
+                        a fake login1 on the nested bus, the shell restarted to read it
+                        (dev/logind; the sleep inhibitor stays the real one)
+  nested log [shell|hypr]  follow the nested Hyprland and shell logs
+
+  check [--quick]       CLAUDE.md's checks (no omarchy, no colour literal, no bare Text), the
+                        greeter's installed copy started offscreen (install/greeter-files.sh),
+                        then node --test tests/ (not with --quick)
+
+Repo: NAGI_DEV_PATH (default ~/Developer/projects/nagi), now $NAGI_DEV_PATH
+EOF
+}
+
+die() { echo "nagi-dev: $*" >&2; exit 1; }
+info() { echo "nagi-dev: $*"; }
+
+# ------------------------------------------------------------------ shell
+
+# pids of this repo's shell (any instance of its path) whose WAYLAND_DISPLAY is $1.
+# Two can run at once (the session's and nested's): -p / -n don't tell them apart.
+shell_pids_on() {
+  local display=$1 entry=${2:-shell.qml} pid env_display
+  quickshell list -a -j 2>/dev/null \
+    | jq -r --arg c "$NAGI_DEV_PATH/shell/$entry" '.[] | select(.config_path == $c) | .pid' \
+    | while read -r pid; do
+        [[ -r /proc/$pid/environ ]] || continue
+        env_display=$(tr '\0' '\n' <"/proc/$pid/environ" | sed -n 's/^WAYLAND_DISPLAY=//p')
+        if [[ ${env_display:-wayland-0} == "$display" ]]; then echo "$pid"; fi
+      done
+}
+
+# ------------------------------------------------------------------ nested Hyprland
+# A Hyprland running in a window of this session, for what can't be tried on the real one
+# (notifications, lock, idle). It runs inside dbus-run-session: its own session bus,
+# so its Nagi shell can own org.freedesktop.Notifications. The system bus, PipeWire and
+# the systemd user manager are the real ones.
+#
+# State (tmpfs, gone after logout), in $NESTED_DIR:
+#   session.pid   dbus-run-session (leader of its own process group, via setsid)
+#   env           WAYLAND_DISPLAY, HYPRLAND_INSTANCE_SIGNATURE, DBUS_SESSION_BUS_ADDRESS,
+#                 HYPRLAND_PID: what `nested run` exports
+#   hyprland.out  stdout/stderr of dbus-run-session + Hyprland
+#   shell.log     the Nagi shell inside (written by the config's exec and shell-restart)
+#   state/        NAGI_STATE_DIR of the shell inside (notification history, Do not disturb)
+#   config/       NAGI_CONFIG_DIR of the shell inside and of `nested run`: a test dock.json
+#                 (pinned: foot and ghostty, no app with a real profile; folders: files/
+#                 below and the test trash); bar.json and settings.json: the repo defaults
+#   files/        the dock's test folder
+#   idle-inhibit  NAGI_IDLE_INHIBIT_FILE of the shell inside: "on" / "off", stay awake
+#                 (`nagi idle inhibit`), read at the shell's start and written on each
+#                 change, so it survives shell-restart. `nested start`: on; `--idle`: off
+#   trash/        NAGI_TRASH_DIR of the shell inside and of `nested run` (a test trash)
+#   downloads/    NAGI_DOWNLOADS_DIR of both (the menu's Downloads never lists the real one)
+#   captures/     NAGI_CAPTURES_DIR and NAGI_RECORDINGS_DIR of both: test captures never
+#                 land in the real Pictures or Videos, and go with `nested stop`
+# Hyprland's own log: $XDG_RUNTIME_DIR/hypr/<signature>/hyprland.log.
+
+NESTED_DIR="$STATE_DIR/nested"
+# the nested shell's NAGI_STATE_DIR (notification history, Do not disturb): kept across
+# shell restarts, gone with `nested stop`; the real ~/.local/state/nagi is never touched
+NESTED_STATE="$NESTED_DIR/state"
+# the nested shell's NAGI_CONFIG_DIR and NAGI_TRASH_DIR, written by `nested start`: the real
+# ~/.config/nagi and trash are never used in nested unless a test points there on purpose
+# (`nested run env NAGI_CONFIG_DIR=…`, `nested shell-restart NAGI_CONFIG_DIR=…`)
+NESTED_CONFIG_DIR="$NESTED_DIR/config"
+NESTED_TRASH="$NESTED_DIR/trash"
+NESTED_DOWNLOADS="$NESTED_DIR/downloads"
+NESTED_CAPTURES="$NESTED_DIR/captures"
+NESTED_IDLE_FILE="$NESTED_DIR/idle-inhibit"
+# --base: the folder Nagi's base config reads user.lua and hyprmoncfg-monitors.lua from
+# (never the real ~/.config/hypr)
+NESTED_HYPR_USER="$NESTED_DIR/hypr-user"
+NESTED_BASE_FLAG="$NESTED_DIR/base.on"
+# Hyprland's root config in nested is a generated one-line wrapper around
+# dev/nested/hyprland.lua: the test hyprmoncfgd (nested monitord) adds its include line
+# to the root config, which must never be a file of the repo.
+NESTED_MONITORD="$NESTED_DIR/monitord"
+NESTED_CONFIG="$NESTED_MONITORD/hyprland.lua"
+# the test hyprmoncfgd's runtime folder (nested monitord). Short on purpose: Hyprland's
+# socket path under it must fit a Unix socket address (108 bytes)
+MONITORD_RUN="$RUNTIME/ngm"
+NESTED_MONITOR_SOCKET="$MONITORD_RUN/hyprmoncfgd.sock"
+# Nagi's own desktop entries (nagi-settings: the settings window in the dock)
+NAGI_DATA_DIRS="$NAGI_DEV_PATH/default/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+# the outer monitor the nested window goes fullscreen on (the real screen: 1920x1080 @1.5)
+NESTED_MONITOR="${NAGI_NESTED_MONITOR:-eDP-1}"
+# The nested output's mode, read by the config's timer (dev/nested/hyprland.lua, report
+# 12d). Both are 1280x720 logical. click: 1280x720 @1, the pointer is exact (default).
+# shot: 1920x1080 @1.5, the real screen's pixels, but the pointer lands at 2/3 of where
+# it is (aquamarine 0.15.1). `nested shot` switches to shot for the capture and back.
+NESTED_MODE_FILE="$NESTED_DIR/output-mode"
+
+nested_session_pid() {
+  local pid
+  [[ -r $NESTED_DIR/session.pid ]] || return 1
+  pid=$(<"$NESTED_DIR/session.pid")
+  [[ $pid =~ ^[0-9]+$ && -d /proc/$pid ]] || return 1
+  # pid reuse: it must still be our dbus-run-session
+  [[ $(tr '\0' ' ' <"/proc/$pid/cmdline") == "dbus-run-session -- Hyprland -c $NESTED_CONFIG"* ]] || return 1
+  echo "$pid"
+}
+
+nested_running() { nested_session_pid >/dev/null; }
+
+# "KEY" from the env file
+nested_get() {
+  [[ -r $NESTED_DIR/env ]] || return 1
+  sed -n "s/^$1=//p" "$NESTED_DIR/env"
+}
+
+# The Hyprland instance whose process is a child of our dbus-run-session. Its signature and
+# socket come from `hyprctl instances` (the lock file in $XDG_RUNTIME_DIR/hypr/<sig>/),
+# never from the environment, which here is the outer session's.
+nested_find_instance() {
+  local session=$1 pid
+  hyprctl instances -j 2>/dev/null | jq -c '.[]' | while read -r row; do
+    pid=$(jq -r .pid <<<"$row")
+    [[ -r /proc/$pid/stat ]] || continue
+    # field 4 of /proc/<pid>/stat is the parent pid (comm, field 2, has no spaces here)
+    if [[ $(awk '{print $4}' "/proc/$pid/stat") == "$session" ]]; then
+      echo "$row"
+      return
+    fi
+  done
+}
+
+nested_require() {
+  nested_running || die "nested Hyprland is not running (nagi-dev nested start)"
+  [[ -r $NESTED_DIR/env ]] || die "nested: missing $NESTED_DIR/env"
+}
+
+# Outer session: the nested window goes to an empty workspace of $NESTED_MONITOR and is
+# made fullscreen there; the outer view stays where it was. A window that opens on the
+# current workspace (tiled, then made fullscreen) reshuffles the windows there, and
+# a maximized one can lose the maximize. So a named
+# window rule is added at runtime for aquamarine windows (the nested Hyprland's class;
+# nothing else here uses aquamarine) and dropped once the window is up. Runtime only: an
+# outer reload clears it too, and no file is touched.
+# Known: the rule's fullscreen = true doesn't stick on 0.56.2 (the window
+# maps with fullscreen 0, with or without suppress_event), and the map or the fullscreen
+# dispatch below can pull the outer view to that workspace. nested_check_window puts the
+# view back: it shows the nested workspace for ~0.2 s, no outer window moves.
+NESTED_RULE=nagi-dev-nested
+
+nested_rule() {
+  local lua
+  if [[ $1 == on ]]; then
+    lua="hl.window_rule({ name = \"$NESTED_RULE\", enabled = true, match = { class = \"^aquamarine\$\" },
+      monitor = \"$NESTED_MONITOR\", workspace = \"emptym silent\", fullscreen = true,
+      suppress_event = \"activate activatefocus\" })"
+  else
+    lua="hl.window_rule({ name = \"$NESTED_RULE\", enabled = false })"
+  fi
+  hyprctl eval "$lua" >/dev/null 2>&1 || info "nested: outer window rule $1 failed"
+}
+
+# A second runtime rule, on for as long as the nested Hyprland runs: render_unfocused.
+# On a hidden outer workspace the window gets no frame callbacks, so the nested Hyprland
+# draws nothing and grim (screencopy) waits forever; with it the outer session keeps
+# sending them (misc.render_unfocused_fps, 15 by default). It takes effect
+# on a window that is already open, so `nested shot` puts it back if an outer reload
+# dropped it.
+NESTED_RENDER_RULE=nagi-dev-nested-render
+
+nested_render_rule() {
+  local lua
+  if [[ $1 == on ]]; then
+    lua="hl.window_rule({ name = \"$NESTED_RENDER_RULE\", enabled = true,
+      match = { class = \"^aquamarine\$\" }, render_unfocused = true })"
+  else
+    lua="hl.window_rule({ name = \"$NESTED_RENDER_RULE\", enabled = false })"
+  fi
+  hyprctl eval "$lua" >/dev/null 2>&1 || info "nested: outer window rule $NESTED_RENDER_RULE $1 failed"
+}
+
+# After the window is up: fullscreen it if the rule didn't (it is alone on its workspace,
+# so nothing else moves). $2: the outer workspace that was active before start, shown
+# again if the view moved.
+nested_check_window() {
+  local hpid=$1 was=${2:-} row addr now
+  row=$(hyprctl clients -j | jq -c --argjson p "$hpid" 'map(select(.pid == $p)) | first // empty')
+  [[ -n $row ]] || { info "nested: window not found in the outer session"; return 0; }
+  addr=$(jq -r .address <<<"$row")
+  if [[ $(jq -r .fullscreen <<<"$row") != 2 ]]; then
+    hyprctl dispatch "hl.dsp.window.fullscreen({ mode = \"fullscreen\", window = \"address:$addr\" })" >/dev/null
+  fi
+  now=$(hyprctl activeworkspace -j | jq -r .id)
+  if [[ $was =~ ^-?[0-9]+$ && $now != "$was" ]]; then
+    hyprctl dispatch "hl.dsp.focus({ workspace = \"$was\" })" >/dev/null
+  fi
+  row=$(hyprctl clients -j | jq -c --argjson p "$hpid" 'map(select(.pid == $p)) | first // empty')
+  info "nested: window fullscreen ($(jq -r .fullscreen <<<"$row")) on outer workspace $(jq -r .workspace.name <<<"$row"); view stays on $was"
+}
+
+# the nested shell's dock.json: test terminals only (no browser, editor or file manager
+# with a real profile), the test folder and the test trash
+nested_write_dock_json() {
+  jq -n --arg files "$NESTED_DIR/files" '{
+    pinned: ["foot", "com.mitchellh.ghostty"],
+    folders: [{ path: $files, sort: "modified", view: "grid" }, { path: "trash", sort: "modified", view: "list" }]
+  }' >"$NESTED_CONFIG_DIR/dock.json"
+}
+
+# --fake-system: tests/fake-bin first in PATH of the nested Hyprland, its shell and
+# `nested run` (nmcli, bluetoothctl, wpctl, pactl… answer from a test state, never the
+# real system; docs/agents/system.md), and the default apps from tests/fake-apps.
+# The state is $NESTED_DIR/fake-system (gone with `nested stop`).
+NESTED_FAKE_FLAG="$NESTED_DIR/fake-system.on"
+nested_fake_path() {
+  [[ -f $NESTED_FAKE_FLAG ]] && printf '%s:' "$NAGI_DEV_PATH/tests/fake-bin"
+  return 0
+}
+nested_fake_env() {
+  [[ -f $NESTED_FAKE_FLAG ]] || return 0
+  printf '%s\0' NAGI_FAKE_SYSTEM="$NESTED_DIR/fake-system" NAGI_APP_DIRS="$NAGI_DEV_PATH/tests/fake-apps" \
+    NAGI_CLAUDE_DIR="$NESTED_DIR/fake-home/claude" NAGI_CODEX_DIR="$NESTED_DIR/fake-home/codex" \
+    NAGI_LOCALSEND_DIR="$NESTED_DIR/fake-home/localsend" NAGI_PROC_DIR="$NESTED_DIR/fake-home/proc"
+}
+
+# The document portal mounts $XDG_RUNTIME_DIR/doc: started by the nested session's private
+# bus with the real runtime dir, it takes the real one's mount and leaves it dead (report
+# 30). A service file in front of the system's gives it a runtime dir of its own.
+nested_portal_service() {
+  local dir=$NESTED_DIR/bus-data/dbus-1/services
+  mkdir -p "$dir" "$NESTED_DIR/portal-run"
+  chmod 700 "$NESTED_DIR/portal-run"
+  printf '[D-BUS Service]\nName=org.freedesktop.portal.Documents\nExec=/usr/bin/env "XDG_RUNTIME_DIR=%s" /usr/lib/xdg-document-portal\n' \
+    "$NESTED_DIR/portal-run" >"$dir/org.freedesktop.portal.Documents.service"
+}
+
+# its mount, if the session left it behind (before the folder is removed)
+nested_portal_unmount() {
+  mountpoint -q "$NESTED_DIR/portal-run/doc" 2>/dev/null || [[ -e $NESTED_DIR/portal-run/doc ]] || return 0
+  fusermount3 -uqz "$NESTED_DIR/portal-run/doc" 2>/dev/null || true
+}
+
+nested_start() {
+  local idle=on fake=0 base=0 a
+  for a in "$@"; do
+    case "$a" in
+      --idle) idle=off ;;
+      --fake-system) fake=1 ;;
+      --base) base=1 ;;
+      *) die "usage: nagi-dev nested start [--base] [--idle] [--fake-system]" ;;
+    esac
+  done
+  command -v Hyprland >/dev/null || die "Hyprland not found"
+  command -v dbus-run-session >/dev/null || die "dbus-run-session not found (package dbus)"
+  [[ -f $NAGI_DEV_PATH/dev/nested/hyprland.lua ]] || die "missing dev/nested/hyprland.lua"
+  [[ -n ${WAYLAND_DISPLAY:-} ]] || die "nested: needs a Wayland session (WAYLAND_DISPLAY is empty)"
+  if nested_running; then
+    die "nested Hyprland is already running (nagi-dev nested status)"
+  fi
+  nested_portal_unmount
+  rm -rf "$NESTED_DIR"
+  mkdir -p "$NESTED_DIR" "$NESTED_CONFIG_DIR" "$NESTED_DIR/files" "$NESTED_TRASH/files" "$NESTED_TRASH/info" "$NESTED_DOWNLOADS"
+  echo click >"$NESTED_MODE_FILE"
+  echo "$idle" >"$NESTED_IDLE_FILE"
+  if ((fake)); then
+    : >"$NESTED_FAKE_FLAG"
+    node "$NAGI_DEV_PATH/tests/fake-home.mjs" "$NESTED_DIR/fake-home"
+  fi
+  local -a base_env=()
+  if ((base)); then
+    : >"$NESTED_BASE_FLAG"
+    mkdir -p "$NESTED_HYPR_USER"
+    base_env=(NAGI_NESTED_BASE=1 NAGI_HYPR_USER_DIR="$NESTED_HYPR_USER" NAGI_SHELL_LOG="$NESTED_DIR/shell.log")
+  fi
+  nested_write_dock_json
+  nested_portal_service
+  mkdir -p "$NESTED_MONITORD"
+  printf 'dofile(%s)\n' "$(jq -Rn --arg p "$NAGI_DEV_PATH/dev/nested/hyprland.lua" '$p')" >"$NESTED_CONFIG"
+  local outer_ws
+  outer_ws=$(hyprctl activeworkspace -j | jq -r .id)
+  nested_rule on
+  nested_render_rule on
+
+  # setsid: own session and process group, so stop can end everything left behind.
+  # Not exported to it: the outer instance signature, dry-run.
+  # The keyboard layout is the outer one (the nested xkb would default to us).
+  local kb_layout kb_variant kb_options
+  kb_layout=$(hyprctl getoption input:kb_layout -j 2>/dev/null | jq -r '.str // empty')
+  kb_variant=$(hyprctl getoption input:kb_variant -j 2>/dev/null | jq -r '.str // empty')
+  kb_options=$(hyprctl getoption input:kb_options -j 2>/dev/null | jq -r '.str // empty')
+  local -a fake_env
+  mapfile -d '' fake_env < <(nested_fake_env)
+  setsid env -u HYPRLAND_INSTANCE_SIGNATURE -u NAGI_DRY_RUN \
+    -u NAGI_LOGIND_BUS -u NAGI_NESTED_BASE -u NAGI_HYPR_USER_DIR -u NAGI_SHELL_LOG -u NAGI_PATH \
+    "${base_env[@]}" \
+    NAGI_NESTED=1 NAGI_DEV_PATH="$NAGI_DEV_PATH" NAGI_STATE_DIR="$NESTED_STATE" QS_DISABLE_CRASH_HANDLER=1 \
+    NAGI_CONFIG_DIR="$NESTED_CONFIG_DIR" NAGI_TRASH_DIR="$NESTED_TRASH" NAGI_DOWNLOADS_DIR="$NESTED_DOWNLOADS" \
+    NAGI_CAPTURES_DIR="$NESTED_CAPTURES" NAGI_RECORDINGS_DIR="$NESTED_CAPTURES" \
+    NAGI_IDLE_INHIBIT_FILE="$NESTED_IDLE_FILE" \
+    NAGI_MONITOR_SOCKET="$NESTED_MONITOR_SOCKET" NAGI_MONITOR_PROFILES="$NESTED_MONITORD/config/profiles" XDG_DATA_DIRS="$NESTED_DIR/bus-data:$NAGI_DATA_DIRS" \
+    HYPRLAND_NO_SD_VARS=1 HYPRLAND_NO_SD_NOTIFY=1 \
+    NAGI_NESTED_KB_LAYOUT="$kb_layout" NAGI_NESTED_KB_VARIANT="$kb_variant" \
+    NAGI_NESTED_KB_OPTIONS="$kb_options" \
+    PATH="$(nested_fake_path)$PATH" \
+    "${fake_env[@]}" \
+    dbus-run-session -- Hyprland -c "$NESTED_CONFIG" \
+    >"$NESTED_DIR/hyprland.out" 2>&1 </dev/null &
+  local session=$! row="" i
+  echo "$session" >"$NESTED_DIR/session.pid"
+
+  for ((i = 0; i < 100; i++)); do
+    row=$(nested_find_instance "$session")
+    [[ -n $row ]] && break
+    [[ -d /proc/$session ]] || break
+    sleep 0.1
+  done
+  if [[ -z $row ]]; then
+    nested_rule off
+    nested_render_rule off
+    tail -n 20 "$NESTED_DIR/hyprland.out" >&2 || true
+    nested_stop >/dev/null 2>&1 || true
+    die "nested Hyprland didn't start (output above)"
+  fi
+
+  local hpid sig sock bus
+  hpid=$(jq -r .pid <<<"$row")
+  sig=$(jq -r .instance <<<"$row")
+  sock=$(jq -r .wl_socket <<<"$row")
+  bus=$(tr '\0' '\n' <"/proc/$hpid/environ" | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p')
+  {
+    echo "WAYLAND_DISPLAY=$sock"
+    echo "HYPRLAND_INSTANCE_SIGNATURE=$sig"
+    echo "DBUS_SESSION_BUS_ADDRESS=$bus"
+    echo "HYPRLAND_PID=$hpid"
+  } >"$NESTED_DIR/env"
+
+  # the window shows up a moment after the instance
+  for ((i = 0; i < 30; i++)); do
+    hyprctl clients -j | jq -e --argjson p "$hpid" 'any(.[]; .pid == $p)' >/dev/null && break
+    sleep 0.1
+  done
+  nested_rule off
+  nested_check_window "$hpid" "$outer_ws"
+  nested_wait_mode || info "nested: output is ${NESTED_MODE:-missing}, not $(nested_mode_target) (nagi-dev nested log hypr)"
+  info "nested: running (Wayland $sock, Hyprland pid $hpid)"
+  info "nested: nagi-dev nested run <cmd…> · nested log · nested stop"
+}
+
+# A hyprmoncfgd for the nested Hyprland only, never the real one: its own XDG_RUNTIME_DIR
+# (where only the nested instance can be seen, and its socket and writer lock live), HOME,
+# profiles, generated rules and root config; both D-Bus addresses point at the nested bus,
+# so it can't reach the real systemd user manager or system services.
+monitord_pid() {
+  local pid
+  pid=$(cat "$NESTED_MONITORD/pid" 2>/dev/null) || return 1
+  [[ $pid =~ ^[0-9]+$ && -r /proc/$pid/cmdline ]] || return 1
+  [[ $(tr '\0' ' ' <"/proc/$pid/cmdline") == *"--config-dir $NESTED_MONITORD/config "* ]] || return 1
+  echo "$pid"
+}
+
+monitord_stop() {
+  local pid i
+  if pid=$(monitord_pid); then
+    kill -TERM "$pid" 2>/dev/null || true
+    for ((i = 0; i < 30; i++)); do
+      [[ -d /proc/$pid ]] || break
+      sleep 0.1
+    done
+  fi
+  rm -rf "$MONITORD_RUN" "$NESTED_MONITORD/pid"
+}
+
+monitord_start() {
+  command -v hyprmoncfgd >/dev/null || die "hyprmoncfgd not found (package hyprmoncfg-bin)"
+  nested_require
+  if monitord_pid >/dev/null; then die "nested monitord is already running"; fi
+  local sig wl bus home="$NESTED_MONITORD/home" i
+  sig=$(nested_get HYPRLAND_INSTANCE_SIGNATURE)
+  wl=$(nested_get WAYLAND_DISPLAY)
+  bus=$(nested_get DBUS_SESSION_BUS_ADDRESS)
+  [[ -n $sig && -n $wl && $bus != "unix:path=$RUNTIME/bus" ]] || die "nested monitord: incomplete nested environment"
+  rm -rf "$MONITORD_RUN"
+  mkdir -p -m 700 "$MONITORD_RUN/hypr"
+  mkdir -p "$home/.config" "$NESTED_MONITORD/config"
+  ln -s "$RUNTIME/hypr/$sig" "$MONITORD_RUN/hypr/$sig"
+  setsid env -i PATH=/usr/bin HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
+    XDG_RUNTIME_DIR="$MONITORD_RUN" WAYLAND_DISPLAY="$RUNTIME/$wl" HYPRLAND_INSTANCE_SIGNATURE="$sig" \
+    DBUS_SESSION_BUS_ADDRESS="$bus" DBUS_SYSTEM_BUS_ADDRESS="$bus" \
+    hyprmoncfgd --config-dir "$NESTED_MONITORD/config" --monitors-conf "$NESTED_MONITORD/hyprmoncfg-monitors.lua" \
+    --hypr-config "$NESTED_CONFIG" >"$NESTED_MONITORD/daemon.log" 2>&1 </dev/null &
+  echo $! >"$NESTED_MONITORD/pid"
+  for ((i = 0; i < 50; i++)); do
+    [[ -S $NESTED_MONITOR_SOCKET ]] && break
+    sleep 0.1
+  done
+  [[ -S $NESTED_MONITOR_SOCKET ]] || { tail -n 20 "$NESTED_MONITORD/daemon.log" >&2; monitord_stop; die "nested monitord didn't start"; }
+  info "nested monitord: running (profiles in $NESTED_MONITORD/config/profiles)"
+}
+
+nested_monitord() {
+  case "${1:-}" in
+    start) monitord_start ;;
+    stop) monitord_stop; info "nested monitord: stopped" ;;
+    status) if monitord_pid >/dev/null; then echo running; else echo "not running"; fi ;;
+    log) tail -n 20 "$NESTED_MONITORD/daemon.log" ;;
+    *) die "usage: nagi-dev nested monitord start|stop|status|log" ;;
+  esac
+}
+
+# TERM the portals activated on the nested bus ($1, default: this process's bus when it
+# runs inside the nested session) and wait for them. xdg-desktop-portal-hyprland segfaults
+# if its compositor goes first. Run by nested stop and by the config's shutdown hook.
+nested_stop_portals() {
+  local bus=${1:-} pid pids=() i alive
+  if [[ -z $bus ]]; then
+    [[ ${NAGI_NESTED:-} == 1 ]] || die "nested _stop-portals: not inside the nested session"
+    bus=${DBUS_SESSION_BUS_ADDRESS:-}
+  fi
+  [[ -n $bus && $bus != "unix:path=$RUNTIME/bus" ]] || return 0 # never the real bus
+  for pid in $(pgrep -u "$(id -u)" -f '^/usr/lib/xdg-desktop-portal' || true); do
+    if tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | grep -qxF "DBUS_SESSION_BUS_ADDRESS=$bus"; then
+      pids+=("$pid")
+    fi
+  done
+  ((${#pids[@]} > 0)) || return 0
+  kill -TERM "${pids[@]}" 2>/dev/null || true
+  for ((i = 0; i < 20; i++)); do
+    alive=no
+    for pid in "${pids[@]}"; do
+      if [[ -d /proc/$pid ]]; then alive=yes; fi
+    done
+    [[ $alive == yes ]] || break
+    sleep 0.1
+  done
+  return 0
+}
+
+nested_stop() {
+  local session sig i
+  sig=$(nested_get HYPRLAND_INSTANCE_SIGNATURE || true)
+  if ! session=$(nested_session_pid); then
+    # gone on its own (logout inside, crash): clean what it left
+    monitord_stop
+    nested_render_rule off
+    nested_clean "$sig"
+    info "nested: not running"
+    return 0
+  fi
+  nested_stop_portals "$(nested_get DBUS_SESSION_BUS_ADDRESS || true)"
+  monitord_stop
+  nested_fake_stop
+  nested_greeter_stop
+  # -i: always this instance, never the outer one
+  if [[ -n $sig ]]; then
+    hyprctl -i "$sig" dispatch 'hl.dsp.exit()' >/dev/null 2>&1 || true
+  fi
+  for ((i = 0; i < 50; i++)); do
+    [[ -d /proc/$session ]] || break
+    sleep 0.1
+  done
+  if [[ -d /proc/$session ]]; then
+    info "nested: didn't exit, sending TERM to its process group"
+    kill -TERM -- "-$session" 2>/dev/null || true
+    sleep 1
+  fi
+  # anything still in the group (dbus-daemon, a client that outlived the compositor)
+  kill -TERM -- "-$session" 2>/dev/null || true
+  nested_render_rule off
+  nested_clean "$sig"
+  info "nested: stopped"
+}
+
+# Hyprland leaves its log directory behind; only ours (by signature) is removed. So is the
+# nested shell's lock marker ($XDG_RUNTIME_DIR/nagi/lock-<signature>, shell/lock/Lock.qml).
+nested_clean() {
+  local sig=${1:-}
+  if [[ -n $sig && $sig =~ ^[A-Za-z0-9_]+$ ]]; then
+    rm -f "$RUNTIME/nagi/lock-$sig"
+  fi
+  if [[ -n $sig && $sig =~ ^[A-Za-z0-9_]+$ ]] && ! hyprctl instances -j 2>/dev/null \
+    | jq -e --arg s "$sig" 'any(.[]; .instance == $s)' >/dev/null; then
+    rm -rf "${RUNTIME:?}/hypr/$sig"
+  fi
+  nested_portal_unmount
+  rm -rf "$NESTED_DIR"
+}
+
+# quickshell pids of this repo's shell running on the nested display
+nested_shell_pids() {
+  local sock
+  sock=$(nested_get WAYLAND_DISPLAY) || return 0
+  shell_pids_on "$sock"
+}
+
+nested_status() {
+  local running=false session="" hpid="" sock="" sig="" shells="" mname="" output="" idle=""
+  if session=$(nested_session_pid); then
+    running=true
+    hpid=$(nested_get HYPRLAND_PID || true)
+    sock=$(nested_get WAYLAND_DISPLAY || true)
+    sig=$(nested_get HYPRLAND_INSTANCE_SIGNATURE || true)
+    shells=$(nested_shell_pids | paste -sd ' ')
+    mname=$(nested_mode_name)
+    output=$(nested_mode)
+    idle=$(cat "$NESTED_IDLE_FILE" 2>/dev/null || true)
+  fi
+  case "${1:-}" in
+    --json)
+      jq -cn --argjson running "$running" --arg session "$session" --arg hpid "$hpid" \
+        --arg sock "$sock" --arg sig "$sig" --arg shells "$shells" --arg dir "$NESTED_DIR" \
+        --arg mname "$mname" --arg output "$output" --arg idle "$idle" '{
+          running: $running,
+          sessionPid: ($session | tonumber? // null),
+          hyprlandPid: ($hpid | tonumber? // null),
+          waylandDisplay: (if $sock == "" then null else $sock end),
+          instance: (if $sig == "" then null else $sig end),
+          shellPids: ($shells | split(" ") | map(select(. != "") | tonumber)),
+          mode: (if $mname == "" then null else $mname end),
+          output: (if $output == "" then null else $output end),
+          idleInhibit: (if $idle == "" then null else $idle == "on" end),
+          stateDir: $dir
+        }'
+      ;;
+    "")
+      if [[ $running == true ]]; then
+        echo "nested:     running"
+        echo "Wayland:    $sock"
+        echo "instance:   $sig"
+        echo "Hyprland:   pid $hpid (dbus-run-session pid $session)"
+        echo "Nagi shell: ${shells:-not running}"
+        echo "mode:       $mname (output $output)"
+        echo "idle inhib: ${idle:-?} (nagi idle inhibit, kept across shell restarts)"
+      else
+        echo "nested:     not running"
+      fi
+      ;;
+    *) die "nested status: unknown option $1" ;;
+  esac
+}
+
+# run a command with the nested environment ($NAGI_DEV_PATH/bin first in PATH, for `nagi`)
+nested_run() {
+  (($# > 0)) || die "usage: nagi-dev nested run <command…>"
+  nested_require
+  local -a fake_env
+  mapfile -d '' fake_env < <(nested_fake_env)
+  exec env -u NAGI_LOGIND_BUS \
+    WAYLAND_DISPLAY="$(nested_get WAYLAND_DISPLAY)" \
+    HYPRLAND_INSTANCE_SIGNATURE="$(nested_get HYPRLAND_INSTANCE_SIGNATURE)" \
+    DBUS_SESSION_BUS_ADDRESS="$(nested_get DBUS_SESSION_BUS_ADDRESS)" \
+    NAGI_NESTED=1 NAGI_PATH="$NAGI_DEV_PATH" NAGI_STATE_DIR="$NESTED_STATE" QS_DISABLE_CRASH_HANDLER=1 \
+    NAGI_CONFIG_DIR="$NESTED_CONFIG_DIR" NAGI_TRASH_DIR="$NESTED_TRASH" NAGI_DOWNLOADS_DIR="$NESTED_DOWNLOADS" \
+    NAGI_CAPTURES_DIR="$NESTED_CAPTURES" NAGI_RECORDINGS_DIR="$NESTED_CAPTURES" \
+    NAGI_IDLE_INHIBIT_FILE="$NESTED_IDLE_FILE" \
+    NAGI_MONITOR_SOCKET="$NESTED_MONITOR_SOCKET" NAGI_MONITOR_PROFILES="$NESTED_MONITORD/config/profiles" XDG_DATA_DIRS="$NAGI_DATA_DIRS" \
+    PATH="$NAGI_DEV_PATH/bin:$(nested_fake_path)$PATH" \
+    "${fake_env[@]}" \
+    "$@"
+}
+
+# The nested output's mode, "WxH@scale" (empty if there is no WAYLAND-* output)
+nested_mode() {
+  nested_run_quiet hyprctl monitors -j 2>/dev/null \
+    | jq -r 'map(select(.name | startswith("WAYLAND-"))) | first // empty | "\(.width)x\(.height)@\(.scale)"'
+}
+
+# The mode asked for (click|shot) and what the output must show for it
+nested_mode_name() {
+  local name=click
+  [[ -r $NESTED_MODE_FILE ]] && name=$(<"$NESTED_MODE_FILE")
+  [[ $name == shot ]] && echo shot || echo click
+}
+
+nested_mode_target() {
+  case "${1:-$(nested_mode_name)}" in
+    shot) echo 1920x1080@1.5 ;;
+    *) echo 1280x720@1 ;;
+  esac
+}
+
+# Wait for the nested output to show the mode asked for. In shot mode every outer
+# configure (its workspace shown or hidden, focus) sets it to the window's size; the
+# config's timer puts it back within 250 ms. After 1 s, one
+# force_renderer_reload (what the timer dispatches) and 0.5 s more. Returns 1 with the
+# mode in $NESTED_MODE.
+NESTED_MODE=""
+nested_wait_mode() {
+  local i target
+  target=$(nested_mode_target)
+  for ((i = 0; i < 15; i++)); do
+    if ((i == 10)); then
+      nested_run_quiet hyprctl dispatch 'hl.dsp.force_renderer_reload()' >/dev/null 2>&1 || true
+    fi
+    NESTED_MODE=$(nested_mode)
+    [[ $NESTED_MODE == "$target" ]] && return 0
+    sleep 0.1
+  done
+  return 1
+}
+
+# Switch the nested output live: the file for the config's timer (it keeps the mode
+# from then on), and the same rule applied now so nobody waits for the next tick.
+nested_set_mode() {
+  local name=$1 rule
+  case "$name" in
+    click) rule='{ output = "WAYLAND-1", mode = "1280x720", position = "0x0", scale = 1 }' ;;
+    shot) rule='{ output = "WAYLAND-1", mode = "1920x1080", position = "0x0", scale = 1.5 }' ;;
+    *) die "usage: nagi-dev nested mode [click|shot]" ;;
+  esac
+  echo "$name" >"$NESTED_MODE_FILE"
+  nested_run_quiet hyprctl eval "hl.monitor($rule)" >/dev/null 2>&1 || true
+  nested_run_quiet hyprctl dispatch 'hl.dsp.force_renderer_reload()' >/dev/null 2>&1 || true
+  nested_wait_mode || return 1
+  # Hyprland doesn't tell a mapped layer surface its new scale: the shell maps its bar and
+  # dock again when it sees it (ScaleFix), at once when told
+  nested_run_quiet nagi monitor scale-changed >/dev/null 2>&1 || true
+}
+
+nested_mode_cmd() {
+  nested_require
+  if (($# == 0)); then
+    echo "$(nested_mode_name) ($(nested_mode))"
+    return
+  fi
+  nested_set_mode "$1" || die "nested mode: output is ${NESTED_MODE:-missing}, not $(nested_mode_target) after 1.5 s"
+  info "nested: mode $1 ($NESTED_MODE)"
+}
+
+# grim on the nested output; -g "X,Y WxH" (logical, nested coordinates) crops. Nothing
+# depends on where the window sits in the outer session.
+nested_shot() {
+  local file="" geometry="" output
+  while (($# > 0)); do
+    case "$1" in
+      -g) geometry=${2:-}; shift 2 || die "nested shot: -g needs \"X,Y WxH\"" ;;
+      -*) die "nested shot: unknown option $1" ;;
+      *) file=$1; shift ;;
+    esac
+  done
+  [[ -n $file ]] || die "usage: nagi-dev nested shot <file.png> [-g \"X,Y WxH\"]"
+  nested_require
+  output=$(nested_run_quiet hyprctl monitors -j | jq -r 'map(select(.name | startswith("WAYLAND-"))) | first | .name // empty')
+  [[ -n $output ]] || die "nested shot: no WAYLAND-* output in the nested Hyprland"
+  # Shots are taken in shot mode (1920x1080 @1.5, the real screen's pixels; -g is in
+  # its logical coordinates, the same as click's), then the mode asked before comes back.
+  local before rc=0
+  before=$(nested_mode_name)
+  # Animations off for the capture (a window or workspace caught mid-animation would make
+  # the shot depend on timing), back to what they were after, on every way out.
+  # The value is kept in a Lua global of the nested Hyprland.
+  nested_run_quiet hyprctl eval 'nagi_shot_anim = hl.get_config("animations.enabled")
+hl.config({ animations = { enabled = false } })' >/dev/null 2>&1 || true
+  trap nested_shot_animations_back EXIT
+  if ! nested_set_mode shot; then
+    [[ $before == shot ]] || nested_set_mode "$before" || true
+    die "nested shot: output is ${NESTED_MODE:-missing}, not 1920x1080@1.5 after 1.5 s; no shot (nagi-dev nested log hypr)"
+  fi
+  # the shell maps its layers again at the new scale (ScaleFix waits 0.3 s) and redraws
+  [[ $before == shot ]] || sleep "${NAGI_NESTED_SHOT_SETTLE:-0.8}"
+  (nested_grim "$output" "$geometry" "$file") || rc=$?
+  if [[ $before != shot ]]; then
+    nested_set_mode "$before" || info "nested shot: output is ${NESTED_MODE:-missing}, not back to $before"
+  fi
+  exit "$rc"
+}
+
+# animations as they were before `nested shot` (its EXIT trap)
+nested_shot_animations_back() {
+  nested_run_quiet hyprctl eval 'if nagi_shot_anim ~= nil then hl.config({ animations = { enabled = nagi_shot_anim } }) end
+nagi_shot_anim = nil' >/dev/null 2>&1 || true
+}
+
+# one grim on the nested output (nested_shot), in shot mode already
+nested_grim() {
+  local output=$1 geometry=$2 file=$3
+  # grim waits for the nested Hyprland's next frame. With its outer workspace hidden that
+  # frame needs the render_unfocused rule (nested_render_rule). One grim, in the
+  # background; if it is still waiting after 0.3 s, the rule is put back (an outer reload
+  # drops runtime rules). 2 s more at most, then it gives up.
+  local grim_args=(-o "$output") pid i
+  [[ -z $geometry ]] || grim_args=(-g "$geometry")
+  rm -f "$file"
+  nested_run_quiet grim "${grim_args[@]}" "$file" &
+  pid=$!
+  for ((i = 0; i < 23; i++)); do
+    [[ -d /proc/$pid ]] || break
+    if ((i == 3)); then nested_render_rule on; fi
+    sleep 0.1
+  done
+  if [[ -d /proc/$pid ]]; then
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    die "nested shot: no frame from the nested Hyprland after 2.3 s (outer rule $NESTED_RENDER_RULE: hyprctl eval failed?); no shot"
+  fi
+  wait "$pid" || die "nested shot: grim failed"
+  [[ -s $file ]] || die "nested shot: grim wrote nothing"
+  info "nested: $file"
+}
+
+# pointer move <x> <y> | click <x> <y> [left|right|middle] | dblclick <x> <y> | drag <x1> <y1> <x2> <y2> [steps]
+# A virtual pointer (dev/nested/vpointer.py, zwlr_virtual_pointer_v1) on the nested display
+# only: real motion, buttons and drags for the surfaces inside (hover, DragHandler), which
+# a cursor warped with hyprctl doesn't give. x, y in nested logical
+# coordinates. Refused unless the display is the socket of the Hyprland that is a child of
+# our dbus-run-session: never the real session's cursor, focus or workspace.
+nested_pointer() {
+  local usage="usage: nagi-dev nested pointer move <x> <y> | click <x> <y> [left|right|middle] | dblclick <x> <y> | drag <x1> <y1> <x2> <y2> [steps] | scroll <x> <y> up|down [clicks]"
+  local num='^[0-9]+$' disp size a
+  case "${1:-}:$#" in
+    move:3 | click:3 | dblclick:3) ;;
+    click:4) [[ $4 =~ ^(left|right|middle)$ ]] || die "$usage" ;;
+    drag:5 | drag:6) ;;
+    scroll:4 | scroll:5) [[ $4 =~ ^(up|down)$ ]] || die "$usage" ;;
+    *) die "$usage" ;;
+  esac
+  for a in "${@:2}"; do
+    [[ $a =~ $num || $a =~ ^(left|right|middle|up|down)$ ]] || die "$usage"
+  done
+  disp=$(nested_assert_target "nested pointer")
+  size=$(nested_run_quiet hyprctl monitors -j 2>/dev/null \
+    | jq -r 'map(select(.name | startswith("WAYLAND-"))) | first // empty
+             | "\((.width / .scale) | round) \((.height / .scale) | round)"')
+  [[ -n $size ]] || die "nested pointer: no nested output"
+  # shellcheck disable=SC2086
+  nested_run_quiet python3 -I "$NAGI_DEV_PATH/dev/nested/vpointer.py" "$disp" $size "$@"
+}
+
+# ------------------------------------------------------------------ synthetic keys
+# `nested type` / `nested key` (docs/agents/safety.md, Typing into windows): the only way
+# synthetic keys are sent. Before each wtype: the target is the nested instance (not the
+# session's display or signature) and the focus is where --on says. Anything unreadable
+# is a no.
+
+# layers that never take the keyboard by themselves: they may be over a test terminal
+KEYS_PASSIVE_LAYERS='["nagi-bar","nagi-dock","nagi-wallpaper","nagi-notifications","nagi-osd","nagi-identify","nagi-idle-dim"]'
+KEYS_TERMINALS='["foot","com.mitchellh.ghostty"]'
+
+# nested_keys_verdict <target> <text|enter|key> <activewindow json> <layers json>
+#                     <lock status json> <the focused window's WAYLAND_DISPLAY> <nested display>
+# Prints why not; nothing and 0 when the keys may go. Pure (tests/system/nested-keys.test.mjs).
+nested_keys_verdict() {
+  jq -rn --arg target "$1" --arg kind "$2" --arg window "$3" --arg layers "$4" --arg lock "$5" \
+    --arg shown "$6" --arg nested "$7" \
+    --argjson passive "$KEYS_PASSIVE_LAYERS" --argjson terminals "$KEYS_TERMINALS" '
+    def parse: try fromjson catch null;
+    ($window | parse) as $w | ($layers | parse) as $l | ($lock | parse) as $k
+    | if $w == null then "the focused window of the nested Hyprland cannot be read"
+      elif $l == null then "the layers of the nested Hyprland cannot be read"
+      else
+        [$l[] | .levels[]? | .[]? | .namespace] as $mapped
+        | ($w == {}) as $none
+        | (($w.class // "") as $c | any($terminals[]; . == $c) and $shown == $nested) as $term
+        | ($k != null and $k.locked == true) as $locked
+        | if $target == "lock" then
+            if $locked | not then "the nested session is not locked"
+            elif $kind != "key" and ($k.demo // "") == ""
+              and (($k.pamDir // "") == "" or (($k.service // "") | startswith("nagi-test-") | not))
+            then "the lock is on a real PAM service: no text and no Return (nested pam-test)"
+            else empty end
+          elif $locked then "the nested session is locked (--on lock)"
+          elif $target == "terminal" then
+            if $term | not then "the focused window is not a test terminal of the nested session"
+            elif any($mapped[]; . as $n | any($passive[]; . == $n) | not)
+            then "a layer that can take the keyboard is over it: " + ([$mapped[] | select(. as $n | any($passive[]; . == $n) | not)] | unique | join(", "))
+            else empty end
+          elif $target == "greeter-window" then
+            # the demo in a window: that window focused, on the nested display, nothing over it
+            if ($w.title // "") != "Nagi greeter (demo)" or $shown != $nested
+            then "the focused window is not the nested greeter demo"
+            elif any($mapped[]; . as $n | any($passive[]; . == $n) | not)
+            then "a layer that can take the keyboard is over it"
+            else empty end
+          elif ($target | startswith("layer:")) then
+            ($target[6:]) as $want
+            | if any($mapped[]; . == $want) | not then "no layer " + $want + " in the nested Hyprland"
+              elif ($none or $term) | not then "the window under the layer is not a test terminal"
+              else empty end
+          else "unknown target " + $target end
+      end' | { local why; why=$(cat); [[ -z $why ]] || { echo "$why"; return 1; }; }
+}
+
+# the display of the nested Hyprland, proven: the socket of the instance that is a child
+# of our dbus-run-session, and not the session's own
+nested_assert_target() {
+  local what=$1 disp sig session row
+  nested_require
+  disp=$(nested_get WAYLAND_DISPLAY)
+  sig=$(nested_get HYPRLAND_INSTANCE_SIGNATURE)
+  session=$(nested_session_pid) || die "$what: no nested session"
+  row=$(nested_find_instance "$session")
+  [[ -n $disp && -n $row && $(jq -r .wl_socket <<<"$row") == "$disp" && $(jq -r .instance <<<"$row") == "$sig" ]] \
+    || die "$what: $disp is not the nested Hyprland's socket; refusing"
+  [[ $disp != "${WAYLAND_DISPLAY:-}" && $sig != "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] \
+    || die "$what: the nested display is this session's; refusing"
+  echo "$disp"
+}
+
+# nested_keys_check <target> <kind>: dies unless a key may go right now
+nested_keys_check() {
+  local target=$1 kind=$2 disp window layers lock pid shown="" why
+  disp=$(nested_assert_target "nested keys")
+  window=$(nested_run_quiet hyprctl activewindow -j 2>/dev/null || true)
+  layers=$(nested_run_quiet hyprctl layers -j 2>/dev/null || true)
+  lock=$(nested_run_quiet timeout 3 "$NAGI_DEV_PATH/bin/nagi" lock status --json 2>/dev/null || true)
+  [[ $target != lock || -n $lock ]] || die "nested keys: the lock's state can't be read; refusing"
+  pid=$(jq -r '.pid // empty' <<<"$window" 2>/dev/null || true)
+  [[ $pid =~ ^[0-9]+$ && -r /proc/$pid/environ ]] \
+    && shown=$(tr '\0' '\n' <"/proc/$pid/environ" | sed -n 's/^WAYLAND_DISPLAY=//p')
+  why=$(nested_keys_verdict "$target" "$kind" "$window" "$layers" "$lock" "$shown" "$disp") \
+    || die "nested keys: refused: ${why:-the check failed}"
+}
+
+# nested_keys type|key [--on <target>] <text | combo…>
+nested_keys() {
+  local what=$1 target=terminal
+  shift
+  local usage="usage: nagi-dev nested $what [--on terminal|greeter|greeter-window|lock|layer:<namespace>] $([[ $what == type ]] && echo '<text>' || echo '<combo>…')"
+  if [[ ${1:-} == --on ]]; then
+    target=${2:-}
+    shift 2 || die "$usage"
+  fi
+  case $target in
+    greeter) target=layer:nagi-greeter ;;
+    terminal | lock | greeter-window | layer:?*) ;;
+    *) die "$usage" ;;
+  esac
+  command -v wtype >/dev/null || die "nested $what: needs wtype (sudo pacman -S wtype)"
+  if [[ $what == type ]]; then
+    (($# == 1)) && [[ -n $1 && $1 != *$'\n'* && $1 != *$'\r'* ]] || die "$usage (one line; Return is: nested key Return)"
+    nested_keys_check "$target" text
+    nested_run_quiet wtype -- "$1"
+    return
+  fi
+  (($# > 0)) || die "$usage"
+  local combo mod key kind
+  local -a parts args after
+  # every combo read before the first one is sent
+  for combo in "$@"; do
+    [[ $combo =~ ^((shift|ctrl|alt|super)\+)*([A-Za-z0-9_]+)$ ]] || die "$usage"
+  done
+  for combo in "$@"; do
+    IFS=+ read -r -a parts <<<"$combo"
+    key=${parts[-1]}
+    unset 'parts[-1]'
+    args=() after=()
+    case $key in shift | ctrl | alt | super) parts+=("$key"); key="" ;; esac
+    for mod in "${parts[@]}"; do
+      [[ $mod == super ]] && mod=logo
+      args+=(-M "$mod")
+      after=(-m "$mod" "${after[@]}")
+    done
+    [[ -z $key ]] || args+=(-k "$key")
+    case $key in Return | KP_Enter | Linefeed | ISO_Enter) kind=enter ;; ?) kind=text ;; space) kind=text ;; *) kind=key ;; esac
+    nested_keys_check "$target" "$kind"
+    nested_run_quiet wtype "${args[@]}" "${after[@]}"
+  done
+}
+
+# nested_press [--on <target>] <step>…: one sequence of real key events (vkeyboard.py); the
+# target and focus are checked once, before it (alt-tab's layer takes the keyboard midway)
+nested_press() {
+  local target=terminal step
+  local usage="usage: nagi-dev nested press [--on terminal|layer:<namespace>] <step>… (+alt -alt tab sleep:<ms>)"
+  if [[ ${1:-} == --on ]]; then
+    target=${2:-}
+    shift 2 || die "$usage"
+  fi
+  case $target in terminal | layer:?*) ;; *) die "$usage" ;; esac
+  (($# > 0)) || die "$usage"
+  for step in "$@"; do
+    [[ $step =~ ^([+-]?(alt|shift|ctrl|super|tab|grave|return|escape)|sleep:[0-9]{1,5})$ ]] || die "$usage"
+  done
+  command -v xkbcli >/dev/null || die "nested press: needs xkbcli (libxkbcommon)"
+  local disp
+  disp=$(nested_assert_target "nested press")
+  nested_keys_check "$target" key
+  nested_run_quiet python3 -I "$NAGI_DEV_PATH/dev/nested/vkeyboard.py" "$disp" "$@"
+}
+
+# like nested_run, without exec (for use inside nagi-dev)
+nested_run_quiet() {
+  local -a fake_env
+  mapfile -d '' fake_env < <(nested_fake_env)
+  env \
+    -u NAGI_LOGIND_BUS \
+    WAYLAND_DISPLAY="$(nested_get WAYLAND_DISPLAY)" \
+    HYPRLAND_INSTANCE_SIGNATURE="$(nested_get HYPRLAND_INSTANCE_SIGNATURE)" \
+    DBUS_SESSION_BUS_ADDRESS="$(nested_get DBUS_SESSION_BUS_ADDRESS)" \
+    NAGI_NESTED=1 NAGI_PATH="$NAGI_DEV_PATH" NAGI_STATE_DIR="$NESTED_STATE" QS_DISABLE_CRASH_HANDLER=1 \
+    NAGI_CONFIG_DIR="$NESTED_CONFIG_DIR" NAGI_TRASH_DIR="$NESTED_TRASH" NAGI_DOWNLOADS_DIR="$NESTED_DOWNLOADS" \
+    NAGI_CAPTURES_DIR="$NESTED_CAPTURES" NAGI_RECORDINGS_DIR="$NESTED_CAPTURES" \
+    NAGI_IDLE_INHIBIT_FILE="$NESTED_IDLE_FILE" \
+    NAGI_MONITOR_SOCKET="$NESTED_MONITOR_SOCKET" NAGI_MONITOR_PROFILES="$NESTED_MONITORD/config/profiles" XDG_DATA_DIRS="$NAGI_DATA_DIRS" \
+    PATH="$NAGI_DEV_PATH/bin:$(nested_fake_path)$PATH" \
+    "${fake_env[@]}" \
+    "$@"
+}
+
+# only the quickshell on the nested display; the overlay shell outside is not touched
+# extra NAME=value arguments go into the shell's environment (nested pam-test)
+nested_shell_restart() {
+  local pid i round
+  nested_require
+  # TERM, never `quickshell kill`: during a live reload (a QML file saved just before)
+  # the IPC kill makes Quickshell 0.3.2 free the Wayland connection before the QML
+  # objects, and IdleMonitor / WlSessionLock segfault in their destructors.
+  # Quickshell doesn't handle TERM: the process ends at once, nothing is torn down, as
+  # with the session unit's `systemctl --user stop`. The rounds stay for two shells left by a
+  # restart that raced the autostart.
+  for round in 1 2 3; do
+    [[ -n $(nested_shell_pids) ]] || break
+    for pid in $(nested_shell_pids); do
+      kill -TERM "$pid" 2>/dev/null || true
+      for ((i = 0; i < 30; i++)); do
+        [[ -d /proc/$pid ]] || break
+        sleep 0.1
+      done
+    done
+    sleep 1
+  done
+  echo "--- nagi-dev nested shell-restart $(date -Is)" >>"$NESTED_DIR/shell.log"
+  # the icon theme `nagi theme icons` kept in the nested config (as `nagi shell run` does)
+  local icons=
+  [[ -f $NESTED_CONFIG_DIR/theme.json ]] && icons=$(jq -r '.iconTheme // empty' "$NESTED_CONFIG_DIR/theme.json" 2>/dev/null || true)
+  nested_run_quiet env -u QS_ICON_THEME ${icons:+QS_ICON_THEME="$icons"} "$@" setsid quickshell -p "$NAGI_DEV_PATH/shell" \
+    >>"$NESTED_DIR/shell.log" 2>&1 </dev/null &
+  for ((i = 0; i < 50; i++)); do
+    [[ -n $(nested_shell_pids) ]] && break
+    sleep 0.1
+  done
+  [[ -n $(nested_shell_pids) ]] || die "nested: the Nagi shell didn't start (nagi-dev nested log shell)"
+  info "nested: Nagi shell restarted (pid $(nested_shell_pids | paste -sd ' '))"
+}
+
+# shell-restart [NAGI_X=value…]: NAGI_* names, for test settings (NAGI_CONFIG_DIR), and HOME /
+# XDG_*_HOME, so what the Settings page writes (`nagi theme …`) lands in test folders
+nested_shell_restart_cmd() {
+  local a
+  for a in "$@"; do
+    [[ $a =~ ^(NAGI_[A-Z_]+|HOME|XDG_(CONFIG|DATA|CACHE)_HOME)=.*$ ]] || die "usage: nagi-dev nested shell-restart [NAGI_X=value…]"
+  done
+  nested_shell_restart "$@"
+}
+
+# the greeter's demo inside (docs/agents/greeter.md): its own quickshell, over the shell
+nested_greeter_pids() {
+  local sock
+  sock=$(nested_get WAYLAND_DISPLAY) || return 0
+  shell_pids_on "$sock" greeter.qml
+}
+
+nested_greeter_stop() {
+  local pid i
+  for pid in $(nested_greeter_pids); do
+    kill -TERM "$pid" 2>/dev/null || true
+    for ((i = 0; i < 30; i++)); do
+      [[ -d /proc/$pid ]] || break
+      sleep 0.1
+    done
+  done
+}
+
+nested_greeter() {
+  # the layers by default: `nested type --on greeter` needs them
+  local a i stop=0 vars=() mode=--fullscreen
+  nested_require
+  for a in "$@"; do
+    case $a in
+      stop) stop=1 ;;
+      --window) mode=--window ;;
+      NAGI_GREETER_*=*) vars+=("$a") ;;
+      *) die "usage: nagi-dev nested greeter [stop] [--window] [NAGI_GREETER_X=value…]" ;;
+    esac
+  done
+  nested_greeter_stop
+  if ((stop)); then
+    info "nested: greeter stopped"
+    return
+  fi
+  nested_run_quiet env NAGI_GREETER_STATE="$NESTED_DIR/greeter-state.json" "${vars[@]}" \
+    setsid "$NAGI_DEV_PATH/bin/nagi" greeter demo "$mode" >"$NESTED_DIR/greeter.log" 2>&1 </dev/null &
+  for ((i = 0; i < 50; i++)); do
+    [[ -n $(nested_greeter_pids) ]] && break
+    sleep 0.1
+  done
+  [[ -n $(nested_greeter_pids) ]] || { tail -n 20 "$NESTED_DIR/greeter.log" >&2; die "nested: the greeter didn't start"; }
+  info "nested: greeter demo (pid $(nested_greeter_pids | paste -sd ' '), password nagitest; log $NESTED_DIR/greeter.log)"
+}
+
+# logind-test on|off|emit <what>: dev/logind/fake-login1 on the nested session bus, and the
+# nested shell restarted with NAGI_LOGIND_BUS=session (honoured only with NAGI_NESTED=1):
+# bin/nagi-logind reads login1 there, so Lock / Unlock / PrepareForSleep can be sent without
+# touching the real session. The sleep inhibitor it holds is the real one (systemd-inhibit).
+# off (or nested stop): the fake ends, the shell goes back to the real login1.
+FAKE_LOGIN1="$NAGI_DEV_PATH/dev/logind/fake-login1"
+
+# the fake's pid: a fake-login1 process on the nested bus (never one on another bus)
+nested_fake_pid() {
+  local bus pid
+  bus=$(nested_get DBUS_SESSION_BUS_ADDRESS) || return 1
+  [[ -n $bus ]] || return 1
+  for pid in $(pgrep -u "$(id -u)" -f "$FAKE_LOGIN1" || true); do
+    if tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | grep -qxF "DBUS_SESSION_BUS_ADDRESS=$bus"; then
+      echo "$pid"
+      return 0
+    fi
+  done
+  return 1
+}
+
+nested_fake_stop() {
+  local pid
+  if pid=$(nested_fake_pid); then kill -TERM "$pid" 2>/dev/null || true; fi
+}
+
+nested_logind_test() {
+  local sub=${1:-} pid i
+  nested_require
+  case $sub in
+    on)
+      if ! nested_fake_pid >/dev/null; then
+        nested_run_quiet setsid "$FAKE_LOGIN1" >>"$NESTED_DIR/fake-login1.log" 2>&1 </dev/null &
+        for ((i = 0; i < 30; i++)); do
+          grep -q 'owns org.freedesktop.login1' "$NESTED_DIR/fake-login1.log" 2>/dev/null && break
+          sleep 0.1
+        done
+        grep -q 'owns org.freedesktop.login1' "$NESTED_DIR/fake-login1.log" 2>/dev/null \
+          || { nested_fake_stop; die "nested: fake login1 didn't start ($NESTED_DIR/fake-login1.log)"; }
+      fi
+      nested_shell_restart NAGI_LOGIND_BUS=session
+      info "nested: fake login1 on the nested bus; emit with: nagi-dev nested logind-test emit <lock|unlock|sleep|resume>"
+      ;;
+    off)
+      nested_fake_stop
+      nested_shell_restart
+      info "nested: fake login1 stopped, the shell reads the real login1 again"
+      ;;
+    emit)
+      [[ ${2:-} =~ ^(lock|unlock|sleep|resume)$ ]] || die "usage: nagi-dev nested logind-test emit <lock|unlock|sleep|resume>"
+      pid=$(nested_fake_pid) || die "nested: no fake login1 (nagi-dev nested logind-test on)"
+      nested_run_quiet gdbus call --session --dest org.freedesktop.login1 --object-path /org/freedesktop/login1 \
+        --method dev.nagi.FakeLogin1.Emit "$2" >/dev/null || die "nested: emit $2 failed"
+      info "nested: fake login1 emitted $2"
+      ;;
+    *) die "usage: nagi-dev nested logind-test on|off|emit <lock|unlock|sleep|resume>" ;;
+  esac
+}
+
+# pam-test <service>|off: restart the nested shell with a test PAM service from dev/pam
+# (NAGI_LOCK_PAM_DIR / NAGI_LOCK_PAM_SERVICE, honoured only with NAGI_NESTED=1), copied to
+# $NESTED_DIR/pam with dev/pam's path filled in. off: back to the real service. A plain
+# shell-restart (or SUPER + R) also drops it. A locked session stays locked (lock marker).
+nested_pam_test() {
+  local svc=${1:-} f dir=$NESTED_DIR/pam
+  nested_require
+  if [[ $svc == off ]]; then
+    nested_shell_restart
+    info "nested: lock screen PAM back to the real service"
+    return
+  fi
+  [[ -n $svc && -f $NAGI_DEV_PATH/dev/pam/$svc.in ]] \
+    || die "usage: nagi-dev nested pam-test <nagi-test-ok|nagi-test-info|nagi-test-hang|nagi-test-deny>|off (dev/pam)"
+  mkdir -p "$dir"
+  for f in "$NAGI_DEV_PATH"/dev/pam/*.in; do
+    sed "s|@DIR@|$NAGI_DEV_PATH/dev/pam|g" "$f" >"$dir/$(basename "$f" .in)"
+  done
+  nested_shell_restart NAGI_LOCK_PAM_DIR="$dir" NAGI_LOCK_PAM_SERVICE="$svc"
+  info "nested: lock screen PAM service $svc ($dir; test password: nagitest)"
+}
+
+# log [shell|hypr]: follow both by default
+nested_log() {
+  local sig hyprlog files=()
+  nested_require
+  sig=$(nested_get HYPRLAND_INSTANCE_SIGNATURE)
+  hyprlog="$RUNTIME/hypr/$sig/hyprland.log"
+  case "${1:-}" in
+    "") files=("$hyprlog" "$NESTED_DIR/shell.log") ;;
+    shell) files=("$NESTED_DIR/shell.log") ;;
+    hypr) files=("$hyprlog") ;;
+    *) die "usage: nagi-dev nested log [shell|hypr]" ;;
+  esac
+  exec tail -n 50 -F "${files[@]}"
+}
+
+nested() {
+  local sub=${1:-}
+  shift || true
+  case "$sub" in
+    start) nested_start "$@" ;;
+    stop) nested_stop ;;
+    status) nested_status "${1:-}" ;;
+    mode) nested_mode_cmd "$@" ;;
+    run) nested_run "$@" ;;
+    shot) nested_shot "$@" ;;
+    pointer) nested_pointer "$@" ;;
+    shell-restart) nested_shell_restart_cmd "$@" ;;
+    greeter) nested_greeter "$@" ;;
+    polkit) nested_require; nested_run_quiet "$NAGI_DEV_PATH/bin/nagi" polkit demo "$@" ;;
+    type | key) nested_keys "$sub" "$@" ;;
+    press) nested_press "$@" ;;
+    _keys-verdict) nested_keys_verdict "$@" ;;
+    pam-test) nested_pam_test "$@" ;;
+    logind-test) nested_logind_test "$@" ;;
+    monitord) nested_monitord "$@" ;;
+    log) nested_log "${1:-}" ;;
+    _stop-portals) nested_stop_portals ;;
+    *) usage; exit 1 ;;
+  esac
+}
+
+# ------------------------------------------------------------------ check
+
+# CLAUDE.md's checks, each silent when fine, then the greeter's start (its copy made as the
+# installer makes it, started offscreen: install/greeter-files.sh), then the whole suite
+# unless --quick. Exit 1 when anything failed.
+check() {
+  local quick=0 failed=0 out tmp
+  [[ $# == 0 || $1 == --quick && $# == 1 ]] || die "usage: nagi-dev check [--quick]"
+  [[ $# == 0 ]] || quick=1
+  cd "$NAGI_DEV_PATH" || die "no $NAGI_DEV_PATH"
+  # name, then the command: what it prints is the failure
+  silent() {
+    local name=$1
+    shift
+    out=$("$@" 2>&1) || true
+    if [[ -n $out ]]; then
+      echo "check: $name:"
+      printf '%s\n' "$out" | sed 's/^/  /'
+      failed=1
+    fi
+  }
+  silent "no omarchy" rg -n -i omarchy shell/ themes/ bin/ default/
+  silent "no omadock" rg -n -i omadock shell/ themes/ bin/ default/
+  silent "no colour literal in shell/" rg -n '#[0-9a-fA-F]{6}' shell/
+  silent "no bare Text" rg -n '\bText\s*\{' shell/ applets/ -g '!Label.qml'
+  tmp=$(mktemp -d)
+  # shellcheck source=install/greeter-files.sh
+  if ! out=$(. install/greeter-files.sh && greeter_copy "$PWD" "$tmp/copy" && greeter_modes "$tmp/copy" \
+    && greeter_check "$tmp/copy" "$PWD" 2>&1); then
+    echo "check: the greeter's copy doesn't start:"
+    printf '%s\n' "$out" | sed 's/^/  /'
+    failed=1
+  fi
+  rm -rf "$tmp"
+  if ((!quick)); then
+    node --test tests/ >"${tmp}.tests" 2>&1 || { echo "check: node --test tests/ failed:"; grep -E '^✖|^ℹ (pass|fail)' "${tmp}.tests" | sed 's/^/  /'; failed=1; }
+    rm -f "${tmp}.tests"
+  fi
+  ((failed)) && return 1
+  echo "check: all fine$( ((quick)) && echo " (--quick: not the test suite)")"
+}
+
+# ------------------------------------------------------------------ main
+
+main() {
+  case "${1:-}" in
+    nested) shift; nested "$@" ;;
+    check) shift; check "$@" ;;
+    wallpapers) shift; exec node "$NAGI_DEV_PATH/dev/wallpapers.mjs" "$@" ;;
+    -h | --help | help) usage ;;
+    *) usage; exit 1 ;;
+  esac
+}
+
+main "$@"

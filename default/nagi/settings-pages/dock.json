@@ -1,0 +1,106 @@
+{
+  "id": "dock",
+  "title": "Dock",
+  "kanji": "港",
+  "icon": "dock",
+  "order": 51,
+  "parent": "appearance",
+  "sections": [
+    {
+      "id": "behaviour",
+      "title": "Behaviour",
+      "rows": [
+        {
+          "id": "autohide",
+          "type": "select",
+          "label": "Autohide",
+          "key": "dock.autohide",
+          "options": [
+            {
+              "value": "off",
+              "label": "Always shown"
+            },
+            {
+              "value": "smart",
+              "label": "Hide under windows"
+            },
+            {
+              "value": "always",
+              "label": "Always hidden"
+            }
+          ]
+        },
+        {
+          "id": "magnify",
+          "type": "toggle",
+          "label": "Magnification",
+          "key": "dock.magnify"
+        },
+        {
+          "id": "magnify-scale",
+          "type": "slider",
+          "label": "Magnification size",
+          "detail": "Not set: the theme's size",
+          "key": "dock.magnifyScale",
+          "min": 1,
+          "max": 3,
+          "step": 0.05
+        },
+        {
+          "id": "monitor",
+          "type": "text",
+          "label": "Monitor",
+          "detail": "Output name; empty: the first screen",
+          "key": "dock.monitor",
+          "allowEmpty": true,
+          "pattern": "[A-Za-z0-9-]+",
+          "maxLength": 32
+        }
+      ]
+    },
+    {
+      "id": "windows",
+      "title": "Minimized windows",
+      "rows": [
+        {
+          "id": "minimized",
+          "type": "toggle",
+          "label": "Show in the dock",
+          "key": "dock.minimized"
+        },
+        {
+          "id": "restore-to",
+          "type": "select",
+          "label": "Restore to",
+          "key": "dock.restoreTo",
+          "options": [
+            {
+              "value": "origin",
+              "label": "Original workspace"
+            },
+            {
+              "value": "current",
+              "label": "Current workspace"
+            }
+          ]
+        },
+        {
+          "id": "minimize-animation",
+          "type": "select",
+          "label": "Minimize animation",
+          "key": "dock.minimizeAnimation",
+          "options": [
+            {
+              "value": "fade",
+              "label": "Fade"
+            },
+            {
+              "value": "none",
+              "label": "None"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

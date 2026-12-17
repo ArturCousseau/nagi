@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Test PAM check for the nested lock screen (dev/pam, `nagi-dev nested pam-test`): pam_exec
+# with expose_authtok prompts like pam_unix ("Password: ", no echo) and writes the answer
+# to stdin. Accepts only the fixed test password "nagitest"; never logs it.
+# $1 = N: wait N seconds first (the "hang" service).
+[[ -n ${1:-} ]] && sleep "$1"
+IFS= read -r -d '' pw || true
+[[ $pw == nagitest ]]

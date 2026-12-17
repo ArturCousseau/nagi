@@ -1,0 +1,61 @@
+**Read when** you touch the extra applets (Docker, Tailscale, GitHub, LocalSend, Agents,
+removable media), `bin/nagi-extra-applets.mjs` or their `nagi` commands.
+
+# Extra applets (36a)
+
+The panels follow the grammar of 35b (`AppletPanel`).
+Each is `applets/<id>/` (pure parsing in `js/data.js`, shared by the panel and the CLI),
+in the right section's collapsible zone, **off by default since 41d** (`"status": "wip"` in the
+manifest, not in `default/nagi/bar.json`; redone in the Extras V1 milestone; code, tests and
+commands stay). An applet that is not in `bar.json` has no slot: no backend poll or stream
+runs. Loaded only when its tools exist
+(`requires`). `nagi applet disable|enable <id> right`.
+
+| Applet (kanji) | requires | data (backend) | footer |
+|---|---|---|---|
+| docker 箱 | docker | stream: `nagi docker watch` | Logs… |
+| tailscale 繋 | tailscale | poll 10 s: `nagi tailscale status` | Admin console |
+| github 版 | gh | poll 300 s: `nagi github status` | Mark all read · Open on GitHub |
+| localsend 送 | localsend | poll 15 s: `nagi localsend status` | Open received folder · Open LocalSend |
+| agents 機 | claude | poll 30 s: `nagi agents status` | none |
+| media 盤 | udisksctl, lsblk | stream: `nagi media watch` | Eject all (asks first) |
+
+- **Polling:** `settings.batteryFactor` (3) multiplies a poll applet's interval on battery.
+  Opening a panel, and any `nagi` command that changes something (IPC `appletRefresh`),
+  reads at once.
+- **Streams end with the shell** (38a): the unit's `KillMode=process` stops only the shell, so
+  `bin/nagi` execs each `watch` under `setpriv --pdeathsig TERM`, its sources too (`docker
+  events`, `udisksctl monitor`, `findmnt --poll`), and the node side stops when its parent
+  changes. A new stream does the same. `nagi doctor` (`orphans`) names any left, with the `kill`.
+- **Commands:** `nagi docker list|start|stop|logs|watch`, `nagi tailscale
+  status|up|down|exit-node|ssh|copy-ip`, `nagi github status|read-all`, `nagi localsend
+  status|open|folder`, `nagi agents status`, `nagi media list|mount|unmount|eject|watch`
+  (`nagi media play-pause|next|previous` stay the players'). `--json` on data and actions.
+- **Dialogs:** only "Eject all". Stop, exit node, up / down and "Mark all read" don't ask.
+- **Docker:** with `docker.socket` listening and `docker.service` inactive, nothing is
+  asked (a request would start the daemon).
+- **Switching Tailscale off** (37a): the panel runs `nagi tailscale connections` first (`ss`
+  established TCP between this device's tailnet addresses and a machine's) and asks only
+  when there is one, or when it can't tell. Not seen: Tailscale SSH (served by tailscaled),
+  UDP, subnet routes. `nagi tailscale down` itself never asks.
+- **Tailscale:** up / down / exit node need, once, `sudo tailscale set --operator=$USER`.
+- **GitHub:** `gh`'s own sign-in; no token is read or printed. My pull requests come from a
+  GraphQL search (for the checks), review requests from `gh search prs`.
+- **LocalSend:** no CLI or control API; only what its `shared_preferences.json` says
+  (alias, destination, receive history) and whether the process runs. Never read or print
+  the rest of that file (it holds the app's private key).
+- **Agents, source of each number:**
+  - open sessions: `~/.claude/sessions/<pid>.json` (cwd, start, busy/idle), kept only if
+    that pid is alive with the same start time; title and model from the session's
+    transcript;
+  - "today" (since local midnight): the `usage` of assistant lines in
+    `~/.claude/projects/**/*.jsonl`, once per message id + request id. Tokens = input +
+    output + cache writes; cache reads apart; sessions = distinct session ids;
+  - Codex (only with `~/.codex`): processes named `codex`, and the last
+    `total_token_usage` of today's rollouts. Never checked against a real Codex.
+  - This machine only; no limits or percentages (nothing local says them).
+- **Removable media:** only volumes of drives that are removable / hotplug / USB and hold
+  no system mount or swap; `mount|unmount|eject` refuse any other device. Locked (LUKS)
+  volumes aren't listed.
+- **Tests:** `tests/system/extras-cli.test.mjs`; shims `tests/fake-bin/{docker,tailscale,ss,
+  gh,lsblk,udisksctl,localsend,claude,ssh}`, files `tests/fake-home.mjs`.

@@ -1,0 +1,17 @@
+{
+  "id": "localsend",
+  "name": "LocalSend",
+  "version": "0.1.0",
+  "requires": [
+    "localsend",
+    "node"
+  ],
+  "mode": "poll",
+  "interval": 15,
+  "section": "right",
+  "collapsible": true,
+  "settings": {
+    "batteryFactor": 3
+  },
+  "status": "wip"
+}

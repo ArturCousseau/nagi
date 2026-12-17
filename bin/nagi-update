@@ -1,0 +1,414 @@
+#!/usr/bin/env bash
+# nagi-update (nagi update): update the whole system (Arch and CachyOS together, never in
+# part) with a way back: checks, what comes, a copy of the config, a snapshot, `yay -Syu`
+# (paru without yay), the greeter's copy, a smoke test and a record. Interactive; run it
+# in a terminal of the Nagi session, as yourself. docs/agents/system.md, "Update".
+#
+# State, in ${XDG_STATE_HOME:-~/.local/state}/nagi:
+#   updates/<date-time>/    nagi-config/ (~/.config/nagi), hypr/ (the real files of
+#                           ~/.config/hypr), heads.txt (the repos' commits). The last 6.
+#   last-update.json        the date, snapshot, versions, smoke test and copy of the last one
+#
+# NAGI_DRY_RUN=1: checks and lists, but every change is only printed ("would run: …").
+# NAGI_UPDATE_SETTLE (tests): seconds between a shell restart and its check (3).
+
+set -euo pipefail
+
+NAGI_PATH="${NAGI_PATH:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+# shellcheck source=install/greeter-files.sh
+. "$NAGI_PATH/install/greeter-files.sh"
+NAGI="$NAGI_PATH/bin/nagi"
+SYSROOT=${NAGI_SYSROOT:-}
+CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
+CONFIG_DIR="${NAGI_CONFIG_DIR:-$CONFIG_HOME/nagi}"
+STATE_DIR="${NAGI_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nagi}"
+DOTFILES="${NAGI_DOTFILES:-$HOME/dotfiles}"   # optional: skipped when it is not there
+KEEP_COPIES=6
+DRY=0
+[[ ${NAGI_DRY_RUN:-} != 1 ]] || DRY=1
+
+SNAPSHOT="" COPY="" STEP="" DONE=0
+
+say() { echo "$*"; }
+head_() { printf '\n── %s\n' "$*"; }
+warn() { echo "warn: $*" >&2; }
+die() { echo "nagi-update: $*" >&2; exit 1; }
+
+# yes only on a y; no input is a no
+confirm() {
+  local answer=""
+  printf '%s [y/N] ' "$1"
+  read -r answer || true
+  [[ -t 0 ]] || echo
+  [[ $answer =~ ^[Yy]([Ee][Ss])?$ ]]
+}
+
+# run a command that changes something
+run() {
+  if ((DRY)); then
+    say "would run: $*"
+    return 0
+  fi
+  "$@"
+}
+
+way_back() {
+  say ""
+  say "  Snapshot before the update: #$SNAPSHOT (nagi: pre-update)"
+  say "  To go back: reboot, in Limine open Snapshots and boot #$SNAPSHOT, then run"
+  say "  limine-snapper-restore (or accept \"Restore now\")."
+  say "  Your config as it was: $COPY (/home is not part of the snapshot)"
+}
+
+# after the snapshot, any way out but the end says how to go back
+on_exit() {
+  local status=$?
+  if ((!DONE)) && [[ -n $SNAPSHOT ]]; then
+    {
+      echo
+      echo "nagi-update: stopped at: $STEP"
+      way_back
+    } >&2
+  fi
+  exit "$status"
+}
+trap on_exit EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# ------------------------------------------------------------------ packages
+
+# the ones that can break the desktop
+is_central() {
+  case $1 in
+    hyprland | hyprland-git | aquamarine | aquamarine-git | hyprutils | hyprutils-git | hyprlang | hyprlang-git | hyprland-lua* | \
+      quickshell | quickshell-git | qt6-base | uwsm | xdg-desktop-portal-hyprland | vicinae* | linux-cachyos* | mesa | mesa-git) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# "name version" of the central packages installed
+central_versions() {
+  local name version
+  pacman -Q | while read -r name version; do
+    if is_central "$name"; then echo "$name $version"; fi
+  done
+}
+
+# 1:0.57.2-1 → 0.57.2
+upstream() {
+  local v=${1#*:}
+  echo "${v%-*}"
+}
+
+release_notes() {
+  case $1 in
+    hyprland) echo "https://github.com/hyprwm/Hyprland/releases/tag/v$(upstream "$2")" ;;
+    quickshell) echo "https://quickshell.org/changelog/#v$(upstream "$2")" ;;
+  esac
+}
+
+# show <title> <"name old -> new" lines>
+show_updates() {
+  local title=$1 lines=$2 name old arrow new rest url
+  [[ -n $lines ]] || return 0
+  say "$title ($(grep -c . <<<"$lines")):"
+  while read -r name old arrow new rest; do
+    [[ -n $name && $arrow == "->" ]] || continue
+    if is_central "$name"; then
+      say "  * $name  $old → $new${rest:+ $rest}"
+      url=$(release_notes "$name" "$new")
+      [[ -z $url ]] || say "      $url"
+    else
+      say "    $name  $old → $new${rest:+ $rest}"
+    fi
+  done <<<"$lines"
+}
+
+mirrors_hint() { say "If a download failed, newer mirrors may help: sudo cachyos-rate-mirrors" >&2; }
+
+# ------------------------------------------------------------------ a. checks
+
+doctor_report() { # prints what isn't ok; the JSON stays in DOCTOR
+  DOCTOR=$("$NAGI" doctor --json) || true
+  jq -e .checks >/dev/null 2>&1 <<<"$DOCTOR" || die "nagi doctor gave no answer"
+  jq -r '.checks[] | select(.status != "ok") | "  \(.status)  \(.text)" + (if .fix == "" then "" else "\n        fix: \(.fix)" end)' <<<"$DOCTOR"
+  jq -r '"nagi doctor: \(.fail) fail, \(.warn) warn"' <<<"$DOCTOR"
+}
+
+prechecks() {
+  head_ "checks"
+  doctor_report
+  jq -e '.fail == 0' >/dev/null <<<"$DOCTOR" || die "fix what nagi doctor fails on first"
+  # only a warn for the doctor; here there is no update without the way back
+  jq -e '.checks[] | select(.id == "snapshots") | .status == "ok"' >/dev/null <<<"$DOCTOR" \
+    || die "snapshots are not whole (above): limine-snapper-sync active and snapper's root config are needed"
+  local net
+  net=$(nmcli networking connectivity check 2>/dev/null || true)
+  # "unknown": NetworkManager's check is off; a download will tell
+  [[ $net == full || $net == unknown ]] || die "no network (nmcli connectivity: ${net:-no answer})"
+  say "network: ok"
+}
+
+# ------------------------------------------------------------------ b. what comes
+
+list_updates() {
+  head_ "updates"
+  local status=0 errors
+  REPO_UPDATES=$(checkupdates --nocolor) || status=$?
+  # 2: nothing to update
+  if ((status != 0 && status != 2)); then
+    mirrors_hint
+    die "checkupdates failed"
+  fi
+  errors=$(mktemp)
+  status=0
+  AUR_UPDATES=$("$HELPER" -Qua --color never 2>"$errors") || status=$?
+  cat "$errors" >&2
+  # yay and paru exit 1 with nothing to say, too
+  if ((status != 0)) && [[ -z $AUR_UPDATES ]] && grep -qiE 'error|failed|could not|timeout' "$errors"; then
+    rm -f "$errors"
+    die "$HELPER -Qua failed: the AUR could not be checked"
+  fi
+  rm -f "$errors"
+  show_updates "repositories" "$REPO_UPDATES"
+  if [[ -n $AUR_UPDATES ]]; then
+    show_updates "AUR" "$AUR_UPDATES"
+  else
+    say "AUR: none"
+  fi
+}
+
+# ------------------------------------------------------------------ c. the config
+
+# head <name> <folder>: its commit; a warning with uncommitted changes
+repo_head() {
+  local name=$1 dir=$2 sha
+  sha=$(git -C "$dir" rev-parse HEAD 2>/dev/null) || { warn "$name: $dir is not a git repository"; return 0; }
+  if [[ -n $(git -C "$dir" status --porcelain 2>/dev/null) ]]; then
+    warn "$name has uncommitted changes ($dir): the commit alone doesn't hold them"
+    echo "$name $sha dirty $dir"
+  else
+    echo "$name $sha clean $dir"
+  fi
+}
+
+prune_copies() {
+  local -a all
+  local i
+  mapfile -t all < <(find "$STATE_DIR/updates" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' \
+    | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4}(-[0-9]+)?$' | LC_ALL=C sort -V)
+  for ((i = 0; i < ${#all[@]} - KEEP_COPIES; i++)); do
+    rm -rf -- "$STATE_DIR/updates/${all[i]}"
+  done
+}
+
+save_config() {
+  head_ "config copy"
+  local stamp n=2 file
+  stamp=$(date +%Y-%m-%d-%H%M)
+  COPY="$STATE_DIR/updates/$stamp"
+  while [[ -e $COPY ]]; do
+    COPY="$STATE_DIR/updates/$stamp-$n"
+    n=$((n + 1))
+  done
+  if ((DRY)); then
+    say "would run: copy $CONFIG_DIR and the files of $CONFIG_HOME/hypr to $COPY"
+    repo_head nagi "$NAGI_PATH" >/dev/null
+    [[ ! -d $DOTFILES ]] || repo_head dotfiles "$DOTFILES" >/dev/null
+    return 0
+  fi
+  (umask 077 && mkdir -p "$COPY/nagi-config" "$COPY/hypr")
+  [[ ! -d $CONFIG_DIR ]] || cp -a "$CONFIG_DIR/." "$COPY/nagi-config/"
+  if [[ -d $CONFIG_HOME/hypr ]]; then
+    # real files only: links point into the repos, whose commits are below
+    while IFS= read -r -d '' file; do
+      mkdir -p "$COPY/hypr/$(dirname "$file")"
+      cp -p "$CONFIG_HOME/hypr/$file" "$COPY/hypr/$file"
+    done < <(find -H "$CONFIG_HOME/hypr" -type f -printf '%P\0')
+  fi
+  {
+    repo_head nagi "$NAGI_PATH"
+    [[ ! -d $DOTFILES ]] || repo_head dotfiles "$DOTFILES"
+  } >"$COPY/heads.txt"
+  prune_copies
+  say "$COPY"
+}
+
+# ------------------------------------------------------------------ f. the greeter
+
+greeter_step() {
+  local version=$SYSROOT/usr/local/share/nagi-greeter/VERSION recorded now
+  GREETER=current
+  [[ -f $version ]] || { GREETER="not installed"; return 0; }
+  recorded=$(sed -n 's/^files //p' "$version")
+  now=$(greeter_hash "$NAGI_PATH")
+  [[ $recorded != "$now" ]] || return 0
+  head_ "greeter"
+  say "The greeter's installed copy differs from the repo. To bring it up to date:"
+  say "  sudo $NAGI_PATH/install/greeter.sh --from-update"
+  if confirm "Run it now?"; then
+    # --from-update: the "pre-update" snapshot is there already
+    run sudo "$NAGI_PATH/install/greeter.sh" --from-update
+    GREETER=reinstalled
+  else
+    GREETER=outdated
+  fi
+}
+
+# ------------------------------------------------------------------ g. smoke test
+
+changed() { # changed <package regex>: a central package with another version now
+  local re=$1
+  diff <(grep -E "^($re) " <<<"$BEFORE" || true) <(grep -E "^($re) " <<<"$AFTER" || true) >/dev/null && return 1
+  return 0
+}
+
+# the installed nagi-shell.service differs from the repo's: copied only on a yes (then
+# daemon-reload; the shell takes it at its next start). Sets RESTART_WANTED
+shell_unit() {
+  local repo=$NAGI_PATH/default/systemd/nagi-shell.service mine=$CONFIG_HOME/systemd/user/nagi-shell.service
+  RESTART_WANTED=false
+  [[ -f $mine ]] || return 0
+  cmp -s "$repo" "$mine" && return 0
+  say "$mine differs from the repo's:"
+  diff -u "$mine" "$repo" || true
+  if confirm "Copy the repo's unit over it and reload (systemctl --user daemon-reload)?"; then
+    run install -m644 "$repo" "$mine" && run systemctl --user daemon-reload && RESTART_WANTED=true
+  else
+    say "left as it is (nagi doctor says how, later)"
+  fi
+}
+
+smoke_test() {
+  head_ "smoke test"
+  RESTARTED=false REBOOT=false
+  SMOKE_DOCTOR=ok SMOKE_HYPR=ok SMOKE_SHELL=ok
+  shell_unit
+  if changed 'quickshell(-git)?|qt6-base' || $RESTART_WANTED; then
+    if changed 'quickshell(-git)?|qt6-base'; then
+      say "Quickshell or Qt changed: the running shell still has the old one."
+    else
+      say "The new unit counts from the shell's next start."
+    fi
+    if confirm "Restart the shell now (nagi shell restart)?"; then
+      if run "$NAGI" shell restart; then
+        RESTARTED=true
+        ((DRY)) || sleep "${NAGI_UPDATE_SETTLE:-3}"
+      else
+        SMOKE_SHELL=fail
+      fi
+    fi
+  fi
+  doctor_report
+  jq -e '.fail == 0' >/dev/null <<<"$DOCTOR" || SMOKE_DOCTOR=fail
+  if hyprctl version >/dev/null 2>&1; then
+    say "hyprctl: answers"
+  else
+    SMOKE_HYPR=fail
+    say "hyprctl version: no answer"
+  fi
+  local out
+  if out=$("$NAGI" shell status); then
+    say "$out"
+  else
+    SMOKE_SHELL=fail
+    say "$out"
+  fi
+  if changed 'linux-cachyos[^ ]*|mesa(-git)?|hyprland(-git)?|aquamarine(-git)?'; then
+    REBOOT=true
+    say ""
+    say "Kernel, Mesa, Hyprland or Aquamarine changed: reboot when you can."
+  fi
+}
+
+# ------------------------------------------------------------------ h. the record
+
+record() {
+  local result=$1
+  ((!DRY)) || { say "would run: write $STATE_DIR/last-update.json"; return 0; }
+  mkdir -p "$STATE_DIR"
+  jq -n --arg date "$(date -Iseconds)" --argjson snapshot "$SNAPSHOT" --arg before "$BEFORE" --arg after "$AFTER" \
+    --arg result "$result" --arg doctor "$SMOKE_DOCTOR" --arg hypr "$SMOKE_HYPR" --arg shell "$SMOKE_SHELL" \
+    --arg copy "$COPY" --arg greeter "$GREETER" --argjson restarted "$RESTARTED" --argjson reboot "$REBOOT" '
+    def versions: split("\n") | map(select(. != "") | split(" ") | {(.[0]): .[1]}) | add // {};
+    ($before | versions) as $b | ($after | versions) as $a |
+    { date: $date, snapshot: $snapshot,
+      packages: (($b + $a) | keys | map({(.): {before: $b[.], after: $a[.]}}) | add // {}),
+      smoke: {result: $result, doctor: $doctor, hyprctl: $hypr, shell: $shell},
+      greeter: $greeter, shellRestarted: $restarted, rebootRecommended: $reboot, configCopy: $copy }
+  ' >"$STATE_DIR/last-update.json.tmp"
+  mv "$STATE_DIR/last-update.json.tmp" "$STATE_DIR/last-update.json"
+}
+
+# ------------------------------------------------------------------ run
+
+case "$#:${1:-}" in
+  0:) ;;
+  1:--help | 1:-h) sed -n '2,/^$/p' "$0" | sed '/^$/d; s/^# \{0,1\}//'; DONE=1; exit 0 ;;
+  *) die "usage: nagi-update (or: nagi update)" ;;
+esac
+((EUID != 0)) || die "run it as yourself: it asks for sudo when it needs it"
+HELPER=""
+for h in yay paru; do
+  if command -v "$h" >/dev/null; then
+    HELPER=$h
+    break
+  fi
+done
+[[ -n $HELPER ]] || die "needs yay or paru"
+for tool in jq git checkupdates nmcli; do
+  command -v "$tool" >/dev/null || die "needs '$tool' (not in PATH)"
+done
+((!DRY)) || say "NAGI_DRY_RUN=1: nothing will be changed"
+
+prechecks
+list_updates
+if [[ -z $REPO_UPDATES$AUR_UPDATES ]]; then
+  say "Nothing to update."
+  exit 0
+fi
+say ""
+say "* = central to the desktop"
+confirm "Continue with the update?" || { say "Nothing was changed."; exit 0; }
+BEFORE=$(central_versions)
+save_config
+
+head_ "snapshot"
+if ((DRY)); then
+  "$NAGI" snapshot pre-update
+else
+  SNAPSHOT=$("$NAGI" snapshot pre-update) || die "no snapshot, so no update. Nothing was changed on the system."
+  say "snapshot #$SNAPSHOT"
+fi
+
+STEP="$HELPER -Syu"
+head_ "$STEP"
+if ! run "$HELPER" -Syu; then
+  mirrors_hint
+  exit 1
+fi
+
+STEP="the greeter"
+greeter_step
+
+STEP="the smoke test"
+AFTER=$(central_versions)
+smoke_test
+RESULT=ok
+[[ $SMOKE_DOCTOR$SMOKE_HYPR$SMOKE_SHELL == okokok ]] || RESULT=fail
+
+STEP="writing the record"
+record "$RESULT"
+if [[ $RESULT != ok ]]; then
+  STEP="the smoke test (it failed, above)"
+  exit 1
+fi
+DONE=1
+head_ "done"
+if ((DRY)); then
+  say "dry run: nothing was changed"
+else
+  say "snapshot #$SNAPSHOT · config copy $COPY"
+  say "record: $STATE_DIR/last-update.json"
+fi

@@ -1,0 +1,264 @@
+**Read when** the task touches how anything looks or moves: colors, fonts, sizes, spacing, durations, a new or changed token, or any QML view.
+
+# Design tokens and UI rules
+
+## Design tokens
+
+Every color, font, size, radius, spacing and duration lives in `themes/<name>/theme.json`
+and reaches QML only through `Theme`. No literals in QML. Check:
+`rg -n '#[0-9a-fA-F]{6}' shell/` must print nothing. If the theme fails to load, use the
+named color `magenta` so it's obvious, and log a warning. If it fails at startup, load
+`themes/_fallback/theme.json` (same tokens; backgrounds magenta, text black) so the bar still shows up and stays readable.
+
+| Token | Value | Use |
+|---|---|---|
+| `color.bg` / `bgAlt` | `#16161e` / `#1a1b26` | desktop, bar |
+| `color.surface` / `surfaceAlt` | `#24283b` / `#292e42` | panels / open chip, focused item |
+| `color.border` | `#3b4261` | dividers, empty blocks, inactive window border |
+| `color.fg` / `fgMuted` / `fgSubtle` | `#c0caf5` / `#a9b1d6` / `#9aa5ce` | text |
+| `color.off` / `offMuted` / `offDim` | `#737aa2` / `#565f89` / `#414868` | "turned off" grey |
+| `color.active` / `activeFg` | `#db4b4b` / `#16161e` | stamp red, see below |
+| `color.warning` | `#e0af68` | network needs login, Caps Lock |
+| `color.charging` | `#9ece6a` | charging |
+| `color.scrim` | `#000000` | screen behind system dialogs and the power menu, at `dialog.scrimOpacity` |
+| `ansi.blue` / `magenta` / `cyan` | `#7aa2f7` / `#bb9af7` / `#7dcfff` | only outside the shell (`nagi theme apps`: Qt's links, Vicinae's accents); the rest of that palette is `color.*`. Not in `Theme`. No token is for one app's theme (`theme.md`) |
+| `settings.thumbWidth` / `thumbHeight` / `thumbGap` | 144 / 81 / 12 | the wallpaper grid (Appearance): four across, the current one with the stamp in its corner |
+| `font.display` | Shippori Mincho 500/700 | numbers, kanji, date/time |
+| `font.text` | Zen Kaku Gothic New 400/500 | text |
+| `font.mono` | Departure Mono, `NativeRendering` | block bars, terminal. Pixel font: crisp only when the *physical* size is a multiple of 11 px (see `size.monoTarget`) |
+| `font.monoSmall` | JetBrains Mono (bundled, `shell/fonts/jetbrains-mono/`) | small mono (the menu: commands, section labels, key caps), `size.monoSmall` |
+| `size.monoSmall` | 11 | its size |
+| `motion.menuDebounce` / `menuCopied` | 150 / 1500 | ms: extensions run this long after the last keystroke; "Copied" stays this long |
+| `font.renderType` | `native` | `native` = `Text.NativeRendering` (greyscale, sharp at scale 1.5), `qt` = `Text.QtRendering`. Applied by `Label` |
+| `size.bar` / `text` / `chip` | 36 / 13 / 22 px | logical px |
+| `size.monoTarget` | 14 | logical px wanted; real size = nearest multiple of 11 *physical* px for that screen's scale (min 11), divided by the scale. Scale 1.5 → 14.67 |
+| `space.xs/sm/md/lg/xl` | 4 / 6 / 12 / 16 / 24 | |
+| `radius.*` | 0 | square corners everywhere, except the dock and its popups (`dock.radius`, `dock.popupRadius`, `dock.thumbRadius`: task 19) |
+| `bar.gap` / `iconGap` / `edge` | 14 / 6 / 16 | the top bar (35b): ONE spacing between applets and around a divider; icon ↔ number inside an applet (audio "◁ 64", battery "82% ▭"); inset at both ends. Icons `size.icon` (14), text `size.text` (13) |
+| `applet.width` | 340 | applet panels (35b): one grammar for all, `AppletPanel` → `PanelBody`'s applet mode. Notifications: `notification.panelWidth` (380) |
+| `applet.paddingTop` / `paddingX` / `paddingBottom` | 24 / 26 / 22 | inside the panel |
+| `applet.zoneGap` | 20 | header → body → footer |
+| `applet.titleSize` / `kanjiSize` / `headerGap` | 17 / 10 / 12 | header: title (`textMediumWeight`; off: `off`), the kanji as superscript (`font.display`, its top on the title's top); the controls on the right (state text such as "↻ searching…" `metaSize` `fgSubtle`, the switch) `headerGap` apart |
+| `applet.switchWidth` / `switchHeight` / `switchSmallWidth` / `switchSmallHeight` | 52 / 20 / 36 / 16 | the header's switch; the small one in an item (Audio: the chosen mic's mute) |
+| `applet.labelSize` / `itemGap` / `sectionGap` | 12 / 12 / 18 | body in sections (`PanelSection`): the label (`off`; panel off: `offMuted`), `itemGap` under it and between items; a 1 px divider (`border`) between sections, `sectionGap` above and below |
+| `applet.itemSize` / `metaSize` / `secondarySize` / `iconGap` | 15 / 12 / 14 / 12 | an item's name (`PanelItem`, `fg`); the meta on the right (`off`: "eDP-1", "focused", "connecting…"; a failure `warning`; urgent `active`); secondary text ("3 h 40 min left", the calendar's date, a notification's body, `fgSubtle` / `fgMuted`); icon ↔ text |
+| `applet.valueSize` / `unitSize` / `valueGap` / `blockSize` | 44 / 20 / 18 / 22 | big value (`font.display`: volume, battery, the calendar's day), its "%", the gap to the blocks; the blocks (`BlockMeter` `targetSize`: Departure Mono at the nearest multiple of 11 physical px, 22 at 1.5) |
+| `applet.markSize` / `markGap` | 8 / 10 | the chosen item's stamp (`StampMark`, `active`; panel off: hollow, `offMuted` outline), this far after the name |
+| `applet.cellSize` | 22 | the workspaces panel's label cell (the current one: the stamp, `active` with `activeFg`) |
+| `applet.columnWidth` / `closeSize` | 26 / 10 | fixed columns at an item's right (`PanelSlot`; Wi-Fi: × · lock · signal, always in that order and place); the × icon |
+| `applet.actionSize` / `linkSize` | 12 / 13 | footer: the light action (underlined, left: "Today", "Clear all", "Open overview"), the settings link (underlined, right); both `fgSubtle`, hover `fg`, on one line |
+| `applet.dayHeight` | 32 | the calendar's grid rows (today: the stamp filling the cell, `space.xs / 2` in) |
+| `applet.poll` / `scan` / `spin` | 2000 ms / 30 s / 1200 ms | Wi-Fi and Bluetooth panels: how often they read `nagi wifi list` / `nagi bluetooth devices` while open; one Bluetooth scan; one turn of the "searching…" icon (still when `motion.enabled` is false) |
+| `panel.width` / `padding` / `gap` | 280 / 20 / 4 | `PanelBody` outside the applets (dialogs, the keep card, polkit, the greeter's confirm): width, inner padding; `gap`: the applet panels' gap under the bar. Background `color.bgAlt`. The applet panels use `applet.*` (35b) |
+| `panel.itemHeight` | 27 | list rows outside the applet panels (dialogs, the greeter's sessions) |
+| `panel.switchWidth/Height`, `switchSmallWidth/Height` | 42×18, 28×12 | pixel switch outside the applet panels (Settings) |
+| `panel.kanjiSize` / `valueSize` / `unitSize` | 9 / 32 / 16 | superscript kanji of dialogs and settings pages; `valueSize` / `unitSize`: no longer used by the applets (35b: `applet.*`) |
+| `workspace.labelMaxWidth` | 96 | the widest a workspace's label gets on the bar and in the panel (custom text, `settings.json` `workspaces.labels`); past it, elided. The style itself is behaviour: `settings.json` `workspaces.style` |
+| `button.height` / `paddingX` / `border` / `gap` | 22 / 10 / 1 / 6 | outline button in panels and dialogs (`Button`): no fill, text `size.textSmall`. Border `off` (hover `fgSubtle`); `primary` filled `fg`, text `bg`; `destructive` border and text `active`; `warning` border and text `warning`. `enabled: false`: border `border`, text `off`, never filled (27d). `link`: underlined text (line `button.border`, at the bottom of the box), no frame, no padding (notification actions) |
+| `button.focusGap` | 2 | keyboard focus ring (dialogs): an outline in `fgSubtle`, this far outside the border |
+| `motion.enabled` | true | false on battery profile: no animation |
+| `motion.blockMin` / `blockMax` | 260 / 520 ms | block bar animation |
+| `motion.osdFade` | 160 ms | OSD fade in/out (none when `motion.enabled` is false) |
+| `motion.toast` | 160 ms | toast fade in/out and the stack sliding into place (none when `motion.enabled` is false) |
+| `motion.idleDim` | 300 ms | the idle dim fading in and out (none when `motion.enabled` is false) |
+| `motion.dockTooltipDelay` | 400 ms | hover on a dock icon → its tooltip (moving to another icon while one shows: at once). Not on the canvas |
+| `motion.dockRevealDelay` / `dockHideDelay` | 160 / 550 ms | autohide: the pointer resting on the reveal strip this long brings the dock up (passing by doesn't); after leaving the dock's window, this long before it hides. From omadock's defaults |
+| `motion.dockSlide` | 300 ms | autohide: the card slides down out of the screen (and fades) or back, `OutCubic`; none when `motion.enabled` is false |
+| `motion.dockMagnify` | 170 ms | magnification: the wave growing in when the pointer comes onto an item, and back when it leaves the dock (a part of the way takes that part of the time), `OutCubic`; none when `motion.enabled` is false |
+| `motion.dockMagnifyFollow` | 40 ms | magnification: the time constant of the damped pointer the wave follows (stepped per pointer event, no frame loop; a pause eases the rest over 3×); 0 when `motion.enabled` is false |
+| `motion.dockItem` | 160 ms | a dock item coming into its row (an app opens, a window is minimized, a pin) grows from nothing (width, size, opacity), `OutCubic`; one leaving stays as a ghost and shrinks out, `InCubic`, then goes (`PresenceList`, `dock/js/presence.js`). Nothing animates in the dock's first second; none when `motion.enabled` is false |
+| `motion.dockDrag` | 120 ms | dragging a dock item: the gap opening between the others; the dragged icon shrinking away when dropped to unpin (task 37a). None when `motion.enabled` is false |
+| `motion.minimizeFade` | 200 ms | dock.json `minimizeAnimation` fade: the window fades out this long before it is parked (Hyprland draws it: its `fade` leaf, speed 2 in `default/hypr/animations.lua`; the shell waits this long). Also how long `no_anim` stays on a window restored with `none`. `motion.enabled` false: no fade |
+| `motion.ellipsis` | 400 ms | the lock screen's "verifying": one more dot every step (`.` → `..` → `...`); `motion.enabled` false: a still "verifying…" |
+| `osd.width` / `height` | 240 / 56 | OSD card, the same size for every type, centred at the bottom of the focused monitor. Background `color.bgAlt`, `radius.panel`, no border. Value types: icon + meter + number as one centred group, `space.md` gaps, number box as wide as "100", right aligned |
+| `osd.marginBottom` | 16 | gap above the dock's **resting** height (card + margin, `ScreenInsets.rest`, published by the dock always): the OSD ignores exclusive zones (`ExclusionMode.Ignore`), so it sits at the same height with the dock shown, hidden (autohide), reserving a zone (`off`), on another monitor or under a fullscreen window (task 39a) |
+| `border.surface` | 1 | thin line round applet panels, dialogs, toasts, the OSD and the capture bar / countdown (`components/SurfaceBorder`: color `color.border`, same corners, square with `radius.panel` 0). Off with settings `appearance.surfaceBorders` (default on; Settings > Appearance > Surface borders). Not the topbar (it keeps its own line under it). The menu (`menu.border`, its card, action panel and chips) and the dock with its popups (`dock.border`, `surfaceAlt`) have a border of their own and follow the same setting (40a); a divider line inside the menu and a key cap outline stay |
+| `osd.padding` | 16 | left/right padding of the state types (icon + label left, status + mark right; the label elides). The value group (202 wide at scale 1.5) is centred, ~19 each side |
+| `osd.valueSize` | 20 | the OSD's number (`font.display`) |
+| `osd.markSize` / `markBorder` | 7 / 1 | the on/off square: stamp red when on, an outline in `off` when off |
+| `osd.timeout` | 1500 ms | time the OSD stays after the last event |
+| `osd.capsPoll` | 250 ms | Caps Lock LED poll (no event exists for it), only when `osd.capsLock` is on in settings.json |
+| `dock.iconSize` | 36 | dock icons: the apps' own (`AppIcon` with `backing: false`; no icon: a `surface` square); folders: the theme's icons. **Task 19: Artur's decision, not the canvas** (it was 52, measured on the crops): for the dock, these sizes and the rounded card replace the canvas. Every `dock.*` size below was scaled by 36/52 and rounded to an even number (whole physical px at 1.5) |
+| `dock.paddingX` / `paddingTop` / `paddingBottom` | 18 / 10 / 4 | dock card (`bgAlt`): sides; above the icons; under the marks. Card 10 + 36 + 6 + 2 + 4 = 58 |
+| `dock.radius` / `border` | 14 / 1 | the card's corners and its border, in `surfaceAlt` (a step lighter than the card) |
+| `dock.gap` | 12 | between icons of a section (pitch 48); apps = pinned then open, one section |
+| `dock.dividerWidth` / `dividerHeight` / `dividerGap` | 1 / 26 / 12 | the thin line between two sections that both show (apps · minimized · folders), `color.border`, centred on the icon row (~70% of the icon); `dividerGap` each side (= `gap`, as on the reference) |
+| `dock.marginBottom` | 6 | card → screen's bottom edge. The window is card + this (64) tall and as wide as the screen (input mask: the card; task 21); autohide `off`: that height is the exclusive zone |
+| `dock.revealHeight` | 6 | autohide: the strip at the bottom edge, as wide as the card, that takes the pointer while the dock is hidden |
+| `dock.indicatorGap` | 6 | icon → its mark |
+| `dock.focusWidth` / `focusHeight` | 16 / 2 | mark of the app with the focused window: a line in `active` (whatever its window count) |
+| `dock.dashWidth` / `dashHeight` / `dashGap` | 4 / 2 / 2 | open: one dash, 2+ windows: two dashes, in `fg` |
+| `dock.tooltipGap` | 4 | card top → bottom of the tooltip and of the menu. Not on the canvas |
+| `dock.tooltipHeight` / `tooltipPaddingX` | 30 / 10 | hover chip (`bgAlt`, `popupRadius`, the card's border), centred over the icon: app name `fgMuted`, then (2+ windows) "N windows" `off`, `space.xs` apart; a minimized tile: app name `fgMuted`, then the window's title `off` (none: only the name). An xdg popup with an empty input mask (never takes the hover) |
+| `dock.menuWidth` | 220 | right-click menu (`bgAlt`, `popupRadius`, the card's border), centred over the icon |
+| `dock.menuPaddingX` / `menuPaddingY` | 16 / 12 | its sides (text, and the mark at the right) / above the first row and under the last |
+| `dock.menuItemHeight` / `menuGroupGap` | 36 / 12 | rows; space between the groups (New window · Pin/Unpin, then Windows N · window rows · Close all), no divider. Rows `fgMuted`, selected `fg`; title "Windows" `off`, N `font.display` `fgSubtle` |
+| `dock.menuMarkSize` | 8 | the selected row's mark (hover or arrow keys): `active` square at the row's right, centred |
+| `dock.badgeSize` / `badgeTextSize` | 12 / 8 | notification badge: `active` square (wider for "9+"), count `font.display` bold `activeFg` |
+| `dock.badgeOffset` | 2 | the badge's top-right corner this far up and right of the icon's |
+| `dock.folderColumns` / `folderGridSize` | 4 / 64 | folder popover (`FolderPopover`, the menu's look): grid columns × cell; its width = columns × cell + 2 × `folderPadding` (288). Not on the canvas |
+| `dock.folderGridIconSize` | 32 | grid: the file's icon (its freedesktop thumbnail when the cache has one, else the theme's icon for its kind), over the name (`textSmall`, elided in the middle, `fgMuted`; selected `fg`, cell `surfaceAlt`) |
+| `dock.folderListIconSize` / `folderRowHeight` | 20 / 46 | list rows: icon, name (`fgMuted`, selected `fg` + the menu's red mark) over "1.4 MB · 3 days ago" (`textSmall`, `off`). 46: two lines of Zen Kaku need it |
+| `dock.folderPadding` | 16 | inside the popover; header (name `fg` medium, "24 items" `off`; sort and view as `textSmall` `off` text on the right) → items → footer ("Open in Files", the trash: "Empty trash": the panels' links), `space.md` apart |
+| `dock.folderMaxHeight` | 360 | items area height before it scrolls |
+| `dock.thumbWidth` / `thumbHeight` / `thumbBorder` / `thumbRadius` | 56 / 38 / 1 / 10 | a minimized window's tile (`MinimizedTile`), centred on the icon row (1 px taller than the icons each side): `thumbRadius` corners (the card's 14/58, rounded), a border in `surfaceAlt`, `bg` inside, its still frame cropped to fill and cut to the corners (`components/RoundedImage`; no frame: plain `bg`); no mark. Task 19: scaled from the crop's 82 / 56 |
+| `dock.thumbIconSize` / `thumbIconOffset` | 16 / 2 | the app's icon on the tile's bottom-right corner, this far out of it (right and down). Task 19: scaled from 22 / 4 |
+| `dock.magnifyScale` / `magnifyRange` | 1.5 / 120 | magnification (task 20): the item under the pointer grows to this scale (36 → 54; dock.json `magnifyScale` overrides it), its neighbours less by a raised cosine of their distance, 0 from `magnifyRange` px on (measured between resting centres). Items grow up from the card's bottom and out to both sides; dividers keep their size and move along; the card follows the row's width, centred |
+| `dock.marginSide` / `minIconSize` | 12 / 32 | overflow (task 37a): the card, grown by the magnification too, stays `marginSide` from the screen's sides; first the icons shrink from `iconSize` to `minIconSize` (the card keeps its height, icons stay on the baseline), then items go into the "⋯" item |
+| `dock.overflowDot` / `overflowDotGap` | 4 / 3 | the "⋯" item: three `fgMuted` squares |
+| `dock.dragOut` / `dragOutOpacity` | 24 / 0.5 | dragging: more than `dragOut` above the card (or past its sides) is out of the dock; the dragged icon at `dragOutOpacity` where dropping unpins |
+| `dock.tooltipMaxWidth` | 360 | the tooltip's widest; longer text elides |
+| `dock.popupRadius` | 10 | the corners of the dock's popups (tooltip, menu, folder popover), which also take the card's border: they round like the card, the rest of the shell stays square. Inside: the folder grid's selected cell uses `thumbRadius` |
+| `dialog.width` | 410 | system dialog (`ConfirmDialog`): the panels' body (`PanelBody`) at this width, centred on the focused monitor |
+| `dialog.scrimOpacity` | 0.5 | how dark the screen gets behind a dialog or the power menu (`color.scrim`) |
+| `idle.dimOpacity` | 0.5 | the idle dim: `color.scrim` at this opacity over every monitor, the bar included (overlay layer, no input: clicks go through). No canvas: value chosen in task 14 |
+| `dialog.countdown` | 10000 ms | Shut down / Restart (and Log out with no app open) act on their own after this; a BlockMeter empties over it |
+| `dialog.appIconSize` | 16 | app icons in Log out's "apps still open" list |
+| `power.tileWidth` / `tileHeight` | 76 / 68 | power menu tiles (icon over label, `size.textSmall`); selected tile `surfaceAlt`, text `fg`, others `fgMuted` |
+| `power.padding` / `gap` / `iconSize` | 12 / 4 / 16 | power menu card padding (`bgAlt`), gap between tiles, icon size |
+| `notification.width` / `gap` | 360 / 8 | toast card width; gap under the bar, from the screen's right edge and between cards. Top right of the focused monitor, overlay layer, no keyboard focus. Background `bgAlt`, `radius.panel`, no border |
+| `notification.padding` / `rowGap` | 16 / 8 | inside the card; between header, title, body and actions |
+| `notification.iconSize` / `iconGap` | 16 / 8 | app icon (or the notification's image) in a square (`AppIcon`, `surface` behind); none, failed, or Qt's magenta "missing" placeholder: `bell` in `fgSubtle` at `iconGlyph`. Gap icon → app name and time → × |
+| `notification.iconGlyph` | 10 | that fallback bell inside the toast's icon square |
+| `notification.titleSize` | 14 | title, `textMediumWeight`, `fg` (critical: `active`). App name and time `size.textSmall` `fgSubtle`; body `size.text` `fgMuted`, links `fg` |
+| `notification.bodyLines` | 3 | body lines before it elides (markup kept: b, i, a) |
+| `notification.closeSize` | 10 | the × icon (`fgMuted`, hover `fg`) |
+| `notification.progressHeight` | 2 | time bar at the card's bottom edge: track `border`, fill `fg` that shrinks; hover pauses it. Not on critical |
+| `notification.markSize` | 7 | critical: stamp square before "stays until dismissed" (`active`, `size.textSmall`) |
+| `notification.moreHeight` | 28 | the "+N" row under the stack (`bgAlt`, `font.display`, `fgMuted`): N waiting |
+| `notification.maxVisible` | 3 | cards shown at once, newest on top; the rest wait (first in, first out). A critical one jumps the queue: it comes in on top at once and the oldest shown non-critical card goes back to the front of the queue, its time frozen. All shown critical: it waits ahead of the non-critical ones |
+| `notification.timeout` | 6000 ms | a normal/low toast's time; the app's own expire timeout wins when > 0. Critical: no timeout |
+| `notification.panelWidth` | 380 | the bell's panel (history): wider than `panel.width`, as on the canvas. Padding, background, header and footer are `PanelBody`'s |
+| `notification.listIconSize` / `listIconGlyph` | 20 / 12 | the panel's app icon square (`AppIcon`) and its fallback bell. Text starts `iconGap` after it |
+| `notification.listBodyLines` | 2 | body lines in the panel before it elides. Title `titleSize` (critical: `active`), app name `textSmall` `fgSubtle`, time HH:MM in `font.display` `textSmall` `fgSubtle` (× instead on hover, row `surfaceAlt`) |
+| `notification.previewHeight` | 150 | a toast with a picture (hint `x-nagi-preview`, the finished capture): the picture fitted in a well this tall (`color.bg`), first in the card; no icon in the header; actions as outline buttons (`space.sm` apart) |
+| `notification.listMaxHeight` | 400 | the panel's list height before it scrolls. Day groups ("today", "yesterday", "sat 28 nov": `textSmall` `off`) apart by `space.xl`, no divider |
+| `polkit.cursorWait` / `registerWait` / `demoDelay` / `demoCancel` | 300 / 5000 / 300 / 4000 ms | the polkit window (`dialog.width`, `dialog.scrimOpacity`, `lock.field*`): how long the cursor's screen is asked for; how long the agent has to register; the pretend polkit's pace and when its program gives up |
+| `polkit.messageLines` | 3 | the request's message (`fgMuted`) before it scrolls (no indicator, as the other lists) |
+| `polkit.identityGap` / `stampSize` / `stampGap` | 20 / 8 / 8 | the identities (only when more than one): `user` icon + name, chosen `fg` with the stamp (`active`) `stampGap` after it, others `fgSubtle` (hover `fg`); this far apart |
+| `lock.marginX` / `offsetY` | 160 / -77 | lock screen: the clock group's left inset; its centre's offset from the screen's centre. Background `color.bg` (the wallpaper in blur once Nagi has one) |
+| `lock.timeSize` | 132 | the big time, `font.display` `displayWeight`, `fg` |
+| `lock.dateSize` / `dateGap` | 15 / 14 | the date ("Sat 5 Dec", as the bar; 35b), `font.text` `fgMuted`; its top this far under the time's baseline |
+| `lock.userGap` / `fieldGap` | 38 / 13 | date → user row (`user` icon + login name, `textSmall` `fgSubtle`, gap `space.xs`) → field |
+| `lock.fieldWidth` / `fieldHeight` / `fieldBorder` / `fieldPadding` | 340 / 40 / 1 / 15 | password field: no card, only a border. Border `fg`; Caps Lock `warning`; verifying `border` (the typed dots stay, in `off`, read-only; no cursor; Esc does nothing until PAM answers); wrong `active`; locked out `surfaceAlt`. Placeholder "Enter password" `off` (locked out: "Wait to try again" `offDim`), `fieldPadding + cursorWidth + space.xs` in |
+| `lock.dotSize` / `dotGap` | 11 / 6 | the dots (`fg`; verifying `off`) for typed characters, from `fieldPadding` |
+| `lock.cursorWidth` / `cursorHeight` / `cursorGap` | 1 / 16 / 10 | the cursor (`fg`), `cursorGap` after the dots; not shown while verifying, wrong or locked out |
+| `lock.keySize` / `keyBorder` | 20 / 1 | the line under the field (`space.md` below it, `textSmall`): "↵ unlock" with ↵ in a box (border `border`, text `off`); else "verifying" `off` with `motion.ellipsis` dots (13b: replaces the canvas's BlockMeter in the field), "Caps Lock on" `warning`, "Wrong password. N attempts left." / "Too many attempts. Try again at HH:MM." `active` |
+| `lock.cornerMargin` / `markSize` | 40 / 20 | corners: 凪 (`font.display`, `fgSubtle`) bottom left; bottom right the bar's battery and network applets (their `Widget.qml` with settings `muted: true`, battery `spacing: "lg"`: "82%" and Wi-Fi in `fgMuted`, battery icon `fg`; charging and low keep their color; the bar itself is unchanged) and the layout, lowercase (`fgMuted`), `space.lg` apart; all centred `cornerMargin` above the bottom, `cornerMargin` from the sides |
+| `lock.retryPoll` | 1000 ms | while locked out: when the lockout's end has passed, the faillock tally is read again |
+| `lock.verifyTimeout` | 15000 ms | a PAM check with no result by then is cancelled: back to empty, "Couldn't verify. Try again." (`active`). PAM's own info (`off`) / error (`active`) text shows on the same line while idle or verifying |
+| `greeter.markSize` / `timeSize` / `headerBaseline` / `itemGap` | 22 / 17 / 58 / 14 | greeter, top left (`lock.cornerMargin` in): 凪 (`font.display`, `fg`), time (`display`, `fgMuted`), date (`textSmall`, `fgSubtle`, "sat 28 nov") on one baseline, `itemGap` apart. The form's left edge is `lock.marginX`; the password field is `lock.field*` / `dot*` / `cursor*`, centred on the screen's height |
+| `greeter.userOffset` / `userHeight` / `userSize` / `userIconGap` / `userGap` / `usersWidth` | 62 / 20 / 15 / 13 / 28 / 640 | the people's row, its centre this far above the field's: `user` icon + login name (chosen `fg`, others `fgSubtle`), `userGap` apart; past `usersWidth` it scrolls |
+| `greeter.stampSize` / `stampGap` | 8 / 12 | the stamp (`color.active` square) after the chosen user; also marks the session in use in the list |
+| `greeter.sessionOffset` / `listBottom` | 60 / 80 | "session  <name>  ›" (`text`), its centre this far under the field's (lower when PAM's lines need it); the list under it (`bgAlt`, `lock.fieldWidth`, rows `panel.itemHeight`, highlighted `surface`) ends `listBottom` above the screen's bottom |
+| `greeter.buttonHeight` / `buttonPaddingX` / `buttonGap` / `actionsBottom` | 30 / 15 / 10 / 32 | Suspend / Restart / Shut down: outline `border` (hover and focus `fgSubtle`, plus the dialogs' focus ring), text `fg`, `lock.cornerMargin` from the right, this far above the bottom |
+| `greeter.keyboardBottom` | 41 | "keyboard br" (`textSmall`, `fgSubtle` + `fgMuted`), its centre above the bottom |
+| `greeter.emblemWidth` / `emblemInset` | 380 / 224 | the emblem behind (every screen): `branding/emblem.svg` (square, ocean palette) at this width, its centre `emblemInset` from the right, centred in height. The greeter's copy carries `branding/` |
+| `greeter.emblemBlur` / `emblemOpacity` | 36 / 0.14 | its blur (`MultiEffect` `blurMax`) and strength |
+| `size.symbol` | 16 | the Nagi symbol (`components/NagiSymbol`, `branding/symbol.svg`) in `color.fg`: the bar's left end, the About page |
+| `greeter.successFade` | 300 ms | signed in: the form fades out, then the session is launched (motion off: at once) |
+| `greeter.cursorWait` | 500 ms | how long the cursor's screen is asked for before the form goes to the first |
+| `greeter.screensPoll` | 2000 ms | how often the greeter reads the lid, the cursor and the monitors again (where the form goes, task 41b) |
+| `greeter.settle` | 150 ms | real greetd only: wait after a cancelled or failed session before the next (`greeter.md`) |
+| `greeter.demoDelay` | 300 ms | the pretend greetd's pace, one answer a step |
+| `greeter.demoBand` | 28 | the demo only, every screen: a band on top, `color.warning`, "DEMO — password: nagitest · Esc to exit" (`textSmall`, `color.bg`) centred |
+| `greeter.demoTimeout` / `demoNotice` | 120000 / 2500 ms | the demo leaves after this long without a key or the pointer (Esc leaves at once); a power button's "Disabled in demo" (`textSmall`, `fgMuted`, `space.md` over the buttons, right-aligned) stays this long |
+| `alttab.cellWidth` / `cellHeight` / `cellMinWidth` / `cellGap` / `cellInset` | 236 / 150 / 180 / 18 / 6 | alt-tab cells (the canvas's sizes): they shrink to `cellMinWidth`, then the row scrolls; the thumbnail sits `cellInset` inside |
+| `alttab.padding` / `screenMargin` | 22 / 24 | inside the card (`bgAlt`, `radius.panel`, no border) / the least left at each side of the screen |
+| `alttab.border` | 2 | the selected cell's border, `active` |
+| `alttab.labelGap` / `labelHeight` / `labelSpacing` / `iconSize` | 11 / 18 / 8 / 18 | thumbnail → app icon, name (`fgSubtle`, selected `fg`), window title (`off`) |
+| `alttab.kanjiInset` / `kanjiPadding` | 6 / 4 | the workspace kanji (`font.display`, `fgSubtle`, on `bgAlt`) in the top right corner; "minimized" (`textSmall`, `off`) at the bottom |
+| `alttab.hintsGap` / `hintGap` / `keyHeight` / `keyPaddingX` / `keyBorder` | 27 / 48 / 21 / 7 / 1 | the hints under the card: key in a `border` box over its word (`textSmall`, `fgSubtle`); the box sizes are `components/KeyHint`'s (the overview's hints too) |
+| `alttab.scrimOpacity` / `minimizedOpacity` | 0.5 / 0.45 | the screen behind (`color.scrim`) / a minimized window's thumbnail |
+| `motion.altTabDelay` | 150 | ms alt-tab is open before it draws (a quick tap just switches); kept with `motion.enabled` false |
+| `motion.layerCloseWait` | 300 | ms alt-tab / the overview wait for Hyprland's `closelayer` before focusing the picked window anyway (`Windows.activateAfterLayer`) |
+| `overview.marginX` / `marginTop` / `marginBottom` | 150 / 40 / 20 | the overview (24c): sides of the strip and the windows' area / above the strip / under the hints |
+| `overview.stripCellWidth` / `stripCellHeight` / `stripGap` / `stripInset` | 168 / 102 / 22 / 6 | a strip workspace: a miniature of its monitor (windows at their place, one frame each; `surface` block until it comes), inset inside the frame; cells shrink (same proportion) when they don't fit |
+| `overview.stripBorder` / `dash` | 1 / 4 | the cell's frame: `border`, current `active`, a dragged window over it dashed `fgSubtle` (px of line, then of gap) |
+| `overview.stripLabelGap` / `stampPaddingX` | 8 / 6 | the label under the cell (kanji, `font.display`, `fgSubtle`); current: `activeFg` on an `active` stamp, padded this much at the sides |
+| `overview.sectionGap` / `windowGap` / `hintsGap` / `hintGap` | 78 / 26 / 32 / 18 | strip → windows' area / between thumbnails (rows and columns; the labels come from `alttab.labelGap` + `labelHeight`) / area → hints / between hints (`KeyHint`, `alttab.key*` sizes) |
+| `overview.scrimOpacity` | 0.95 | the screen behind (`color.scrim`): almost covered |
+| `overview.dragWidth` / `dragOpacity` / `dragTilt` | 150 / 0.85 / -3 | the window being dragged follows the pointer: this wide, this opacity, tilted (degrees) |
+| `capture.dimOpacity` / `border` | 0.55 / 1 | the selection layer (26b): `color.scrim` outside the selection; its frame, `active` |
+| `capture.handleSize` / `handleHit` | 8 / 18 | region corner handles (`active` squares) / how wide the grab around a corner is |
+| `capture.sizeSize` / `sizeHeight` / `sizePaddingX` / `sizeGap` | 18 / 30 / 8 / 8 | "W × H" (`font.display`) on `bgAlt`, this far over the selection's top left corner (no room: inside) |
+| `capture.barMargin` / `barAvoidGap` | 24 / 16 | the mode bar with its hints: their bottom this far over the screen's (plus an autohide dock that shows, `ScreenInsets`); a selection within `barAvoidGap` of them puts them that far over it (26c) |
+| `capture.barPadding` / `barGap` | 8 / 5 | mode bar (`bgAlt`, `radius.panel`): padding, gap between chips and dividers |
+| `capture.chipHeight` / `chipPaddingX` / `chipGap` / `dividerHeight` | 34 / 12 / 8 / 20 | a chip: icon + label (`fgMuted`; selected `fg` on `surfaceAlt`; unavailable `offMuted`) / dividers (`border`) |
+| `capture.markSize` / `markBorder` | 8 / 1 | the audio chip's square: `active` when on, an outline in `off` when off |
+| `capture.hintsGap` / `hintGap` | 13 / 32 | key hints under the bar, one line each (`CaptureHint`; the key box takes `alttab.key*`) |
+| `motion.captureHide` | 60 | ms the confirmed selection layer stays up invisible before it closes (a host that fades layers fades nothing); the countdown's last ms are drawn invisible too |
+| `motion.captureSettle` | 300 | ms after a workspace switch before a capture shoots or freezes (the slide, `default/hypr/animations.lua`, is 250) |
+| `recording.chipPaddingX` / `chipGap` / `markSize` | 6 / 7 / 7 | the recording chip on the bar (26c): `size.chip` tall, `surface` (panel open: `surfaceAlt`), the stamp square (`active`; paused `off`) and the time (`font.display` `size.text`) |
+| `recording.panelWidth` / `timeSize` / `timeGap` | 360 / 44 / 10 | its panel: wider than `panel.width` (the canvas); the time (`font.display`), the file's size (`textSmall` `fgSubtle`) this far after it, on its baseline |
+| `recording.poll` | 1000 | ms between reads of `record.json` and checks of the recorder (also the clock's tick) |
+| `settings.width` / `height` / `minWidth` / `minHeight` | 900 / 620 / 680 / 460 | the settings window (27b): size it opens at, smallest it can be made. Background `bg` |
+| `settings.sidebarWidth` / `sidebarPadding` | 220 / 16 | sidebar (on `bg`); items start `sidebarPadding` from the left and reach the page |
+| `settings.itemHeight` / `itemPaddingX` / `itemIconGap` / `markSize` | 36 / 14 / 12 / 8 | a category: icon `off` + title `fgMuted` (hover `fg`); current `surfaceAlt`, title `fg`, icon `fgSubtle`, the stamp square (`active`, `markSize`) at the right. `markSize` is also the stamp after a chosen segment, in the select menu and in search results. Search: the same item, `surface` while typing |
+| `settings.contentPaddingX` / `contentPaddingY` | 34 / 28 | the page (`bgAlt`); `contentPaddingY` is also the sidebar's top |
+| `settings.titleSize` / `titleGap` / `commandGap` | 20 / 24 / 16 | page title (`fg`; parents `off` + "›"; ← `off`), kanji `panel.kanjiSize` `off` as superscript; space under the header; least space before the `nagi` line (`font.monoSmall`, `size.monoSmall`, `off`) |
+| `settings.sectionGap` / `sectionTitleGap` | 28 / 6 | between sections (a `Divider` in the middle); under a section title (`fg`, `textMediumWeight`) |
+| `settings.rowHeight` / `rowGap` | 48 / 16 | a row's least height; extra height when it has a detail. Label `fgMuted`, detail `textSmall` `off`, a refused value's reason `warning`. Reached from search: `surfaceAlt` behind it for `settings.flash` ms |
+| `settings.controlWidth` / `controlHeight` / `controlPaddingX` | 220 / 30 / 12 | select box and text box: border `button.border` `border` (hover / focus `fgSubtle`), text `textSmall` `fg`, select's › `off` at 3/4 of `size.icon`. Focus ring as `Button`'s |
+| `settings.segmentGap` / `segmentSize` / `segmentMarkGap` | 20 / 14 / 6 | a select with few short options: the options in `font.display` `segmentSize`, `fgMuted` (hover `fg`), the chosen one `fg` + stamp `segmentMarkGap` after it |
+| `settings.sliderKnob` / `sliderValueWidth` / `sliderValueGap` | 10 / 44 / 12 | slider: the value (`font.display` `segmentSize`, `fg`; not set "—" `off`) right aligned in `sliderValueWidth`, the track (`size.dividerWidth`, `border`; filled `fgSubtle`), the square knob `fg` (not set `offMuted`) |
+| `settings.menuRowHeight` / `menuMaxRows` | 30 / 8 | the select menu: `surface`, border `border`; rows `textSmall` `fgMuted`, highlighted `surfaceAlt` `fg`, chosen with the stamp; more rows scroll |
+| `settings.placeholderGap` / `footerGap` / `flash` | 8 / 24 / 1200 | placeholder page: "Not here yet." `fg`, then the page's line `off`; space above "Reset to defaults" (outline `Button`, right); ms a row found by search stays highlighted (fades over half of it when `motion.enabled`) |
+| `settings.listRowHeight` / `listLabelHeight` / `spin` | 38 / 26 / 1200 | the Network and Bluetooth lists (27e-b): one network or device (name `fgMuted`, the active one `fg` + stamp `size.dot`; detail `textSmall` `off` after it; weak or nameless: name `off`, icons `border`); hover `surfaceAlt` reaching `space.md` past the content, as the search flash. The small lowercase label above a list ("known", "available": `textSmall` `off`; "↻ searching…" / "scanning…" `textSmall` `off` at the right, the ↻ turning once per `spin` ms when `motion.enabled`) |
+| `settings.noticeHold` | 5000 | ms a Bluetooth device's failure (its reason as the detail, `warning`) stays before the line goes back to its state (27e-c) |
+| `displays.arrangeHeight` / `arrangePadding` | 200 / 24 | Displays page (27d): the arrangement box (`bg`), the least space around the group of monitors (fitted, centred) |
+| `displays.border` / `selectedBorder` / `numberSize` | 1 / 2 / 22 | a monitor's rectangle: border `border` (hover `fgSubtle`); selected `surfaceAlt` with a `selectedBorder` `active` border; its number `font.display` `numberSize` `fg` over its label (`textSmall`, `fgMuted`). Monitors that are off: "2 HDMI-A-1 · off" (`textSmall`, `off`) in the box's corner |
+| `displays.snap` | 12 | screen px within which a dragged monitor snaps to a neighbour's ends or centre; the place it would go shows as a dashed outline (`DashedFrame`, `fgSubtle`) |
+| `displays.gap` | 20 | around the profile line and its divider. Profiles: "profile" `textSmall` `off`, names `fgMuted` (hover `fg`; the active one `fg` + stamp; one that fits none of the monitors `off`), × (`off`, hover `fg`) while hovered, "Save as…" `textSmall` `off` → a text box like `TextControl`'s |
+| `displays.keepPoll` / `reloadDelay` | 1000 / 300 ms | `nagi monitor status` read this often while a change waits; wait after a Hyprland monitor event or a profiles-folder change before reading again |
+| keep card | — | "Keep these settings?" 保: the dialogs' card (`PanelBody`, `dialog.width`) over the dialogs' scrim, in the settings window; the time left as a `BlockMeter` (of 15 s); Revert outline, Keep `primary` |
+| `identify.size` / `numberSize` / `duration` | 220 / 120 / 2000 ms | `nagi monitor identify`: on each screen a square `bg` (no border) with the number (`font.display`, `fg`) and the port (`textSmall`, `off`), for `duration` |
+| countdown | — | the delay's countdown takes the OSD's sizes (`osd.*`): timer icon, "Capture in" `fg`, the seconds `font.display` `osd.valueSize`, an `esc` key hint (`CaptureHint`) |
+| `menu.width` / `height` / `topFraction` / `border` | 760 / 476 / 0.25 / 1 | the Nagi menu's window (`menu.md`): fixed size, centred, its top at this fraction of the screen's height; background `bgAlt`, square, a `color.border` line around it and between its parts |
+| `menu.searchHeight` / `searchPaddingX` / `searchSize` / `searchGap` | 60 / 18 / 18 / 10 | search row (the top border counts); side inset, also of the section labels; the field's text; gap back button → path tag → field |
+| `menu.cursorWidth` / `cursorHeight` | 1 / 20 | the search field's cursor (`fg`); placeholder `offMuted`; "N results" `textSmall` `off` |
+| `menu.backSize` / `tagHeight` / `tagPaddingX` | 26 / 24 / 8 | submenu: ← in a `border` square; the path in a tag (`surface`, `border`, text `fgMuted`) |
+| `menu.listPadding` / `sectionHeight` / `sectionSpacing` | 8 / 28 / 1 | list inset (all sides); section label rows: `font.monoSmall` uppercase `off`, this letter spacing |
+| `menu.rowHeight` / `rowPaddingX` / `trailingGap` | 40 / 12 / 16 | rows; inset inside the row's background (focused: `surfaceAlt`, no border); gaps at the right |
+| `menu.iconSize` / `appIconSize` / `iconGap` | 16 / 22 / 16 | row glyph (`fgSubtle`); an app's own icon, centred on the same column; icon → title |
+| `menu.titleSize` / `subtitleGap` | 14 / 12 | title `fg`; subtitle `size.text` `off`. Right: command `font.monoSmall` `offMuted` (focused `off`); count + ›, "Application" `off` |
+| `menu.matchHeight` / `matchGap` | 2 / 2 | the underline (`active`) under what the search matched; this far under the baseline |
+| `menu.footerHeight` / `footerPaddingX` / `footerGap` / `footerGroupGap` / `footerDividerHeight` / `markSize` | 44 / 16 / 8 / 16 / 18 / 14 | action bar (`bg`): 凪 (`markSize`) + path `fgSubtle`; primary action `fg` + key, divider, "Actions" + key |
+| `menu.keyHeight` / `keyPaddingX` | 20 / 6 | key caps: `border` box, `font.monoSmall` `fgSubtle` |
+| `menu.panelWidth` / `panelMargin` / `panelHeaderHeight` / `panelPadding` / `panelRowHeight` / `panelRowPaddingX` / `panelSearchHeight` | 330 / 8 / 30 / 6 / 36 / 10 / 40 | ctrl K panel (`surface`, `border`), `panelMargin` above the bar and from the right; selected row `surfaceAlt`; key caps filled `bgAlt` |
+| `menu.panelListHeight` | 216 | the panel's actions scroll past this (6 rows) |
+| `menu.dimOpacity` | 0.45 | the list's opacity while the panel is open |
+
+## UI rules
+
+- **All text uses the Label component; never a bare Text.** (`shell/components/Label.qml`;
+  check: `rg -n '\bText\s*\{' shell/ applets/` finds only `Label.qml`.)
+- **Stamp red is the only "active" color**: current workspace, selected item, dock focus,
+  new notification, critical, low battery, active window border. Nothing else is red.
+- **UI text is in English.** The date is capitalized: `Sat 5 Dec  14:00` on the bar, the
+  greeter and the lock screen (force `en_US` locale).
+- **Kanji is decoration only**, never the only way to understand something. Panel titles
+  carry a small superscript kanji (Audio 音, Battery 電). Workspace kanji 一 二 三 is a theme
+  option (alternatives: numbers, app icon). The OSD uses icons.
+- **"Empty" style**: no borders on panels; space and background separate things. Open panel =
+  chip with `surfaceAlt` background, no underline. Bar dividers only after 凪, between the
+  date and the toggles, and between collapsible applets and fixed ones.
+- **Applet panels (35b)**, one grammar: header (title + kanji + controls), body in labelled
+  sections with a divider between them, footer with the light action on the left and the
+  settings link on the right. A click on an item's name does its main action (connect /
+  disconnect / go); × on the right forgets (asks first); state actions are icon buttons;
+  outline buttons only where there is no item to click. No keyboard shortcuts shown in the
+  applets. Off (the header's switch) = the whole panel cools to grey.
+- **Block bar**: 14 fixed blocks `▓▓▓▓▓▓▓▓▓░░░░░`, never stretches. The displayed value animates
+  continuously to the new value: duration from `blockMin` to `blockMax` by jump size, cubic
+  ease-in-out. Each block has a fractional fill: char `░ → ▒ → ▓`, color mixes `border → fg`.
+
+## 36a
+
+- `applet.listMax` (480): the extra applets' panel body scrolls past this height
+  (`components/PanelList`). `applet.dotSize` (6): Tailscale's online / offline square.
+- Block meters in a panel never cross its padding: `BlockMeter.maxWidth` leaves out the
+  blocks that don't fit (`VolumeRow` sets it, keeping room for "100").
+- `Divider` draws a whole number of physical pixels starting on one (fractional scales).
+- **Battery charging, on the bar: the bolt stays inside the icon** (the maintainer's decision;
+  replaces "no bolt" wherever it is written).

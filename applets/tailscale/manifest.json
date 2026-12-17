@@ -1,0 +1,17 @@
+{
+  "id": "tailscale",
+  "name": "Tailscale",
+  "version": "0.1.0",
+  "requires": [
+    "tailscale",
+    "node"
+  ],
+  "mode": "poll",
+  "interval": 10,
+  "section": "right",
+  "collapsible": true,
+  "settings": {
+    "batteryFactor": 3
+  },
+  "status": "wip"
+}

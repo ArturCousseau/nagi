@@ -1,0 +1,80 @@
+# Nagi's packages from the official repos (pacman). install.sh installs them with --needed;
+# `nagi doctor` checks them. One per line; the comment says who uses it.
+# A new dependency goes here (or in packages-aur.txt): docs/agents/install.md.
+
+# session
+hyprland                  # the compositor; hyprctl (bin/nagi, the shell)
+uwsm                      # session units: apps in their own scope, logout
+quickshell                # the shell (qs / quickshell): shell/, applets/
+qt6-imageformats          # webp images in the shell: wallpaper, thumbnails
+dbus                      # dbus-update-activation-environment (default/hypr/autostart.lua)
+
+# login (install/greeter.sh; installing them enables nothing)
+greetd                    # the login manager that runs Nagi's greeter
+greetd-tuigreet           # its way out: the text login when the greeter fails
+
+# session services: password dialogs, portals, secrets, clipboard
+hyprpolkitagent           # the polkit agent (pkexec, mounting disks): its user unit
+xdg-desktop-portal        # the portals apps ask (default/xdg-desktop-portal)
+xdg-desktop-portal-hyprland # screen sharing and screenshots through the portal
+xdg-desktop-portal-gtk    # the file chooser and the other dialogs of the portal
+gnome-keyring             # secrets (browser, apps, git): its user socket
+libsecret                 # git-credential-libsecret, secret-tool
+wl-clip-persist           # the clipboard outlives the app that copied (autostart.lua)
+
+# what bin/nagi and the shell run
+bash                      # bin/nagi, applet backends
+nodejs                    # nagi settings / monitor / keys / capture / record / system commands
+jq                        # bin/nagi, applet and menu backends
+util-linux                # flock (settings writes), setpriv (nagi-logind), rfkill (airplane)
+iproute2                  # ss (tailscale: the connections switching off would cut)
+glib2                     # gio (open, trash), gdbus (nagi-logind)
+systemd                   # busctl (media keys, show in files), systemd-inhibit, timedatectl
+libnotify                 # notify-send
+xdg-utils                 # xdg-open, xdg-mime, xdg-settings (open, default apps)
+xdg-user-dirs             # xdg-user-dir: Pictures, Videos, Downloads
+gtk3                      # gtk-launch (open in the default editor)
+pam                       # the lock screen; faillock
+
+# audio, screen, power, radios
+pipewire                  # the audio server; pw-dump (device port names)
+wireplumber               # wpctl (volume, mute)
+pipewire-pulse            # the PulseAudio server pactl talks to
+libpulse                  # pactl (audio devices)
+brightnessctl             # backlight (nagi brightness, idle dim)
+upower                    # battery (applet, nagi battery)
+power-profiles-daemon     # powerprofilesctl (battery panel, Power page)
+networkmanager            # nmcli (network applet, nagi wifi / network)
+bluez                     # the Bluetooth daemon
+bluez-utils               # bluetoothctl (nagi bluetooth)
+
+# screenshots and recording
+grim                      # screenshots (nagi capture)
+slurp                     # region selection without the shell
+satty                     # annotate a screenshot (nagi capture --edit)
+wl-clipboard              # wl-copy (capture, menu)
+gpu-screen-recorder       # screen recording (nagi record)
+wf-recorder               # recording fallback
+ffmpeg                    # the recording's thumbnail
+mpv                       # the camera window of a recording (nagi capture camera)
+
+# looks: dark GTK and Qt, icons (default/gtk-*, default/qt6ct, install.sh)
+gsettings-desktop-schemas # the org.gnome.desktop.interface keys install.sh sets
+dconf                     # where gsettings keeps them
+adw-gtk-theme             # adw-gtk3-dark: GTK3 apps that look like libadwaita ones
+qt6ct                     # dark palette and icon theme of Qt apps and the shell
+librsvg                   # rsvg-convert: Nagi's wallpapers from their SVGs (nagi-dev wallpapers)
+papirus-icon-theme        # Papirus-Dark: the reserve icon theme (nagi theme icons Papirus-Dark)
+adwaita-icon-theme        # the dock's last fallback for folder and trash icons
+
+# snapshots
+inotify-tools             # inotifywait: without it limine-snapper-sync exits at once
+
+# snapshots and updates (nagi snapshot, nagi-update)
+snapper                   # the root snapshots
+pacman-contrib            # checkupdates
+
+# apps the defaults point at
+ghostty                   # terminal (pinned in the default dock)
+chromium                  # web browser (pinned in the default dock)
+nautilus                  # files (pinned in the default dock; "show in files")

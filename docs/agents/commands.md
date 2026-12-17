@@ -1,0 +1,68 @@
+**Read when** you run, restart, debug or screenshot the shell, or the task touches `bin/nagi`, IPC, notifications or launching apps.
+
+# Commands
+
+Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
+
+- The session's shell is `nagi-shell.service`: `nagi shell status|restart|stop`
+  (`journalctl --user -u nagi-shell.service`). It hot-reloads on save. Never `qs kill` or
+  `qs -d`. New singletons need a restart; hot reload won't find them.
+- Log of the running instance: `qs log -p "$PWD/shell"`
+- IPC: `qs ipc -p "$PWD/shell" show` · `qs ipc -p "$PWD/shell" call nagi ping`
+- Lint: `qmllint shell/**/*.qml` (if installed)
+- Tests of the pure JS (`shell/js`, `shell/dock/js`, `shell/menu/js`, `shell/services/js`, `shell/windows/js`): `node --test tests/`. Those files are
+  plain JS with no Qt globals and no imports, loaded in a `vm` context (`tests/dock/load.mjs`).
+- Screenshot: `grim -g "X,Y WxH" <name>.png` (geometry from `hyprctl monitors -j`)
+- `bin/nagi` is the product's CLI; every UI action is a command (`bin/nagi --help` lists them
+  all). Audio and backlight: `nagi audio volume <+N|-N|N>`, `nagi audio mute [toggle|on|off]`,
+  `nagi audio mic-mute [toggle|on|off]`, `nagi brightness <+N|-N|N>` (%, 0–100; volume never
+  past 100, brightness never below `brightness.minPercent`). `nagi osd [demo] <type> [value] [label]` only shows the OSD (types also `airplane [on|off]`, `profile [saver|balanced|performance]`, `keyboard [code] [name]`; task 39a: the real events show them: rfkill events (`services/Airplane`: `rfkill event` + `rfkill -J`, airplane = every radio blocked), Hyprland `activelayout` (then `hyprctl devices`: name + code, only when the main keyboard's layout changed), power-profiles-daemon over D-Bus (`Battery.profile`)).
+- Notifications: `nagi notify list [--json]` (the history), `nagi notify dismiss <id>|--all`,
+  `nagi notify clear` (empty the history, like "Clear all"), `nagi notify dnd [on|off|toggle]`
+  (Do not disturb; no argument prints `on`/`off`; a change shows the OSD),
+  `nagi notify action <id> [action]` (default `default`, like a click on the card),
+  `nagi notify test [normal|critical|actions|long|burst] [--app <desktop-id>]` (notify-send; `burst` = 6 in a row,
+  `actions` waits and prints the chosen action). Test them in nested
+  (`dev/bin/nagi-dev nested run nagi notify …`). The server (`shell/services/Notifications.qml`)
+  starts only when the bus name is free; otherwise one log
+  line and the shell runs without it.
+- Notification history and Do not disturb: `$NAGI_STATE_DIR` (default
+  `${XDG_STATE_HOME:-~/.local/state}/nagi`), `notifications.json` (max 100 entries, 7 days;
+  atomic write 0.5 s after a change) and `dnd.json`. A broken file: warning, empty history. The nested session
+  sets `NAGI_STATE_DIR` to `$XDG_RUNTIME_DIR/nagi-dev/nested/state`: the real
+  `~/.local/state/nagi` is never touched by tests.
+
+- Launching apps: `nagi app launch <desktop-id>` = `uwsm app -t scope -- <id>.desktop`
+  (detached) when `uwsm check is-active`, else the shell runs the entry (IPC `appExecute`,
+  `DesktopEntry.execute()`); an id with spaces or other unusual characters (web apps) always
+  goes through the shell. The dock launches through it. In nested the check fails (private
+  session bus), so nested launches use the shell's path.
+
+- The installed session (`install.md`): `nagi shell status|restart|stop|run`
+  (`nagi-shell.service`), `nagi doctor [--json]`.
+- Snapshots and the system update (`system.md`): `nagi snapshot [--json] <description>`,
+  `nagi snapshot list [--json]`, `nagi update` = `nagi-update`.
+- The keyboard layout (the bar's layout toggle, 35b): `nagi keyboard layout [next|prev|<n>]`
+  (no argument: the active one, "br"), `nagi keyboard layouts [--json]`: the main keyboard's,
+  from `hyprctl devices -j`; switching is `hyprctl switchxkblayout all …`; one layout: refused.
+- For the base config's binds (`hypr.md`): `nagi launch terminal|browser|files|editor|apps`,
+  `nagi media play-pause|next|previous`, `nagi record toggle`, `nagi keys [--json|--markdown]`.
+- `nagi settings open [page]|close|status [--json]|pages|values|get|set|reset` (`settings.md`;
+  `open`, `close`, `status` go to the shell over IPC: `settings`, `settingsStatus`).
+  `nagi about [version|quickshell|os|kernel|hyprland]`.
+- The menu: `nagi menu [open|close|toggle] [path]`, `nagi menu favorite add|remove <id>|list`,
+  `nagi menu copy <id>`, `nagi menu status [--json]`, `nagi menu extension list|new <id>`
+  (`menu.md`). `nagi trash put <path>`, `nagi open --editor|--folder <path>`,
+  `nagi app path <id>|paths`. `nagi toggle|
+  style|install|remove …` and `nagi update system|nagi|firmware` only print "not
+  implemented yet: …" (the menu names them).
+  Screenshots and recording: `nagi capture …`, `nagi record …` (`capture.md`).
+- While the nested Hyprland runs there are **two** Nagi shells with the same path: `qs … -p`
+  (log, ipc, kill) picks one without looking at the display. Use `bin/nagi` (it picks the
+  instance on your `WAYLAND_DISPLAY`), or `--pid` from `dev/bin/nagi-dev nested status --json`
+  (`shellPids`). Never `quickshell -n` for Nagi: it refuses to start while the other one runs.
+
+`nagi polkit status|demo`: the polkit agent (`polkit.md`).
+
+`nagi greeter demo`: the login screen with a pretend greetd; `nagi greeter
+install|uninstall` only print the sudo command (`greeter.md`).

@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Test Viewer
+Exec=test-viewer %U
+MimeType=image/png;image/jpeg;application/pdf;

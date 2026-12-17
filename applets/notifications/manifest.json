@@ -1,0 +1,10 @@
+{
+  "id": "notifications",
+  "name": "Notifications",
+  "version": "0.1.0",
+  "requires": [],
+  "mode": "none",
+  "section": "right",
+  "collapsible": false,
+  "settings": {}
+}

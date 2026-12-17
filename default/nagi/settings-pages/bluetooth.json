@@ -1,0 +1,37 @@
+{
+  "id": "bluetooth",
+  "title": "Bluetooth",
+  "kanji": "繋",
+  "icon": "bluetooth",
+  "order": 20,
+  "view": "bluetooth",
+  "command": "nagi bluetooth devices",
+  "refresh": 5,
+  "sections": [
+    {
+      "id": "adapter",
+      "title": "Bluetooth",
+      "requires": [
+        "bluetoothctl"
+      ],
+      "rows": [
+        {
+          "id": "power",
+          "type": "toggle",
+          "label": "Bluetooth",
+          "get": "nagi bluetooth power",
+          "set": "nagi bluetooth power {value}"
+        },
+        {
+          "id": "discoverable",
+          "type": "toggle",
+          "label": "Discoverable",
+          "get": "nagi bluetooth discoverable",
+          "set": "nagi bluetooth discoverable {value}",
+          "detail": "Other devices can find this one",
+          "detailCommand": "nagi bluetooth visible-as"
+        }
+      ]
+    }
+  ]
+}

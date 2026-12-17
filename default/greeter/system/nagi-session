@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# The session the greeter launches: nagi-session <command> [args…]. Blanks the VT and
+# sends the command's output to the journal (journalctl -t nagi-session), so that no
+# text shows on the console while compositors change hands. docs/agents/greeter.md.
+#
+# It execs: same process, so greetd's signals and the exit code are the command's own.
+#
+# NAGI_TTY (tests): where the escapes go, instead of stdout when it is a terminal.
+
+set -u
+
+(($#)) || { echo "usage: nagi-session <command> [args…]" >&2; exit 2; }
+
+# clear the screen and its scrollback, cursor home and hidden
+blank=$'\033[?25l\033[H\033[2J\033[3J'
+if [[ -n ${NAGI_TTY:-} ]]; then
+  printf '%s' "$blank" >>"$NAGI_TTY"
+elif [[ -t 1 ]]; then
+  printf '%s' "$blank"
+fi
+
+# a journal that can't be reached must not stop a login
+if command -v systemd-cat >/dev/null && systemd-cat -t nagi-session true 2>/dev/null; then
+  exec systemd-cat -t nagi-session -- "$@"
+fi
+exec "$@"

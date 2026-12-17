@@ -1,0 +1,800 @@
+#!/usr/bin/env node
+// The fake system behind tests/fake-bin/ (docs/agents/system.md, "Fake system"): nmcli,
+// rfkill, bluetoothctl, wpctl, pactl, powerprofilesctl, upower, timedatectl, xdg-mime and
+// xdg-settings (and pacman, paru, yay, sudo, systemctl, gsettings,
+// dconf for install.sh), only as much of each as bin/nagi uses. Each call reads and writes one
+// state file and appends itself to a log; nothing here touches the real system.
+//   NAGI_FAKE_SYSTEM   the folder (default $XDG_RUNTIME_DIR/nagi-dev/fake-system):
+//                      state.json (made from the seed below when missing), calls.log
+//                      (one JSON line per call: { tool, args }; stdin is never logged)
+// Failures to try: state.denied = ["timedatectl", "powerprofilesctl", …] → "Access denied"
+// (as polkit); state.wifi.passwords[ssid] is what a secured network takes (seed: nagitest).
+// Slow on purpose (milliseconds, in the state): wifi.scanMs (`device wifi list --rescan yes`),
+// a device's connectMs, bluetooth.pairMs (after the code is confirmed). A device's
+// connectFails: its connect fails with that reason (after connectMs). bluetoothctl's
+// `--timeout N scan on` adds bluetooth.nearby to the devices after 1 s and lasts N s (SIGTERM
+// ends it; calls.log gets { tool, event: "scan ended", by }). bluetoothctl with no argument is
+// its interactive mode: commands on stdin, each logged as { tool, args }; a device with a
+// passkey asks "Confirm passkey N (yes/no)".
+import fs from "node:fs"
+import { spawnSync } from "node:child_process"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+
+const dir = process.env.NAGI_FAKE_SYSTEM
+  || path.join(process.env.XDG_RUNTIME_DIR || "/tmp", "nagi-dev", "fake-system")
+const stateFile = path.join(dir, "state.json")
+const [tool, ...args] = process.argv.slice(2)
+
+const SEED = {
+  denied: [],
+  // the extra applets (36a). docker.daemon false: stopped; <tool>.fail: that tool's
+  // actions (status too for gh and tailscale) fail with that message
+  docker: {
+    daemon: true,
+    containers: [
+      { name: "postgres", image: "postgres:17", running: true, status: "Up 2 hours", ports: "0.0.0.0:5432->5432/tcp, [::]:5432->5432/tcp" },
+      { name: "redis", image: "redis:8", running: true, status: "Up 2 hours", ports: "0.0.0.0:6379->6379/tcp" },
+      { name: "test-api", image: "test-api:dev", running: true, status: "Up 14 minutes", ports: "0.0.0.0:3000->3000/tcp" },
+      { name: "mailpit", image: "axllent/mailpit", running: false, status: "Exited (0) 2 days ago", ports: "" },
+    ],
+  },
+  tailscale: {
+    state: "Running", self: { name: "nagi-test", ip: "100.64.0.1" }, exitNode: "",
+    peers: [
+      { name: "test-mini", ip: "100.64.0.2", online: true, exitOption: true, lastSeen: "" },
+      { name: "test-box", ip: "100.64.0.3", online: false, exitOption: false, lastSeen: "2026-01-01T10:00:00Z" },
+    ],
+  },
+  gh: {
+    signedIn: true,
+    review: [{ title: "feat: applet contract", number: 41, repo: "nagi", hoursAgo: 2 }],
+    mine: [
+      { title: "fix: polkit focus ring", number: 40, repo: "nagi", draft: false, checks: "SUCCESS" },
+      { title: "chore: drop old leftovers", number: 12, repo: "dotfiles", draft: true, checks: "" },
+    ],
+    notifications: [
+      { title: "CI failed on main", repo: "nagi", type: "CheckSuite", unread: true, hoursAgo: 0 },
+      { title: "New comment on #38", repo: "nagi", type: "PullRequest", number: 38, unread: false, hoursAgo: 26 },
+    ],
+  },
+  disks: [
+    { drive: "sdz", model: "Test Stick", parts: [{ name: "sdz1", label: "TESTSTICK", fstype: "vfat", size: 32000000000, mountpoint: "/run/media/test/TESTSTICK", fsavail: 12000000000 }] },
+    { drive: "sdy", model: "Test Disk", parts: [{ name: "sdy1", label: "Backup HD", fstype: "ext4", size: 1000000000000, mountpoint: null, fsavail: null }] },
+  ],
+  wifi: {
+    radio: true, device: "wlan0", active: "Nagi Home",
+    networks: [
+      { ssid: "Nagi Home", signal: 82, security: "WPA2" },
+      { ssid: "Nagi Cafe", signal: 54, security: "" },
+      { ssid: "Nagi Office", signal: 40, security: "WPA2 WPA3" },
+      { ssid: "Nagi Lab", signal: 22, security: "WPA3" },
+    ],
+    saved: [
+      { uuid: "11111111-1111-4111-8111-111111111111", name: "Nagi Home", ssid: "Nagi Home", keyMgmt: "wpa-psk" },
+      { uuid: "44444444-4444-4444-8444-444444444444", name: "Nagi Hotspot", ssid: "Nagi Hotspot", keyMgmt: "wpa-psk" },
+    ],
+    passwords: { "Nagi Office": "nagitest", "Nagi Lab": "nagitest" },
+    scanMs: 1500,
+    ip: { address: "10.0.0.23/24", gateway: "10.0.0.1", dns: ["10.0.0.1", "9.9.9.9"] },
+  },
+  wired: { device: "enp1s0", connected: false },
+  rfkill: { wlan: false, bluetooth: false },
+  bluetooth: {
+    adapter: { name: "nagi-test", address: "00:11:22:33:44:55" },
+    powered: true, discoverable: false,
+    devices: [
+      { address: "AA:BB:CC:00:00:01", name: "Test Headphones", icon: "audio-headphones", paired: true, trusted: true, connected: true, battery: 80 },
+      { address: "AA:BB:CC:00:00:02", name: "Test Mouse", icon: "input-mouse", paired: true, trusted: true, connected: false, battery: null, connectMs: 2500 },
+      { address: "AA:BB:CC:00:00:03", name: "Test Speaker", icon: "audio-card", paired: false, trusted: false, connected: false, battery: null, passkey: "482913" },
+    ],
+    // found by a scan
+    nearby: [
+      // pairs, but its connection fails
+      { address: "AA:BB:CC:00:00:04", name: "Test Phone", icon: "phone", connectFails: "org.bluez.Error.Failed br-connection-profile-unavailable" },
+      { address: "AA:BB:CC:00:00:05", name: null, icon: "" },
+    ],
+    pairMs: 4000,
+  },
+  audio: {
+    sinks: [
+      { name: "test.sink.speakers", description: "Test Speakers", volume: 0.5, mute: false },
+      { name: "test.sink.hdmi", description: "Test HDMI Output", volume: 0.8, mute: false },
+    ],
+    sources: [
+      { name: "test.source.mic", description: "Test Microphone", volume: 0.7, mute: false },
+      { name: "test.sink.speakers.monitor", description: "Monitor of Test Speakers", volume: 1, mute: false, monitorOf: "test.sink.speakers" },
+    ],
+    defaultSink: "test.sink.speakers", defaultSource: "test.source.mic",
+  },
+  power: { profiles: ["performance", "balanced", "power-saver"], active: "balanced" },
+  battery: { present: true, percentage: 76, state: "discharging", timeToEmpty: "3.4 hours", timeToFull: "", capacity: 91.3 },
+  time: { timezone: "Europe/Lisbon", zones: ["America/New_York", "America/Sao_Paulo", "Asia/Tokyo", "Europe/Berlin", "Europe/Lisbon", "UTC"] },
+  mime: { defaults: { "text/plain": "test-editor.desktop", "inode/directory": "test-files.desktop" }, browser: "test-browser.desktop" },
+}
+
+fs.mkdirSync(dir, { recursive: true })
+fs.appendFileSync(path.join(dir, "calls.log"), JSON.stringify({ tool, args }) + "\n")
+const load = () => { try { return JSON.parse(fs.readFileSync(stateFile, "utf8")) } catch (e) { return JSON.parse(JSON.stringify(SEED)) } }
+let st = load()
+for (const k of ["docker", "tailscale", "gh", "disks"]) if (st[k] === undefined) st[k] = JSON.parse(JSON.stringify(SEED[k]))
+const sleep = ms => { if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms) }
+const logEvent = o => fs.appendFileSync(path.join(dir, "calls.log"), JSON.stringify(Object.assign({ tool }, o)) + "\n")
+const save = () => {
+  fs.writeFileSync(stateFile + ".tmp", JSON.stringify(st, null, 2))
+  fs.renameSync(stateFile + ".tmp", stateFile)
+}
+const out = s => process.stdout.write(s + (s.endsWith("\n") || s === "" ? "" : "\n"))
+function die(msg, code) {
+  process.stderr.write(msg + "\n")
+  process.exit(code || 1)
+}
+const stdin = () => { try { return fs.readFileSync(0, "utf8") } catch (e) { return "" } }
+const denied = () => (st.denied || []).indexOf(tool) >= 0
+const esc = s => String(s).replace(/\\/g, "\\\\").replace(/:/g, "\\:")
+const is = (...want) => want.every((w, i) => args[i] === w)
+
+// ── nmcli ───────────────────────────────────────────────────────────────
+
+function nmcli() {
+  const w = st.wifi
+  if (is("networking", "connectivity")) return out(st.connectivity || "full")
+  const radioOn = () => w.radio && !st.rfkill.wlan
+  const wifiState = () => radioOn() ? (w.active ? "connected" : "disconnected") : "unavailable"
+  const savedBy = (how, v) => w.saved.find(c => (how === "uuid" ? c.uuid : c.name) === v)
+  const activate = (ssid, secret) => {
+    if (!radioOn()) die("Error: Connection activation failed: No suitable device found for this connection.", 4)
+    const net = w.networks.find(n => n.ssid === ssid)
+    if (!net) die("Error: Connection activation failed: The Wi-Fi network could not be found.", 4)
+    const want = w.passwords[ssid]
+    if (net.security && want !== undefined) {
+      const m = /^802-11-wireless-security\.psk:(.*)$/m.exec(secret || "")
+      if (!m || m[1] !== want) die("Error: Connection activation failed: Secrets were required, but not provided.", 4)
+    }
+    w.active = ssid
+    save()
+    out("Connection successfully activated (D-Bus active path: /org/freedesktop/NetworkManager/ActiveConnection/7)")
+  }
+  if (is("radio", "wifi")) {
+    if (args.length === 2) return out(w.radio ? "enabled" : "disabled")
+    w.radio = args[2] === "on"
+    if (!w.radio) w.active = ""
+    return save()
+  }
+  if (is("-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device")) {
+    out([w.device, "wifi", wifiState(), esc(w.active || "")].join(":"))
+    out([st.wired.device, "ethernet", st.wired.connected ? "connected" : "unavailable", st.wired.connected ? "Wired connection 1" : ""].join(":"))
+    return out("lo:loopback:connected (externally):lo")
+  }
+  if (is("-t", "-f", "UUID,NAME,TYPE", "connection", "show")) {
+    for (const c of w.saved) out([c.uuid, esc(c.name), "802-11-wireless"].join(":"))
+    return out("22222222-2222-4222-8222-222222222222:lo:loopback")
+  }
+  if (is("-g", "802-11-wireless.ssid", "connection", "show")) {
+    const c = savedBy(args[4], args[5])
+    if (!c) die("Error: " + args[5] + " - no such connection profile.", 10)
+    return out(c.ssid)
+  }
+  if (is("-g", "802-11-wireless-security.key-mgmt", "connection", "show")) {
+    const c = savedBy(args[4], args[5])
+    if (!c) die("Error: " + args[5] + " - no such connection profile.", 10)
+    return out(c.keyMgmt || "")
+  }
+  if (is("-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list")) {
+    if (!radioOn()) return
+    if (is("-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "yes")) sleep(w.scanMs || 0)
+    for (const n of w.networks) out([n.ssid === w.active ? "*" : " ", esc(n.ssid), n.signal, n.security || "--"].join(":"))
+    return
+  }
+  if (is("-g", "IP4.ADDRESS,IP4.GATEWAY,IP4.DNS", "device", "show")) {
+    if (args[4] === w.device && w.active) return out([w.ip.address, w.ip.gateway, w.ip.dns.join(" | ")].join("\n"))
+    if (args[4] === st.wired.device && st.wired.connected) return out(["192.168.50.5/24", "192.168.50.1", "192.168.50.1"].join("\n"))
+    return out("\n\n")
+  }
+  // as NetworkManager: connecting to a network saves a profile for it
+  if (is("device", "wifi", "connect")) {
+    if (!w.saved.some(c => c.ssid === args[3]) && w.networks.some(n => n.ssid === args[3]))
+      w.saved.push({ uuid: "55555555-5555-4555-8555-" + String(Date.now()).slice(-12).padStart(12, "0"), name: args[3], ssid: args[3], keyMgmt: "" })
+    return activate(args[3], "")
+  }
+  if (is("connection", "up")) {
+    const c = savedBy(args[2], args[3])
+    if (!c) die("Error: unknown connection '" + args[3] + "'.", 10)
+    return activate(c.ssid, args.indexOf("passwd-file") >= 0 ? stdin() : "")
+  }
+  if (is("connection", "add")) {
+    const opt = k => args[args.indexOf(k) + 1]
+    const c = { uuid: "33333333-3333-4333-8333-" + String(Date.now()).slice(-12).padStart(12, "0"), name: opt("con-name"), ssid: opt("ssid") }
+    w.saved.push(c)
+    save()
+    return out("Connection '" + c.name + "' (" + c.uuid + ") successfully added.")
+  }
+  if (is("connection", "delete")) {
+    const c = savedBy(args[2], args[3])
+    if (!c) die("Error: unknown connection '" + args[3] + "'.", 10)
+    w.saved = w.saved.filter(x => x !== c)
+    if (w.active === c.ssid) w.active = ""
+    save()
+    return out("Connection '" + c.name + "' (" + c.uuid + ") successfully deleted.")
+  }
+  if (is("device", "disconnect")) {
+    if (args[2] !== w.device) die("Error: Device '" + args[2] + "' not found.", 10)
+    w.active = ""
+    save()
+    return out("Device '" + w.device + "' successfully disconnected.")
+  }
+  die("fake nmcli: not faked: " + args.join(" "), 2)
+}
+
+// ── rfkill ──────────────────────────────────────────────────────────────
+
+function rfkill() {
+  const r = st.rfkill
+  const row = (id, type, device, blocked) => ({ id, type, device, soft: blocked ? "blocked" : "unblocked", hard: "unblocked" })
+  if (is("-J")) return out(JSON.stringify({ "": [row(0, "wlan", "phy0", r.wlan), row(1, "bluetooth", "hci0", r.bluetooth)] }))
+  if ((is("block") || is("unblock")) && args.length === 2) {
+    if (denied()) die("rfkill: cannot open /dev/rfkill: Permission denied")
+    const on = args[0] === "block"
+    if (args[1] === "all" || args[1] === "wlan" || args[1] === "wifi") r.wlan = on
+    if (args[1] === "all" || args[1] === "bluetooth") r.bluetooth = on
+    if (r.wlan) st.wifi.active = ""
+    if (r.bluetooth) { st.bluetooth.powered = false; for (const d of st.bluetooth.devices) d.connected = false }
+    return save()
+  }
+  // the kernel's event stream: a line whenever the state file changes (until killed)
+  if (is("event")) return events("fake: idx 0 type 1 op 2 soft 0 hard 0")
+  die("fake rfkill: not faked: " + args.join(" "), 2)
+}
+
+// ── bluetoothctl ────────────────────────────────────────────────────────
+
+function bluetoothctl() {
+  const b = st.bluetooth
+  const yes = v => v ? "yes" : "no"
+  if (!b.adapter) return out("No default controller available")
+  if (args.length === 0) return btInteractive()
+  if (args[0] === "--timeout" && is("--timeout", args[1], "scan", "on")) return btScan(Number(args[1]) || 10)
+  const dev = () => b.devices.find(d => d.address.toUpperCase() === String(args[1]).toUpperCase())
+  if (is("show")) {
+    return out(["Controller " + b.adapter.address + " (public)", "\tName: " + b.adapter.name, "\tAlias: " + b.adapter.name,
+      "\tPowered: " + yes(b.powered), "\tDiscoverable: " + yes(b.discoverable), "\tPairable: yes"].join("\n"))
+  }
+  if ((is("power") || is("discoverable")) && args.length === 2) {
+    if (args[0] === "power" && args[1] === "on" && st.rfkill.bluetooth) return out("Failed to set power on: org.bluez.Error.Blocked")
+    if (args[0] === "power") {
+      b.powered = args[1] === "on"
+      if (!b.powered) { b.discoverable = false; for (const d of b.devices) d.connected = false }
+    } else {
+      if (!b.powered) return out("Failed to set discoverable on: org.bluez.Error.NotReady")
+      b.discoverable = args[1] === "on"
+    }
+    save()
+    return out("Changing " + args[0] + " " + args[1] + " succeeded")
+  }
+  if (is("devices")) {
+    for (const d of b.devices) out("Device " + d.address + " " + (d.name || d.address.replace(/:/g, "-")))
+    return
+  }
+  if (is("info")) {
+    const d = dev()
+    if (!d) return out("Device " + args[1] + " not available")
+    // no name: no Name line, the alias is the address with dashes (as BlueZ)
+    const lines = ["Device " + d.address + " (public)"].concat(d.name ? ["\tName: " + d.name] : [],
+      ["\tAlias: " + (d.name || d.address.replace(/:/g, "-"))], d.icon ? ["\tIcon: " + d.icon] : [],
+      ["\tPaired: " + yes(d.paired), "\tTrusted: " + yes(d.trusted), "\tConnected: " + yes(d.connected)])
+    if (d.battery !== null) lines.push("\tBattery Percentage: 0x" + d.battery.toString(16).padStart(2, "0") + " (" + d.battery + ")")
+    return out(lines.join("\n"))
+  }
+  if (["connect", "disconnect", "pair", "trust", "remove"].indexOf(args[0]) >= 0 && args.length === 2) {
+    const d = dev()
+    if (!d) return out("Device " + args[1] + " not available")
+    if (!b.powered && args[0] !== "remove") return out("Failed to " + args[0] + ": org.bluez.Error.NotReady")
+    if (args[0] === "connect") {
+      sleep(d.connectMs || 0)
+      if (d.connectFails) return out("Failed to connect: " + d.connectFails)
+      st = load()
+      const again = st.bluetooth.devices.find(x => x.address === d.address)
+      if (!again) return out("Failed to connect: org.bluez.Error.Failed")
+      again.connected = true
+      again.paired = true
+      save()
+      return out("Connection successful")
+    }
+    if (args[0] === "disconnect") d.connected = false
+    if (args[0] === "pair") d.paired = true
+    if (args[0] === "trust") d.trusted = true
+    if (args[0] === "remove") b.devices = b.devices.filter(x => x !== d)
+    save()
+    return out({ connect: "Connection successful", disconnect: "Successful disconnected", pair: "Pairing successful",
+      trust: "Changing " + d.address + " trust succeeded", remove: "Device has been removed" }[args[0]])
+  }
+  die("fake bluetoothctl: not faked: " + args.join(" "), 2)
+}
+
+// `--timeout N scan on`: the nearby devices appear after 1 s; it lasts N s or until SIGTERM
+function btScan(secs) {
+  out("Discovery started")
+  const end = by => { logEvent({ event: "scan ended", by }); process.exit(0) }
+  process.on("SIGTERM", () => end("SIGTERM"))
+  process.on("SIGINT", () => end("SIGINT"))
+  setTimeout(() => {
+    st = load()
+    const b = st.bluetooth
+    for (const n of b.nearby || [])
+      if (!b.devices.some(d => d.address === n.address))
+        b.devices.push(Object.assign({ paired: false, trusted: false, connected: false, battery: null }, n))
+    save()
+  }, 1000)
+  setTimeout(() => end("timeout"), secs * 1000)
+}
+
+// bluetoothctl's interactive mode: a command per stdin line (default-agent, pair, yes, no,
+// cancel-pairing, trust, quit); pair of a device with a passkey waits for "yes"
+function btInteractive() {
+  out("Agent registered")
+  let pairing = null   // { address, timer }
+  const find = a => st.bluetooth.devices.find(d => d.address.toUpperCase() === String(a).toUpperCase())
+  const done = address => {
+    pairing = null
+    st = load()
+    const d = find(address)
+    if (!d) return out("Failed to pair: org.bluez.Error.Failed")
+    d.paired = true
+    save()
+    out("Pairing successful")
+  }
+  let rest = ""
+  const line = text => {
+    const words = text.trim().split(/\s+/).filter(Boolean)
+    if (words.length === 0) return
+    fs.appendFileSync(path.join(dir, "calls.log"), JSON.stringify({ tool, args: words }) + "\n")
+    st = load()
+    const b = st.bluetooth
+    const cmd = words[0]
+    if (cmd === "default-agent") return out("Default agent request successful")
+    if (cmd === "quit") process.exit(0)
+    if (cmd === "pair") {
+      const d = find(words[1])
+      if (!d) return out("Device " + words[1] + " not available")
+      if (!b.powered) return out("Failed to pair: org.bluez.Error.NotReady")
+      out("Attempting to pair with " + d.address)
+      if (!d.passkey) return done(d.address)
+      pairing = { address: d.address, timer: null }
+      return process.stdout.write("[agent] Confirm passkey " + d.passkey + " (yes/no): ")
+    }
+    if (cmd === "yes" && pairing && !pairing.timer) {
+      const a = pairing.address
+      pairing.timer = setTimeout(() => done(a), b.pairMs || 0)
+      return
+    }
+    if (cmd === "no" && pairing) {
+      clearTimeout(pairing.timer)
+      pairing = null
+      return out("Failed to pair: org.bluez.Error.AuthenticationRejected")
+    }
+    if (cmd === "cancel-pairing") {
+      if (!pairing) return out("Failed to cancel pairing: org.bluez.Error.DoesNotExist")
+      clearTimeout(pairing.timer)
+      pairing = null
+      out("Failed to pair: org.bluez.Error.AuthenticationCanceled")
+      return out("Pairing canceled")
+    }
+    if (cmd === "connect") {
+      const d = find(words[1])
+      if (!d) return out("Device " + words[1] + " not available")
+      out("Attempting to connect to " + d.address)
+      setTimeout(() => {
+        if (d.connectFails) return out("Failed to connect: " + d.connectFails)
+        st = load()
+        const again = find(d.address)
+        if (!again) return out("Failed to connect: org.bluez.Error.Failed")
+        again.connected = true
+        save()
+        out("Connection successful")
+      }, d.connectMs || 0)
+      return
+    }
+    if (cmd === "trust") {
+      const d = find(words[1])
+      if (!d) return out("Device " + words[1] + " not available")
+      d.trusted = true
+      save()
+      return out("Changing " + d.address + " trust succeeded")
+    }
+    out("Invalid command in menu main: " + cmd)
+  }
+  process.stdin.setEncoding("utf8")
+  process.stdin.on("data", d => {
+    rest += d
+    const lines = rest.split("\n")
+    rest = lines.pop()
+    for (const l of lines) line(l)
+  })
+  process.stdin.on("end", () => { if (!pairing) process.exit(0) })
+}
+
+// ── wpctl, pactl ────────────────────────────────────────────────────────
+
+function audioDevice(id) {
+  const a = st.audio
+  if (id === "@DEFAULT_AUDIO_SINK@" || id === "@DEFAULT_SINK@") return a.sinks.find(s => s.name === a.defaultSink)
+  if (id === "@DEFAULT_AUDIO_SOURCE@" || id === "@DEFAULT_SOURCE@") return a.sources.find(s => s.name === a.defaultSource)
+  return a.sinks.concat(a.sources).find(s => s.name === id)
+}
+
+function wpctl() {
+  const d = audioDevice(args[args.length - (args[0] === "get-volume" ? 1 : 2)])
+  if (!d) die("Object not found", 1)
+  if (is("get-volume")) return out("Volume: " + d.volume.toFixed(2) + (d.mute ? " [MUTED]" : ""))
+  if (is("set-volume")) {
+    const limit = args[1] === "-l" ? Number(args[2]) : Infinity
+    const m = /^(\d+(?:\.\d+)?)%([+-]?)$/.exec(args[args.length - 1])
+    if (!m) die("bad volume")
+    const n = Number(m[1]) / 100
+    let v = m[2] === "+" ? Math.min(d.volume + n, Math.max(limit, d.volume)) : m[2] === "-" ? Math.max(0, d.volume - n) : n
+    d.volume = Math.round(v * 100) / 100
+    return save()
+  }
+  if (is("set-mute")) {
+    const w = args[2]
+    d.mute = w === "toggle" ? !d.mute : w === "1"
+    return save()
+  }
+  die("fake wpctl: not faked: " + args.join(" "), 2)
+}
+
+function pactl() {
+  const a = st.audio
+  const vol = v => ({ "front-left": { value: Math.round(v * 65536), value_percent: Math.round(v * 100) + "%", db: "0 dB" },
+    "front-right": { value: Math.round(v * 65536), value_percent: Math.round(v * 100) + "%", db: "0 dB" } })
+  if (is("-f", "json", "list", "sinks"))
+    return out(JSON.stringify(a.sinks.map((s, i) => ({ index: 50 + i, state: "SUSPENDED", name: s.name, description: s.description, mute: s.mute, volume: vol(s.volume) }))))
+  if (is("-f", "json", "list", "sources"))
+    return out(JSON.stringify(a.sources.map((s, i) => ({ index: 70 + i, name: s.name, description: s.description, mute: s.mute, volume: vol(s.volume), monitor_of_sink: s.monitorOf || "n/a" }))))
+  if (is("get-default-sink")) return out(a.defaultSink)
+  if (is("get-default-source")) return out(a.defaultSource)
+  if ((is("set-default-sink") || is("set-default-source")) && args.length === 2) {
+    const list = args[0] === "set-default-sink" ? a.sinks : a.sources
+    if (!list.some(s => s.name === args[1])) die("Failure: No such entity")
+    if (args[0] === "set-default-sink") a.defaultSink = args[1]
+    else a.defaultSource = args[1]
+    return save()
+  }
+  die("fake pactl: not faked: " + args.join(" "), 2)
+}
+
+// ── powerprofilesctl, upower, timedatectl ───────────────────────────────
+
+function powerprofilesctl() {
+  const p = st.power
+  if (is("get")) return out(p.active)
+  if (is("list"))
+    return out(p.profiles.map(n => (n === p.active ? "* " : "  ") + n + ":\n    CpuDriver:\tamd_pstate\n    PlatformDriver:\tplatform_profile\n").join("\n"))
+  if (is("set") && args.length === 2) {
+    if (denied()) die("Failed to communicate with power-profiles-daemon: GDBus.Error:org.freedesktop.DBus.Error.AccessDenied: Access denied")
+    if (p.profiles.indexOf(args[1]) < 0) die("Profile '" + args[1] + "' not available")
+    p.active = args[1]
+    return save()
+  }
+  die("fake powerprofilesctl: not faked: " + args.join(" "), 2)
+}
+
+function upower() {
+  const b = st.battery
+  const bat = "/org/freedesktop/UPower/devices/battery_BAT0"
+  if (is("-e")) return out((b.present ? bat + "\n" : "") + "/org/freedesktop/UPower/devices/line_power_AC\n/org/freedesktop/UPower/devices/DisplayDevice")
+  if (is("-i", bat) && b.present) {
+    const lines = ["  native-path:          BAT0", "  power supply:         yes", "  battery", "    present:             yes",
+      "    state:               " + b.state, "    percentage:          " + b.percentage + "%"]
+    if (b.timeToEmpty) lines.push("    time to empty:       " + b.timeToEmpty)
+    if (b.timeToFull) lines.push("    time to full:        " + b.timeToFull)
+    lines.push("    capacity:            " + b.capacity + "%")
+    return out(lines.join("\n"))
+  }
+  die("fake upower: not faked: " + args.join(" "), 2)
+}
+
+function timedatectl() {
+  const t = st.time
+  if (is("show", "-p", "Timezone", "--value")) return out(t.timezone)
+  if (is("list-timezones")) return out(t.zones.join("\n"))
+  if (is("set-timezone") && args.length === 2) {
+    if (denied()) die("Failed to set time zone: Access denied")
+    if (t.zones.indexOf(args[1]) < 0) die("Failed to set time zone: Invalid or not installed time zone '" + args[1] + "'")
+    t.timezone = args[1]
+    return save()
+  }
+  die("fake timedatectl: not faked: " + args.join(" "), 2)
+}
+
+// ── xdg-mime, xdg-settings ──────────────────────────────────────────────
+
+function xdgMime() {
+  const m = st.mime
+  if (is("query", "default") && args.length === 3) return out(m.defaults[args[2]] || "")
+  if (is("default") && args.length >= 3) {
+    for (const t of args.slice(2)) m.defaults[t] = args[1]
+    return save()
+  }
+  die("fake xdg-mime: not faked: " + args.join(" "), 2)
+}
+
+function xdgSettings() {
+  const m = st.mime
+  if (is("get", "default-web-browser")) return out(m.browser || "")
+  if (is("set", "default-web-browser") && args.length === 3) {
+    m.browser = args[2]
+    for (const t of ["x-scheme-handler/http", "x-scheme-handler/https", "text/html"]) m.defaults[t] = args[2]
+    return save()
+  }
+  die("fake xdg-settings: not faked: " + args.join(" "), 2)
+}
+
+// gsettings set <schema> <key> <value>, dconf read <path>: state.dconf, path → value
+function gsettings() {
+  if (args[0] === "get" && args.length === 3) {
+    const v = (st.dconf || {})["/" + args[1].replace(/\./g, "/") + "/" + args[2]]
+    return out(v || "''")
+  }
+  if (args[0] !== "set") die("fake gsettings: not faked: " + args.join(" "), 2)
+  const keys = st.dconf || (st.dconf = {})
+  keys["/" + args[1].replace(/\./g, "/") + "/" + args[2]] = "'" + args[3] + "'"
+  return save()
+}
+
+function dconf() {
+  if (args[0] !== "read") die("fake dconf: not faked: " + args.join(" "), 2)
+  const v = (st.dconf || {})[args[1]]
+  if (v) out(v)
+}
+
+// ── pacman, paru, yay, sudo, systemctl (install.sh, nagi doctor, nagi shell) ─
+// Only records and keeps the fake state: nothing is installed, enabled or run.
+
+// -Q, -Qua, -Syu (nagi-update): state.versions (name → version), state.updates.repo / .aur
+// ("name old -> new" lines), state.syuFails, state.aurFails
+function pacman() {
+  const p = st.packages || (st.packages = [])
+  const u = st.updates || (st.updates = { repo: [], aur: [] })
+  const v = st.versions || (st.versions = {})
+  if (is("-Q") && args.length === 1) return out(Object.keys(v).sort().map(n => n + " " + v[n]).join("\n"))
+  if (is("-Qua")) {
+    if (st.aurFails) die("error: request failed: timeout", 1)
+    if (!u.aur.length) process.exit(1)
+    return out(u.aur.join("\n"))
+  }
+  if (is("-Syu")) {
+    if (st.syuFails) die("error: failed retrieving file 'core.db'", 1)
+    for (const line of [...u.repo, ...u.aur]) {
+      const [name, , , to] = line.split(" ")
+      v[name] = to
+    }
+    st.updates = { repo: [], aur: [] }
+    return save()
+  }
+  if (args[0] === "-T") {
+    const missing = args.slice(1).filter(n => p.indexOf(n) < 0)
+    if (missing.length) { out(missing.join("\n")); process.exit(127) }
+    return
+  }
+  if (args[0] === "-S") {
+    for (const n of args.slice(1)) if (n[0] !== "-" && p.indexOf(n) < 0) p.push(n)
+    return save()
+  }
+  die("fake " + tool + ": not faked: " + args.join(" "), 2)
+}
+
+function checkupdates() {
+  if (st.checkupdatesFails) die("==> ERROR: Cannot fetch updates", 1)
+  const repo = (st.updates || {}).repo || []
+  if (!repo.length) process.exit(2)
+  out(repo.join("\n"))
+}
+
+// create and list of the root config; state.snapshots
+function snapper() {
+  if (denied()) die("No permissions.")
+  const list = st.snapshots || (st.snapshots = [
+    { number: 1, date: "2026-11-01 10:00:00", description: "timeline", userdata: null },
+  ])
+  if (args.indexOf("create") >= 0) {
+    const arg = name => args[args.indexOf(name) + 1]
+    const number = list[list.length - 1].number + 1
+    const [key, value] = arg("--userdata").split("=")
+    list.push({ number, date: "2026-12-05 14:00:00", description: arg("--description"), userdata: { [key]: value } })
+    save()
+    if (args.indexOf("--print-number") >= 0) out(String(number))
+    return
+  }
+  if (args.indexOf("list") >= 0) return out(JSON.stringify({ root: list }))
+  die("fake snapper: not faked: " + args.join(" "), 2)
+}
+
+// df -B1 --output=avail <path>: state.df, bytes by "boot" / "root"
+function df() {
+  const free = st.df || {}
+  const boot = args[args.length - 1].endsWith("/boot")
+  out("      Avail\n" + (boot ? free.boot ?? 3e9 : free.root ?? 200e9))
+}
+
+// never asked for in a test: logged only
+function pkexec() {}
+
+// the session's tools (tests/fake-session). qs list: state.shellPids that are alive, as this
+// repo's shell. hyprctl version: fails with state.hyprDown. uwsm: state.uwsm = a session
+function qs() {
+  if (args[0] !== "list") return
+  const config = fileURLToPath(new URL("../shell/shell.qml", import.meta.url))
+  const alive = (st.shellPids || []).filter(pid => {
+    try { return !/\) Z/.test(fs.readFileSync("/proc/" + pid + "/stat", "utf8")) } catch (e) { return false }
+  })
+  out(JSON.stringify(alive.map(pid => ({ pid, config_path: config }))))
+}
+
+function hyprctl() {
+  if (args[0] !== "version") die("fake hyprctl: not faked: " + args.join(" "), 2)
+  if (st.hyprDown) die("Couldn't connect to socket", 1)
+  out("Hyprland (fake)")
+}
+
+function uwsm() {
+  if (args[0] === "check") process.exit(st.uwsm ? 0 : 1)
+}
+
+function app2unit() {}
+
+// sudo runs only the fakes of pacman, systemctl and snapper; anything else is just logged
+function sudo() {
+  if (args[0] !== "pacman" && args[0] !== "systemctl" && args[0] !== "snapper") return
+  const r = spawnSync(process.execPath, [process.argv[1], ...args], { stdio: "inherit", env: process.env })
+  process.exit(r.status === null ? 1 : r.status)
+}
+
+function systemctl() {
+  const user = args.indexOf("--user") >= 0
+  const now = args.indexOf("--now") >= 0
+  const [verb, ...units] = args.filter(a => a[0] !== "-")
+  const all = st.systemd || (st.systemd = { system: { enabled: [], active: [] }, user: { enabled: [], active: [] } })
+  const s = user ? all.user : all.system
+  const add = (list, u) => { if (list.indexOf(u) < 0) list.push(u) }
+  const drop = (list, u) => { const i = list.indexOf(u); if (i >= 0) list.splice(i, 1) }
+  // a user unit exists as a file in the test config, or comes with its package
+  const exists = u => fs.existsSync(path.join(process.env.XDG_CONFIG_HOME || path.join(process.env.HOME, ".config"), "systemd/user", u))
+    || (st.packages || []).indexOf({ "hyprmoncfgd.service": "hyprmoncfg-bin",
+      "hyprpolkitagent.service": "hyprpolkitagent", "gnome-keyring-daemon.socket": "gnome-keyring" }[u]) >= 0
+  if (verb === "cat") process.exit(units.every(exists) ? 0 : 1)
+  if (verb === "is-enabled") process.exit(units.every(u => s.enabled.indexOf(u) >= 0) ? 0 : 1)
+  if (verb === "is-active") {
+    const on = units.every(u => s.active.indexOf(u) >= 0)
+    if (args.indexOf("--quiet") < 0) out(on ? "active" : "inactive")
+    process.exit(on ? 0 : 3)
+  }
+  // NeedDaemonReload: st.needDaemonReload until a daemon-reload
+  if (verb === "show" && args.some(a => a.includes("NeedDaemonReload"))) return out(st.needDaemonReload ? "yes" : "no")
+  if (verb === "show") return out(String(st.mainPid || 0))
+  if (verb === "daemon-reload") { delete st.needDaemonReload; return save() }
+  if (verb === "reset-failed" || verb === "import-environment") return
+  if (verb === "enable") {
+    if (user && !units.every(exists)) die("Failed to enable unit: Unit " + units.join(" ") + " does not exist")
+    for (const u of units) { add(s.enabled, u); if (now) add(s.active, u) }
+    return save()
+  }
+  if (verb === "start" || verb === "restart") { for (const u of units) add(s.active, u); return save() }
+  if (verb === "stop") { for (const u of units) drop(s.active, u); return save() }
+  die("fake systemctl: not faked: " + args.join(" "), 2)
+}
+
+// ── the extra applets (36a) ──────────────────────────────────────────────
+
+// a line whenever the state file changes, until SIGTERM (docker events, udisksctl monitor)
+function events(line) {
+  const stamp = () => { try { return fs.statSync(stateFile).mtimeMs } catch (e) { return 0 } }
+  let last = stamp()
+  process.on("SIGTERM", () => process.exit(0))
+  setInterval(() => {
+    if (stamp() !== last) { last = stamp(); out(line) }
+    if (process.ppid === 1) process.exit(0)
+  }, 200)
+}
+
+const ago = hours => new Date(Date.now() - hours * 3600000).toISOString()
+
+function docker() {
+  const d = st.docker
+  if (!d.daemon) die("Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?")
+  if (is("events")) return events(JSON.stringify({ Type: "container" }))
+  if (is("ps")) {
+    return out(d.containers.map(c => JSON.stringify({ Names: c.name, Image: c.image, State: c.running ? "running" : "exited", Status: c.status, Ports: c.ports })).join("\n"))
+  }
+  if (is("start") || is("stop")) {
+    if (d.fail) die("Error response from daemon: " + d.fail)
+    const c = d.containers.find(c => c.name === args[1])
+    if (!c) die("Error response from daemon: No such container: " + args[1])
+    c.running = args[0] === "start"
+    c.status = c.running ? "Up 1 second" : "Exited (0) 1 second ago"
+    save()
+    return out(c.name)
+  }
+  die("fake docker: not faked: " + args.join(" "), 2)
+}
+
+function tailscale() {
+  const t = st.tailscale
+  const node = (n, exit) => ({ HostName: n.name, DNSName: n.name + ".test-net.ts.net.", TailscaleIPs: [n.ip, "fd7a::1"],
+    Online: n.online !== false, LastSeen: n.lastSeen || "0001-01-01T00:00:00Z", ExitNodeOption: n.exitOption === true, ExitNode: exit })
+  if (is("status")) {
+    if (t.fail) die(t.fail)
+    const peers = {}
+    t.peers.forEach((p, i) => peers["key" + i] = node(p, t.exitNode === p.name))
+    return out(JSON.stringify({ BackendState: t.state, Self: node(t.self, false), Peer: peers }))
+  }
+  if (denied()) die("Access denied: checkprefs access denied\n\nUse 'sudo tailscale up'.")
+  if (t.fail) die(t.fail)
+  if (is("up")) t.state = "Running"
+  else if (is("down")) t.state = "Stopped"
+  else if (is("set") && args[1].startsWith("--exit-node=")) t.exitNode = args[1].slice(12)
+  else die("fake tailscale: not faked: " + args.join(" "), 2)
+  save()
+}
+
+// `ss -Htn state established`: the tailscale seed's `connections` as [local, peer]
+function ss() {
+  const t = st.tailscale
+  if (t.ssFail) die(t.ssFail)
+  return out((t.connections || []).map(([local, peer]) => "0 0 " + local + " " + peer).join("\n"))
+}
+
+function gh() {
+  const g = st.gh
+  if (!g.signedIn) die("To get started with GitHub CLI, please run:  gh auth login", 4)
+  if (g.fail) die("error connecting to api.github.com: " + g.fail)
+  const repo = r => ({ name: r, nameWithOwner: "test/" + r })
+  const url = p => "https://github.com/test/" + p.repo + "/pull/" + p.number
+  if (is("api", "--method", "PUT", "notifications")) {
+    g.notifications.forEach(n => n.unread = false)
+    return save()
+  }
+  if (is("api") && String(args[1]).startsWith("notifications")) {
+    return out(JSON.stringify(g.notifications.map(n => ({ unread: n.unread, updated_at: ago(n.hoursAgo),
+      subject: { title: n.title, type: n.type, url: n.number ? "https://api.github.com/repos/test/" + n.repo + "/pulls/" + n.number : null },
+      repository: { name: n.repo, full_name: "test/" + n.repo } }))))
+  }
+  if (is("search", "prs")) {
+    return out(JSON.stringify(g.review.map(p => ({ title: p.title, number: p.number, repository: repo(p.repo), url: url(p), updatedAt: ago(p.hoursAgo) }))))
+  }
+  if (is("api", "graphql")) {
+    return out(JSON.stringify({ data: { search: { nodes: g.mine.map(p => ({ title: p.title, number: p.number, url: url(p), isDraft: p.draft,
+      repository: { name: p.repo }, commits: { nodes: [{ commit: { statusCheckRollup: p.checks ? { state: p.checks } : null } }] } })) } } }))
+  }
+  die("fake gh: not faked: " + args.join(" "), 2)
+}
+
+function lsblk() {
+  out(JSON.stringify({ blockdevices: [
+    { name: "nvme9n1", path: "/dev/nvme9n1", type: "disk", rm: false, hotplug: false, tran: "nvme", children: [
+      { name: "nvme9n1p1", path: "/dev/nvme9n1p1", type: "part", fstype: "btrfs", size: 500000000000, mountpoints: ["/"] }] },
+    ...st.disks.map(d => ({ name: d.drive, path: "/dev/" + d.drive, type: "disk", rm: true, hotplug: true, tran: "usb", model: d.model,
+      children: d.parts.map(p => ({ name: p.name, path: "/dev/" + p.name, type: "part", label: p.label, fstype: p.fstype,
+        size: p.size, fsavail: p.fsavail, mountpoints: [p.mountpoint] })) })),
+  ] }))
+}
+
+function udisksctl() {
+  if (is("monitor")) return events("changed")
+  const dev = String(args[args.indexOf("-b") + 1]).replace("/dev/", "")
+  const drive = st.disks.find(d => d.drive === dev)
+  const part = st.disks.flatMap(d => d.parts).find(p => p.name === dev)
+  if (st.udisksFail) die("Error " + args[0] + "ing /dev/" + dev + ": " + st.udisksFail)
+  if (is("mount") && part) { part.mountpoint = "/run/media/test/" + part.label; part.fsavail = part.size / 2 }
+  else if (is("unmount") && part) { part.mountpoint = null; part.fsavail = null }
+  else if (is("power-off") && drive) st.disks = st.disks.filter(d => d !== drive)
+  else die("fake udisksctl: not faked: " + args.join(" "), 2)
+  save()
+}
+
+// there to be found (the applets' `requires`); a call is only logged
+function present() {}
+
+const tools = { docker, tailscale, ss, gh, lsblk, udisksctl, localsend: present, claude: present, ssh: present, checkupdates, snapper, df, pkexec, qs, quickshell: qs, hyprctl, uwsm, app2unit, pacman, paru: pacman, yay: pacman, gsettings, dconf, sudo, systemctl, nmcli, rfkill, bluetoothctl, wpctl, pactl, powerprofilesctl, upower, timedatectl, "xdg-mime": xdgMime, "xdg-settings": xdgSettings }
+if (!tools[tool]) die("fake-system: unknown tool " + tool, 2)
+tools[tool]()

@@ -1,0 +1,55 @@
+{
+  "wallpaper": "nagi-horizon-ocean",
+  "appearance": {
+    "surfaceBorders": true
+  },
+  "osd": {
+    "capsLock": false
+  },
+  "brightness": {
+    "minPercent": 5
+  },
+  "idle": {
+    "ac": {
+      "dim": 240,
+      "lock": 300,
+      "screenOff": 360,
+      "suspend": 0
+    },
+    "battery": {
+      "dim": 120,
+      "lock": 180,
+      "screenOff": 240,
+      "suspend": 600
+    }
+  },
+  "capture": {
+    "folder": "",
+    "recordingsFolder": "",
+    "copy": true,
+    "recordingCopy": false,
+    "freeze": false,
+    "camera": false,
+    "cameraDevice": "",
+    "cameraCorner": "bottom-right",
+    "cameraSize": "small",
+    "cameraMirror": false
+  },
+  "thumbnails": {
+    "maxLive": 4
+  },
+  "workspaces": {
+    "style": "kanji",
+    "layout": "monitors",
+    "shown": 5,
+    "labels": {}
+  },
+  "displays": {
+    "primary": "",
+    "primaryWorkspaces": [1, 2, 3, 4]
+  },
+  "clock": {
+    "format": "24h",
+    "weekStart": "sunday"
+  }
+}

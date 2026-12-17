@@ -1,0 +1,165 @@
+// The settings window's pure parts: the sidebar, a page's path, search over every row, what a
+// row's control does with the keyboard, and the `nagi` line each row stands for. Plain JS,
+// no Qt globals, no imports (tests/settings/nav.test.mjs). Pages come checked (pages.js).
+
+function byId(pages, id) {
+  for (const p of pages) if (p.id === id) return p
+  return null
+}
+
+// the sidebar: the pages with no parent, in their order
+function topLevel(pages) {
+  return pages.filter(p => !p.parent)
+}
+
+// the page and its parents, outermost first ([] for an unknown id); a loop stops at a page
+// already seen
+function pathOf(pages, id) {
+  const out = []
+  let p = byId(pages, id)
+  while (p && out.indexOf(p) < 0) {
+    out.unshift(p)
+    p = p.parent ? byId(pages, p.parent) : null
+  }
+  return out
+}
+
+// the sidebar item a page sits under (its outermost parent), or ""
+function rootOf(pages, id) {
+  const path = pathOf(pages, id)
+  return path.length ? path[0].id : ""
+}
+
+// what `nagi settings get|set` calls a row: its key, or <page>.<row>
+function rowName(page, row) {
+  return row.key || page.id + "." + row.id
+}
+
+// one word of a shown command: quoted when empty or when it has spaces or quotes
+function quote(s) {
+  const t = String(s)
+  return t === "" || /[\s"'\\]/.test(t) ? "'" + t.replace(/'/g, "'\\''") + "'" : t
+}
+
+// the `nagi` line a row stands for (shown in the page's corner while it is hovered or
+// focused); value: the row's current value as `set` takes it
+function rowCommand(page, row, value) {
+  if (["toggle", "select", "slider", "text", "folder"].indexOf(row.type) >= 0)
+    return "nagi settings set " + rowName(page, row) + " " + quote(value === undefined || value === null ? "" : value)
+  if (row.type === "link") return row.page ? "nagi settings open " + row.page : row.command
+  if (row.type === "button") return row.command
+  if (row.type === "info") return row.command || "nagi settings get " + row.key
+  return ""
+}
+
+// the page's own line, shown when no row is hovered
+function pageCommand(page) {
+  return page.command || "nagi settings open " + page.id
+}
+
+// a select as a row of choices (few, short options) or as a box with a menu
+function selectStyle(row) {
+  const opts = row.options || []
+  const chars = opts.reduce((n, o) => n + String(o.label).length, 0)
+  return opts.length <= 4 && chars <= 24 ? "segments" : "menu"
+}
+
+// the option dir (+1 / -1) away from value, wrapping; an unknown value starts at the first
+function cycleOption(row, value, dir) {
+  const opts = row.options
+  const i = opts.findIndex(o => String(o.value) === String(value))
+  if (i < 0) return String(opts[0].value)
+  return String(opts[(i + dir + opts.length) % opts.length].value)
+}
+
+// how many decimals a slider's step has (0.05 → 2)
+function decimals(row) {
+  const s = String(row.step)
+  return s.indexOf(".") < 0 ? 0 : s.length - s.indexOf(".") - 1
+}
+
+// a number → the nearest step of the slider, inside min–max, as `set` takes it
+function snap(row, n) {
+  const x = isFinite(n) ? n : row.min
+  const steps = Math.round((Math.min(row.max, Math.max(row.min, x)) - row.min) / row.step)
+  const v = Math.min(row.max, row.min + steps * row.step)
+  return String(Number(v.toFixed(decimals(row))))
+}
+
+// a slider value moved by dir steps
+function stepSlider(row, value, dir) {
+  const n = value === "" || value === null || value === undefined ? row.min : Number(value)
+  return snap(row, n + dir * row.step)
+}
+
+// 0–1 along the track for a value (unset: 0)
+function sliderFraction(row, value) {
+  const n = Number(value)
+  if (value === "" || value === null || value === undefined || !isFinite(n)) return 0
+  return Math.min(1, Math.max(0, (n - row.min) / (row.max - row.min)))
+}
+
+function words(s) {
+  return String(s || "").toLowerCase().split(/\s+/).filter(w => w !== "")
+}
+
+// rows (and pages) whose text has every word of the query, in page order:
+// [{ page, row (null for a page itself), section, path: "Appearance › Dock" }]
+function search(pages, query, limit) {
+  const q = words(query)
+  if (q.length === 0) return []
+  const max = limit || 50
+  const out = []
+  const has = text => {
+    const t = text.toLowerCase()
+    return q.every(w => t.indexOf(w) >= 0)
+  }
+  for (const page of pages) {
+    const path = pathOf(pages, page.id).map(p => p.title).join(" › ")
+    if (has(path)) out.push({ page: page.id, row: null, section: "", path: path, label: page.title })
+    for (const s of page.sections || [])
+      for (const row of s.rows) {
+        const text = [path, s.title || "", row.label, row.detail || ""].join(" ")
+        if (has(text)) out.push({ page: page.id, row: row.id, section: s.title || "", path: path, label: row.label })
+      }
+  }
+  return out.slice(0, max)
+}
+
+// keyboard on the sidebar: the item dir away from current, clamped (not wrapping)
+function moveIn(ids, current, dir) {
+  if (ids.length === 0) return ""
+  const i = ids.indexOf(current)
+  if (i < 0) return ids[0]
+  return ids[Math.min(ids.length - 1, Math.max(0, i + dir))]
+}
+
+// a list, also one QML hands over as a sequence (Array.isArray is false for those)
+function isList(v) {
+  return v !== null && v !== undefined && typeof v === "object" && typeof v.length === "number"
+}
+
+// a row as its control sees it: a select's options from `nagi settings values` (an
+// optionsCommand's list, or the static one with the current value added) when there are any
+function withOptions(row, entry) {
+  if (!row || row.type !== "select") return row
+  const out = Object.assign({}, row)
+  if (entry && isList(entry.options)) out.options = entry.options
+  else if (!isList(out.options)) out.options = []
+  return out
+}
+
+// an optionsCommand select before its options came: no control yet (it would show an
+// empty row of choices, then change kind)
+function waitsForOptions(row, entry) {
+  return !!row && row.type === "select" && !!row.optionsCommand && !(entry && isList(entry.options))
+}
+
+// how a row stands: "unavailable" (a tool it requires is missing: "Needs <cmd>"), "empty"
+// (an optionsCommand gave no options: its emptyLabel), or "" (usable)
+function rowState(row, entry) {
+  if (entry && entry.unavailable) return "unavailable"
+  if (row && row.type === "select" && row.optionsCommand && entry && isList(entry.options) && entry.options.length === 0)
+    return "empty"
+  return ""
+}

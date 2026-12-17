@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""A fake login1 on the nested session's private bus (dev only; README.md here).
+
+Owns org.freedesktop.login1 on $DBUS_SESSION_BUS_ADDRESS (never the real user bus) with
+just what bin/nagi-logind reads:
+  Manager.GetSession(s) -> /org/freedesktop/login1/session/nagi_test
+  Manager.GetSessionByPID(u) -> the same
+  Manager property InhibitDelayMaxUSec (5 s)
+and emits on request (`dev.nagi.FakeLogin1.Emit(s)`):
+  lock / unlock   Session.Lock / Session.Unlock on that session
+  sleep / resume  Manager.PrepareForSleep(true / false)
+Exits when the bus goes away or on TERM.
+"""
+
+import os
+import signal
+import sys
+
+import gi
+
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib  # noqa: E402
+
+NAME = "org.freedesktop.login1"
+MANAGER = "/org/freedesktop/login1"
+SESSION = "/org/freedesktop/login1/session/nagi_test"
+
+XML = """
+<node>
+  <interface name="org.freedesktop.login1.Manager">
+    <method name="GetSession"><arg type="s" direction="in"/><arg type="o" direction="out"/></method>
+    <method name="GetSessionByPID"><arg type="u" direction="in"/><arg type="o" direction="out"/></method>
+    <property name="InhibitDelayMaxUSec" type="t" access="read"/>
+    <signal name="PrepareForSleep"><arg type="b"/></signal>
+  </interface>
+  <interface name="dev.nagi.FakeLogin1">
+    <method name="Emit"><arg type="s" direction="in"/></method>
+  </interface>
+</node>
+"""
+
+
+def main():
+    bus_addr = os.environ.get("DBUS_SESSION_BUS_ADDRESS", "")
+    real = "unix:path=%s/bus" % os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())
+    if os.environ.get("NAGI_NESTED") != "1" or not bus_addr or bus_addr == real:
+        sys.exit("fake-login1: only on the nested session's private bus (nagi-dev nested logind-test)")
+
+    loop = GLib.MainLoop()
+    conn = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    conn.set_exit_on_close(False)
+    conn.connect("closed", lambda *_: loop.quit())
+    node = Gio.DBusNodeInfo.new_for_xml(XML)
+
+    def emit(what):
+        if what in ("lock", "unlock"):
+            member = "Lock" if what == "lock" else "Unlock"
+            conn.emit_signal(None, SESSION, "org.freedesktop.login1.Session", member, None)
+        elif what in ("sleep", "resume"):
+            conn.emit_signal(None, MANAGER, "org.freedesktop.login1.Manager", "PrepareForSleep",
+                             GLib.Variant("(b)", (what == "sleep",)))
+        else:
+            return False
+        print("fake-login1: emitted " + what, flush=True)
+        return True
+
+    def on_call(_conn, _sender, _path, iface, method, params, inv):
+        if method in ("GetSession", "GetSessionByPID"):
+            inv.return_value(GLib.Variant("(o)", (SESSION,)))
+        elif iface == "dev.nagi.FakeLogin1" and method == "Emit":
+            if emit(params.unpack()[0]):
+                inv.return_value(None)
+            else:
+                inv.return_dbus_error("dev.nagi.FakeLogin1.Error", "lock|unlock|sleep|resume")
+        else:
+            inv.return_dbus_error("org.freedesktop.DBus.Error.UnknownMethod", method)
+
+    def on_get(_conn, _sender, _path, _iface, prop):
+        return GLib.Variant("t", 5_000_000) if prop == "InhibitDelayMaxUSec" else None
+
+    for iface in node.interfaces:
+        conn.register_object(MANAGER, iface, on_call, on_get, None)
+
+    def acquired(*_):
+        print("fake-login1: owns %s on %s" % (NAME, bus_addr), flush=True)
+
+    def lost(*_):
+        print("fake-login1: lost %s (taken?)" % NAME, flush=True)
+        loop.quit()
+
+    Gio.bus_own_name_on_connection(conn, NAME, Gio.BusNameOwnerFlags.DO_NOT_QUEUE, acquired, lost)
+    try:
+        gi.require_version("GLibUnix", "2.0")
+        from gi.repository import GLibUnix
+        signal_add = GLibUnix.signal_add
+    except (ImportError, ValueError):
+        signal_add = GLib.unix_signal_add
+    signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, loop.quit)
+    signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, loop.quit)
+    loop.run()
+
+
+if __name__ == "__main__":
+    main()

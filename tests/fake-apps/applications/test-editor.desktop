@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Test Editor
+Exec=test-editor %U
+MimeType=text/plain;text/markdown;application/json;

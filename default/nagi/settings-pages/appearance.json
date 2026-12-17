@@ -1,0 +1,98 @@
+{
+  "id": "appearance",
+  "title": "Appearance",
+  "kanji": "装",
+  "icon": "pencil",
+  "order": 50,
+  "sections": [
+    {
+      "id": "wallpaper",
+      "title": "Wallpaper",
+      "rows": [
+        {
+          "id": "wallpaper",
+          "type": "button",
+          "label": "Wallpaper",
+          "command": "nagi theme wallpaper none",
+          "buttonLabel": "Plain color",
+          "detail": "Click a picture to use it. Add your own below: Nagi keeps the path, not a copy",
+          "requires": [
+            "node"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "desktop",
+      "title": "Desktop",
+      "rows": [
+        {
+          "id": "surfaceBorders",
+          "type": "toggle",
+          "label": "Surface borders",
+          "key": "settings.appearance.surfaceBorders",
+          "detail": "A thin line round panels, menus, the dock, dialogs, toasts and the OSD"
+        },
+        {
+          "id": "iconTheme",
+          "type": "select",
+          "label": "Icon theme",
+          "get": "nagi theme icons get",
+          "set": "nagi theme icons {value}",
+          "optionsCommand": "nagi theme icons list --json",
+          "detail": "GTK, Qt and the shell's dock, menu and notifications. The shell takes it on its next restart",
+          "requires": [
+            "node"
+          ]
+        },
+        {
+          "id": "folderColor",
+          "type": "select",
+          "label": "Folder color",
+          "get": "nagi theme icons folders get",
+          "set": "nagi theme icons folders {value}",
+          "optionsCommand": "nagi theme icons folders list --json",
+          "detail": "Gruvbox Plus only. A small theme of your own over it (no password); the shell takes it on its next restart",
+          "requires": [
+            "node"
+          ],
+          "emptyLabel": "Gruvbox Plus only"
+        },
+        {
+          "id": "appColors",
+          "type": "button",
+          "label": "Apply Nagi colors to apps",
+          "command": "nagi theme apps",
+          "buttonLabel": "Apply",
+          "detailCommand": "nagi theme apps status --line",
+          "detail": "GTK, Qt and Vicinae; other apps keep their own theme. To take them out: nagi theme apps --reset",
+          "requires": [
+            "node"
+          ]
+        },
+        {
+          "id": "dock",
+          "type": "link",
+          "label": "Dock",
+          "page": "dock",
+          "detail": "Autohide, magnification, minimized windows"
+        },
+        {
+          "id": "bar",
+          "type": "link",
+          "label": "Bar",
+          "detail": "Applets on the top bar",
+          "page": "bar"
+        },
+        {
+          "id": "workspaces",
+          "type": "link",
+          "label": "Workspaces",
+          "detail": "Labels and layout on the bar",
+          "page": "workspaces"
+        }
+      ]
+    }
+  ],
+  "view": "wallpaper"
+}

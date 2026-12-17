@@ -1,0 +1,578 @@
+{
+  "id": "power",
+  "title": "Power",
+  "kanji": "電",
+  "icon": "leaf",
+  "order": 80,
+  "refresh": 10,
+  "sections": [
+    {
+      "id": "status",
+      "title": "Battery",
+      "requires": [
+        "upower"
+      ],
+      "rows": [
+        {
+          "id": "level",
+          "type": "info",
+          "label": "Level",
+          "command": "nagi battery info percent",
+          "options": [
+            {
+              "value": 0,
+              "label": "Never"
+            },
+            {
+              "value": 60,
+              "label": "1 min"
+            },
+            {
+              "value": 120,
+              "label": "2 min"
+            },
+            {
+              "value": 180,
+              "label": "3 min"
+            },
+            {
+              "value": 240,
+              "label": "4 min"
+            },
+            {
+              "value": 300,
+              "label": "5 min"
+            },
+            {
+              "value": 360,
+              "label": "6 min"
+            },
+            {
+              "value": 600,
+              "label": "10 min"
+            },
+            {
+              "value": 900,
+              "label": "15 min"
+            },
+            {
+              "value": 1800,
+              "label": "30 min"
+            }
+          ]
+        },
+        {
+          "id": "state",
+          "type": "info",
+          "label": "State",
+          "command": "nagi battery info state",
+          "options": [
+            {
+              "value": 0,
+              "label": "Never"
+            },
+            {
+              "value": 60,
+              "label": "1 min"
+            },
+            {
+              "value": 120,
+              "label": "2 min"
+            },
+            {
+              "value": 180,
+              "label": "3 min"
+            },
+            {
+              "value": 240,
+              "label": "4 min"
+            },
+            {
+              "value": 300,
+              "label": "5 min"
+            },
+            {
+              "value": 360,
+              "label": "6 min"
+            },
+            {
+              "value": 600,
+              "label": "10 min"
+            },
+            {
+              "value": 900,
+              "label": "15 min"
+            },
+            {
+              "value": 1800,
+              "label": "30 min"
+            }
+          ]
+        },
+        {
+          "id": "health",
+          "type": "info",
+          "label": "Health",
+          "command": "nagi battery info health",
+          "detail": "Capacity left of the design capacity",
+          "options": [
+            {
+              "value": 0,
+              "label": "Never"
+            },
+            {
+              "value": 60,
+              "label": "1 min"
+            },
+            {
+              "value": 120,
+              "label": "2 min"
+            },
+            {
+              "value": 180,
+              "label": "3 min"
+            },
+            {
+              "value": 240,
+              "label": "4 min"
+            },
+            {
+              "value": 300,
+              "label": "5 min"
+            },
+            {
+              "value": 360,
+              "label": "6 min"
+            },
+            {
+              "value": 600,
+              "label": "10 min"
+            },
+            {
+              "value": 900,
+              "label": "15 min"
+            },
+            {
+              "value": 1800,
+              "label": "30 min"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "profile",
+      "title": "Profile",
+      "rows": [
+        {
+          "id": "profile",
+          "type": "select",
+          "label": "Power profile",
+          "get": "nagi power profile",
+          "set": "nagi power profile {value}",
+          "optionsCommand": "nagi power profile list --json",
+          "emptyLabel": "No profiles",
+          "requires": [
+            "powerprofilesctl"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ac",
+      "title": "On power",
+      "rows": [
+        {
+          "id": "acDim",
+          "type": "select",
+          "label": "Dim",
+          "key": "settings.idle.ac.dim",
+          "options": [
+            {
+              "value": 0,
+              "label": "Never"
+            },
+            {
+              "value": 60,
+              "label": "1 min"
+            },
+            {
+              "value": 120,
+              "label": "2 min"
+            },
+            {
+              "value": 180,
+              "label": "3 min"
+            },
+            {
+              "value": 240,
+              "label": "4 min"
+            },
+            {
+              "value": 300,
+              "label": "5 min"
+            },
+            {
+              "value": 360,
+              "label": "6 min"
+            },
+            {
+              "value": 600,
+              "label": "10 min"
+            },
+            {
+              "value": 900,
+              "label": "15 min"
+            },
+            {
+              "value": 1800,
+              "label": "30 min"
+            }
+          ]
+        },
+        {
+          "id": "acLock",
+          "type": "select",
+          "label": "Lock",
+          "key": "settings.idle.ac.lock",
+          "options": [
+            {
+              "value": 0,
+              "label": "Never"
+            },
+            {
+              "value": 60,
+              "label": "1 min"
+            },
+            {
+              "value": 120,
+              "label": "2 min"
+            },
+            {
+              "value": 180,
+              "label": "3 min"
+            },
+            {
+              "value": 240,
+              "label": "4 min"
+            },
+            {
+              "value": 300,
+              "label": "5 min"
+            },
+            {
+              "value": 360,
+              "label": "6 min"
+            },
+            {
+              "value": 600,
+              "label": "10 min"
+            },
+            {
+              "value": 900,
+              "label": "15 min"
+            },
+            {
+              "value": 1800,
+              "label": "30 min"
+            }
+          ]
+        },
+        {
+          "id": "acScreenOff",
+          "type": "select",
+          "label": "Screen off",
+          "key": "settings.idle.ac.screenOff",
+          "options": [
+            {
+              "value": 0,
+              "label": "Never"
+            },
+            {
+              "value": 60,
+              "label": "1 min"
+            },
+            {
+              "value": 120,
+              "label": "2 min"
+            },
+            {
+              "value": 180,
+              "label": "3 min"
+            },
+            {
+              "value": 240,
+              "label": "4 min"
+            },
+            {
+              "value": 300,
+              "label": "5 min"
+            },
+            {
+              "value": 360,
+              "label": "6 min"
+            },
+            {
+              "value": 600,
+              "label": "10 min"
+            },
+            {
+              "value": 900,
+              "label": "15 min"
+            },
+            {
+              "value": 1800,
+              "label": "30 min"
+            }
+          ]
+        },
+        {
+          "id": "acSuspend",
+          "type": "select",
+          "label": "Suspend",
+          "key": "settings.idle.ac.suspend",
+          "options": [
+            {
+              "value": 0,
+              "label": "Never"
+            },
+            {
+              "value": 60,
+              "label": "1 min"
+            },
+            {
+              "value": 120,
+              "label": "2 min"
+            },
+            {
+              "value": 180,
+              "label": "3 min"
+            },
+            {
+              "value": 240,
+              "label": "4 min"
+            },
+            {
+              "value": 300,
+              "label": "5 min"
+            },
+            {
+              "value": 360,
+              "label": "6 min"
+            },
+            {
+              "value": 600,
+              "label": "10 min"
+            },
+            {
+              "value": 900,
+              "label": "15 min"
+            },
+            {
+              "value": 1800,
+              "label": "30 min"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "battery",
+      "title": "On battery",
+      "rows": [
+        {
+          "id": "batteryDim",
+          "type": "select",
+          "label": "Dim",
+          "key": "settings.idle.battery.dim",
+          "options": [
+            {
+              "value": 0,
+              "label": "Never"
+            },
+            {
+              "value": 60,
+              "label": "1 min"
+            },
+            {
+              "value": 120,
+              "label": "2 min"
+            },
+            {
+              "value": 180,
+              "label": "3 min"
+            },
+            {
+              "value": 240,
+              "label": "4 min"
+            },
+            {
+              "value": 300,
+              "label": "5 min"
+            },
+            {
+              "value": 360,
+              "label": "6 min"
+            },
+            {
+              "value": 600,
+              "label": "10 min"
+            },
+            {
+              "value": 900,
+              "label": "15 min"
+            },
+            {
+              "value": 1800,
+              "label": "30 min"
+            }
+          ]
+        },
+        {
+          "id": "batteryLock",
+          "type": "select",
+          "label": "Lock",
+          "key": "settings.idle.battery.lock",
+          "options": [
+            {
+              "value": 0,
+              "label": "Never"
+            },
+            {
+              "value": 60,
+              "label": "1 min"
+            },
+            {
+              "value": 120,
+              "label": "2 min"
+            },
+            {
+              "value": 180,
+              "label": "3 min"
+            },
+            {
+              "value": 240,
+              "label": "4 min"
+            },
+            {
+              "value": 300,
+              "label": "5 min"
+            },
+            {
+              "value": 360,
+              "label": "6 min"
+            },
+            {
+              "value": 600,
+              "label": "10 min"
+            },
+            {
+              "value": 900,
+              "label": "15 min"
+            },
+            {
+              "value": 1800,
+              "label": "30 min"
+            }
+          ]
+        },
+        {
+          "id": "batteryScreenOff",
+          "type": "select",
+          "label": "Screen off",
+          "key": "settings.idle.battery.screenOff",
+          "options": [
+            {
+              "value": 0,
+              "label": "Never"
+            },
+            {
+              "value": 60,
+              "label": "1 min"
+            },
+            {
+              "value": 120,
+              "label": "2 min"
+            },
+            {
+              "value": 180,
+              "label": "3 min"
+            },
+            {
+              "value": 240,
+              "label": "4 min"
+            },
+            {
+              "value": 300,
+              "label": "5 min"
+            },
+            {
+              "value": 360,
+              "label": "6 min"
+            },
+            {
+              "value": 600,
+              "label": "10 min"
+            },
+            {
+              "value": 900,
+              "label": "15 min"
+            },
+            {
+              "value": 1800,
+              "label": "30 min"
+            }
+          ]
+        },
+        {
+          "id": "batterySuspend",
+          "type": "select",
+          "label": "Suspend",
+          "key": "settings.idle.battery.suspend",
+          "options": [
+            {
+              "value": 0,
+              "label": "Never"
+            },
+            {
+              "value": 60,
+              "label": "1 min"
+            },
+            {
+              "value": 120,
+              "label": "2 min"
+            },
+            {
+              "value": 180,
+              "label": "3 min"
+            },
+            {
+              "value": 240,
+              "label": "4 min"
+            },
+            {
+              "value": 300,
+              "label": "5 min"
+            },
+            {
+              "value": 360,
+              "label": "6 min"
+            },
+            {
+              "value": 600,
+              "label": "10 min"
+            },
+            {
+              "value": 900,
+              "label": "15 min"
+            },
+            {
+              "value": 1800,
+              "label": "30 min"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

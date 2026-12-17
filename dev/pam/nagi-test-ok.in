@@ -1,0 +1,6 @@
+#%PAM-1.0
+# test only (dev/pam/README.md): a secret prompt, accepts "nagitest"
+# like system-auth: the check decides, a failure ends in pam_deny (PAM_AUTH_ERR)
+auth    [success=1 default=ignore]  pam_exec.so expose_authtok quiet @DIR@/check
+auth    requisite   pam_deny.so
+auth    required    pam_permit.so

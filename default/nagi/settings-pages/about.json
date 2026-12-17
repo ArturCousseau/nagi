@@ -1,0 +1,51 @@
+{
+  "id": "about",
+  "title": "About",
+  "symbol": true,
+  "icon": "info",
+  "order": 110,
+  "sections": [
+    {
+      "id": "nagi",
+      "title": "Nagi",
+      "rows": [
+        {
+          "id": "version",
+          "type": "info",
+          "label": "Version",
+          "command": "nagi about version"
+        },
+        {
+          "id": "quickshell",
+          "type": "info",
+          "label": "Quickshell",
+          "command": "nagi about quickshell"
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "title": "System",
+      "rows": [
+        {
+          "id": "os",
+          "type": "info",
+          "label": "Operating system",
+          "command": "nagi about os"
+        },
+        {
+          "id": "kernel",
+          "type": "info",
+          "label": "Kernel",
+          "command": "nagi about kernel"
+        },
+        {
+          "id": "hyprland",
+          "type": "info",
+          "label": "Hyprland",
+          "command": "nagi about hyprland"
+        }
+      ]
+    }
+  ]
+}

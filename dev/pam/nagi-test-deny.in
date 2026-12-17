@@ -1,0 +1,4 @@
+#%PAM-1.0
+# test only (dev/pam/README.md): an info message, then failure, no prompt
+auth    optional    pam_echo.so Nagi test: this service always fails
+auth    required    pam_deny.so

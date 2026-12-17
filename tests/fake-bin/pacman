@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# fake pacman (tests/fake-system.mjs): state in $NAGI_FAKE_SYSTEM, never the real system
+exec node "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../fake-system.mjs" pacman "$@"

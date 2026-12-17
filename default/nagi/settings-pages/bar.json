@@ -1,0 +1,10 @@
+{
+  "id": "bar",
+  "title": "Bar",
+  "kanji": "帯",
+  "icon": "window",
+  "order": 52,
+  "parent": "appearance",
+  "view": "bar",
+  "command": "nagi applet list"
+}

@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Test Player
+Exec=test-player %U
+MimeType=video/mp4;video/webm;audio/mpeg;audio/flac;

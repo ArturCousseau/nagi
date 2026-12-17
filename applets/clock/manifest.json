@@ -1,0 +1,10 @@
+{
+  "id": "clock",
+  "name": "Clock",
+  "version": "0.2.0",
+  "requires": [],
+  "mode": "none",
+  "section": "center",
+  "collapsible": false,
+  "settings": {}
+}

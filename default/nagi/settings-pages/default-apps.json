@@ -1,0 +1,120 @@
+{
+  "id": "default-apps",
+  "title": "Default apps",
+  "kanji": "具",
+  "icon": "apps",
+  "order": 100,
+  "sections": [
+    {
+      "id": "apps",
+      "title": "Apps",
+      "rows": [
+        {
+          "id": "browser",
+          "type": "select",
+          "label": "Web browser",
+          "get": "nagi default-app browser",
+          "set": "nagi default-app set browser {value}",
+          "optionsCommand": "nagi default-app list browser --json",
+          "emptyLabel": "No app installed",
+          "requires": [
+            "xdg-settings"
+          ]
+        },
+        {
+          "id": "files",
+          "type": "select",
+          "label": "Files",
+          "get": "nagi default-app files",
+          "set": "nagi default-app set files {value}",
+          "optionsCommand": "nagi default-app list files --json",
+          "emptyLabel": "No app installed",
+          "requires": [
+            "xdg-mime"
+          ]
+        },
+        {
+          "id": "editor",
+          "type": "select",
+          "label": "Text editor",
+          "get": "nagi default-app editor",
+          "set": "nagi default-app set editor {value}",
+          "optionsCommand": "nagi default-app list editor --json",
+          "emptyLabel": "No app installed",
+          "requires": [
+            "xdg-mime"
+          ]
+        },
+        {
+          "id": "image",
+          "type": "select",
+          "label": "Images",
+          "get": "nagi default-app image",
+          "set": "nagi default-app set image {value}",
+          "optionsCommand": "nagi default-app list image --json",
+          "emptyLabel": "No app installed",
+          "requires": [
+            "xdg-mime"
+          ]
+        },
+        {
+          "id": "video",
+          "type": "select",
+          "label": "Video",
+          "get": "nagi default-app video",
+          "set": "nagi default-app set video {value}",
+          "optionsCommand": "nagi default-app list video --json",
+          "emptyLabel": "No app installed",
+          "requires": [
+            "xdg-mime"
+          ]
+        },
+        {
+          "id": "audio",
+          "type": "select",
+          "label": "Music",
+          "get": "nagi default-app audio",
+          "set": "nagi default-app set audio {value}",
+          "optionsCommand": "nagi default-app list audio --json",
+          "emptyLabel": "No app installed",
+          "requires": [
+            "xdg-mime"
+          ]
+        },
+        {
+          "id": "pdf",
+          "type": "select",
+          "label": "PDF",
+          "get": "nagi default-app pdf",
+          "set": "nagi default-app set pdf {value}",
+          "optionsCommand": "nagi default-app list pdf --json",
+          "emptyLabel": "No app installed",
+          "requires": [
+            "xdg-mime"
+          ]
+        },
+        {
+          "id": "mail",
+          "type": "select",
+          "label": "Mail",
+          "get": "nagi default-app mail",
+          "set": "nagi default-app set mail {value}",
+          "optionsCommand": "nagi default-app list mail --json",
+          "emptyLabel": "No app installed",
+          "requires": [
+            "xdg-mime"
+          ]
+        },
+        {
+          "id": "terminal",
+          "type": "select",
+          "label": "Terminal",
+          "key": "settings.apps.terminal",
+          "optionsCommand": "nagi default-app list terminal --json",
+          "emptyLabel": "No terminal installed",
+          "detail": "Used by nagi to open editors in"
+        }
+      ]
+    }
+  ]
+}

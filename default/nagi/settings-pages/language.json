@@ -1,0 +1,70 @@
+{
+  "id": "language",
+  "title": "Language & region",
+  "kanji": "語",
+  "icon": "globe",
+  "order": 90,
+  "sections": [
+    {
+      "id": "language",
+      "title": "Language",
+      "rows": [
+        {
+          "id": "language",
+          "type": "info",
+          "label": "Language",
+          "command": "nagi locale LANG"
+        }
+      ]
+    },
+    {
+      "id": "region",
+      "title": "Region",
+      "rows": [
+        {
+          "id": "timezone",
+          "type": "select",
+          "label": "Time zone",
+          "get": "nagi timezone",
+          "set": "nagi timezone {value}",
+          "optionsCommand": "nagi timezone list --json",
+          "requires": [
+            "timedatectl"
+          ]
+        },
+        {
+          "id": "clock",
+          "type": "select",
+          "label": "Clock",
+          "key": "settings.clock.format",
+          "options": [
+            {
+              "value": "24h",
+              "label": "24-hour"
+            },
+            {
+              "value": "12h",
+              "label": "12-hour"
+            }
+          ]
+        },
+        {
+          "id": "weekStart",
+          "type": "select",
+          "label": "First day of week",
+          "key": "settings.clock.weekStart",
+          "options": [
+            {
+              "value": "monday",
+              "label": "Monday"
+            },
+            {
+              "value": "sunday",
+              "label": "Sunday"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

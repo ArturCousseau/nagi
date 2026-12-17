@@ -1,0 +1,13 @@
+{
+  "id": "network",
+  "name": "Network",
+  "version": "0.1.0",
+  "requires": [],
+  "mode": "none",
+  "section": "right",
+  "collapsible": false,
+  "settings": {
+    "maxAvailable": 6,
+    "muted": false
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "media",
+  "name": "Removable media",
+  "version": "0.1.0",
+  "requires": [
+    "udisksctl",
+    "lsblk",
+    "node"
+  ],
+  "mode": "stream",
+  "section": "right",
+  "collapsible": true,
+  "settings": {},
+  "status": "wip"
+}

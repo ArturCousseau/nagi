@@ -1,0 +1,15 @@
+{
+  "id": "example",
+  "name": "Example",
+  "version": "0.1.0",
+  "requires": [
+    "awk"
+  ],
+  "mode": "poll",
+  "interval": 5,
+  "section": "right",
+  "collapsible": true,
+  "settings": {
+    "icon": "container"
+  }
+}

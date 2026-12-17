@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<!-- SPDX-FileCopyrightText: 2026 Artur Cousseau | SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<rect width="1920" height="1080" fill="#1a1b26"/>
+<rect y="700" width="1920" height="2" fill="#292e42"/>
+<path d="M1472 700 A28 28 0 0 1 1528 700 Z" fill="#7dcfff"/>
+<rect x="1474" y="710" width="52" height="4" fill="#7aa2f7" opacity="0.8"/>
+<rect x="1484" y="720" width="32" height="4" fill="#3d59a1" opacity="0.8"/>
+<rect x="1494" y="730" width="12" height="4" fill="#3d59a1" opacity="0.8"/>
+<g transform="translate(1776 948) scale(0.75)" fill="none" stroke="#3b4261" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter">
+<path d="M13 54 L19 14 H43 V46 L49 52 H56 V45"/><path d="M25 38 H37"/></g>
+</svg>

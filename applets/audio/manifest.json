@@ -1,0 +1,12 @@
+{
+  "id": "audio",
+  "name": "Audio",
+  "version": "0.1.0",
+  "requires": [],
+  "mode": "none",
+  "section": "right",
+  "collapsible": false,
+  "settings": {
+    "step": 5
+  }
+}

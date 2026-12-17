@@ -1,0 +1,14 @@
+{
+  "id": "docker",
+  "name": "Docker",
+  "version": "0.1.0",
+  "requires": [
+    "docker",
+    "node"
+  ],
+  "mode": "stream",
+  "section": "right",
+  "collapsible": true,
+  "settings": {},
+  "status": "wip"
+}

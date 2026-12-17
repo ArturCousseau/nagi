@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<!-- SPDX-FileCopyrightText: 2026 Artur Cousseau | SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<rect width="1920" height="1080" fill="#16161e"/>
+<rect y="545" width="1920" height="2" fill="#3d59a1" opacity="0.55"/>
+<g transform="translate(780 330) scale(1.8)">
+<defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200">
+<rect width="200" height="200" fill="black"/>
+<path d="M40 170 L59 44 H134 V144 L153 163 H175 V140" stroke="white" stroke-width="18" fill="none" stroke-linecap="square" stroke-linejoin="miter"/>
+<path d="M74 119 A23 23 0 0 1 120 119 Z" fill="white"/>
+<rect x="78" y="129" width="38" height="5" fill="white"/>
+<rect x="85" y="139" width="24" height="5" fill="white"/>
+<rect x="92" y="149" width="10" height="5" fill="white"/>
+<rect y="117" width="200" height="6" fill="black"/>
+</mask></defs>
+<g mask="url(#m)">
+<rect y="0" width="200" height="72" fill="#b4f9f8"/>
+<rect y="72" width="200" height="24" fill="#7dcfff"/>
+<rect y="96" width="200" height="21" fill="#7aa2f7"/>
+<rect y="123" width="200" height="22" fill="#3d59a1"/>
+<rect y="145" width="200" height="55" fill="#394b70"/>
+</g></g>
+</svg>

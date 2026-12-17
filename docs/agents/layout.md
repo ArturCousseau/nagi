@@ -1,0 +1,94 @@
+**Read when** you add, move or look for a file.
+
+# Repo layout
+
+## Layout (v0.1)
+
+```
+extras/                  # nagi-extras: optional parts, one folder per extra (extras/README.md, extras.md);
+                         #   nothing outside it reaches in (tests/extras/)
+shell/
+  shell.qml              # entry point
+  greeter.qml            # the greeter's entry, a second shell (greeter.md)
+  polkit/                # the polkit agent (Polkit: state + hand-over, Real/DemoPolkit, PolkitWindow; js/ pure,
+                         #   tests/polkit/; polkit.md)
+  greeter/               # the greeter: Greeter (state), Real/DemoGreetd, views, sessions.sh; js/ pure (tests/greeter/)
+  Theme.qml              # singleton: reads themes/<active>/theme.json, live reload
+  fonts/                 # bundled fonts + OFL licenses (loaded with FontLoader)
+  bar/                   # topbar pieces
+  components/            # shared: AppletWidget / AppletPanel (an applet's roots), PanelBody (PanelHeader, PanelFooter, FooterLink; its applet mode is the panels' one grammar, 35b), PanelSection, PanelItem, PanelSlot (fixed right columns), StampMark, Searching ("↻ searching…"), KeyboardLayout, WorkspaceChip, SecretField (the lock and polkit password field), FieldLine (the line under it), FocusRing (keyboard focus ring), CapsLeds, BlockMeter, AppIcon, RoundedImage, KeyHint, DashedFrame, PointerGate; ScaleFix + ScaleWatch (layer windows
+                         #   sharp after a monitor's scale change)
+    thumbnails/          # WindowThumbnail (ScreencopyView), ThumbnailGate (may a capture start),
+                         #   Frames + FrameCapturer (still frames by address); js/gate.js: pure
+  osd/                   # on-screen display (Osd: content/timing, OsdWindow: the card);
+                         #   Identify + IdentifyWindow: `nagi monitor identify`
+  notifications/         # toasts (Toasts: the window and stack, Toast: one card)
+  dialogs/               # system dialogs + power menu (Dialogs: state, ConfirmDialog, PowerMenu)
+  services/              # singletons: Audio, Battery, Brightness, CapsLock, Notifications, Windows,
+                         #   WorkspaceLabels, ScreenInsets (room a floating dock takes at a screen's bottom; `rest`: the dock's resting height, which the OSD reads), Airplane (rfkill state + events)
+    js/                  # audio.js: a device's most descriptive name; windows.js: minimize / restore logic; capture.js: screenshots and
+                         #   recording (arguments, names, geometry, state). Pure (tested in Node)
+  windows/               # alt-tab and overview state (AltTab + AltTabWindow, AltTabCell; Overview)
+    js/                  # mru, alttab, layout, workspaces: pure (tests/windows/)
+  capture/               # the screenshot / recording selection layer (Capture: state, CaptureWindow,
+                         #   ModeBar, ModeChip, BarDivider, CaptureHint)
+  overview/              # the overview's view (OverviewWindow, OverviewWorkspace)
+  lock/                  # lock screen (Lock: state + PAM, LockScreen: session lock + demo window,
+                         #   LockView: one screen, PasswordField: field + the line under it)
+  idle/                  # idle stages (Idle: monitors, stages, logind backend; Dim: the dim layer)
+  wallpaper/             # the background layer, one per screen (Wallpaper; js/source.js: a path as a URL, pure)
+  dock/                  # the dock (Dock: the layer window + popups; DockConfig: dock.json; DockState:
+                         #   entries, badges, actions; DockRow, DockItem, DockIndicator, DockBadge,
+                         #   DockTooltip, DockMenu, FolderPopover, DockOverflow, MinimizedTile: the views; DockDrag,
+                         #   DockDragGhost: dragging; TrashScan: the trashes (bin/nagi-trash.mjs); PresenceList: items
+                         #   coming in / going out (ghosts); MagnifyFollower:
+                         #   the magnification's damped pointer and presence, not drawn)
+    js/                  # model.js, pins.js, marks.js, badges.js, folders.js, autohide.js, magnify.js, presence.js: pure logic, no Qt
+                         #   globals (tested in Node)
+  menu/                  # the Nagi menu (Menu: state; MenuConfig: menu.json; MenuFavorites; MenuExtensions
+                         #   + MenuExtensionRun: external sources; MenuWindow: the layer window; MenuRow,
+                         #   MenuMarked, MenuField, MenuKeycap, MenuActions: the views; MenuProcess)
+    js/                  # tree, merge, items, actions, extension, search, view, nav, command,
+                         #   favorites: pure (tests/menu/)
+  settings/              # the settings window (settings.md): SettingsState (singleton), SettingsWindow,
+                         #   Sidebar, PageView, SettingsRow + one control file per row type, BarView,
+                         #   DisplaysView (+ DisplaysArrangement, DisplayRow, KeepCard), NetworkView
+                         #   (+ NetworkLine, SignalIcon), BluetoothView (+ DeviceLine), ListHeading, Spinner
+  settings/js/           # pages.js, values.js, nav.js, lists.js: pages, values, sidebar / search / keys,
+                         #   the Network and Bluetooth lists (pure, tests/settings/)
+  js/                    # merge.js: the deep merge Settings, DockConfig and MenuConfig share;
+                         #   monitors.js: the rules of `nagi monitor` (tests/monitors/)
+themes/nagi-dark/theme.json
+bin/                     # nagi-* (the real product); nagi-logind: Idle's logind backend;
+                         #   nagi-capture.mjs: runs services/js/capture.js for `nagi capture|record`;
+                         #   nagi-settings.mjs: `nagi settings` (settings.md)
+                         #   nagi-monitor.mjs: `nagi monitor` (monitors.md)
+                         #   nagi-extra-applets.mjs: the extra applets' commands (extra-applets.md)
+                         #   nagi-theme*.mjs: `nagi theme icons|apps|wallpaper` (theme.md); default/wallpapers/
+                         #   nagi-keys.mjs: `nagi keys` (services/js/keys.js)
+                         #   nagi-system.mjs: wifi, network, bluetooth, audio devices, power profile,
+                         #   battery, timezone, locale, default-app (system.md)
+default/share/           # applications/nagi-settings.desktop: Nagi's own desktop entries
+dev/                     # dev tooling: bin/nagi-dev (nested), nested/, pam/, logind/
+install.sh               # the installer (install.md); packages.txt, packages-aur.txt
+install/                 # greeter.sh (root: the greeter under greetd), greeter-files.sh (what it copies), pam.sh (shared)
+default/greeter/         # system/: the greeter's Hyprland config and session scripts; demo/: fixture users
+dev/greetd/              # fake-greetd.mjs: greetd's IPC, no root (greeter.md)
+default/gtk-3.0/, gtk-4.0/, qt6ct/  # the dark defaults install.sh copies (install.md)
+default/logind/          # 50-nagi.conf: the power button drop-in (install.sh, asked)
+default/xdg-desktop-portal/  # hyprland-portals.conf (install.sh)
+default/systemd/         # nagi-shell.service (user unit); bin/nagi-doctor: `nagi doctor`
+default/hypr/            # the Hyprland base config (hypr.md): hyprland.lua loads the rest; fallback.lua, user-template.lua
+docs/                    # agents/ (per-area instructions), keys.md
+default/nagi/            # bar.json, settings.json, dock.json, menu.json: defaults (user copies in ~/.config/nagi);
+                         #   settings-pages/<id>.json: the settings pages;
+                         #   menu/extensions/<id>/: the shipped menu extensions (downloads)
+tests/                   # fake-bin/, fake-system.mjs, fake-apps/, fake-guard.mjs: the fake system (system.md).
+                         #   Node tests of the pure JS (`node --test tests/`; at run time Node is needed only by `nagi capture|record|settings`, the extra applets and the trash): dock/, menu/, monitors/, services/, settings/, system/, windows/, components/
+THIRD_PARTY.md  LICENSE  # LICENSE: MIT (code); branding/ and wallpapers: CC BY-SA 4.0
+README.md  AGENTS.md (CLAUDE.md -> AGENTS.md)  CONTRIBUTING.md
+                         # tests/repo/hygiene.test.mjs: fails on a real home path, MAC, e-mail or monitor serial in a versioned file (the exception lists are in it)
+applets/                 # bar applets (applets/README.md); network/js, bluetooth/js: pure JS of their
+                         #   panels (tests/components/panel-rows.test.mjs)
+docs/agents/             # per-area instructions (index in AGENTS.md)
+```

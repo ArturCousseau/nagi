@@ -1,0 +1,47 @@
+{
+  "id": "notifications",
+  "title": "Notifications",
+  "kanji": "報",
+  "icon": "bell",
+  "order": 60,
+  "sections": [
+    {
+      "id": "general",
+      "title": "General",
+      "rows": [
+        {
+          "id": "dnd",
+          "type": "toggle",
+          "label": "Do not disturb",
+          "detail": "Only critical notifications show",
+          "get": "nagi notify dnd",
+          "set": "nagi notify dnd {value}",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "history",
+      "title": "History",
+      "rows": [
+        {
+          "id": "test",
+          "type": "button",
+          "label": "Send a test notification",
+          "command": "nagi notify test",
+          "buttonLabel": "Send"
+        },
+        {
+          "id": "clear",
+          "type": "button",
+          "label": "Clear history",
+          "command": "nagi notify clear",
+          "confirm": {
+            "title": "Clear the notification history?",
+            "button": "Clear"
+          }
+        }
+      ]
+    }
+  ]
+}

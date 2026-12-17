@@ -1,0 +1,8 @@
+.claude/
+AGENTS.local.md
+docs/screens/
+docs/power/
+__pycache__/
+*.pyc
+.env
+.env.*

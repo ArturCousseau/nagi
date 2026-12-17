@@ -1,0 +1,17 @@
+{
+  "id": "agents",
+  "name": "Agents",
+  "version": "0.1.0",
+  "requires": [
+    "claude",
+    "node"
+  ],
+  "mode": "poll",
+  "interval": 30,
+  "section": "right",
+  "collapsible": true,
+  "settings": {
+    "batteryFactor": 3
+  },
+  "status": "wip"
+}

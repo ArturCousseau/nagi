@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Nagi Settings
+Comment=The settings of the Nagi desktop
+Exec=nagi settings open
+Icon=preferences-system
+Categories=Settings;
+StartupWMClass=nagi-settings

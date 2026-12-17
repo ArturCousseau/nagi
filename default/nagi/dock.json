@@ -1,0 +1,13 @@
+{
+  "monitor": "",
+  "pinned": ["com.mitchellh.ghostty", "chromium", "org.gnome.Nautilus"],
+  "folders": [
+    { "path": "~/Downloads", "sort": "modified", "view": "grid" },
+    { "path": "trash", "sort": "modified", "view": "list" }
+  ],
+  "minimized": true,
+  "restoreTo": "origin",
+  "minimizeAnimation": "fade",
+  "autohide": "smart",
+  "magnify": false
+}

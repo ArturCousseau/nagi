@@ -1,0 +1,3739 @@
+#!/usr/bin/env bash
+# nagi: command line for the Nagi desktop.
+#
+#   nagi applet list [--json]                     every applet, its section and state
+#   nagi applet enable <id> <left|center|right>   add it at the end of the section
+#   nagi applet move <id> <left|center|right> [n] move it to position n (1 = first; default: last)
+#   nagi applet disable <id>
+#   nagi applet collapsible <id> on|off|default   put it in the right-side collapsible group
+#   nagi applet new <name>                        copy applets/example to ~/.config/nagi/applets/<name>
+#   nagi bar edit                                 open bar.json in $EDITOR
+#   nagi docker list|start <name>|stop <name> [--json]   containers; logs <name>: in a terminal
+#   nagi tailscale status|up|down [--json]        exit-node <host|none> · ssh <host> · copy-ip
+#   nagi tailscale connections [--json]           what `down` would cut (ss + tailscale status)
+#   nagi github status|read-all [--json]          through `gh` (its sign-in)
+#   nagi localsend status [--json] | open | folder
+#   nagi agents status [--json]                   Claude Code and Codex, from their local files
+#   nagi media list [--json] | mount|unmount <dev> | eject <dev|--all>   removable media
+#   nagi panel open|close|toggle <id>             an applet's panel in the running shell
+#   nagi system info                              user, host and version, as JSON
+#   nagi system lock|suspend                      lock the screen (the shell's lock screen) /
+#                                                 suspend
+#   nagi system logout|reboot|poweroff            log out / restart / shut down, NOW (no question;
+#                                                 the shell's dialogs ask first)
+#   nagi power menu                               open the power menu in the running shell
+#   nagi power confirm poweroff|reboot|logout     open that confirmation dialog
+#   nagi menu [open|close|toggle] [path]          the Nagi menu (default: toggle); path: a
+#                                                 category ("capture", "configure/display")
+#   nagi menu favorite add|remove <id>            a menu item in the root's Favorites
+#                                                 (an app: app:<desktop-id>)
+#   nagi menu favorite list                       the favorites
+#   nagi menu copy <id>                           its command, to the clipboard (wl-copy)
+#   nagi menu extension list [--json]             the menu's extensions (repo, then
+#                                                 ~/.local/share/nagi/menu/extensions, then
+#                                                 ~/.config/nagi/menu/extensions) and their state
+#   nagi menu extension new <id>                  a skeleton in ~/.config/nagi/menu/extensions
+#   nagi menu status [--json]                     open, level, search, items, favorites
+#   nagi capture region|window|screen             screenshot (grim): saved in $NAGI_CAPTURES_DIR,
+#                                                 else the configured folder (<Pictures>/
+#                                                 Screenshots), and copied (nagi capture config)
+#                                                 --geometry "X,Y WxH" (region; none: the shell's
+#                                                 selection layer, without the shell slurp),
+#                                                 --address 0x… (window; none: the active one),
+#                                                 --output <monitor> (screen; none: focused),
+#                                                 --delay <s>, --copy, --no-copy, --no-save, --edit
+#                                                 (satty), --frozen <dir> (the selection layer's)
+#   nagi capture ui [region|window|screen] [--record] [--audio] [--mic]
+#                                                 the selection layer, in that mode (none:
+#                                                 the last used); takes the options above too, and
+#                                                 --freeze, --no-freeze (a still screen)
+#   nagi capture config get [<key>] [--json]      folder, recordings-folder, copy,
+#   nagi capture config set <key> <value|default> copy-recordings, freeze, camera, camera-device,
+#                                                 camera-corner, camera-size, camera-mirror
+#                                                 (settings.json capture.*)
+#   nagi capture camera list [--json]             the cameras (/dev/video*, read from /sys)
+#   nagi capture camera on | off                  the default for recordings (capture.camera);
+#   nagi capture camera preview                   open the camera window alone to place it (the
+#                                                 same command or Esc closes it); a recording
+#                                                 with --camera opens it and closes it at the end
+#   nagi capture camera close                     close the window
+#   nagi capture folder                           open the captures folder
+#   nagi capture cancel                           cancel the countdown of a delayed capture or
+#                                                 recording (as Esc on it)
+#   nagi record region|screen [--geometry "X,Y WxH"] [--output <monitor>] [--audio] [--mic]
+#                                                 [--camera] record (gpu-screen-recorder, else
+#                                                 wf-recorder) into $NAGI_RECORDINGS_DIR, else
+#                                                 <Videos>/Recordings (nagi capture config); one at
+#                                                 a time; --delay <s>
+#   nagi record stop | status [--json]            finish it / is one running
+#   nagi record toggle                            finish it; none running: the selection layer
+#                                                 in record mode
+#   nagi record pause | resume                    gpu-screen-recorder only; the clock stops too
+#   nagi record discard                           stop and delete the file (no notification)
+#   nagi record confirm-discard                   the shell's "Discard the recording?" dialog
+#   nagi record folder                            open the recordings folder
+#   nagi workspace go <id|name>                   focus a workspace (Hyprland)
+#   nagi workspace rename <id> [name]             the workspaces applet's custom name (no name: clear)
+#   nagi workspace style [kanji|numbers|custom]   the labels on the bar (no argument: print;
+#                                                 settings.json workspaces.style)
+#   nagi workspace layout [monitors|list]         one square per monitor, or every workspace
+#   nagi workspace shown [1-10]                   the `list` layout: workspaces always there
+#   nagi workspace label <1-10> [text]            a workspace's custom label (no text: clear);
+#                                                 `workspaces` works for `workspace` too
+#   nagi keyboard layout [next|prev|<n>]          the active keyboard layout (main keyboard:
+#                                                 "br"); next / prev / n (0 = first): switch
+#                                                 every keyboard (the bar's layout toggle)
+#   nagi keyboard layouts [--json]                the layouts, in order, and the active one
+#   nagi window list [--json] [--mru] [--workspace <ws>]
+#                                                 the windows (--mru: last focused first;
+#                                                 <ws>: an id, name:<name> or current; the
+#                                                 minimized ones that came from it included)
+#   nagi window focus <address>                   focus a window by its address (0x…); a
+#                                                 minimized one is restored, as from the dock
+#                                                (no shell: Hyprland focuses it; a minimized
+#                                                one is refused)
+#   nagi window move <address> <ws>               move it to a workspace (id, name:<name>,
+#                                                 special:<name>, current, new) without
+#                                                 following it
+#   nagi window minimize [address]                minimize a window (default: the active one);
+#                                                 focus goes to a window of the same workspace
+#   nagi window restore <address>|--last          bring a minimized window back (dock.json
+#                                                 restoreTo: its origin workspace, going there,
+#                                                 or the current one); --last: the newest
+#   nagi window minimized [--json]                the minimized windows, oldest first (origin)
+#   nagi alttab [open|next|prev|commit|cancel|close|release] [--workspace] [--app]
+#                                                 switch windows by recency (default: open;
+#                                                 next / prev open it too). --workspace: the
+#                                                 current one only; --app: the focused app's
+#                                                 windows only. close: close the selected
+#                                                window; release: ALT let go (commit; closed,
+#                                                nothing)
+#   nagi alttab status                            open, the selection and the list (JSON)
+#   nagi overview [open|close|toggle|status]      the workspaces and windows overview
+#   nagi overview select left|right|up|down|next|prev|<address>
+#                                                 move the overview's selection
+#   nagi overview commit                          focus the selected window and close
+#   nagi overview workspace <ws>                  show another workspace (stays open);
+#                                                 ws: id, name:<name>, new, next, prev
+#   nagi overview move <ws>                       the selected window to <ws> (silent)
+#   nagi overview close-window                    close the selected window
+#                                                 (default: toggle; status: JSON). No view yet
+#   nagi app launch <desktop-id>                  open an app: `uwsm app` when uwsm manages the
+#                                                 session (its own systemd scope), else the
+#                                                 shell runs the entry (DesktopEntry.execute)
+#   nagi app path <desktop-id>                    its .desktop file
+#   nagi app paths [--json]                       every desktop id and its file
+#   nagi pkg remove <desktop-id>                  not implemented yet (the menu's "Uninstall")
+#   nagi dock list [--json]                       the dock's apps: pinned, then open (windows,
+#                                                 mark, badge), then minimized windows
+#   nagi dock pin <app-id> [n]                    pin an app (its desktop entry) at position n
+#                                                 (1 = first; default: last)
+#   nagi dock unpin <app-id>                      unpin it (every spelling of it)
+#   nagi dock move <app-id> <n>                   move a pinned app to position n
+#   nagi dock reload                              read dock.json again (the shell also watches it)
+#   nagi dock pin-folder <path|trash> [--sort name|kind|modified|size] [--view grid|list]
+#                                                 a folder at the end of the dock (already there:
+#                                                 change its sort / view)
+#   nagi dock unpin-folder <path|trash>           take it off the dock
+#   nagi dock move-folder <path|trash> <n>        its place among the dock's folders (1 = first)
+#   nagi dock overflow [open|close]               the "⋯" item's popup: what doesn't fit the dock
+#   nagi dock open-folder <path|trash>            open a docked folder's popover (no path: close)
+#   nagi dock autohide [off|always|smart]         hide the dock on its own (dock.json autohide):
+#                                                 off, always, or smart (only while a window
+#                                                 touches it); no mode: the mode and whether
+#                                                 it shows now
+#   nagi dock magnify [on|off|toggle]             the wave under the pointer (dock.json magnify;
+#                                                 its size: magnifyScale); no argument: on/off,
+#                                                 the scale and how much of the wave shows now
+#   nagi dock minimize-animation [fade|none]      how a minimized window leaves (dock.json
+#                                                 minimizeAnimation); no argument: the mode
+#   nagi open <path|uri>                          open a file, folder or URI in its default app
+#                                                 (gio open, else xdg-open; `uwsm app` under uwsm)
+#   nagi open --editor <path>                     in $VISUAL / $EDITOR in a terminal, else the
+#                                                 default app for text
+#   nagi open --folder <path>                     show it in the file manager, selected
+#                                                 (org.freedesktop.FileManager1.ShowItems);
+#                                                 nobody answers: open the folder that holds it
+#   nagi trash put <path>                         move a file or folder to the trash (no question;
+#                                                 the menu asks first). $NAGI_TRASH_DIR is honoured
+#   nagi trash count                              items in the trash: the home one and the ones
+#                                                 of the mounted disks
+#   nagi trash list [--json]                      each trash: name, items, folder
+#   nagi trash watch                              the same as a JSON line per change (the dock)
+#   nagi trash open                               the trash in the file manager (trash:///)
+#   nagi trash confirm-empty [<disk>]             the confirmation dialog in the running shell:
+#                                                 every trash, or one disk's ("home" too)
+#   nagi trash empty [<disk>|home|--all]          empty NOW (no question): the home trash
+#                                                 ($NAGI_TRASH_DIR, else $XDG_DATA_HOME/Trash), a
+#                                                 mounted disk's (its mount point or name) or all.
+#                                                 NAGI_NESTED=1 refuses the real ones
+#   nagi monitor focus <name>                     focus a monitor (eDP-1, DP-1…)
+#   nagi monitor identify                         each monitor shows its number for 2 s (Displays page order)
+#   nagi display primary [<monitor>|--clear] [--json]
+#                                                 the main display (by make, model and serial; a
+#                                                 port or key names it): the main workspaces, the
+#                                                 first focus at login, the greeter's form. Kept in
+#                                                 ~/.config/nagi/settings.json (displays)
+#   nagi monitor list [--json]                    port, model, serial, modes, position, scale
+#   nagi monitor status [--json]                  hyprmoncfg profile in use; a pending change
+#   nagi monitor apply <monitor> [--mode WxH[@R]] [--position XxY] [--scale S]
+#       [--transform 0-7] [--on|--off] | '<json>'  try a layout: reverts in 15 s unless kept
+#   nagi monitor keep | revert                    keep the pending change (saved in a profile),
+#                                                 or put the old layout back now
+#   nagi monitor profile list [--json] | save|apply|delete <name>   hyprmoncfg's profiles
+#                                                 (apply reverts too). Outside nested, apply,
+#                                                 keep and profile save|apply|delete need --real
+#   nagi monitor scale-changed                    tell the shell a monitor's scale changed (its
+#                                                 bar and dock redraw sharp at once; else ≤ 3 s)
+#   nagi greeter demo [--fullscreen]              the login screen with a pretend greetd, in a
+#                                                 window or over the whole screen (password
+#                                                 nagitest; Esc or 120 s idle leave; nothing is
+#                                                 authenticated, launched or powered off)
+#   nagi greeter install|uninstall                print the sudo command that puts the real
+#                                                 greeter under greetd (or takes it out)
+#   nagi polkit status [--json]                   who asks for passwords, and a request's state
+#   nagi polkit demo [one|two|cancel|caps|long]   the password window with a pretend polkit
+#                                                 (password nagitest; two identities; the
+#                                                 program gives up; Caps Lock shown on; a
+#                                                 long message). takeover|release: the
+#                                                 shell's own hand-over with hyprpolkitagent
+#   nagi audio volume <+N|-N|N>                   output volume in %, 0–100 (never past 100)
+#   nagi audio mute [toggle|on|off]               mute the output (default: toggle)
+#   nagi audio mute output|input [on|off|toggle]  the same for either; no state: print on|off
+#   nagi audio outputs|inputs [--json]            the audio devices (pactl), default marked
+#   nagi audio output|input [<id>]                the default device: print it / set it
+#   nagi volume get [--input]                     the output's (input's) volume, 0–100
+#   nagi volume set <0-100> [--input]             set it
+#   nagi audio mic-mute [toggle|on|off]           mute the microphone (default: toggle)
+#   nagi wifi radio [on|off]                      Wi-Fi radio (nmcli); no state: print on|off
+#   nagi wifi list [--rescan] [--json]            networks in range, then saved ones out of range:
+#                                                 ssid, signal, security, known, active, inRange, ip
+#   nagi wifi connect <ssid> [--password-stdin]   connect (a new secured network: password on stdin)
+#   nagi wifi disconnect | forget <ssid>          disconnect / delete the saved network
+#   nagi wifi login [--print]                     a captive portal's login page (NetworkManager's
+#                                                 check URI) in the browser; --print: only print it
+#   nagi airplane [on|off]                        every radio off (rfkill); no state: print on|off
+#   nagi network info [ip|gateway|dns|iface|ssid|wired] [--json]
+#                                                 the connection in use (wired first)
+#   nagi bluetooth power|discoverable [on|off]    the adapter (bluetoothctl); no state: on|off
+#   nagi bluetooth adapter [--json]               its name ("None": no adapter)
+#   nagi bluetooth visible-as                     "Visible as “<name>”" (the Discoverable row's detail)
+#   nagi bluetooth devices [--json]               name, address, icon, named, paired, connected, battery
+#   nagi bluetooth scan [seconds]                 discovery for that long (10); SIGTERM stops it
+#   nagi bluetooth pair <address> [--no-connect]  pair, trust and connect; prints "nagi: code N" when
+#                                                 there is one; SIGTERM / Ctrl-C cancels
+#   nagi bluetooth connect|disconnect|forget <address>
+#   nagi power profile [list [--json] | <profile>] the power profile (powerprofilesctl)
+#   nagi battery info [percent|state|time|health] [--json]   the battery (upower)
+#   nagi timezone [list [--json] | <zone>]        the time zone (timedatectl)
+#   nagi theme icons [<name>] [--folders <color>|default] [--json]
+#                                                 the icon theme of GTK, qt6ct and the shell (none: show them)
+#   nagi theme icons list [--json] | get | folders [list|get|<color>]
+#   nagi theme apps [--json] [--reset]            GTK, Qt and Vicinae in Nagi's colors, no app's
+#                                                 own theme (--reset: the user's files as before)
+#   nagi theme apps status [--json|--line]        what each has
+#   nagi theme wallpaper [<file>|none] [--json]   the image behind the windows (none given:
+#                                                 which one)
+#   nagi theme wallpaper --add | --remove <file|folder>
+#                                                 your own, kept as paths (nothing is copied,
+#                                                 moved or deleted)
+#   nagi theme wallpaper --list [--json] | thumbs the pictures offered and where each comes
+#                                                 from (nagi, custom, reference); thumbnails
+#   nagi locale [LANG|LC_…] [--json]              the locale variables (read only)
+#   nagi default-app roles | list <role> [--json] | <role> | set <role> <desktop-id>
+#                                                 default apps: browser, files, editor, image,
+#                                                 video, audio, pdf, mail, terminal
+#   nagi brightness <+N|-N|N>                     screen backlight in %, 0–100 (never below
+#                                                 settings.json brightness.minPercent, default 5)
+#   nagi osd <type> [value] [label]               show the OSD: volume|mic|brightness [0-100],
+#                                                 mute|mic-mute|caps|wifi|bluetooth|dnd|airplane [on|off],
+#                                                 profile [saver|balanced|performance],
+#                                                 keyboard [code] [name] ("demo" before the type is optional)
+#                                                 (no value: the current state; label: state
+#                                                 types only, replaces the label, for tests)
+#   nagi notify list [--json]                     the history: notifications received and kept
+#                                                 (id, urgency, toast, read, time, app, title)
+#   nagi notify dismiss <id>|--all                dismiss one / every notification
+#   nagi notify clear                             empty the history (as the panel's "Clear all")
+#   nagi notify dnd [on|off|toggle]               Do not disturb (no argument: print on|off)
+#   nagi notify action <id> [action]              invoke an action (default: "default"), as a
+#                                                 click on the toast does
+#   nagi notify test [normal|critical|actions|long|burst] [--app <desktop-id>]
+#                                                 send test notifications with notify-send
+#                                                 (burst: 6 in a row; actions waits and prints
+#                                                 the action chosen). --app: sent as that app
+#                                                 (app name + desktop-entry hint: a dock badge)
+#   nagi lock status [--json]                     the lock screen: locked, state, PAM service, faillock
+#   nagi lock demo <state>|off                    show the lock screen in a simulated state, no PAM
+#                                                 (empty|typing|verifying|wrong|caps|lockedout);
+#                                                 only with NAGI_NESTED=1 or NAGI_DRY_RUN=1
+#   nagi lock faillock [--json]                   faillock settings and failed attempts (no sudo)
+#   nagi idle status [--json]                     idle: power source, times, seconds idle, stage,
+#                                                 inhibited (by whom), lock before sleep
+#   nagi idle inhibit [on|off|toggle]             stay awake: no idle stage runs (no argument:
+#                                                 print on|off; not kept across shell restarts, except nested)
+#   nagi idle simulate ac|battery|off             pretend the power source (tests; only with
+#                                                 NAGI_NESTED=1 or NAGI_DRY_RUN=1)
+#   nagi settings open [page]                     the settings window (one: a second call focuses it
+#                                                 and shows the page)
+#   nagi settings close | status [--json]         close it / is it open, on which page
+#   nagi settings values <page>                   JSON: the current value of each row of a page
+#   nagi settings pages [--json]                  the settings pages and their keys
+#   nagi settings get <key>                       a setting: <file>.<name> (dock.autohide), or
+#                                                 <page>.<row> for a row that runs commands
+#   nagi settings set <key> <value>               checked against the page's row, written to
+#                                                 ~/.config/nagi/<file>.json (the rest kept)
+#   nagi settings reset <key|page>                take it out of the user's file: the default
+#   nagi about [version|quickshell|os|kernel|hyprland]
+#                                                 one fact about the system (no argument: the
+#                                                 About page of the settings)
+#   nagi launch terminal|browser|files|editor     the default app of that role (terminal, none
+#                                                 chosen: the first found)
+#   nagi launch apps                              the app launcher: Vicinae when installed
+#                                                 ($NAGI_VICINAE; empty: never), else the Nagi
+#                                                 menu on Apps (nested: always the menu)
+#   nagi shell status                             is the shell running, as nagi-shell.service or
+#                                                 outside systemd (exit 3: not running)
+#   nagi shell restart | stop                     the nagi-shell.service (it ends with TERM)
+#   nagi shell run                                run the shell here (what the service runs)
+#   nagi doctor [--json]                          check the installation: ok / warn / fail and
+#                                                 how to fix (read only; exit 1 on a fail)
+#   nagi extras list [--json]                     the optional extras found (repo extras/, then
+#                                                 ~/.local/share/nagi/extras) and their commands
+#   nagi <command> …                              not one of the above: an extra's command
+#                                                 (extras/<id>/bin/nagi-<command>, extras/README.md)
+#   nagi media play-pause|next|previous           the media player that is playing (MPRIS)
+#   nagi keys [--json|--markdown]                 the running Hyprland's binds that have a
+#                                                 description (docs/keys.md)
+#   nagi toggle nightlight                        not implemented yet
+#   nagi wallpaper [set <file>|clear]             the older name of `nagi theme wallpaper`
+#   nagi style theme|font                         not implemented yet
+#   nagi install package|aur|webapp|theme|applet  not implemented yet
+#   nagi remove package|webapp|theme|applet       not implemented yet
+#   nagi update                                   the system update with a snapshot before
+#                                                 it (bin/nagi-update)
+#   nagi update system|nagi|firmware              not implemented yet
+#   nagi snapshot [--json] <description>          a snapper snapshot of root, "nagi: …"
+#                                                 (asks for sudo); prints its number
+#   nagi snapshot list [--json]                   Nagi's snapshots: number, date, description
+#   nagi shell status|restart|stop|run            the shell (restart: TERM, never KILL)
+#   nagi --version
+#
+# NAGI_DRY_RUN=1: logout, reboot, poweroff, lock, app launch, open, trash empty, snapshot,
+# update and shell restart only print "would run: …" / "would lock: …" / "would empty: …".
+# NAGI_NESTED=1 (dev nested Hyprland): suspend, reboot, poweroff only print
+# "nested: skipped …"; logout ends only the nested Hyprland; lock locks only the nested
+# session (its own shell's lock screen).
+#
+# applet/bar edit ~/.config/nagi/bar.json (created from default/nagi/bar.json when missing), then
+# asks the running shell to reload the bar (it also watches the file).
+# dock pin|unpin|move write ~/.config/nagi/dock.json the same way (created from
+# default/nagi/dock.json); the order is worked out by the running shell (shell/dock/js/pins.js),
+# so they need it running. ~/.config/nagi is $NAGI_CONFIG_DIR when set.
+
+# `nagi alttab release` runs when ALT is let go after an alt-tab key (default/hypr/bindings.lua
+# watches it), so it
+# does no work: before bash reads the rest of this file, it writes the time (µs) to a file
+# per Hyprland instance and exits (written over, not truncated: the shell's watch never sees
+# it empty; the times are all 16 digits). The shell reads it when alt-tab opens (a release that came
+# first: a quick tap) and watches it while alt-tab is open (shell/windows/AltTab.qml); closed,
+# nothing wakes it.
+# NAGI_T0: when this command started (µs), for `alttab open|next|prev` (a release after it is
+# the same quick tap).
+NAGI_T0=${EPOCHREALTIME//[!0-9]/}
+if [[ ${1-} == alttab && ${2-} == release && $# == 2 ]]; then
+  printf '%s\n' "$NAGI_T0" \
+    2>/dev/null 1<>"${XDG_RUNTIME_DIR:-/tmp}/nagi-alttab-${HYPRLAND_INSTANCE_SIGNATURE:-none}.release"
+  exit 0
+fi
+
+set -euo pipefail
+
+NAGI_PATH="${NAGI_PATH:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+# the user config folder: $NAGI_CONFIG_DIR (tests), else ~/.config/nagi (as the shell's Settings)
+CONFIG_DIR="${NAGI_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/nagi}"
+BAR_JSON="$CONFIG_DIR/bar.json"
+DOCK_JSON="$CONFIG_DIR/dock.json"
+DEFAULT_DOCK="$NAGI_PATH/default/nagi/dock.json"
+DEFAULT_BAR="$NAGI_PATH/default/nagi/bar.json"
+USER_APPLETS="$CONFIG_DIR/applets"
+REPO_APPLETS="$NAGI_PATH/applets"
+SHELL_DIR="$NAGI_PATH/shell"
+SECTIONS=(left center right)
+
+die() { echo "nagi: $*" >&2; exit 1; }
+
+usage() {
+  sed -n '2,/^$/p' "$0" | sed '/^$/d; s/^# \{0,1\}//'
+}
+
+need() { command -v "$1" >/dev/null || die "needs '$1' (not in PATH)"; }
+
+qs_bin() {
+  if command -v qs >/dev/null; then echo qs; elif command -v quickshell >/dev/null; then echo quickshell; fi
+}
+
+# Instance selection for `qs ipc`: -p "$SHELL_DIR", or --pid when more than one instance of
+# this shell is running (a nested Hyprland runs a second one; quickshell's -p then picks one
+# without looking at the display). The pick is the instance on our WAYLAND_DISPLAY.
+# One instance: always -p, as before. Prints the two arguments, one per line.
+qs_target() {
+  local qs=$1 pids pid display
+  if command -v jq >/dev/null && [[ -n ${WAYLAND_DISPLAY:-} ]]; then
+    pids=$("$qs" list -a -j 2>/dev/null \
+      | jq -r --arg c "$SHELL_DIR/shell.qml" '.[] | select(.config_path == $c) | .pid' || true)
+    if (($(wc -w <<<"$pids") > 1)); then
+      for pid in $pids; do
+        [[ -r /proc/$pid/environ ]] || continue
+        display=$(tr '\0' '\n' <"/proc/$pid/environ" | sed -n 's/^WAYLAND_DISPLAY=//p')
+        if [[ ${display:-wayland-0} == "$WAYLAND_DISPLAY" ]]; then
+          printf '%s\n' --pid "$pid"
+          return
+        fi
+      done
+    fi
+  fi
+  printf '%s\n' -p "$SHELL_DIR"
+}
+
+# qs_ipc <qs> <args…>: `qs ipc` against this desktop's instance (see qs_target)
+qs_ipc() {
+  local qs=$1 target
+  shift
+  mapfile -t target < <(qs_target "$qs")
+  "$qs" ipc "${target[@]}" "$@"
+}
+
+# ------------------------------------------------------------------ applets
+
+applet_dir() {
+  local id=$1
+  if [[ -f $USER_APPLETS/$id/manifest.json ]]; then echo "$USER_APPLETS/$id"
+  elif [[ -f $REPO_APPLETS/$id/manifest.json ]]; then echo "$REPO_APPLETS/$id"
+  fi
+}
+
+all_ids() {
+  local d
+  for d in "$USER_APPLETS"/*/ "$REPO_APPLETS"/*/; do
+    [[ -f $d/manifest.json ]] && basename "$d"
+  done | sort -u
+}
+
+# "fixed": true in the manifest: drawn by the bar itself (凪 = system, the recording chip),
+# never in bar.json
+is_fixed() {
+  local dir
+  dir=$(applet_dir "$1")
+  [[ -n $dir ]] && [[ $(jq -r '.fixed // false' "$dir/manifest.json") == true ]]
+}
+
+refuse_fixed() {
+  ! is_fixed "$1" || die "'$1' is fixed: the bar draws it itself (not in bar.json)"
+}
+
+valid_id() { [[ $1 =~ ^[a-z0-9][a-z0-9-]*$ ]]; }
+
+# ------------------------------------------------------------------ bar.json
+
+ensure_bar_json() {
+  [[ -f $BAR_JSON ]] && return 0
+  [[ -f $DEFAULT_BAR ]] || die "missing $DEFAULT_BAR"
+  mkdir -p "$CONFIG_DIR"
+  cp "$DEFAULT_BAR" "$BAR_JSON"
+  echo "nagi: created $BAR_JSON from the default"
+}
+
+bar_json() {
+  if [[ -f $BAR_JSON ]]; then cat "$BAR_JSON"; else cat "$DEFAULT_BAR"; fi
+}
+
+# section of an applet in bar.json ("" when not placed)
+section_of() {
+  bar_json | jq -r --arg id "$1" '
+    [ ("left", "center", "right") as $s | select((.[$s] // []) | map(if type == "string" then . else .id end) | index($id)) | $s ] | first // ""'
+}
+
+write_bar_json() {
+  local tmp
+  tmp=$(mktemp "$CONFIG_DIR/.bar.json.XXXXXX")
+  cat >"$tmp"
+  jq empty "$tmp" || { rm -f "$tmp"; die "refusing to write invalid JSON"; }
+  mv "$tmp" "$BAR_JSON"
+}
+
+reload_shell() {
+  local qs
+  qs=$(qs_bin)
+  [[ -n $qs ]] || return 0
+  qs_ipc "$qs" call nagi reloadBar >/dev/null 2>&1 || true
+}
+
+# ------------------------------------------------------------------ commands
+
+cmd_list() {
+  need jq
+  local json=no status_json="" qs
+  [[ ${1:-} == --json ]] && json=yes
+  qs=$(qs_bin)
+  if [[ -n $qs ]]; then
+    status_json=$(qs_ipc "$qs" call nagi appletStatus 2>/dev/null || true)
+    jq -e . <<<"$status_json" >/dev/null 2>&1 || status_json=""
+  fi
+
+  local id dir source section status detail missing req wip rows=()
+  while read -r id; do
+    [[ -n $id ]] || continue
+    dir=$(applet_dir "$id")
+    if [[ $dir == "$USER_APPLETS"/* ]]; then source=local; else source=repo; fi
+    section=$(section_of "$id")
+    status="" detail=""
+    wip=$(jq -r '.status == "wip"' "$dir/manifest.json")
+    is_fixed "$id" && section=$(jq -r '.section // "left"' "$dir/manifest.json")
+    if [[ -n $status_json ]]; then
+      status=$(jq -r --arg id "$id" '.[] | select(.id == $id) | .status' <<<"$status_json" | head -1)
+      detail=$(jq -r --arg id "$id" '.[] | select(.id == $id) | .detail' <<<"$status_json" | head -1)
+    fi
+    if [[ -z $status ]]; then
+      missing=""
+      while read -r req; do
+        [[ -n $req ]] || continue
+        PATH="$PATH:$HOME/.local/bin" command -v "$req" >/dev/null || missing+="${missing:+ }$req"
+      done < <(jq -r '.requires // [] | .[]' "$dir/manifest.json")
+      if [[ -n $missing ]]; then status=requires; detail="missing: $missing"
+      elif [[ -z $section ]]; then status=disabled
+      elif [[ -z $status_json ]]; then status=not-running
+      else status=unknown
+      fi
+    fi
+    # work in progress (manifest "status": "wip"): said in the detail, whatever the state
+    if [[ $wip == true ]]; then detail="work in progress${detail:+ · $detail}"; fi
+    rows+=("$(jq -c --arg id "$id" --argjson wip "$wip" --arg section "$section" --arg status "$status" \
+      --arg detail "$detail" --arg source "$source" --arg dir "$dir" \
+      '{id: $id, name: (.name // $id), section: (if $section == "" then null else $section end),
+        defaultSection: (.section // "right"), fixed: (.fixed == true), wip: $wip, status: $status,
+        detail: $detail, source: $source, dir: $dir}' "$dir/manifest.json")")
+  done < <(all_ids)
+
+  if [[ $json == yes ]]; then
+    printf '%s\n' "${rows[@]}" | jq -s .
+  else
+    printf '%-16s %-8s %-12s %-6s %s\n' ID SECTION STATUS SOURCE DETAIL
+    printf '%s\n' "${rows[@]}" | jq -r '[.id, (.section // "-"), .status, .source, .detail] | @tsv' |
+      while IFS=$'\t' read -r a b c d e; do printf '%-16s %-8s %-12s %-6s %s\n' "$a" "$b" "$c" "$d" "$e"; done
+  fi
+}
+
+cmd_enable() {
+  need jq
+  local id=${1:-} section=${2:-}
+  [[ -n $id && -n $section ]] || die "usage: nagi applet enable <id> <left|center|right>"
+  refuse_fixed "$id"
+  [[ " ${SECTIONS[*]} " == *" $section "* ]] || die "section must be left, center or right"
+  [[ -n $(applet_dir "$id") ]] || die "no applet '$id' (in $USER_APPLETS or $REPO_APPLETS)"
+  if [[ $(jq -r '.status == "wip"' "$(applet_dir "$id")/manifest.json") == true ]]; then
+    echo "nagi: warning: '$id' is a work in progress (extras V1 will redo it); enabling anyway" >&2
+  fi
+  ensure_bar_json
+  # move the entry (keeping its settings if it was an object), or add it at the end
+  jq --arg id "$id" --arg s "$section" '
+    def key: if type == "string" then . else .id end;
+    ([.left, .center, .right] | add // [] | map(select(key == $id)) | first) as $entry
+    | .left |= ((. // []) | map(select(key != $id)))
+    | .center |= ((. // []) | map(select(key != $id)))
+    | .right |= ((. // []) | map(select(key != $id)))
+    | .[$s] += [$entry // $id]
+  ' "$BAR_JSON" | write_bar_json
+  reload_shell
+  echo "nagi: $id → $section"
+}
+
+cmd_move() {
+  need jq
+  local id=${1:-} section=${2:-} pos=${3:-}
+  [[ -n $id && -n $section ]] || die "usage: nagi applet move <id> <left|center|right> [position]"
+  refuse_fixed "$id"
+  [[ " ${SECTIONS[*]} " == *" $section "* ]] || die "section must be left, center or right"
+  [[ -z $pos || $pos =~ ^[1-9][0-9]*$ ]] || die "position must be 1, 2, 3…"
+  [[ -n $(applet_dir "$id") ]] || die "no applet '$id' (in $USER_APPLETS or $REPO_APPLETS)"
+  ensure_bar_json
+  # take the entry out (keeping its settings), insert it at position (1-based) or the end
+  jq --arg id "$id" --arg s "$section" --arg pos "$pos" '
+    def key: if type == "string" then . else .id end;
+    ([.left, .center, .right] | add // [] | map(select(key == $id)) | first) as $entry
+    | .left |= ((. // []) | map(select(key != $id)))
+    | .center |= ((. // []) | map(select(key != $id)))
+    | .right |= ((. // []) | map(select(key != $id)))
+    | .[$s] as $list
+    | (if $pos == "" then ($list | length) else ([($pos | tonumber) - 1, ($list | length)] | min) end) as $i
+    | .[$s] = ($list[:$i] + [$entry // $id] + $list[$i:])
+  ' "$BAR_JSON" | write_bar_json
+  reload_shell
+  echo "nagi: $id → $section, position $(( $(jq --arg id "$id" --arg s "$section" '
+    def key: if type == "string" then . else .id end; .[$s] | map(key) | index($id)' "$BAR_JSON") + 1 ))"
+}
+
+cmd_collapsible() {
+  need jq
+  local id=${1:-} value=${2:-}
+  [[ -n $id && $value =~ ^(on|off|default)$ ]] || die "usage: nagi applet collapsible <id> on|off|default"
+  refuse_fixed "$id"
+  ensure_bar_json
+  [[ -n $(section_of "$id") ]] || die "'$id' is not on the bar (nagi applet enable $id right)"
+  # on/off: entry becomes {"id": …, "collapsible": true/false}; default: back to the manifest
+  jq --arg id "$id" --arg v "$value" '
+    def key: if type == "string" then . else .id end;
+    def obj: if type == "string" then { id: . } else . end;
+    def set: if $v == "default" then (obj | del(.collapsible) | if keys == ["id"] then .id else . end)
+             else (obj | .collapsible = ($v == "on")) end;
+    (.left, .center, .right) |= ((. // []) | map(if key == $id then set else . end))
+  ' "$BAR_JSON" | write_bar_json
+  reload_shell
+  echo "nagi: $id collapsible: $value"
+}
+
+cmd_bar_edit() {
+  ensure_bar_json
+  "${VISUAL:-${EDITOR:-nano}}" "$BAR_JSON"
+}
+
+cmd_disable() {
+  need jq
+  local id=${1:-}
+  [[ -n $id ]] || die "usage: nagi applet disable <id>"
+  refuse_fixed "$id"
+  ensure_bar_json
+  [[ -n $(section_of "$id") ]] || die "'$id' is not on the bar"
+  jq --arg id "$id" '
+    def key: if type == "string" then . else .id end;
+    .left |= ((. // []) | map(select(key != $id)))
+    | .center |= ((. // []) | map(select(key != $id)))
+    | .right |= ((. // []) | map(select(key != $id)))
+  ' "$BAR_JSON" | write_bar_json
+  reload_shell
+  echo "nagi: $id disabled"
+}
+
+cmd_new() {
+  need jq
+  local name=${1:-} dest
+  [[ -n $name ]] || die "usage: nagi applet new <name>"
+  valid_id "$name" || die "name: lowercase letters, digits and -, starting with a letter or digit"
+  dest="$USER_APPLETS/$name"
+  [[ ! -e $dest ]] || die "$dest already exists"
+  [[ -d $REPO_APPLETS/example ]] || die "missing template $REPO_APPLETS/example"
+  mkdir -p "$USER_APPLETS"
+  cp -r "$REPO_APPLETS/example" "$dest"
+  jq --arg id "$name" '.id = $id | .name = $id | .version = "0.1.0"' "$dest/manifest.json" >"$dest/manifest.json.tmp"
+  mv "$dest/manifest.json.tmp" "$dest/manifest.json"
+  sed -i "s/title: \"Example\"/title: \"$name\"/" "$dest/Panel.qml"
+  echo "nagi: created $dest (from applets/example)"
+  echo "      edit Widget.qml / Panel.qml / backend.sh, then: nagi applet enable $name right"
+}
+
+cmd_panel() {
+  local action=${1:-} id=${2:-} qs out
+  [[ $action =~ ^(open|close|toggle)$ && -n $id ]] || die "usage: nagi panel open|close|toggle <id>"
+  qs=$(qs_bin)
+  [[ -n $qs ]] || die "needs qs or quickshell"
+  out=$(qs_ipc "$qs" call nagi "panel${action^}" "$id" 2>&1) || die "shell not running? ($out)"
+  [[ -z $out ]] || die "$out"
+}
+
+# ------------------------------------------------------------------ shell
+# After the migration the shell is the user unit nagi-shell.service (default/systemd).
+# The nested session runs it without that unit: only `status` there.
+# A restart or stop ends the shell with TERM, never `qs kill` (docs/agents/nested.md).
+# `restart` sends the TERM itself and waits NAGI_SHELL_STOP_TIMEOUT seconds (default 5): a
+# `systemctl restart` of a stuck shell would end in systemd's SIGKILL.
+
+SHELL_UNIT=nagi-shell.service
+
+# Nested shares the real user's systemd: its units are never ours there
+shell_has_unit() {
+  [[ ${NAGI_NESTED:-} != 1 ]] && command -v systemctl >/dev/null \
+    && systemctl --user cat "$SHELL_UNIT" >/dev/null 2>&1
+}
+
+# pids of this repo's shell on our display
+shell_pids() {
+  local qs pid display
+  qs=$(qs_bin)
+  [[ -n $qs ]] && command -v jq >/dev/null || return 0
+  for pid in $("$qs" list -a -j 2>/dev/null \
+    | jq -r --arg c "$SHELL_DIR/shell.qml" '.[] | select(.config_path == $c) | .pid' 2>/dev/null); do
+    [[ -r /proc/$pid/environ ]] || continue
+    display=$(tr '\0' '\n' <"/proc/$pid/environ" | sed -n 's/^WAYLAND_DISPLAY=//p')
+    [[ ${display:-wayland-0} == "${WAYLAND_DISPLAY:-wayland-0}" ]] && echo "$pid"
+  done
+  return 0
+}
+
+shell_status() {
+  local pids state
+  pids=$(shell_pids | paste -sd' ')
+  if shell_has_unit; then
+    state=$(systemctl --user is-active "$SHELL_UNIT" 2>/dev/null || true)
+    if [[ $state == active ]]; then
+      echo "shell: $SHELL_UNIT active"
+      return 0
+    fi
+    if [[ -n $pids ]]; then
+      echo "shell: running outside systemd (pid $pids); $SHELL_UNIT is ${state:-inactive}"
+      return 0
+    fi
+    echo "shell: not running ($SHELL_UNIT is ${state:-inactive})"
+    return 3
+  fi
+  local why="no $SHELL_UNIT here"
+  [[ ${NAGI_NESTED:-} == 1 ]] && why="nested session"
+  if [[ -n $pids ]]; then
+    echo "shell: running outside systemd (pid $pids; $why)"
+    return 0
+  fi
+  echo "shell: not running (outside systemd; $why)"
+  return 3
+}
+
+# running, and not just waiting to be reaped
+pid_alive() {
+  local stat
+  stat=$(cat "/proc/$1/stat" 2>/dev/null) || return 1
+  [[ ${stat##*) } != Z* ]]
+}
+
+# TERM, then wait. Never KILL: a shell that doesn't leave is only said
+shell_term() {
+  local pid i limit=${NAGI_SHELL_STOP_TIMEOUT:-5}
+  local -a left=()
+  for pid in "$@"; do kill -TERM "$pid" 2>/dev/null || true; done
+  for ((i = 0; i <= limit * 10; i++)); do
+    left=()
+    for pid in "$@"; do
+      if pid_alive "$pid"; then left+=("$pid"); fi
+    done
+    ((${#left[@]})) || return 0
+    sleep 0.1
+  done
+  die "shell restart: pid ${left[*]} didn't exit ${limit}s after TERM; not killing it, not starting another"
+}
+
+# the way default/hypr/autostart.lua starts it: the user unit, else uwsm, app2unit, bare
+shell_start() {
+  if shell_has_unit; then
+    systemctl --user reset-failed "$SHELL_UNIT" 2>/dev/null || true
+    systemctl --user restart "$SHELL_UNIT" || die "shell restart: systemctl failed (journalctl --user -u $SHELL_UNIT)"
+    return
+  fi
+  local -a launcher=()
+  if command -v uwsm >/dev/null && uwsm check is-active >/dev/null 2>&1; then
+    launcher=(uwsm app --)
+  elif command -v app2unit >/dev/null; then
+    launcher=(app2unit --)
+  fi
+  setsid -f "${launcher[@]}" "$NAGI_PATH/bin/nagi" shell run >>"${NAGI_SHELL_LOG:-/dev/null}" 2>&1 </dev/null
+  local i
+  for ((i = 0; i < 50; i++)); do
+    [[ -n $(shell_pids) ]] && return
+    sleep 0.1
+  done
+  die "shell restart: the shell didn't start (nagi shell run shows why)"
+}
+
+shell_restart() {
+  [[ ${NAGI_NESTED:-} != 1 ]] \
+    || die "shell restart: nested session: dev/bin/nagi-dev nested shell-restart"
+  local unit=0 main pid
+  local -a pids
+  if shell_has_unit; then unit=1; fi
+  ((unit)) || [[ -n ${WAYLAND_DISPLAY:-} ]] \
+    || die "shell restart: no $SHELL_UNIT here and no Wayland display to start it on"
+  mapfile -t pids < <(shell_pids)
+  # the unit's own process too, in case quickshell couldn't be asked
+  if ((unit)) && [[ $(systemctl --user is-active "$SHELL_UNIT" 2>/dev/null || true) == active ]]; then
+    main=$(systemctl --user show --property=MainPID --value "$SHELL_UNIT" 2>/dev/null || true)
+    if [[ $main =~ ^[1-9][0-9]*$ ]]; then
+      for pid in "${pids[@]}"; do [[ $pid != "$main" ]] || main=""; done
+      [[ -z $main ]] || pids+=("$main")
+    fi
+  fi
+  if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then
+    echo "nagi: would run: kill -TERM ${pids[*]:-(no shell running)}; start the shell"
+    return 0
+  fi
+  ((${#pids[@]} == 0)) || shell_term "${pids[@]}"
+  shell_start
+  echo "nagi: shell: restart done"
+}
+
+cmd_shell() {
+  [[ $# -eq 1 ]] || die "usage: nagi shell status|restart|stop|run"
+  case $1 in
+    status) shell_status ;;
+    run)
+      local qs
+      qs=$(qs_bin)
+      [[ -n $qs ]] || die "needs qs or quickshell"
+      # what the base config's env.lua sets, for a unit that started without it
+      export NAGI_PATH NAGI_HYPR=1 QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-qt6ct}"
+      # the icon theme: `nagi theme icons` keeps it in <config>/theme.json. Quickshell takes
+      # QS_ICON_THEME before qt6ct's icon_theme, so a stale one inherited from the session
+      # (systemctl --user set-environment) must never win over the state
+      local icons=
+      [[ -f $CONFIG_DIR/theme.json ]] && icons=$(jq -r '.iconTheme // empty' "$CONFIG_DIR/theme.json" 2>/dev/null || true)
+      if [[ -n $icons ]]; then export QS_ICON_THEME=$icons; else unset QS_ICON_THEME; fi
+      [[ :$PATH: == *":$NAGI_PATH/bin:"* ]] || export PATH="$NAGI_PATH/bin:$PATH"
+      local data=${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
+      [[ :$data: == *":$NAGI_PATH/default/share:"* ]] || data="$NAGI_PATH/default/share:$data"
+      export XDG_DATA_DIRS=$data
+      exec "$qs" -p "$SHELL_DIR" ;;
+    restart) shell_restart ;;
+    stop)
+      shell_has_unit \
+        || die "shell stop: no $SHELL_UNIT here, the shell runs outside systemd (nested: dev/bin/nagi-dev nested stop)"
+      systemctl --user stop "$SHELL_UNIT" || die "shell stop: systemctl failed (journalctl --user -u $SHELL_UNIT)"
+      echo "nagi: shell: stop done" ;;
+    *) die "usage: nagi shell status|restart|stop|run" ;;
+  esac
+}
+
+# ------------------------------------------------------------------ system
+
+nagi_version() {
+  local v
+  v=$(head -1 "$NAGI_PATH/VERSION" 2>/dev/null || true)
+  echo "${v:-unknown}"
+}
+
+not_implemented() { echo "nagi: not implemented yet: $*"; }
+
+# commands the menu already names, to be built later: <command> <what>, only logged
+cmd_planned() {
+  local cmd=$1 what=${2:-} known=$3
+  [[ -n $what && " $known " == *" $what "* && $# == 3 ]] || die "usage: nagi $cmd ${known// /|}"
+  not_implemented "$cmd $what"
+}
+
+# what logout runs: uwsm when it manages the session, else logind
+logout_cmd() {
+  if command -v uwsm >/dev/null && uwsm check is-active >/dev/null 2>&1; then
+    echo "uwsm stop"
+  else
+    echo "loginctl terminate-session ${XDG_SESSION_ID:-}"
+  fi
+}
+
+destructive() {
+  if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then
+    echo "nagi: would run: $*"
+    return 0
+  fi
+  echo "nagi: running: $*"
+  exec "$@"
+}
+
+# NAGI_NESTED=1: running inside the dev nested Hyprland (dev/bin/nagi-dev nested). Suspend,
+# reboot and poweroff would hit the real machine: only logged. Logout ends only the nested
+# Hyprland. Lock goes to the nested shell (qs_target picks the instance on our display).
+nested_skip() {
+  echo "nagi: nested: skipped $1"
+}
+
+# The Hyprland of $HYPRLAND_INSTANCE_SIGNATURE, and only when its own process has
+# NAGI_NESTED=1 (set by nagi-dev when it starts it): never the outer session.
+nested_logout() {
+  local sig=${HYPRLAND_INSTANCE_SIGNATURE:-} pid
+  need hyprctl
+  need jq
+  [[ -n $sig ]] || die "nested: logout: HYPRLAND_INSTANCE_SIGNATURE is empty"
+  pid=$(hyprctl instances -j | jq -r --arg s "$sig" '.[] | select(.instance == $s) | .pid')
+  [[ $pid =~ ^[0-9]+$ && -r /proc/$pid/environ ]] || die "nested: logout: no Hyprland instance $sig"
+  tr '\0' '\n' <"/proc/$pid/environ" | grep -qx 'NAGI_NESTED=1' \
+    || die "nested: logout: refusing, Hyprland $pid (instance $sig) is not a nested one"
+  destructive hyprctl -i "$sig" dispatch 'hl.dsp.exit()'
+}
+
+cmd_system() {
+  if [[ ${NAGI_NESTED:-} == 1 ]]; then
+    case "${1:-}" in
+      suspend | reboot | poweroff) nested_skip "$1"; return 0 ;;
+      logout) nested_logout; return ;;
+    esac
+  fi
+  case "${1:-}" in
+    info)
+      need jq
+      jq -cn --arg user "$(id -un)" --arg host "$(uname -n)" --arg version "$(nagi_version)" \
+        '{user: $user, host: $host, version: $version}'
+      ;;
+    lock)
+      if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then
+        echo "nagi: would lock with the shell's lock screen"
+        return 0
+      fi
+      lock_session
+      ;;
+    suspend)
+      echo "nagi: suspend: systemctl suspend"
+      exec systemctl suspend
+      ;;
+    # destructive: run at once (the shell's dialogs ask first). NAGI_DRY_RUN=1: only say it
+    logout)
+      # shellcheck disable=SC2046 # split on purpose: "uwsm stop", "loginctl terminate-session N"
+      destructive $(logout_cmd)
+      ;;
+    reboot) destructive systemctl reboot ;;
+    poweroff) destructive systemctl poweroff ;;
+    *) die "usage: nagi system info|lock|suspend|logout|reboot|poweroff" ;;
+  esac
+}
+
+# ------------------------------------------------------------------ snapshots
+# snapper's "root" config (CachyOS: Btrfs, limine-snapper-sync). It answers only to root:
+# these ask for sudo. NAGI_SYSROOT (tests): in front of /etc.
+
+as_root() { if ((EUID == 0)); then "$@"; else sudo "$@"; fi; }
+
+snapshot_ready() {
+  command -v snapper >/dev/null || die "snapshot: snapper is not installed (sudo pacman -S --needed snapper)"
+  [[ -f ${NAGI_SYSROOT:-}/etc/snapper/configs/root ]] \
+    || die "snapshot: snapper has no \"root\" config (${NAGI_SYSROOT:-}/etc/snapper/configs/root)"
+}
+
+snapshot_list() {
+  local json=$1 out
+  snapshot_ready
+  out=$(as_root snapper --iso --jsonout -c root list --columns number,date,description,userdata) \
+    || die "snapshot list: snapper failed"
+  out=$(jq -c '[.root[] | select(.userdata.nagi? == "1") | {number, date, description}]' <<<"$out") \
+    || die "snapshot list: unexpected answer from snapper"
+  if ((json)); then
+    echo "$out"
+  elif [[ $out == "[]" ]]; then
+    echo "no Nagi snapshots"
+  else
+    jq -r '.[] | [(.number | tostring), .date, .description] | @tsv' <<<"$out" \
+      | awk -F'\t' '{ printf "%5s  %-19s  %s\n", $1, $2, $3 }'
+  fi
+}
+
+cmd_snapshot() {
+  local json=0 a n desc usage_line='usage: nagi snapshot [--json] <description> | nagi snapshot list [--json]'
+  local -a words=()
+  for a in "$@"; do
+    case $a in
+      --json) json=1 ;;
+      --*) die "$usage_line" ;;
+      *) words+=("$a") ;;
+    esac
+  done
+  [[ ${#words[@]} == 1 && -n ${words[0]} ]] || die "$usage_line"
+  need jq
+  if [[ ${words[0]} == list ]]; then
+    snapshot_list "$json"
+    return
+  fi
+  desc="nagi: ${words[0]#nagi: }"
+  local -a cmd=(snapper -c root create --type single --print-number --description "$desc" --userdata nagi=1)
+  if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then
+    echo "nagi: would run: sudo ${cmd[*]@Q}"
+    return 0
+  fi
+  snapshot_ready
+  n=$(as_root "${cmd[@]}") || die "snapshot: snapper could not create it"
+  [[ $n =~ ^[0-9]+$ ]] || die "snapshot: snapper gave no number: $n"
+  if ((json)); then
+    jq -cn --argjson number "$n" --arg description "$desc" '{number: $number, description: $description}'
+  else
+    echo "$n"
+  fi
+}
+
+# ------------------------------------------------------------------ greeter
+# The login screen (shell/greeter.qml, docs/agents/greeter.md). Only the demo can be run
+# by hand: the real one is greetd's to start. Installing is root's: only printed here.
+cmd_greeter() {
+  [[ $# == 1 && ${1:-} =~ ^(demo|install|uninstall)$ || $# == 2 && $1 == demo && $2 =~ ^--(window|fullscreen)$ ]] \
+    || die "usage: nagi greeter demo [--fullscreen] | install | uninstall"
+  if [[ $1 != demo ]]; then
+    local script=$NAGI_PATH/install/greeter.sh
+    [[ -x $script ]] || die "greeter: no $script (run this from the clone, not the greeter's copy)"
+    if [[ $1 == install ]]; then
+      echo "Run (it takes a snapshot first, and enables nothing):"
+      echo "  sudo ${script@Q}"
+    else
+      echo "Run:"
+      echo "  sudo ${script@Q} --uninstall"
+    fi
+    return 0
+  fi
+  local qs timeout where="in a window (--fullscreen: over the whole screen)" windowed=1
+  qs=$(qs_bin)
+  [[ -n $qs ]] || die "greeter: needs quickshell (not in PATH)"
+  [[ ${2:-} != --fullscreen ]] || { windowed=0 where="over the whole screen"; }
+  # 40a2: the demo covered the screen with no word of how to leave
+  timeout=$(jq -r '(.greeter.demoTimeout // 120000) / 1000 | floor' "$NAGI_PATH/themes/nagi-dark/theme.json" 2>/dev/null) || timeout=120
+  cat <<TEXT
+nagi greeter demo: the login screen with a pretend greetd, $where.
+  Nothing logs in, restarts or shuts down; the users are made up.
+  Password: nagitest   (nagifail: refused, nagilocked: locked out)
+  To leave: Esc, or ${timeout} s without a key or the pointer.
+TEXT
+  exec env NAGI_GREETER_DEMO=1 NAGI_GREETER_WINDOWED=$windowed "$qs" -p "$SHELL_DIR/greeter.qml"
+}
+
+# ------------------------------------------------------------------ polkit
+# The shell is the session's polkit agent (shell/polkit, docs/agents/polkit.md). takeover
+# and release are the shell's own: they hand the session over from and back to
+# hyprpolkitagent. Nothing here ever reads, takes or prints a password.
+
+POLKIT_OLD=hyprpolkitagent.service
+
+# exit 3: not this caller's to take, nothing was stopped
+polkit_keep() {
+  echo "nagi: polkit: $POLKIT_OLD keeps the session: $*" >&2
+  exit 3
+}
+
+polkit_takeover() {
+  [[ ${NAGI_NESTED:-} != 1 ]] || polkit_keep "nested session"
+  command -v systemctl >/dev/null || polkit_keep "no systemctl"
+  # only the unit's own shell: when it stops, ExecStopPost brings the old agent back. A
+  # shell run by hand, or an installed unit without that line, has no such way back
+  local main hook
+  main=$(systemctl --user show --property=MainPID --value "$SHELL_UNIT" 2>/dev/null || true)
+  [[ $main == "$PPID" ]] || polkit_keep "this shell is not $SHELL_UNIT"
+  hook=$(systemctl --user show --property=ExecStopPost --value "$SHELL_UNIT" 2>/dev/null || true)
+  [[ $hook == *"$POLKIT_OLD"* ]] \
+    || polkit_keep "the installed $SHELL_UNIT doesn't bring it back (./install.sh)"
+  systemctl --user stop "$POLKIT_OLD" || die "polkit: could not stop $POLKIT_OLD"
+  echo "nagi: polkit: $POLKIT_OLD stopped"
+}
+
+polkit_release() {
+  [[ ${NAGI_NESTED:-} != 1 ]] || polkit_keep "nested session"
+  systemctl --user reset-failed "$POLKIT_OLD" 2>/dev/null || true
+  systemctl --user start --no-block "$POLKIT_OLD" || die "polkit: could not start $POLKIT_OLD"
+  echo "nagi: polkit: $POLKIT_OLD started"
+}
+
+cmd_polkit() {
+  local usage="usage: nagi polkit status [--json] | demo [one|two|cancel|caps|long]" sub=${1:-} qs out
+  case $sub in
+    takeover) [[ $# == 1 ]] || die "$usage"; polkit_takeover ;;
+    release) [[ $# == 1 ]] || die "$usage"; polkit_release ;;
+    status | demo)
+      qs=$(qs_bin)
+      [[ -n $qs ]] || die "needs qs or quickshell"
+      if [[ $sub == demo ]]; then
+        [[ $# -le 2 && ${2:-one} =~ ^(one|two|cancel|caps|long)$ ]] || die "$usage"
+        out=$(qs_ipc "$qs" call nagi polkitDemo "${2:-one}" 2>&1) || die "shell not running? ($out)"
+        [[ -z $out ]] || die "$out"
+        return
+      fi
+      [[ $# == 1 || ($# == 2 && $2 == --json) ]] || die "$usage"
+      out=$(qs_ipc "$qs" call nagi polkitStatus 2>&1) || die "shell not running? ($out)"
+      if [[ ${2:-} == --json ]]; then
+        printf '%s\n' "$out"
+        return
+      fi
+      need jq
+      jq -r '"agent:   " + (if .agent == "nagi" then "Nagi" elif .agent == "taking" then "taking over"
+                            else "not Nagi (hyprpolkitagent, when the session has it)" end),
+             "request: " + (if .open then .phase + (if .demo then " (demo)" else "" end) + " " + .actionId else "none" end)' <<<"$out" ;;
+    *) die "$usage" ;;
+  esac
+}
+
+# ------------------------------------------------------------------ lock
+# The lock screen lives in the shell (shell/lock, WlSessionLock + PamContext). These ask it
+# over IPC. Nothing here ever reads, takes or prints a password.
+
+# PAM service of the lock screen: Nagi's own /etc/pam.d/nagi-lock once installed (the
+# repo's default/pam/nagi-lock, by the root step install.sh prints), else "login" (as
+# hyprlock and swaylock do). The shell asks this through `nagi lock faillock --json`
+# (.service).
+# Nested only (NAGI_NESTED=1): NAGI_LOCK_PAM_DIR + NAGI_LOCK_PAM_SERVICE name a test service
+# (dev/bin/nagi-dev nested pam-test), as the shell's PamContext uses them.
+lock_pam_test() { [[ ${NAGI_NESTED:-} == 1 && -n ${NAGI_LOCK_PAM_DIR:-} && -n ${NAGI_LOCK_PAM_SERVICE:-} ]]; }
+
+lock_pam_dir() {
+  if lock_pam_test; then echo "$NAGI_LOCK_PAM_DIR"; else echo /etc/pam.d; fi
+}
+
+lock_pam_service() {
+  if lock_pam_test; then echo "$NAGI_LOCK_PAM_SERVICE"
+  elif [[ -r /etc/pam.d/nagi-lock ]]; then echo nagi-lock
+  else echo login
+  fi
+}
+
+# pam_faillock.so arguments on the auth stack of PAM service $1, following include and
+# substack, in stack order, one per line ("deny=10", "silent"…)
+pam_faillock_args() {
+  local svc=$1 depth=${2:-0} line control module rest pamdir
+  ((depth < 10)) || return 0
+  pamdir=$(lock_pam_dir)
+  [[ -r $pamdir/$svc ]] || return 0
+  local re='^-?auth[[:space:]]+(\[[^]]*\]|[^[:space:]]+)[[:space:]]+([^[:space:]]+)(.*)$'
+  while IFS= read -r line; do
+    line=${line%%#*}
+    [[ $line =~ $re ]] || continue
+    control=${BASH_REMATCH[1]} module=${BASH_REMATCH[2]} rest=${BASH_REMATCH[3]}
+    if [[ $control == include || $control == substack ]]; then
+      pam_faillock_args "$module" $((depth + 1))
+    elif [[ ${module##*/} == pam_faillock.so ]]; then
+      # shellcheck disable=SC2086 # module arguments are space separated
+      printf '%s\n' $rest
+    fi
+  done <"$pamdir/$svc"
+}
+
+# faillock settings for the lock screen's PAM service and the user's failed attempts, as JSON:
+#   service, user, readable (the tally could be read), deny (0 = no limit), unlockTime (s, 0 =
+#   only an admin unlocks), failInterval (s), failures, attemptsLeft (null without a limit),
+#   locked, lockedUntil (epoch s; 0 = unknown or never), now.
+# Settings: pam_faillock's defaults, then faillock.conf (or the conf= argument), then the
+# module's arguments on the stack. Failures: `faillock --user` (no sudo: the tally file in
+# /run/faillock belongs to the user). NAGI_FAILLOCK_DIR replaces the tally directory (tests).
+cmd_lock_faillock() {
+  need jq
+  local svc user args conf=/etc/security/faillock.conf dir=/run/faillock
+  local deny=3 unlock=600 interval=900 line readable=true times=() file
+  svc=$(lock_pam_service)
+  user=$(id -un)
+  mapfile -t args < <(pam_faillock_args "$svc")
+  # no pam_faillock on the stack: no limit, whatever faillock.conf says
+  ((${#args[@]} > 0)) || conf=/dev/null deny=0
+  for line in "${args[@]}"; do [[ $line == conf=* ]] && conf=${line#conf=}; done
+  set_opt() {
+    case $1 in
+      deny) [[ $2 =~ ^[0-9]+$ ]] && deny=$2 ;;
+      unlock_time) if [[ $2 == never ]]; then unlock=0; elif [[ $2 =~ ^[0-9]+$ ]]; then unlock=$2; fi ;;
+      fail_interval) [[ $2 =~ ^[0-9]+$ ]] && interval=$2 ;;
+      dir) [[ -n $2 ]] && dir=$2 ;;
+    esac
+  }
+  if [[ -r $conf ]]; then
+    while IFS= read -r line; do
+      line=${line%%#*}
+      [[ $line =~ ^[[:space:]]*([a-z_]+)[[:space:]]*=[[:space:]]*([^[:space:]]+) ]] || continue
+      set_opt "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+    done <"$conf"
+  fi
+  for line in "${args[@]}"; do
+    [[ $line == *=* ]] && set_opt "${line%%=*}" "${line#*=}"
+  done
+  dir=${NAGI_FAILLOCK_DIR:-$dir}
+  file=$dir/$user
+  if [[ -e $file && ! -r $file ]] || { [[ -e $file ]] && ! command -v faillock >/dev/null; }; then
+    readable=false
+  elif [[ -e $file ]]; then
+    # rows: "2026-12-01 21:35:12 TTY /dev/pts/1 V" (V valid, I invalid)
+    while read -r d t _ rest; do
+      [[ $d =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && ${rest##* } == V ]] || continue
+      times+=("$(date -d "$d $t" +%s)")
+    done < <(faillock --dir "$dir" --user "$user" 2>/dev/null)
+  fi
+  # failures: valid ones within fail_interval of the latest; locked from deny/unlock_time,
+  # as pam_faillock decides it
+  printf '%s\n' "${times[@]}" | jq -sc --arg service "$svc" --arg user "$user" \
+    --argjson readable "$readable" --argjson deny "$deny" --argjson unlock "$unlock" \
+    --argjson interval "$interval" --argjson now "$(date +%s)" '
+    (map(select(. != null))) as $t
+    | ($t | max // 0) as $latest
+    | ($t | map(select($latest - . < $interval)) | length) as $failures
+    | ($deny > 0 and $failures >= $deny and ($unlock == 0 or $latest + $unlock > $now)) as $locked
+    | { service: $service, user: $user, readable: $readable, deny: $deny, unlockTime: $unlock,
+        failInterval: $interval, failures: $failures,
+        attemptsLeft: (if $deny > 0 and $readable then ([$deny - $failures, 0] | max) else null end),
+        locked: $locked,
+        lockedUntil: (if $locked and $unlock > 0 then $latest + $unlock else 0 end),
+        now: $now }'
+}
+
+lock_ipc() {
+  local qs
+  qs=$(qs_bin)
+  [[ -n $qs ]] || die "needs qs or quickshell"
+  qs_ipc "$qs" call nagi "$@" 2>&1
+}
+
+# lock the session with the shell's lock screen and wait (3 s at most) for the compositor
+# to confirm it ("secure")
+lock_session() {
+  local out i
+  need jq
+  # no shell on this display / a shell that doesn't own the lock: say so, nothing is locked
+  out=$(lock_ipc lock) \
+    || die "lock: no Nagi shell answers on ${WAYLAND_DISPLAY:-this display}: nothing was locked"
+  [[ -z $out ]] || die "lock: not locked: $out"
+  for ((i = 0; i < 30; i++)); do
+    out=$(lock_ipc lockStatus) || break
+    if [[ $(jq -r .secure <<<"$out" 2>/dev/null) == true ]]; then
+      echo "nagi: lock: locked"
+      return 0
+    fi
+    sleep 0.1
+  done
+  die "lock: asked, but the compositor did not confirm the lock (nagi lock status)"
+}
+
+cmd_lock() {
+  local sub=${1:-} out
+  case $sub in
+    status)
+      need jq
+      out=$(lock_ipc lockStatus) || die "shell not running? ($out)"
+      jq -e . >/dev/null 2>&1 <<<"$out" || die "$out"
+      if [[ ${2:-} == --json ]]; then
+        printf '%s\n' "$out"
+        return
+      fi
+      jq -r '
+        "lock:      " + (if .locked then (if .secure then "locked" else "locking (not confirmed)" end)
+                         else "unlocked" end),
+        "demo:      " + (if .demo == "" then "off" else .demo end),
+        "state:     " + .state + (if .caps then " (Caps Lock on)" else "" end),
+        "pam:       " + .service + " (user " + .user + ")",
+        "faillock:  " + (if .faillock == null then "unknown"
+                         elif .faillock.readable | not then "tally not readable"
+                         else (.faillock.failures | tostring) + " failure(s)"
+                              + (if .faillock.deny > 0 then ", deny " + (.faillock.deny | tostring) else ", no limit" end)
+                              + ", unlock_time " + (.faillock.unlockTime | tostring) + " s"
+                              + (if .faillock.locked then ", LOCKED OUT" else "" end) end)' <<<"$out"
+      ;;
+    demo)
+      local state=${2:-}
+      [[ ${NAGI_NESTED:-} == 1 || ${NAGI_DRY_RUN:-} == 1 ]] \
+        || die "lock demo: only inside the nested session (NAGI_NESTED=1) or with NAGI_DRY_RUN=1"
+      [[ $state =~ ^(empty|typing|verifying|wrong|caps|lockedout|off)$ ]] \
+        || die "usage: nagi lock demo <empty|typing|verifying|wrong|caps|lockedout|off>"
+      out=$(lock_ipc lockDemo "$state") || die "shell not running? ($out)"
+      [[ -z $out ]] || die "$out"
+      if [[ $state == off ]]; then echo "nagi: lock demo off"; else echo "nagi: lock demo $state (Esc or: nagi lock demo off)"; fi
+      ;;
+    faillock)
+      if [[ ${2:-} == --json ]]; then
+        cmd_lock_faillock
+      else
+        cmd_lock_faillock | jq -r '"service \(.service), user \(.user): \(.failures) failure(s), deny \(.deny), unlock_time \(.unlockTime) s, fail_interval \(.failInterval) s"
+          + (if .readable then "" else " (tally not readable)" end)
+          + (if .locked then ", locked out until " + (if .lockedUntil > 0 then (.lockedUntil | strflocaltime("%H:%M")) else "an admin unlocks" end) else "" end)'
+      fi
+      ;;
+    *) die "usage: nagi lock status [--json] | demo <empty|typing|verifying|wrong|caps|lockedout|off> | faillock [--json]" ;;
+  esac
+}
+
+# ------------------------------------------------------------------ idle
+# The idle stages live in the shell (shell/idle/Idle.qml), with bin/nagi-logind for the lock
+# before sleep.
+
+# windows that inhibit idle now (Wayland idle-inhibit, Hyprland's own rules), as a JSON list
+# of { class, title }; [] without Hyprland
+idle_inhibiting_windows() {
+  if command -v hyprctl >/dev/null && [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+    hyprctl clients -j 2>/dev/null | jq -c '[.[] | select(.inhibitingIdle == true) | {class, title}]' 2>/dev/null || echo '[]'
+  else
+    echo '[]'
+  fi
+}
+
+cmd_idle() {
+  local sub=${1:-} out windows
+  need jq
+  case $sub in
+    status)
+      out=$(lock_ipc idleStatus) || die "shell not running? ($out)"
+      jq -e . >/dev/null 2>&1 <<<"$out" || die "$out"
+      windows=$(idle_inhibiting_windows)
+      out=$(jq -c --argjson w "$windows" '. + {inhibitingWindows: $w}' <<<"$out")
+      if [[ ${2:-} == --json ]]; then
+        printf '%s\n' "$out"
+        return
+      fi
+      jq -r '
+        def secs: if . > 0 then (tostring + " s") else "off" end;
+        def names: {dim: "dim", lock: "lock", screenOff: "screen off", suspend: "suspend"};
+        "power:      " + .source + (if .simulated != "" then " (simulated; UPower says " + (if .upowerOnBattery then "battery" else "ac" end) + ")" else "" end),
+        "times:      " + ([.times | to_entries[] | (names[.key] + " " + (.value | secs))] | join(" · ")),
+        "idle for:   " + (.idleSeconds | tostring) + " s",
+        "stage:      " + (if .stage == "active" then "active" else names[.stage] end)
+                       + (if .dimmed and .stage != "dim" then " (dimmed)" else "" end)
+                       + (if .screenOff then " (screens off)" else "" end),
+        "inhibited:  " + (if .inhibited | not then "no" else
+                           "yes: " + ([.inhibitedBy[] | if . == "manual" then "stay awake (nagi idle inhibit)"
+                                       elif . == "wayland" then "a Wayland inhibitor" else . end] | join(", ")) end)
+                       + (if (.inhibitingWindows | length) > 0
+                          then "; windows inhibiting: " + ([.inhibitingWindows[] | .class + " \"" + .title + "\""] | join(", "))
+                          else "" end),
+        "sleep lock: " + (if .logind.inhibitor then "delay inhibitor held (logind session " + (.logind.session | split("/") | last) + ")"
+                          elif .logind.running then "starting / no inhibitor"
+                          else "nagi-logind not running" end)
+        ' <<<"$out"
+      ;;
+    inhibit)
+      case ${2:-} in
+        '' | on | off | toggle) ;;
+        *) die "usage: nagi idle inhibit [on|off|toggle]" ;;
+      esac
+      out=$(lock_ipc idleInhibit "${2:-}") || die "shell not running? ($out)"
+      [[ $out == on || $out == off ]] || die "${out#error: }"
+      if [[ -z ${2:-} ]]; then echo "$out"; else echo "nagi: stay awake $out"; fi
+      ;;
+    simulate)
+      [[ ${NAGI_NESTED:-} == 1 || ${NAGI_DRY_RUN:-} == 1 ]] \
+        || die "idle simulate: only inside the nested session (NAGI_NESTED=1) or with NAGI_DRY_RUN=1"
+      [[ ${2:-} =~ ^(ac|battery|off)$ ]] || die "usage: nagi idle simulate ac|battery|off"
+      out=$(lock_ipc idleSimulate "$2") || die "shell not running? ($out)"
+      [[ -z $out ]] || die "$out"
+      echo "nagi: idle power source ${2/off/from UPower}"
+      ;;
+    *) die "usage: nagi idle status [--json] | inhibit [on|off|toggle] | simulate ac|battery|off" ;;
+  esac
+}
+
+# ------------------------------------------------------------------ power
+
+cmd_power() {
+  local sub=${1:-} action=${2:-} qs out
+  if [[ $sub == profile ]]; then
+    shift
+    sys_js power-profile "$@"
+    return
+  fi
+  qs=$(qs_bin)
+  [[ -n $qs ]] || die "needs qs or quickshell"
+  case "$sub" in
+    menu)
+      qs_ipc "$qs" call nagi powerMenu >/dev/null 2>&1 || die "shell not running?"
+      ;;
+    confirm)
+      [[ $action =~ ^(poweroff|reboot|logout)$ ]] || die "usage: nagi power confirm poweroff|reboot|logout"
+      out=$(qs_ipc "$qs" call nagi confirm "$action" 2>&1) || die "shell not running? ($out)"
+      [[ -z $out ]] || die "$out"
+      ;;
+    *) die "usage: nagi power menu | confirm poweroff|reboot|logout | profile [list [--json] | <profile>]" ;;
+  esac
+}
+
+# ------------------------------------------------------------------ menu
+# The menu lives in the shell (shell/menu).
+
+menu_ipc() {
+  local qs out
+  qs=$(qs_bin)
+  [[ -n $qs ]] || die "needs qs or quickshell"
+  out=$(qs_ipc "$qs" call nagi "$@" 2>&1) || die "shell not running? ($out)"
+  printf '%s' "$out"
+}
+
+MENU_EXTENSIONS_REPO="$NAGI_PATH/default/nagi/menu/extensions"
+MENU_EXTENSIONS_DATA="${XDG_DATA_HOME:-$HOME/.local/share}/nagi/menu/extensions"
+MENU_EXTENSIONS_USER="$CONFIG_DIR/menu/extensions"
+
+# one extension folder as JSON: { id, source, dir, manifest, missing, error }
+extension_entry() {
+  local source=$1 dir=${2%/} id manifest=null error="" backend req missing=()
+  id=${dir##*/}
+  if manifest=$(jq -ce 'objects' "$dir/manifest.json" 2>/dev/null); then
+    while read -r req; do
+      [[ -z $req ]] || command -v "$req" >/dev/null || missing+=("$req")
+    done < <(jq -r '.requires // [] | arrays | .[] | strings' <<<"$manifest")
+    backend=$(jq -r '.backend // "backend.sh" | strings' <<<"$manifest")
+    [[ $backend == /* ]] || backend="$dir/$backend"
+    [[ -f $backend && -x $backend ]] || error="the backend is missing or not executable: $backend"
+  else
+    manifest=null
+    error="manifest.json is missing or not a JSON object"
+  fi
+  jq -cn --arg id "$id" --arg source "$source" --arg dir "$dir" --argjson manifest "$manifest" \
+    --arg error "$error" \
+    '{id: $id, source: $source, dir: $dir, manifest: $manifest, missing: $ARGS.positional, error: $error}' \
+    --args "${missing[@]}"
+}
+
+# every extension, the later folder winning by id
+extension_list() {
+  local pair source root d
+  declare -A found=()
+  for pair in "repo:$MENU_EXTENSIONS_REPO" "data:$MENU_EXTENSIONS_DATA" "user:$MENU_EXTENSIONS_USER"; do
+    source=${pair%%:*} root=${pair#*:}
+    for d in "$root"/*/; do
+      [[ -d $d ]] || continue
+      d=${d%/}
+      found[${d##*/}]="$source:$d"
+    done
+  done
+  for d in "${!found[@]}"; do
+    extension_entry "${found[$d]%%:*}" "${found[$d]#*:}"
+  done | jq -s -c 'sort_by(.id)'
+}
+
+extension_new() {
+  local id=${1:-} dest title
+  need jq
+  [[ -n $id ]] || die "usage: nagi menu extension new <id>"
+  valid_id "$id" || die "id: lowercase letters, digits and -, starting with a letter or digit"
+  [[ $id != apps ]] || die "'apps' is the menu's own source"
+  dest="$MENU_EXTENSIONS_USER/$id"
+  [[ ! -e $dest ]] || die "$dest already exists"
+  mkdir -p "$dest"
+  title=${id//-/ }
+  title=${title^}
+  jq -n --arg id "$id" --arg title "$title" '{
+    id: $id, title: $title, icon: "apps", requires: ["jq"], backend: "backend.sh",
+    rootSearch: false, minQuery: 2, timeoutMs: 2000
+  }' >"$dest/manifest.json"
+  cat >"$dest/backend.sh" <<'BACKEND'
+#!/usr/bin/env bash
+# Menu extension backend. Contract: docs/agents/menu.md in the Nagi repo.
+# $1: {"query": "…", "context": "root" | "list", "limit": 50}
+# stdout: {"items": [...]}; a non-zero exit: stderr's first line goes to the shell log.
+set -euo pipefail
+
+query=$(jq -r '.query // ""' <<<"${1:-}")
+
+jq -n -c --arg query "$query" '{
+  items: [
+    { id: "hello", title: "Hello", subtitle: "an example item", icon: "info",
+      actions: [
+        { title: "Copy Greeting", type: "copy", text: "hello", key: "ctrl c" },
+        { title: "Say Hello", type: "run", argv: ["notify-send", "Menu", "Hello"], key: "ctrl e" }
+      ] }
+  ] | map(select(.title | ascii_downcase | contains($query | ascii_downcase)))
+}'
+BACKEND
+  chmod +x "$dest/backend.sh"
+  echo "nagi: created $dest"
+  echo "      edit backend.sh; the menu reads it the next time it opens"
+}
+
+cmd_extension() {
+  case ${1:-} in
+    list)
+      need jq
+      local json
+      json=$(extension_list)
+      if [[ ${2:-} == --json ]]; then
+        printf '%s\n' "$json"
+        return
+      fi
+      printf '%-16s %-6s %-10s %s\n' ID SOURCE STATUS DIR
+      jq -r '.[] | [.id, .source, (if .error != "" then "invalid" elif .missing != [] then "requires" else "ok" end),
+                    .dir + (if .error != "" then "  (" + .error + ")" elif .missing != [] then "  (missing: " + (.missing | join(" ")) + ")" else "" end)] | @tsv' <<<"$json" |
+        while IFS=$'\t' read -r a b c d; do printf '%-16s %-6s %-10s %s\n' "$a" "$b" "$c" "$d"; done ;;
+    new) extension_new "${2:-}" ;;
+    *) die "usage: nagi menu extension list [--json] | new <id>" ;;
+  esac
+}
+
+cmd_menu() {
+  local action=${1:-toggle} out json
+  local usage="usage: nagi menu [open|close|toggle] [path] | favorite add|remove <id> | favorite list | copy <id> | status [--json] | extension list|new"
+  case $action in
+    extension) cmd_extension "${2:-}" "${3:-}" ;;
+    open | close | toggle)
+      (($# <= 2)) || die "$usage"
+      out=$(menu_ipc menu "$action" "${2:-}")
+      [[ -z $out ]] || die "menu: $out" ;;
+    favorite)
+      case ${2:-} in
+        add | remove)
+          [[ -n ${3:-} ]] || die "$usage"
+          out=$(menu_ipc menuFavorite "$2" "$3")
+          [[ -z $out ]] || die "menu: $out"
+          echo "nagi: menu favorite $2 $3" ;;
+        list)
+          need jq
+          json=$(menu_ipc menuStatus)
+          jq -r '.favorites[]' <<<"$json" ;;
+        *) die "$usage" ;;
+      esac ;;
+    copy)
+      [[ -n ${2:-} ]] || die "$usage"
+      need wl-copy
+      out=$(menu_ipc menuCopy "$2")
+      [[ -z $out ]] || die "menu: $out" ;;
+    status)
+      need jq
+      json=$(menu_ipc menuStatus)
+      if [[ ${2:-} == --json ]]; then
+        printf '%s\n' "$json"
+        return
+      fi
+      jq -r '
+        "menu:      " + (if .open then "open" + (if .focused then ", has the keyboard" else "" end) else "closed" end),
+        "path:      " + (["Nagi"] + .path | join(" › ")),
+        "search:    " + .query,
+        "selected:  " + (.selected // "-"),
+        "favorites: " + (if .favorites == [] then "-" else .favorites | join(" ") end),
+        "apps:      " + (.apps | tostring)' <<<"$json" ;;
+    *) die "$usage" ;;
+  esac
+}
+
+# ------------------------------------------------------------------ hyprland
+# Hyprland with a Lua config: dispatchers are Lua calls (hl.dsp.*). hyprctl exits 0 even
+# when the call fails, so anything other than "ok" is an error.
+
+hypr_dispatch() {
+  need hyprctl
+  local out
+  out=$(hyprctl dispatch "$1" 2>&1) || die "hyprctl: $out"
+  [[ $out == ok ]] || die "hyprctl: $out"
+}
+
+# custom names live in the workspaces applet's bar.json entry: "names": {"<id>": "<name>"}
+# ── keyboard layout ────────────────────────────────────────────────────────
+# The main keyboard's layouts and active index, from `hyprctl devices -j` ("us,br", 1).
+keyboard_state() {
+  need hyprctl jq
+  hyprctl -j devices 2>/dev/null | jq -c '
+    (.keyboards // []) as $k
+    | (first($k[] | select(.main)) // $k[0] // null) as $m
+    | if $m == null then null else
+        { layouts: ($m.layout | split(",") | map(gsub("^\\s+|\\s+$"; ""))),
+          index: ($m.active_layout_index // 0) }
+      | .active = (.layouts[.index] // .layouts[0] // "")
+      end'
+}
+
+cmd_keyboard() {
+  local usage="usage: nagi keyboard layout [next|prev|<n>] | layouts [--json]"
+  local state
+  case ${1:-} in
+    layouts)
+      [[ $# -le 2 && ( -z ${2:-} || ${2:-} == --json ) ]] || die "$usage"
+      state=$(keyboard_state)
+      [[ -n $state && $state != null ]] || die "no keyboard (hyprctl devices)"
+      if [[ ${2:-} == --json ]]; then echo "$state"
+      else jq -r '.index as $i | .layouts | to_entries[] | (if .key == $i then "* " else "  " end) + .value' <<<"$state"; fi
+      ;;
+    layout)
+      (($# <= 2)) || die "$usage"
+      state=$(keyboard_state)
+      [[ -n $state && $state != null ]] || die "no keyboard (hyprctl devices)"
+      if (($# == 1)); then jq -r .active <<<"$state"; return; fi
+      local arg=$2 out
+      [[ $arg == next || $arg == prev || $arg =~ ^[0-9]$ ]] || die "$usage"
+      (( $(jq '.layouts | length' <<<"$state") > 1 )) || die "only one layout ($(jq -r .active <<<"$state")): add one in Settings › Input"
+      out=$(hyprctl switchxkblayout all "$arg" 2>&1) || die "hyprctl: $out"
+      [[ $out == ok ]] || die "hyprctl: $out"
+      echo "nagi: keyboard layout $(keyboard_state | jq -r .active)"
+      ;;
+    *) die "$usage" ;;
+  esac
+}
+
+cmd_workspace_rename() {
+  need jq
+  local id=${1:-} name=${2:-}
+  [[ $id =~ ^[1-9][0-9]*$ ]] || die "usage: nagi workspace rename <id> [name]  (id: 1, 2, 3…)"
+  name=$(sed 's/^[[:space:]]*//; s/[[:space:]]*$//' <<<"$name")
+  (( ${#name} <= 40 )) || die "name too long (40 characters at most)"
+  ensure_bar_json
+  [[ -n $(section_of workspaces) ]] || die "the workspaces applet is not on the bar"
+  jq --arg id "$id" --arg name "$name" '
+    def key: if type == "string" then . else .id end;
+    def obj: if type == "string" then { id: . } else . end;
+    def set: obj
+      | (if $name == "" then .names |= ((. // {}) | del(.[$id])) else .names[$id] = $name end)
+      | if .names == {} then del(.names) else . end
+      | if keys == ["id"] then .id else . end;
+    (.left, .center, .right) |= ((. // []) | map(if key == "workspaces" then set else . end))
+  ' "$BAR_JSON" | write_bar_json
+  if [[ -n $name ]]; then echo "nagi: workspace $id: $name"; else echo "nagi: workspace $id: name cleared"; fi
+}
+
+cmd_workspace() {
+  local action=${1:-} ws=${2:-}
+  local usage="usage: nagi workspace go <id|name> | rename <id> [name] | style [kanji|numbers|custom] | layout [monitors|list] | shown [1-10] | label <1-10> [text]"
+  case $action in
+    rename) shift; cmd_workspace_rename "$@"; return ;;
+    style | layout | shown)
+      (($# <= 2)) || die "$usage"
+      if (($# == 1)); then cmd_settings get "settings.workspaces.$action"
+      else cmd_settings set "settings.workspaces.$action" "$ws"; fi
+      return ;;
+    label)
+      (($# == 2 || $# == 3)) && [[ $ws =~ ^([1-9]|10)$ ]] || die "$usage"
+      if [[ -n ${3:-} ]]; then cmd_settings set "settings.workspaces.labels.$ws" "$3"
+      else cmd_settings reset "settings.workspaces.labels.$ws"; fi
+      return ;;
+  esac
+  [[ $action == go && -n $ws ]] || die "$usage"
+  # ids, names and Hyprland's relative forms (m+1, e-1, previous…); no quotes
+  [[ $ws =~ ^[A-Za-z0-9_.:+~-]+$ ]] || die "bad workspace '$ws'"
+  hypr_dispatch "hl.dsp.focus({ workspace = \"$ws\" })"
+  echo "nagi: workspace $ws"
+}
+
+window_ipc() {
+  local qs out
+  qs=$(qs_bin)
+  [[ -n $qs ]] || die "needs qs or quickshell"
+  out=$(qs_ipc "$qs" call nagi "$@" 2>&1) || die "shell not running? ($out)"
+  printf '%s' "$out"
+}
+
+shell_running() {
+  local qs
+  qs=$(qs_bin)
+  [[ -n $qs ]] && qs_ipc "$qs" call nagi ping >/dev/null 2>&1
+}
+
+# `nagi window focus` with no shell: straight to Hyprland. A minimized window stays parked
+# (restoring needs the shell's record of where it came from), so it is refused.
+focus_without_shell() {
+  local addr=${1,,} ws
+  need hyprctl jq
+  ws=$(hyprctl -j clients | jq -r --arg a "$addr" '.[] | select(.address == $a) | .workspace.name')
+  [[ -n $ws ]] || die "no window $1"
+  [[ $ws != special:minimized ]] || die "window $1 is minimized: restoring it needs the shell"
+  hypr_dispatch "hl.dsp.focus({ window = \"address:$addr\" })"
+}
+
+check_address() {
+  [[ $1 =~ ^0x[0-9a-fA-F]+$ ]] || die "bad address '$1' (0x…, see hyprctl clients or nagi window minimized)"
+}
+
+cmd_window_list() {
+  local json="" mru="" ws="" out
+  while (($#)); do
+    case $1 in
+      --json) json=1 ;;
+      --mru) mru=mru ;;
+      --workspace)
+        [[ -n ${2:-} ]] || die "usage: nagi window list [--json] [--mru] [--workspace <ws>]"
+        ws=$2
+        shift ;;
+      *) die "usage: nagi window list [--json] [--mru] [--workspace <ws>]" ;;
+    esac
+    shift
+  done
+  need jq
+  out=$(window_ipc windowList "$mru" "$ws")
+  jq -e .windows >/dev/null 2>&1 <<<"$out" || die "$(jq -r '.error // .' <<<"$out" 2>/dev/null || echo "$out")"
+  if [[ -n $json ]]; then
+    jq -c .windows <<<"$out"
+  elif [[ $(jq '.windows | length' <<<"$out") == 0 ]]; then
+    echo "nagi: no window"
+  else
+    jq -r '.windows[] | [.address, .mru, (if .minimized then "minimized (" + (if .origin == "" then "-" else .origin end) + ")" else .workspace end),
+                         (if .focused then "*" else "-" end), (if .appId == "" then "-" else .appId end), .title] | @tsv' <<<"$out" \
+      | column -t -s $'\t' -N ADDRESS,MRU,WORKSPACE,FOCUS,APP,TITLE
+  fi
+}
+
+cmd_alttab() {
+  local action=open out
+  local -a filters=()
+  if [[ -n ${1:-} && $1 != --* ]]; then action=$1; shift; fi
+  while (($#)); do
+    case $1 in
+      --workspace) filters+=(workspace) ;;
+      --app) filters+=(app) ;;
+      *) die "usage: nagi alttab [open|next|prev|commit|cancel|close|release|status] [--workspace] [--app]" ;;
+    esac
+    shift
+  done
+  case $action in
+    status) out=$(window_ipc altTabStatus); printf '%s\n' "$out" ;;
+    open | next | prev | commit | cancel | close | release)
+      out=$(window_ipc altTab "$action" "${filters[*]}" "$NAGI_T0")
+      [[ -z $out ]] || die "$out" ;;
+    *) die "usage: nagi alttab [open|next|prev|commit|cancel|close|release|status] [--workspace] [--app]" ;;
+  esac
+}
+
+cmd_overview() {
+  local action=${1:-toggle} arg=${2:-} out
+  local usage="usage: nagi overview [open|close|toggle|status] | select <dir|address> | commit | workspace <ws> | move <ws> | close-window"
+  case $action in
+    status) out=$(window_ipc overviewStatus); printf '%s\n' "$out" ;;
+    open | close | toggle | commit | close-window)
+      out=$(window_ipc overview "$action" "")
+      [[ -z $out ]] || die "$out" ;;
+    select | workspace | move)
+      [[ -n $arg ]] || die "$usage"
+      out=$(window_ipc overview "$action" "$arg")
+      [[ -z $out ]] || die "$out" ;;
+    *) die "$usage" ;;
+  esac
+}
+
+cmd_window() {
+  local action=${1:-} addr=${2:-} out json
+  case $action in
+    list) shift; cmd_window_list "$@" ;;
+    focus)
+      [[ -n $addr ]] || die "usage: nagi window focus <address>"
+      check_address "$addr"
+      if shell_running; then
+        out=$(window_ipc windowFocus "$addr")
+        [[ -z $out ]] || die "$out"
+      else
+        focus_without_shell "$addr"
+      fi
+      echo "nagi: window $addr" ;;
+    move)
+      [[ -n $addr && -n ${3:-} ]] || die "usage: nagi window move <address> <workspace>"
+      check_address "$addr"
+      out=$(window_ipc windowMove "$addr" "$3")
+      [[ -z $out ]] || die "$out" ;;
+    minimize)
+      [[ -z $addr ]] || check_address "$addr"
+      out=$(window_ipc windowMinimize "$addr")
+      [[ -z $out ]] || die "$out" ;;
+    restore)
+      case $addr in
+        --last) out=$(window_ipc windowRestoreLast) ;;
+        '') die "usage: nagi window restore <address>|--last" ;;
+        *) check_address "$addr"; out=$(window_ipc windowRestore "$addr" "") ;;
+      esac
+      [[ -z $out ]] || die "$out" ;;
+    minimized)
+      need jq
+      json=$(window_ipc windowMinimized)
+      if [[ $addr == --json ]]; then
+        printf '%s\n' "$json"
+      elif [[ -n $addr ]]; then
+        die "usage: nagi window minimized [--json]"
+      elif [[ $(jq length <<<"$json") == 0 ]]; then
+        echo "nagi: no minimized window"
+      else
+        jq -r '.[] | [.address, (.appId // "-"), (if .origin == "" then "-" else .origin end), .title] | @tsv' <<<"$json" \
+          | column -t -s $'\t' -N ADDRESS,APP,ORIGIN,TITLE
+      fi ;;
+    *) die "usage: nagi window list [--json] [--mru] [--workspace <ws>] | focus <address> | move <address> <workspace> | minimize [address] | restore <address>|--last | minimized [--json]" ;;
+  esac
+}
+
+# ------------------------------------------------------------------ app
+
+# uwsm manages this session (as `nagi system logout` checks)
+uwsm_session() {
+  command -v uwsm >/dev/null && uwsm check is-active >/dev/null 2>&1
+}
+
+# every desktop entry's file: { "<desktop id>": "<path>" }, the first directory winning
+# (the XDG order: the user's, then the system's)
+app_paths() {
+  local d rel id dirs
+  declare -A seen=()
+  IFS=: read -ra dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+  for d in "${dirs[@]}"; do
+    [[ -n $d && -d $d/applications ]] || continue
+    while IFS= read -r -d '' rel; do
+      id=${rel%.desktop}
+      id=${id//\//-}
+      [[ -z ${seen[$id]:-} ]] || continue
+      seen[$id]=1
+      printf '%s\0%s\0' "$id" "${d%/}/applications/$rel"
+    done < <(find -L "$d/applications" -name '*.desktop' -type f -printf '%P\0' 2>/dev/null)
+  done | jq -R -s -c 'split("\u0000") | .[:-1] | [range(0; length; 2) as $i | {key: .[$i], value: .[$i + 1]}] | from_entries'
+}
+
+cmd_app() {
+  local action=${1:-} id=${2:-} qs out
+  case $action in
+    paths)
+      need jq
+      if [[ $id == --json ]]; then app_paths; else app_paths | jq -r 'to_entries | sort_by(.key) | .[] | [.key, .value] | @tsv'; fi
+      return ;;
+    path)
+      need jq
+      [[ -n $id ]] || die "usage: nagi app path <desktop-id>"
+      out=$(app_paths | jq -r --arg id "${id%.desktop}" '.[$id] // empty')
+      [[ -n $out ]] || die "no desktop file for '$id'"
+      printf '%s\n' "$out"
+      return ;;
+  esac
+  [[ $action == launch && -n $id ]] || die "usage: nagi app launch <desktop-id> | path <desktop-id> | paths [--json]"
+  id=${id%.desktop}
+  [[ $id != -* && $id != */* && $id != *[[:cntrl:]]* ]] || die "bad desktop id '$id'"
+  # an id with spaces or other characters (web apps: "Google Maps") isn't a valid unit
+  # name for uwsm: the shell runs those
+  if [[ $id =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]] && uwsm_session; then
+    if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then
+      echo "would run: uwsm app -- $id.desktop"
+      return
+    fi
+    # a scope (uwsm's default unit type): the app keeps this environment (display, bus).
+    # setsid -f: don't hold the caller until the app exits
+    setsid -f uwsm app -t scope -- "$id.desktop" >/dev/null 2>&1 </dev/null
+    echo "nagi: launched $id (uwsm app)"
+    return
+  fi
+  if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then
+    echo "would run: $id through the shell (DesktopEntry.execute)"
+    return
+  fi
+  qs=$(qs_bin)
+  [[ -n $qs ]] || die "needs qs or quickshell"
+  out=$(qs_ipc "$qs" call nagi appExecute "$id" 2>&1) || die "shell not running? ($out)"
+  [[ -z $out ]] || die "$out"
+  echo "nagi: launched $id"
+}
+
+# ------------------------------------------------------------------ dock
+
+dock_ipc() {
+  local qs out
+  qs=$(qs_bin)
+  [[ -n $qs ]] || die "needs qs or quickshell"
+  out=$(qs_ipc "$qs" call nagi "$@" 2>&1) || die "shell not running? ($out)"
+  printf '%s' "$out"
+}
+
+ensure_dock_json() {
+  [[ -f $DOCK_JSON ]] && return 0
+  [[ -f $DEFAULT_DOCK ]] || die "missing $DEFAULT_DOCK"
+  mkdir -p "$CONFIG_DIR"
+  cp "$DEFAULT_DOCK" "$DOCK_JSON"
+  echo "nagi: created $DOCK_JSON from the default"
+}
+
+cmd_dock_list() {
+  local json
+  need jq
+  json=$(dock_ipc dockList)
+  [[ $json != error:* ]] || die "${json#error: }"
+  if [[ ${1:-} == --json ]]; then
+    printf '%s\n' "$json"
+    return
+  fi
+  jq -r '(.pinned | to_entries | map(.value + { section: "pinned", pos: (.key + 1 | tostring) }))
+       + (.open | map(. + { section: "open", pos: "-" }))
+       + ((.minimized // []) | map({ section: "minimized", pos: "-", id: .address, name: (.name + " — " + .title),
+                                    windows: [], mark: "none", badge: 0 }))
+       | .[] | [.section, .pos, .id, .name, (.windows | length | tostring), .mark,
+                (if .badge > 0 then (.badge | tostring) else "-" end)] | @tsv' <<<"$json" \
+    | column -t -s $'\t' -N SECTION,POS,ID,NAME,WINDOWS,MARK,BADGE
+}
+
+# pin|unpin|move: the shell works out the new list (js/pins.js), this writes it
+cmd_dock_pins() {
+  local op=$1 id=${2:-} pos=${3:-} out list tmp
+  need jq
+  case $op in
+    pin) [[ -n $id ]] || die "usage: nagi dock pin <app-id> [n]" ;;
+    unpin) [[ -n $id && -z $pos ]] || die "usage: nagi dock unpin <app-id>" ;;
+    move) [[ -n $id && -n $pos ]] || die "usage: nagi dock move <app-id> <n>" ;;
+  esac
+  [[ -z $pos || $pos =~ ^[1-9][0-9]*$ ]] || die "position must be 1, 2, 3…"
+  out=$(dock_ipc dockPin "$op" "$id" "$pos")
+  [[ $out != error:* ]] || die "${out#error: }"
+  if [[ $(jq -r .changed <<<"$out") != true ]]; then
+    echo "nagi: $id already there, nothing changed"
+    return
+  fi
+  list=$(jq -c .pinned <<<"$out")
+  id=$(jq -r .id <<<"$out")
+  ensure_dock_json
+  jq empty "$DOCK_JSON" 2>/dev/null || die "$DOCK_JSON is not valid JSON: fix it first"
+  tmp=$(mktemp "$CONFIG_DIR/.dock.json.XXXXXX")
+  jq --argjson p "$list" '.pinned = $p' "$DOCK_JSON" >"$tmp" || { rm -f "$tmp"; die "can't write $DOCK_JSON"; }
+  mv "$tmp" "$DOCK_JSON"
+  dock_ipc dockReload >/dev/null
+  case $op in
+    pin) echo "nagi: pinned $id, position $(( $(jq --arg id "$id" '.pinned | index($id)' "$DOCK_JSON") + 1 ))" ;;
+    unpin) echo "nagi: unpinned $id" ;;
+    move) echo "nagi: $id → position $(( $(jq --arg id "$id" '.pinned | index($id)' <<<"$out") + 1 ))" ;;
+  esac
+}
+
+# a folder argument as the shell compares it: "trash", "~/…" as given, else absolute
+# shellcheck disable=SC2088 # a literal "~": the shell expands it (js/folders.js)
+folder_arg() {
+  local p=$1
+  if [[ ${p,,} == trash ]]; then echo trash
+  elif [[ $p == "~" || $p == "~/"* ]]; then echo "$p"
+  else realpath -m -- "$p"
+  fi
+}
+
+# pin-folder|unpin-folder: the shell works out the new list (js/folders.js), this writes it
+cmd_dock_folders() {
+  local op=$1 path="" sort="" view="" out list tmp dir
+  shift
+  need jq
+  while (($#)); do
+    case $1 in
+      --sort) [[ $op == pin && -n ${2:-} ]] || die "usage: nagi dock pin-folder <path|trash> [--sort …] [--view …]"; sort=$2; shift 2 ;;
+      --view) [[ $op == pin && -n ${2:-} ]] || die "usage: nagi dock pin-folder <path|trash> [--sort …] [--view …]"; view=$2; shift 2 ;;
+      -*) die "unknown option '$1'" ;;
+      *) [[ -z $path ]] || die "one folder at a time"; path=$1; shift ;;
+    esac
+  done
+  [[ -n $path ]] || die "usage: nagi dock $op-folder <path|trash>"
+  path=$(folder_arg "$path")
+  if [[ $op == pin && $path != trash ]]; then
+    dir=${path/#\~/$HOME}
+    [[ -d $dir ]] || die "not a folder: $path"
+  fi
+  out=$(dock_ipc dockFolder "$op" "$path" "$sort" "$view")
+  [[ $out != error:* ]] || die "${out#error: }"
+  if [[ $(jq -r .changed <<<"$out") != true ]]; then
+    echo "nagi: $path already like that, nothing changed"
+    return
+  fi
+  list=$(jq -c .folders <<<"$out")
+  ensure_dock_json
+  jq empty "$DOCK_JSON" 2>/dev/null || die "$DOCK_JSON is not valid JSON: fix it first"
+  tmp=$(mktemp "$CONFIG_DIR/.dock.json.XXXXXX")
+  jq --argjson f "$list" '.folders = $f' "$DOCK_JSON" >"$tmp" || { rm -f "$tmp"; die "can't write $DOCK_JSON"; }
+  mv "$tmp" "$DOCK_JSON"
+  dock_ipc dockReload >/dev/null
+  case $op in
+    pin) echo "nagi: folder $path${sort:+ sort $sort}${view:+ view $view}" ;;
+    unpin) echo "nagi: unpinned folder $path" ;;
+  esac
+}
+
+# autohide: the shell checks the mode, this writes it
+cmd_dock_autohide() {
+  local mode=${1:-} out tmp
+  need jq
+  out=$(dock_ipc dockAutohide "$mode")
+  [[ $out != error:* ]] || die "${out#error: }"
+  if [[ -z $mode ]]; then
+    jq -r '"autohide: \(.mode)\nshown:    \(.shown)\noverlap:  \(.overlap)"' <<<"$out"
+    return
+  fi
+  ensure_dock_json
+  jq empty "$DOCK_JSON" 2>/dev/null || die "$DOCK_JSON is not valid JSON: fix it first"
+  tmp=$(mktemp "$CONFIG_DIR/.dock.json.XXXXXX")
+  jq --arg m "$mode" '.autohide = $m' "$DOCK_JSON" >"$tmp" || { rm -f "$tmp"; die "can't write $DOCK_JSON"; }
+  mv "$tmp" "$DOCK_JSON"
+  dock_ipc dockReload >/dev/null
+  echo "nagi: dock autohide $mode"
+}
+
+# magnify: the shell works out the value (toggle), this writes it
+cmd_dock_magnify() {
+  local mode=${1:-} out on tmp
+  need jq
+  out=$(dock_ipc dockMagnify "$mode")
+  [[ $out != error:* ]] || die "${out#error: }"
+  if [[ -z $mode ]]; then
+    jq -r '"magnify:  \(if .on then "on" else "off" end)\nscale:    \(.scale)\npresence: \(.presence)\nhovered:  \(.hovered)\ntracking: \(.tracking)"' <<<"$out"
+    return
+  fi
+  on=$(jq -r .on <<<"$out")
+  ensure_dock_json
+  jq empty "$DOCK_JSON" 2>/dev/null || die "$DOCK_JSON is not valid JSON: fix it first"
+  tmp=$(mktemp "$CONFIG_DIR/.dock.json.XXXXXX")
+  jq --argjson m "$on" '.magnify = $m' "$DOCK_JSON" >"$tmp" || { rm -f "$tmp"; die "can't write $DOCK_JSON"; }
+  mv "$tmp" "$DOCK_JSON"
+  dock_ipc dockReload >/dev/null
+  echo "nagi: dock magnify $([[ $on == true ]] && echo on || echo off)"
+}
+
+# minimize-animation: the shell checks the value, this writes it
+cmd_dock_minimize_animation() {
+  local mode=${1:-} out tmp
+  need jq
+  out=$(dock_ipc dockMinimizeAnimation "$mode")
+  [[ $out != error:* ]] || die "${out#error: }"
+  mode=$(jq -r .mode <<<"$out")
+  if [[ -z ${1:-} ]]; then
+    echo "$mode"
+    return
+  fi
+  ensure_dock_json
+  jq empty "$DOCK_JSON" 2>/dev/null || die "$DOCK_JSON is not valid JSON: fix it first"
+  tmp=$(mktemp "$CONFIG_DIR/.dock.json.XXXXXX")
+  jq --arg m "$mode" '.minimizeAnimation = $m' "$DOCK_JSON" >"$tmp" || { rm -f "$tmp"; die "can't write $DOCK_JSON"; }
+  mv "$tmp" "$DOCK_JSON"
+  dock_ipc dockReload >/dev/null
+  echo "nagi: dock minimize-animation $mode"
+}
+
+# move-folder: the shell works out the new order (js/folders.js), this writes it
+cmd_dock_move_folder() {
+  local path=${1:-} pos=${2:-} out list tmp
+  need jq
+  [[ -n $path && $pos =~ ^[1-9][0-9]*$ && $# -eq 2 ]] || die "usage: nagi dock move-folder <path|trash> <n>"
+  path=$(folder_arg "$path")
+  out=$(dock_ipc dockFolderMove "$path" "$pos")
+  [[ $out != error:* ]] || die "${out#error: }"
+  if [[ $(jq -r .changed <<<"$out") != true ]]; then
+    echo "nagi: $path already there, nothing changed"
+    return
+  fi
+  list=$(jq -c .folders <<<"$out")
+  ensure_dock_json
+  jq empty "$DOCK_JSON" 2>/dev/null || die "$DOCK_JSON is not valid JSON: fix it first"
+  tmp=$(mktemp "$CONFIG_DIR/.dock.json.XXXXXX")
+  jq --argjson f "$list" '.folders = $f' "$DOCK_JSON" >"$tmp" || { rm -f "$tmp"; die "can't write $DOCK_JSON"; }
+  mv "$tmp" "$DOCK_JSON"
+  dock_ipc dockReload >/dev/null
+  echo "nagi: folder $path → position $pos"
+}
+
+cmd_dock() {
+  local out
+  case ${1:-} in
+    list) cmd_dock_list "${2:-}" ;;
+    pin | unpin | move) cmd_dock_pins "$1" "${2:-}" "${3:-}" ;;
+    pin-folder) shift; cmd_dock_folders pin "$@" ;;
+    unpin-folder) shift; cmd_dock_folders unpin "$@" ;;
+    move-folder) shift; cmd_dock_move_folder "$@" ;;
+    overflow)
+      [[ ${2:-open} == open || ${2:-} == close ]] || die "usage: nagi dock overflow [open|close]"
+      out=$(dock_ipc dockOverflow "${2:-open}")
+      [[ -z $out ]] || die "$out" ;;
+    open-folder)
+      out=$(dock_ipc dockOpenFolder "$([[ -n ${2:-} ]] && folder_arg "$2")")
+      [[ -z $out ]] || die "$out" ;;
+    autohide) cmd_dock_autohide "${2:-}" ;;
+    magnify) cmd_dock_magnify "${2:-}" ;;
+    minimize-animation) cmd_dock_minimize_animation "${2:-}" ;;
+    reload)
+      out=$(dock_ipc dockReload)
+      [[ -z $out ]] || die "$out"
+      echo "nagi: dock.json reloaded" ;;
+    *) die "usage: nagi dock list [--json] | pin <app-id> [n] | unpin <app-id> | move <app-id> <n> | reload | pin-folder <path|trash> [--sort …] [--view …] | unpin-folder <path|trash> | move-folder <path|trash> <n> | open-folder <path|trash> | overflow [open|close] | autohide [off|always|smart] | magnify [on|off|toggle] | minimize-animation [fade|none]" ;;
+  esac
+}
+
+# ------------------------------------------------------------------ open, trash
+
+# run a command detached (under uwsm: its own scope), or say it (NAGI_DRY_RUN=1)
+launch_detached() {
+  local what=$1
+  shift
+  local -a cmd=("$@")
+  uwsm_session && cmd=(uwsm app -t scope -- "${cmd[@]}")
+  if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then
+    echo "would run: ${cmd[*]}"
+    return
+  fi
+  setsid -f "${cmd[@]}" >/dev/null 2>&1 </dev/null
+  echo "nagi: opened $what"
+}
+
+# run_in_terminal <label> <command…>: in settings.json apps.terminal, xdg-terminal-exec,
+# $TERMINAL or the first found
+run_in_terminal() {
+  local label=$1 t own
+  shift
+  own=$(sys_js default-app _terminal-command 2>/dev/null || true)
+  for t in "$own" xdg-terminal-exec "${TERMINAL:-}" ghostty alacritty kitty foot; do
+    { [[ -n $t ]] && command -v "$t" >/dev/null; } || continue
+    if [[ ${t##*/} == xdg-terminal-exec ]]; then launch_detached "$label" "$t" "$@"
+    else launch_detached "$label" "$t" -e "$@"
+    fi
+    return
+  done
+  die "no terminal found"
+}
+
+# ------------------------------------------------------------------ extra applets
+# bin/nagi-extra-applets.mjs (docs/agents/extra-applets.md); what opens a window is here
+
+# an applet's stream: it ends with the shell that reads it, however the shell ends (the
+# unit's KillMode=process stops only the shell itself)
+exec_watch() { exec setpriv --pdeathsig TERM -- "$@"; }
+
+extras_js() {
+  need node
+  NAGI_PATH="$NAGI_PATH" node "$NAGI_PATH/bin/nagi-extra-applets.mjs" "$@"
+}
+
+# after a change: the bar's applet reads again at once (no shell running: nothing)
+extras_refresh() {
+  local qs
+  qs=$(qs_bin)
+  [[ -n $qs ]] || return 0
+  qs_ipc "$qs" call nagi appletRefresh "$1" >/dev/null 2>&1 || true
+}
+
+extras_act() {
+  local rc=0
+  extras_js "$@" || rc=$?
+  extras_refresh "$1"
+  return "$rc"
+}
+
+cmd_docker() {
+  case ${1:-} in
+    watch) exec_watch node "$NAGI_PATH/bin/nagi-extra-applets.mjs" docker watch ;;
+    logs)
+      [[ $# -eq 2 && $2 =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || die "usage: nagi docker logs <name>"
+      need docker
+      run_in_terminal "docker logs $2" sh -c 'docker logs -f --tail 200 "$1"; printf "\n[logs ended: Enter closes] "; read -r _' sh "$2" ;;
+    start | stop) extras_act docker "$@" ;;
+    *) extras_js docker "$@" ;;
+  esac
+}
+
+cmd_tailscale() {
+  local ip
+  case ${1:-} in
+    ssh)
+      [[ $# -eq 2 && $2 =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || die "usage: nagi tailscale ssh <host>"
+      need ssh
+      run_in_terminal "ssh $2" sh -c 'ssh -- "$1" || { printf "\n[Enter closes] "; read -r _; }' sh "$2" ;;
+    copy-ip)
+      need wl-copy
+      need jq
+      ip=$(extras_js tailscale status --json | jq -r .self.ip) || die "tailscale: no status"
+      [[ -n $ip ]] || die "tailscale: no address"
+      printf '%s' "$ip" | wl-copy
+      echo "nagi: copied this device's address" ;;
+    up | down | exit-node) extras_act tailscale "$@" ;;
+    *) extras_js tailscale "$@" ;;
+  esac
+}
+
+cmd_github() {
+  case ${1:-} in
+    read-all) extras_act github "$@" ;;
+    *) extras_js github "$@" ;;
+  esac
+}
+
+cmd_localsend() {
+  case ${1:-} in
+    open)
+      need localsend
+      launch_detached LocalSend localsend ;;
+    *) extras_js localsend "$@" ;;
+  esac
+}
+
+# `nagi media`: the players (play-pause…) and removable media (list, mount…)
+cmd_media_any() {
+  case ${1:-} in
+    watch) exec_watch node "$NAGI_PATH/bin/nagi-extra-applets.mjs" media watch ;;
+    list) extras_js media "$@" ;;
+    mount | unmount | eject) extras_act media "$@" ;;
+    *) cmd_media "$@" ;;
+  esac
+}
+
+# $VISUAL / $EDITOR in a terminal (settings.json apps.terminal, xdg-terminal-exec,
+# $TERMINAL or the first found);
+# neither set: the default app for plain text
+open_editor() {
+  local path=$1 t app
+  local -a ed
+  read -ra ed <<<"${VISUAL:-${EDITOR:-}}"
+  if ((${#ed[@]} > 0)) && command -v "${ed[0]}" >/dev/null; then
+    # settings.json apps.terminal (nagi default-app set terminal …) first
+    local own
+    own=$(sys_js default-app _terminal-command 2>/dev/null || true)
+    for t in "$own" xdg-terminal-exec "${TERMINAL:-}" ghostty alacritty kitty foot; do
+      { [[ -n $t ]] && command -v "$t" >/dev/null; } || continue
+      if [[ ${t##*/} == xdg-terminal-exec ]]; then launch_detached "$path" "$t" "${ed[@]}" "$path"
+      else launch_detached "$path" "$t" -e "${ed[@]}" "$path"
+      fi
+      return
+    done
+    die "no terminal to run ${ed[0]} in"
+  fi
+  need xdg-mime
+  need gtk-launch
+  app=$(xdg-mime query default text/plain)
+  [[ -n $app ]] || die "no \$VISUAL / \$EDITOR and no default app for text"
+  launch_detached "$path" gtk-launch "${app%.desktop}" "$path"
+}
+
+# a file:// URI for an absolute path
+file_uri() {
+  jq -rn --arg p "$1" '"file://" + ($p | split("/") | map(@uri) | join("/"))'
+}
+
+# the file manager opens the folder with this path selected (FileManager1 on the session
+# bus, activated if needed). Fails when nobody answers. NAGI_DRY_RUN=1: says the call, and
+# only asks the bus whether someone could answer it
+show_in_file_manager() {
+  command -v busctl >/dev/null && command -v jq >/dev/null || return 1
+  local uri name=org.freedesktop.FileManager1
+  local -a call
+  uri=$(file_uri "$1") || return 1
+  call=(busctl --user --timeout=10 call "$name" /org/freedesktop/FileManager1 "$name" ShowItems ass 1 "$uri" "")
+  if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then
+    echo "would call: ${call[*]@Q}"
+    busctl --user list --no-legend 2>/dev/null | awk -v n="$name" '$1 == n { f = 1 } END { exit !f }'
+    return
+  fi
+  "${call[@]}" >/dev/null 2>&1
+}
+
+cmd_open() {
+  local what=${1:-} how=""
+  local -a cmd
+  case $what in
+    --editor | --folder) how=$what what=${2:-} ;;
+  esac
+  [[ -n $what ]] || die "usage: nagi open <path|uri> | --editor <path> | --folder <path>"
+  if [[ -n $how ]]; then
+    [[ -e $what ]] || die "no such file or folder: $what"
+    what=$(realpath -- "$what")
+    if [[ $how == --editor ]]; then
+      open_editor "$what"
+      return
+    fi
+    show_in_file_manager "$what" && return
+    echo "nagi: no file manager answered on D-Bus, opening the folder" >&2
+    what=$(dirname -- "$what")
+  fi
+  if [[ $what != *://* ]]; then
+    [[ -e $what ]] || die "no such file or folder: $what"
+    what=$(realpath -- "$what")
+  fi
+  if command -v gio >/dev/null; then cmd=(gio open "$what")
+  else need xdg-open; cmd=(xdg-open "$what")
+  fi
+  launch_detached "$what" "${cmd[@]}"
+}
+
+# the home trash (freedesktop): $NAGI_TRASH_DIR (tests), else $XDG_DATA_HOME/Trash
+trash_dir() {
+  printf '%s' "${NAGI_TRASH_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/Trash}"
+}
+
+is_real_trash() {
+  [[ $(realpath -m -- "$1") == "$(realpath -m -- "$HOME/.local/share/Trash")" ]]
+}
+
+# one file or folder to the trash. $NAGI_TRASH_DIR (tests, nested): written there the
+# freedesktop way; else `gio trash` (which also knows other drives' trashes)
+trash_put() {
+  local path=${1:-} dir name n i=2 uri
+  [[ -n $path ]] || die "usage: nagi trash put <path>"
+  [[ -e $path || -L $path ]] || die "no such file or folder: $path"
+  path=$(realpath -s -- "$path")
+  dir=$(trash_dir)
+  [[ $path != / && $path != "$(realpath -s -- "$HOME")" && $path != "$(realpath -m -s -- "$dir")" ]] \
+    || die "refusing to trash '$path'"
+  if [[ ${NAGI_NESTED:-} == 1 ]] && is_real_trash "$dir"; then
+    die "nested: refusing to use the real trash (set NAGI_TRASH_DIR to a test folder)"
+  fi
+  if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then
+    echo "would trash: $path (into $dir)"
+    return
+  fi
+  if [[ -z ${NAGI_TRASH_DIR:-} ]] && command -v gio >/dev/null; then
+    gio trash -- "$path" || die "gio trash failed"
+    echo "nagi: moved to the trash: $path"
+    return
+  fi
+  need jq
+  mkdir -p -- "$dir/files" "$dir/info"
+  name=${path##*/}
+  n=$name
+  while [[ -e $dir/files/$n || -L $dir/files/$n || -e $dir/info/$n.trashinfo ]]; do
+    n="$name.$i"
+    i=$((i + 1))
+  done
+  uri=$(jq -rn --arg p "$path" '$p | split("/") | map(@uri) | join("/")')
+  (set -o noclobber
+    printf '[Trash Info]\nPath=%s\nDeletionDate=%s\n' "$uri" "$(date +%Y-%m-%dT%H:%M:%S)" >"$dir/info/$n.trashinfo") \
+    || die "can't write $dir/info/$n.trashinfo"
+  if ! mv -n -- "$path" "$dir/files/$n"; then
+    rm -f -- "$dir/info/$n.trashinfo"
+    die "can't move $path to the trash"
+  fi
+  echo "nagi: moved to the trash: $path"
+}
+
+# count, list and empty know the disks' trashes too: bin/nagi-trash.mjs
+trash_js() {
+  need node
+  NAGI_PATH="$NAGI_PATH" node "$NAGI_PATH/bin/nagi-trash.mjs" "$@"
+}
+
+cmd_trash() {
+  local out
+  case ${1:-} in
+    count) trash_js count ;;
+    list) trash_js list ${2:+"$2"} ;;
+    watch)
+      need node
+      NAGI_PATH="$NAGI_PATH" exec setpriv --pdeathsig TERM -- node "$NAGI_PATH/bin/nagi-trash.mjs" watch ;;
+    empty) trash_js empty ${2:+"$2"} ${3:+"$3"} ;;
+    put) trash_put "${2:-}" ;;
+    open) cmd_open trash:/// ;;
+    confirm-empty)
+      out=$(dock_ipc trashConfirmEmpty "${2:-}")
+      [[ -z $out ]] || die "$out" ;;
+    *) die "usage: nagi trash count | list [--json] | open | put <path> | confirm-empty [<disk>] | empty [<disk>|home|--all]" ;;
+  esac
+}
+
+cmd_monitor() {
+  local action=${1:-} name=${2:-}
+  case $action in
+    scale-changed)
+      window_ipc scaleRefresh >/dev/null
+      echo "nagi: monitor scales read again" ;;
+    identify)
+      # each monitor shows its number (list order, as the Displays page) for a moment
+      local ports
+      ports=$(hyprctl -j monitors all | jq -r '[.[].name] | join(" ")') || die "hyprctl monitors failed"
+      window_ipc monitorIdentify "$ports" >/dev/null
+      echo "nagi: identifying $ports" ;;
+    focus)
+      [[ -n $name ]] || die "usage: nagi monitor focus <name>"
+      [[ $name =~ ^[A-Za-z0-9_.+-]+$ ]] || die "bad monitor '$name'"
+      hypr_dispatch "hl.dsp.focus({ monitor = \"$name\" })"
+      echo "nagi: monitor $name" ;;
+    *)
+      # hyprmoncfg's daemon and the rules are in bin/nagi-monitor.mjs (docs/agents/monitors.md)
+      command -v node >/dev/null || die "needs 'node' (not in PATH; package: nodejs)"
+      env NAGI_PATH="$NAGI_PATH" node "$NAGI_PATH/bin/nagi-monitor.mjs" "$@" ;;
+  esac
+}
+
+# ------------------------------------------------------------------ audio, brightness
+# Every UI action is a nagi command: the media keys call these. Values in %. The shell
+# shows the OSD on its own (it watches PipeWire and the backlight).
+
+# "+N", "-N" or "N" (0–100) → sets $step_sign ("+", "-" or "") and $step_value
+parse_step() {
+  local arg=$1 what=$2
+  [[ $arg =~ ^([+-]?)([0-9]{1,3})%?$ ]] || die "$what: value must be +N, -N or N (percent)"
+  step_sign=${BASH_REMATCH[1]}
+  step_value=$((10#${BASH_REMATCH[2]}))
+  ((step_value <= 100)) || die "$what: value must be 0–100"
+}
+
+# wpctl's "Volume: 0.65 [MUTED]" → "65% muted"
+audio_state() {
+  wpctl get-volume "$1" | awk '{ printf "%d%%", $2 * 100 + 0.5; if ($3 == "[MUTED]") printf " muted" } END { print "" }'
+}
+
+# the system commands written in node (Wi-Fi, Bluetooth, devices…): bin/nagi-system.mjs
+sys_js() {
+  command -v node >/dev/null || die "needs 'node' (not in PATH; package: nodejs)"
+  env NAGI_PATH="$NAGI_PATH" NAGI_CONFIG_DIR="$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-system.mjs" "$@"
+}
+
+sys_js_exec() {
+  command -v node >/dev/null || die "needs 'node' (not in PATH; package: nodejs)"
+  exec env NAGI_PATH="$NAGI_PATH" NAGI_CONFIG_DIR="$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-system.mjs" "$@"
+}
+
+# on|off of a wpctl device's mute
+audio_muted() {
+  [[ $(wpctl get-volume "$1") == *"[MUTED]"* ]] && echo on || echo off
+}
+
+cmd_audio() {
+  local action=${1:-} arg=${2:-} sink=@DEFAULT_AUDIO_SINK@ source=@DEFAULT_AUDIO_SOURCE@ step_sign step_value
+  case "$action" in
+    outputs | inputs | output | input) sys_js audio-devices "$@"; return ;;
+  esac
+  need wpctl
+  case "$action" in
+    volume)
+      [[ -n $arg ]] || die "usage: nagi audio volume <+N|-N|N>"
+      parse_step "$arg" "audio volume"
+      # -l 1: up to 100 %, also when the volume was boosted past it; down stops at 0
+      case "$step_sign" in
+        +) wpctl set-volume -l 1 "$sink" "${step_value}%+" ;;
+        -) wpctl set-volume "$sink" "${step_value}%-" ;;
+        *) wpctl set-volume "$sink" "${step_value}%" ;;
+      esac
+      echo "nagi: volume $(audio_state "$sink")"
+      ;;
+    mute | mic-mute)
+      local dev=$sink name=output word=${arg:-toggle}
+      [[ $action == mic-mute ]] && dev=$source name=microphone
+      # `nagi audio mute output|input [on|off|toggle]`: no state prints on|off
+      if [[ $action == mute && ( $arg == output || $arg == input ) ]]; then
+        [[ $arg == input ]] && dev=$source name=microphone
+        if [[ -z ${3:-} ]]; then audio_muted "$dev"; return; fi
+        word=$3
+      fi
+      case "$word" in
+        toggle) wpctl set-mute "$dev" toggle ;;
+        on) wpctl set-mute "$dev" 1 ;;
+        off) wpctl set-mute "$dev" 0 ;;
+        *) die "usage: nagi audio $action [output|input] [toggle|on|off]" ;;
+      esac
+      echo "nagi: $name $(audio_state "$dev")"
+      ;;
+    *) die "usage: nagi audio volume <+N|-N|N> | mute [output|input] [toggle|on|off] | mic-mute [toggle|on|off] | outputs|inputs [--json] | output|input [<id>]" ;;
+  esac
+}
+
+# `nagi volume get|set <n> [--input]`: the default output's (or input's) volume, 0–100;
+# set on the output is `nagi audio volume N`
+cmd_volume() {
+  local verb=${1:-} n="" input=0 a dev=@DEFAULT_AUDIO_SINK@
+  (($#)) && shift
+  for a in "$@"; do
+    case $a in
+      --input) input=1 dev=@DEFAULT_AUDIO_SOURCE@ ;;
+      *) [[ -z $n ]] || die "usage: nagi volume get [--input] | set <0-100> [--input]"; n=$a ;;
+    esac
+  done
+  need wpctl
+  case $verb in
+    get)
+      [[ -z $n ]] || die "usage: nagi volume get [--input]"
+      wpctl get-volume "$dev" | awk '{ printf "%d\n", $2 * 100 + 0.5 }' ;;
+    set)
+      { [[ $n =~ ^[0-9]{1,3}$ ]] && ((10#$n <= 100)); } || die "volume: value must be 0–100"
+      if ((input)); then
+        wpctl set-volume "$dev" "$((10#$n))%"
+        echo "nagi: input volume $(audio_state "$dev")"
+      else cmd_audio volume "$((10#$n))"
+      fi ;;
+    *) die "usage: nagi volume get [--input] | set <0-100> [--input]" ;;
+  esac
+}
+
+# settings.json brightness.minPercent: the user file (~/.config/nagi) over the repo
+# default, like the shell's Settings. Not a number 0–100 (or no file): 5.
+brightness_min_percent() {
+  local v="" f
+  for f in "$CONFIG_DIR/settings.json" "$NAGI_PATH/default/nagi/settings.json"; do
+    [[ -r $f ]] || continue
+    if ! v=$(jq -r '.brightness.minPercent // empty | numbers' "$f" 2>/dev/null); then
+      echo "nagi: invalid JSON in $f (ignored)" >&2
+      v=""
+    fi
+    [[ -n $v ]] && break
+  done
+  if [[ -z $v ]] || ! awk -v v="$v" 'BEGIN { exit !(v >= 0 && v <= 100) }'; then
+    [[ -n $v ]] && echo "nagi: settings.json brightness.minPercent '$v' is not 0–100, using 5" >&2
+    v=5
+  fi
+  echo "$v"
+}
+
+cmd_brightness() {
+  local arg=${1:-} step_sign step_value out max min_pct min_raw
+  need brightnessctl
+  need jq
+  [[ -n $arg ]] || die "usage: nagi brightness <+N|-N|N>"
+  parse_step "$arg" brightness
+  # -c backlight: the screen, not a keyboard LED. Floor: brightness.minPercent of the
+  # maximum, as a raw value for -n (rounded up), never below 1 so the panel is never
+  # switched off (brightnessctl's help says -n defaults to 1, but without it 0 was
+  # reached here, brightnessctl 0.5). The maximum clamps on its own.
+  max=$(brightnessctl -c backlight -m | head -1 | cut -d, -f5)
+  [[ $max =~ ^[0-9]+$ ]] || die "brightnessctl: no backlight found"
+  min_pct=$(brightness_min_percent)
+  min_raw=$(awk -v m="$max" -v p="$min_pct" 'BEGIN { r = m * p / 100; c = int(r); if (c < r) c++; if (c < 1) c = 1; print c }')
+  out=$(brightnessctl -c backlight -n"$min_raw" -m set "${step_value}%${step_sign}") || die "brightnessctl failed"
+  # -m: device,class,current,percent,max
+  echo "nagi: brightness $(cut -d, -f4 <<<"$out") ($(cut -d, -f3 <<<"$out")/$(cut -d, -f5 <<<"$out"))"
+}
+
+# ------------------------------------------------------------------ osd
+
+cmd_osd() {
+  [[ ${1:-} == demo ]] && shift   # `nagi osd demo <type> …` is the same as `nagi osd <type> …`
+  local type=${1:-} value=${2:-} label=${3:-} qs out
+  [[ -n $type ]] || die "usage: nagi osd [demo] <volume|mute|mic|mic-mute|brightness|caps|wifi|bluetooth|dnd|airplane|keyboard|profile> [value] [label]"
+  qs=$(qs_bin)
+  [[ -n $qs ]] || die "needs qs or quickshell"
+  out=$(qs_ipc "$qs" call nagi osd "$type" "$value" "$label" 2>&1) || die "shell not running? ($out)"
+  [[ -z $out ]] || die "$out"
+}
+
+# ------------------------------------------------------------------ notify
+
+notify_ipc() {
+  local qs out
+  qs=$(qs_bin)
+  [[ -n $qs ]] || die "needs qs or quickshell"
+  out=$(qs_ipc "$qs" call nagi "$@" 2>&1) || die "shell not running? ($out)"
+  printf '%s' "$out"
+}
+
+cmd_notify_list() {
+  local json state
+  need jq
+  state=$(notify_ipc notifyState)
+  json=$(notify_ipc notifyList)
+  if [[ ${1:-} == --json ]]; then
+    printf '%s\n' "$json"
+    return
+  fi
+  [[ $state == active ]] || echo "nagi: notification server: $state" >&2
+  [[ $(notify_ipc notifyDnd "") != on ]] || echo "nagi: do not disturb is on" >&2
+  if [[ $(jq length <<<"$json") == 0 ]]; then
+    echo "no notifications"
+    return
+  fi
+  # time: HH:MM today, else the day too ("sat 28 nov 18:42")
+  jq -r --arg today "$(date +%F)" '.[] | (.time | sub("\\.[0-9]+Z$"; "Z") | fromdate) as $t
+      | [(.id | tostring), .urgency, .toast, (if .read then "read" else "unread" end),
+         ($t | if strflocaltime("%F") == $today then strflocaltime("%H:%M")
+               else strflocaltime("%a %-d %b %H:%M") | ascii_downcase end),
+         .app, .summary] | @tsv' <<<"$json" \
+    | column -t -s $'\t' -N ID,URGENCY,TOAST,READ,TIME,APP,TITLE
+}
+
+cmd_notify_test() {
+  local kind=normal i app=Nagi
+  local -a hint=()
+  need notify-send
+  while (($#)); do
+    case $1 in
+      --app)
+        [[ -n ${2:-} ]] || die "usage: nagi notify test [kind] --app <desktop-id>"
+        app=${2%.desktop}
+        hint=(-h "string:desktop-entry:$app")
+        shift 2 ;;
+      *) kind=$1; shift ;;
+    esac
+  done
+  # every notify-send below goes out as $app (the dock's badges match it)
+  notify-send() { command notify-send "${hint[@]}" "$@"; }
+  case $kind in
+    normal)
+      notify-send -a "$app" -i dialog-information "Test notification" "A normal notification. It goes away in 6 s; hover to keep it." ;;
+    critical)
+      notify-send -a "$app" -u critical -i battery-caution "Battery at 8%" "Plug in the charger so you don't lose what is open." ;;
+    actions)
+      echo "nagi: waiting for an action (click one, or: nagi notify action <id> <action>)"
+      notify-send -a "$app" -i dialog-information -A default=Open -A reply=Reply -A read="Mark as read" \
+        "Test with actions" "Click the card for the default action, or pick one below." ;;
+    long)
+      notify-send -a "$app" -i text-x-generic "A long notification body to test eliding" \
+        "This body has <b>bold</b>, <i>italic</i> and <a href=\"https://example.org\">a link</a>. It goes on for longer than three lines on purpose, so the toast has to elide it at the end of the third line instead of growing taller. The rest of this sentence should never be seen on the card, only in the history panel later." ;;
+    burst)
+      for i in 1 2 3 4 5 6; do
+        notify-send -a "$app" -i dialog-information "Burst $i/6" "Notification number $i of a burst of six."
+      done ;;
+    *) die "usage: nagi notify test [normal|critical|actions|long|burst]" ;;
+  esac
+}
+
+cmd_notify() {
+  local action=${1:-} out
+  case $action in
+    list) cmd_notify_list "${2:-}" ;;
+    dismiss)
+      case ${2:-} in
+        --all) notify_ipc notifyDismissAll >/dev/null ;;
+        '' | *[!0-9]*) die "usage: nagi notify dismiss <id>|--all" ;;
+        *) out=$(notify_ipc notifyDismiss "$2"); [[ -z $out ]] || die "$out" ;;
+      esac ;;
+    action)
+      [[ ${2:-} =~ ^[0-9]+$ ]] || die "usage: nagi notify action <id> [action]"
+      out=$(notify_ipc notifyAction "$2" "${3:-default}")
+      [[ -z $out ]] || die "$out" ;;
+    clear)
+      out=$(notify_ipc notifyClear)
+      [[ -z $out ]] || die "$out" ;;
+    dnd)
+      case ${2:-} in
+        '' | on | off | toggle) ;;
+        *) die "usage: nagi notify dnd [on|off|toggle]" ;;
+      esac
+      out=$(notify_ipc notifyDnd "${2:-}")
+      [[ $out == on || $out == off ]] || die "${out#error: }"
+      if [[ -z ${2:-} ]]; then echo "$out"; else echo "nagi: do not disturb $out"; fi ;;
+    test) shift; cmd_notify_test "$@" ;;
+    *) die "usage: nagi notify list [--json] | dismiss <id>|--all | clear | dnd [on|off|toggle] | action <id> [action] | test [normal|critical|actions|long|burst] [--app <desktop-id>]" ;;
+  esac
+}
+
+# ── capture and recording (docs/agents/capture.md) ──────────────────────
+# The pure part (arguments, names, geometry, state) is shell/services/js/capture.js.
+
+# cap_js <function> [json array]
+cap_js() { node "$NAGI_PATH/bin/nagi-capture.mjs" "$@"; }
+
+# a JSON array of the arguments
+json_args() { jq -cn '$ARGS.positional' --args -- "$@"; }
+
+# an error the menu's user sees too: no terminal to read it in, so a notification
+cap_die() {
+  if [[ ! -t 2 ]] && command -v notify-send >/dev/null; then
+    notify-send -a Nagi -i dialog-error "Capture failed" "$*" 2>/dev/null || true
+  fi
+  die "$*"
+}
+
+# node runs the pure part: checked first, without it
+cap_need_node() {
+  command -v node >/dev/null || cap_die "needs 'node' (not in PATH; package: nodejs)"
+  need jq
+}
+
+cap_need() {
+  local c
+  for c in "$@"; do
+    command -v "$c" >/dev/null || cap_die "$(cap_js missingMessage "$(json_args "$c")" | jq -r .)"
+  done
+}
+
+# a capture.* setting: the user's settings.json over the repo's; a broken or odd user file
+# leaves the default. Booleans as true | false
+cap_setting() {
+  local f v
+  # one jq per file that exists, stopping at the first that says
+  for f in "$CONFIG_DIR/settings.json" "$NAGI_PATH/default/nagi/settings.json"; do
+    [[ -r $f ]] || continue
+    v=$(jq -r --arg k "$1" '.capture[$k]? | if . == null then empty else "=" + tostring end' "$f" 2>/dev/null) || continue
+    [[ -n $v ]] && { printf '%s' "${v#=}"; return 0; }
+  done
+}
+
+# cap_dir <override> <setting> <xdg name> <fallback folder> <subfolder>
+cap_dir() {
+  local xdg=""
+  command -v xdg-user-dir >/dev/null && xdg=$(xdg-user-dir "$3")
+  cap_js mediaDir "$(json_args "$1" "$(cap_setting "$2")" "$xdg" "$HOME" "$4" "$5")" | jq -r .
+}
+captures_dir() { cap_dir "${NAGI_CAPTURES_DIR:-}" folder PICTURES Pictures Screenshots; }
+recordings_dir() { cap_dir "${NAGI_RECORDINGS_DIR:-}" recordingsFolder VIDEOS Videos Recordings; }
+
+# nagi capture config get [<key>] [--json] | set <key> <value|default> [--json]
+cap_config() {
+  local o err action key value json
+  o=$(cap_js parseConfig "[$(json_args "$@")]")
+  err=$(jq -r '.error // empty' <<<"$o")
+  [[ -z $err ]] || die "$err"
+  action=$(jq -r .action <<<"$o") key=$(jq -r .key <<<"$o") value=$(jq -r .value <<<"$o") json=$(jq -r .json <<<"$o")
+  if [[ $action == set ]]; then
+    local name
+    name=settings.$(cap_config_field "$key")
+    if [[ $value == default ]]; then cmd_settings reset "$name" >/dev/null
+    else cmd_settings set "$name" "$value" >/dev/null; fi
+  fi
+  local -a keys=("$key")
+  [[ -n $key ]] || keys=(folder recordings-folder copy copy-recordings freeze camera camera-device camera-corner camera-size camera-mirror)
+  local k v all='{}'
+  for k in "${keys[@]}"; do
+    case $k in
+      folder) v=$(captures_dir) ;;
+      recordings-folder) v=$(recordings_dir) ;;
+      camera-device | camera-corner | camera-size) v=$(cap_setting "$(cap_config_field "$k" | sed 's/^capture\.//')") ;;
+      *) v=$(cap_config_field "$k"); v=$(cap_setting "${v#capture.}"); v=$([[ $v == true ]] && echo on || echo off) ;;
+    esac
+    all=$(jq -c --arg k "$k" --arg v "$v" '.[$k] = $v' <<<"$all")
+  done
+  if [[ $json == true ]]; then
+    printf '%s\n' "$all"
+  elif [[ -n $key ]]; then
+    jq -r --arg k "$key" '.[$k]' <<<"$all"
+  else
+    jq -r 'to_entries[] | "\(.key)\t\(.value)"' <<<"$all"
+  fi
+}
+
+# the setting a config key names
+cap_config_field() {
+  case $1 in
+    folder) echo capture.folder ;;
+    recordings-folder) echo capture.recordingsFolder ;;
+    copy) echo capture.copy ;;
+    copy-recordings) echo capture.recordingCopy ;;
+    freeze) echo capture.freeze ;;
+    camera) echo capture.camera ;;
+    camera-device) echo capture.cameraDevice ;;
+    camera-corner) echo capture.cameraCorner ;;
+    camera-size) echo capture.cameraSize ;;
+    camera-mirror) echo capture.cameraMirror ;;
+  esac
+}
+
+# the debug log of captures: $XDG_STATE_HOME/nagi/capture.log, the last 500 lines. Never
+# anything of an image. cap_log <shot|record> <mode> <geometry> <output> <fresh|frozen>
+#   <monitors json> [frame time]
+cap_log() {
+  local dir line file
+  dir=$(record_state_dir)
+  file=$dir/capture.log
+  # $8: more of the entry as JSON (file, fileHash, frameHash, frameDir, previewHash, camera)
+  line=$(cap_js logLine "$(jq -cn --arg t "$(date +%Y-%m-%dT%H:%M:%S.%3N%:z)" --arg k "$1" --arg m "$2" --arg g "$3" --arg o "$4" \
+    --arg s "$5" --argjson mon "$6" --arg f "${7:-}" --argjson more "${8:-{\}}" \
+    '[({time: $t, kind: $k, mode: $m, geometry: $g, output: $o, source: $s, frameAt: $f} + $more), $mon]')" | jq -r .) || return 0
+  cap_log_write "$line"
+}
+
+# a line into capture.log, which keeps its last 500
+cap_log_write() {
+  local dir file=$(record_state_dir)/capture.log line=$1
+  dir=${file%/*}
+  mkdir -p -- "$dir" && printf '%s\n' "$line" >>"$file" || return 0
+  if (($(wc -l <"$file") > 600)); then
+    tail -n 500 "$file" >"$file.tmp" && mv -f -- "$file.tmp" "$file"
+  fi
+}
+
+# the first 12 hex of a file's sha256 ("" when unreadable)
+cap_hash() { sha256sum -- "$1" 2>/dev/null | cut -c1-12; }
+
+# 38b, the intermittent "second capture is the first": a moment after wl-copy, read the clipboard
+# back and log whether it holds what was copied (wl-clip-persist or another manager can put an
+# older selection back). Detached: nobody waits for it. cap_clip_check <file> <hash>
+cap_clip_check() {
+  command -v wl-paste >/dev/null || return 0
+  (
+    sleep 0.5
+    local got
+    got=$(timeout 3 wl-paste --type image/png 2>/dev/null | sha256sum | cut -c1-12)
+    # an empty clipboard hashes the empty string
+    [[ $got != e3b0c44298fc ]] || got=""
+    cap_log_write "$(cap_js clipLine "$(jq -cn --arg t "$(date +%Y-%m-%dT%H:%M:%S.%3N%:z)" --arg f "$1" --arg c "$2" --arg r "$got" '[$t, $f, $c, $r]')" | jq -r .)"
+  ) >/dev/null 2>&1 </dev/null &
+  disown 2>/dev/null || true
+}
+
+# a new file's path: cap_file <dir> <capture|recording>
+cap_file() {
+  local dir=$1 kind=$2 stamp n=1 path
+  stamp=$(date +%Y-%m-%d_%H-%M-%S)
+  mkdir -p -- "$dir" || cap_die "can't create $dir"
+  while :; do
+    path=$dir/$(cap_js fileName "[\"$kind\",\"$stamp\",$n]" | jq -r .)
+    [[ -e $path ]] || break
+    n=$((n + 1))
+  done
+  realpath -m -- "$path"
+}
+
+# the menu (and the selection layer) run a command while still closing: wait until they are
+# off the screen
+cap_wait_layers() {
+  local i
+  for ((i = 0; i < 20; i++)); do
+    hyprctl -j layers 2>/dev/null | grep -qE '"nagi-(menu|capture|capture-countdown)"' || return 0
+    sleep 0.05
+  done
+}
+
+# a workspace still sliding in would be in the shot, with the one leaving: the shell writes
+# when that is over (epoch ms) at each switch. A file, not an IPC call: every ms here is
+# before the shot
+cap_settle() {
+  local file until ms
+  file=${XDG_RUNTIME_DIR:-}/nagi/settle-${HYPRLAND_INSTANCE_SIGNATURE:-none}
+  [[ -r $file ]] || return 0
+  until=$(<"$file")
+  [[ $until =~ ^[0-9]+$ ]] || return 0
+  ms=$((until - $(date +%s%3N)))
+  ((ms > 0 && ms <= 2000)) || return 0
+  sleep "$(printf '%d.%03d' $((ms / 1000)) $((ms % 1000)))"
+}
+
+cap_freeze_root() { printf '%s' "${XDG_RUNTIME_DIR:?}/nagi/capture"; }
+
+# the frames of every monitor, for a frozen selection (the shell runs this before the layer
+# maps): PPMs and frames.json in a private folder; prints frames.json. The capture that uses
+# them, or the layer closing without one, removes the folder
+cap_freeze() {
+  cap_need grim hyprctl
+  local base dir monitors clients at n pid
+  base=$(cap_freeze_root)
+  (umask 077; mkdir -p -- "$base")
+  rm -rf -- "$base"/freeze-*
+  dir=$(umask 077; mktemp -d "$base/freeze-XXXXXX")
+  cap_wait_layers
+  cap_settle
+  at=$(date +%H:%M:%S.%3N)
+  monitors=$(hyprctl -j monitors) clients=$(hyprctl -j clients)
+  local -a pids=()
+  while IFS= read -r n; do
+    (umask 077; exec grim -t ppm -o "$n" "$dir/$n.ppm") &
+    pids+=($!)
+  done < <(jq -r '.[].name' <<<"$monitors")
+  for pid in "${pids[@]}"; do
+    wait "$pid" || { rm -rf -- "$dir"; cap_die "grim failed (freezing the screen)"; }
+  done
+  (umask 077; jq -cn --arg d "$dir" --arg at "$at" --argjson m "$monitors" --argjson c "$clients" '{dir: $d, at: $at,
+    frames: [$m[] | ((.transform // 0) % 2 == 1) as $side | {name, x, y,
+      w: ((if $side then .height else .width end) / .scale | round),
+      h: ((if $side then .width else .height end) / .scale | round)}],
+    monitors: $m, clients: $c}' >"$dir/frames.json")
+  cat "$dir/frames.json"
+}
+
+# the shell's selection layer (shell/capture): cap_ui <request, as parseUi gives it>
+cap_ui() {
+  local out
+  out=$(window_ipc captureUi "$1")
+  [[ -z $out ]] || cap_die "$out"
+}
+
+# slurp's selection (only without a running shell), as "X,Y WxH"; Esc: nothing to do
+cap_select() {
+  local g
+  g=$(slurp -f '%x,%y %wx%h' 2>/dev/null) || return 1
+  printf '%s' "$g"
+}
+
+# a video's first frame, for the notice's preview: $XDG_RUNTIME_DIR/nagi/capture (gone at
+# logout); nothing without ffmpeg
+cap_thumb() {
+  local file=$1 dir=${XDG_RUNTIME_DIR:-}/nagi/capture out
+  command -v ffmpeg >/dev/null && [[ -n ${XDG_RUNTIME_DIR:-} ]] || return 0
+  (umask 077; mkdir -p -- "$dir")
+  out=$dir/${file##*/}.png
+  timeout 5 ffmpeg -nostdin -loglevel error -y -i "$file" -frames:v 1 -vf "scale='min(640,iw)':-2" "$out" 2>/dev/null &&
+    [[ -s $out ]] && printf '%s' "$out"
+}
+
+# the notification of a finished file: the Nagi toast shows the picture (hint
+# x-nagi-preview), a click on it opens the file (default), Edit (images) and Open folder.
+# It waits for a click, so it runs on its own (cap_notify). kind: image | video;
+# copied: true | false
+cap_notify_wait() {
+  local kind=$1 file=$2 copied=${3:-false} action notice preview=""
+  notice=$(cap_js doneNotice "$(jq -cn --arg k "$kind" --argjson c "$copied" --arg f "$file" --arg h "$HOME" '[$k, $c, $f, $h]')")
+  if [[ $kind == image ]]; then preview=$file; else preview=$(cap_thumb "$file"); fi
+  local -a opts=(-a "$(jq -r .app <<<"$notice")" -A "default=Open")
+  if [[ -n $preview ]]; then
+    opts+=(-i "$preview" -h "string:x-nagi-preview:$preview")
+  else
+    opts+=(-i video-x-generic)
+  fi
+  [[ $kind != image ]] || opts+=(-A "edit=Edit")
+  opts+=(-A "folder=Open folder")
+  action=$(notify-send "${opts[@]}" "$(jq -r .title <<<"$notice")" "$(jq -r .body <<<"$notice")") || return 0
+  case $action in
+    default) cmd_open "$file" ;;
+    edit) cap_edit "$file" "$(cap_js editedName "$(json_args "$file")" | jq -r .)" ;;
+    folder) cmd_open --folder "$file" ;;
+  esac
+}
+
+# the delay before a shot or a recording: with the shell, its countdown (3, 2, 1 over the
+# dock; Esc or `nagi capture cancel` ends this process with TERM, which says "cancelled").
+# cap_delay <seconds> <capture|record>
+cap_delay() {
+  local delay=$1 kind=$2 out
+  [[ -n $delay && $delay != 0 ]] || return 0
+  trap 'echo "nagi: $kind cancelled"; exit 0' TERM
+  if shell_running; then
+    out=$(window_ipc captureCountdown "$delay" "$$" "$kind")
+    [[ -z $out ]] || echo "nagi: no countdown: $out" >&2
+  fi
+  # `wait` is cut short by the trap, a plain sleep is not
+  sleep "$delay" &
+  wait $! || true
+  trap - TERM
+}
+
+cap_notify() {
+  command -v notify-send >/dev/null || { echo "nagi: no notification: $(cap_js missingMessage '["notify-send"]' | jq -r .)" >&2; return 0; }
+  setsid -f "$NAGI_PATH/bin/nagi" capture _notify "$@" >/dev/null 2>&1 </dev/null
+}
+
+# satty on its own: cap_edit <file> [where it saves]
+cap_edit() {
+  cap_need satty
+  local -a cmd=(satty --filename "$1" --copy-command wl-copy)
+  [[ -z ${2:-} ]] || cmd+=(--output-filename "$2")
+  setsid -f "${cmd[@]}" >/dev/null 2>&1 </dev/null
+}
+
+# the cameras: /sys/class/video4linux/video*/{name,index}. Nothing opens a device.
+# cap_cameras → JSON [{value, label}]
+cap_cameras() {
+  local d entries='[]' sys=${NAGI_V4L_DIR:-/sys/class/video4linux}
+  for d in "$sys"/video*; do
+    [[ -e $d/name ]] || continue
+    entries=$(jq -c --arg n "${d##*/}" --arg name "$(cat "$d/name" 2>/dev/null)" --arg i "$(cat "$d/index" 2>/dev/null || echo 0)" \
+      '. + [{node: $n, name: $name, index: $i}]' <<<"$entries")
+  done
+  cap_js cameraList "[$entries]"
+}
+
+# ---- the camera window (38c): mpv, app id nagi-camera, floating above the others -----------
+# `camera _run` is a detached supervisor: it starts mpv, puts the window where it was last (or in
+# the chosen corner), remembers where it is dragged to (camera.json, by monitor) and ends with
+# mpv. Files in the state dir: camera.run ("<pid> <start>" of the supervisor), camera.ready (the
+# window is placed), camera.json, camera.log.
+
+cam_file() { printf '%s/camera.%s' "$(record_state_dir)" "$1"; }
+
+cam_running() {
+  local pid start
+  { read -r pid start <"$(cam_file run)"; } 2>/dev/null || return 1
+  [[ -n $pid && -n $start && $(proc_start "$pid") == "$start" ]]
+}
+
+# the camera's device: the chosen one, else the first. Read from /sys, nothing is opened.
+cam_device() {
+  local dev list
+  dev=$(cap_setting cameraDevice)
+  list=$(cap_cameras)
+  [[ -n $dev ]] || dev=$(jq -r '.[0].value // empty' <<<"$list")
+  [[ -n $dev ]] || cap_die "no camera found (nagi capture camera list)"
+  [[ $(jq -r --arg d "$dev" 'any(.[]; .value == $d)' <<<"$list") == true ]] || cap_die "the camera $dev is not there (nagi capture camera list)"
+  printf '%s' "$dev"
+}
+
+# nagi capture camera open [--area "X,Y WxH"]: the window, if it is not there. The area is where
+# the first corner is counted from (a region being recorded); a remembered position wins.
+cam_open() {
+  local area=${1:-} src dir
+  cam_running && return 0
+  cap_need mpv
+  cap_need hyprctl
+  if [[ -n ${NAGI_CAMERA_SOURCE:-} ]]; then
+    src=$NAGI_CAMERA_SOURCE
+  elif [[ ${NAGI_NESTED:-} == 1 ]]; then
+    cap_die "nested: no real camera (NAGI_CAMERA_SOURCE='av://lavfi:testsrc2=size=640x480:rate=15' for a test one)"
+  else
+    src=$(cap_js cameraSource "$(json_args "$(cam_device)")" | jq -r .)
+  fi
+  dir=$(record_state_dir)
+  mkdir -p -- "$dir"
+  rm -f -- "$(cam_file ready)"
+  setsid -f "$NAGI_PATH/bin/nagi" capture camera _run "$src" "$(cap_setting cameraMirror)" "$(cap_setting cameraSize)" \
+    "$(cap_setting cameraCorner)" "$area" >/dev/null 2>&1 </dev/null 9>&-
+  local i
+  for ((i = 0; i < 60; i++)); do
+    [[ -e $(cam_file ready) ]] && return 0
+    sleep 0.1
+    ((i < 10)) || cam_running || break
+  done
+  [[ -e $(cam_file ready) ]] && return 0
+  cam_close
+  cap_die "the camera window did not open: $(tail -n 2 "$(cam_file log)" 2>/dev/null | tr '\n' ' ')"
+}
+
+# nagi capture camera close: ends the window (its position is saved first)
+cam_close() {
+  local pid i
+  cam_running || { rm -f -- "$(cam_file run)" "$(cam_file ready)"; return 0; }
+  read -r pid _ <"$(cam_file run)"
+  kill -TERM "$pid" 2>/dev/null || true
+  for ((i = 0; i < 40; i++)); do
+    cam_running || return 0
+    sleep 0.1
+  done
+  return 0
+}
+
+# the window as Hyprland reports it: its JSON, or nothing
+cam_client() {
+  hyprctl -j clients 2>/dev/null | jq -c 'first(.[] | select(.class == "nagi-camera" and .mapped != false)) // empty' 2>/dev/null
+}
+
+cam_run() {
+  local src=$1 mirror=$2 size=$3 corner=$4 area=$5 dir
+  dir=$(record_state_dir)
+  mkdir -p -- "$dir"
+  local log=$dir/camera.log conf=$dir/camera.input.conf json=$dir/camera.json
+  printf '%s %s\n' "$$" "$(proc_start "$$")" >"$dir/camera.run"
+  cap_js cameraInputConf '[]' | jq -r . >"$conf"
+  local monitors saved='{}' focus width
+  monitors=$(hyprctl -j monitors)
+  [[ ! -s $json ]] || saved=$(jq -c . "$json" 2>/dev/null || echo '{}')
+  focus=$(jq -r 'first(.[] | select(.focused)) // .[0] | .name' <<<"$monitors")
+  width=$(jq -r --arg n "$focus" 'first(.[] | select(.name == $n)) | (if ((.transform // 0) % 2) == 1 then .height else .width end) / .scale' <<<"$monitors")
+  local -a argv
+  mapfile -d '' -t argv < <(cap_js cameraMpvArgv "$(jq -cn --arg s "$src" --arg c "$conf" --arg z "$size" --argjson w "$width" \
+    --argjson m "$([[ $mirror == true ]] && echo true || echo false)" '[{source: $s, width: 0, mirror: $m, inputConf: $c, size: $z, monitorWidth: $w}]')" |
+    jq -j '.argv[] + "\u0000"')
+  local stop=0 mpid
+  trap 'stop=1' TERM INT HUP
+  env --default-signal=INT,QUIT mpv "${argv[@]}" >"$log" 2>&1 </dev/null &
+  mpid=$!
+  local c="" i
+  for ((i = 0; i < 50 && stop == 0; i++)); do
+    kill -0 "$mpid" 2>/dev/null || break
+    c=$(cam_client)
+    [[ -z $c ]] || break
+    sleep 0.1
+  done
+  if [[ -n $c ]]; then
+    local addr w h area_json=null pos x y
+    addr=$(jq -r .address <<<"$c")
+    if [[ -n $area ]]; then
+      read -r ax ay aw ah <<<"${area//[,x]/ }"
+      area_json=$(jq -cn --argjson x "${ax:-0}" --argjson y "${ay:-0}" --argjson w "${aw:-0}" --argjson h "${ah:-0}" '{x: $x, y: $y, w: $w, h: $h}')
+    fi
+    w=$(jq -r '.size[0]' <<<"$c") h=$(jq -r '.size[1]' <<<"$c")
+    pos=$(cap_js cameraPlace "$(jq -cn --argjson m "$monitors" --argjson s "$saved" --arg n "$focus" --argjson a "$area_json" \
+      --arg c "$corner" --argjson w "$w" --argjson h "$h" '[$m, $s, {monitor: $n, area: $a, corner: $c, win: {w: $w, h: $h}}]')")
+    x=$(jq -r '.x // empty' <<<"$pos") y=$(jq -r '.y // empty' <<<"$pos")
+    if [[ -n $x && -n $y ]]; then
+      hyprctl dispatch "hl.dsp.window.move({ x = $x, y = $y, window = \"address:$addr\" })" >/dev/null 2>&1 || true
+    fi
+    hyprctl dispatch "hl.dsp.window.alter_zorder({ mode = \"top\", window = \"address:$addr\" })" >/dev/null 2>&1 || true
+    : >"$dir/camera.ready"
+    # watch it: the position is saved once it stops moving (a drag), and at the end
+    local last="" cur="" mine
+    # where it is now counts as saved: a place chosen for this region only is not remembered
+    sleep 0.3
+    c=$(cam_client)
+    [[ -z $c ]] || mine=$(jq -c '[.at, .size]' <<<"$c")
+    last=${mine:-}
+    while ((stop == 0)) && kill -0 "$mpid" 2>/dev/null; do
+      sleep 0.4 &
+      wait $! || true
+      c=$(cam_client)
+      [[ -n $c ]] || continue
+      cur=$(jq -c '[.at, .size]' <<<"$c")
+      if [[ $cur == "$last" && $cur != "$mine" ]]; then
+        saved=$(cap_js cameraRemember "$(jq -cn --argjson m "$(hyprctl -j monitors)" --argjson s "$saved" --argjson w "$c" '[$m, $s, $w]')")
+        printf '%s\n' "$saved" >"$json.tmp" && mv -f -- "$json.tmp" "$json"
+        mine=$cur
+      fi
+      last=$cur
+    done
+    # the window as it was last seen, if it moved since the last tick
+    [[ -z $cur || $cur == "$mine" ]] || {
+      saved=$(cap_js cameraRemember "$(jq -cn --argjson m "$(hyprctl -j monitors)" --argjson s "$saved" --argjson w "$c" '[$m, $s, $w]')")
+      printf '%s\n' "$saved" >"$json.tmp" && mv -f -- "$json.tmp" "$json"
+    }
+  fi
+  kill -TERM "$mpid" 2>/dev/null || true
+  wait "$mpid" 2>/dev/null || true
+  rm -f -- "$dir/camera.run" "$dir/camera.ready" "$conf"
+}
+
+# nagi capture camera list [--json] | on | off | preview | close
+cap_camera() {
+  local sub=${1:-}
+  case $sub in
+    _run) shift; cam_run "$@" ;;
+    options)
+      # for Settings > Capture: none when there is no camera, else "first one" and each
+      cap_cameras | jq -c 'if length == 0 then [] else [{value: "", label: "Automatic (first camera)"}] + . end' ;;
+    list)
+      [[ $# -eq 1 || ($# -eq 2 && $2 == --json) ]] || die "usage: nagi capture camera list [--json]"
+      local l
+      l=$(cap_cameras)
+      if [[ ${2:-} == --json ]]; then echo "$l"
+      else jq -r '.[] | "\(.value)\t\(.label)"' <<<"$l"; fi ;;
+    on | off)
+      [[ $# -eq 1 ]] || die "usage: nagi capture camera on|off"
+      cap_config set camera "$sub" >/dev/null
+      echo "nagi: recordings $([[ $sub == on ]] && echo "include the camera" || echo "leave the camera out") (capture.camera)" ;;
+    preview)
+      [[ $# -eq 1 ]] || die "usage: nagi capture camera preview"
+      if cam_running; then cam_close; echo "nagi: camera window closed"
+      else cam_open; echo "nagi: camera window open (drag it; Esc or this command again closes it)"; fi ;;
+    close)
+      [[ $# -eq 1 ]] || die "usage: nagi capture camera close"
+      cam_close ;;
+    *) die "usage: nagi capture camera list [--json] | on | off | preview | close" ;;
+  esac
+}
+
+cmd_capture() {
+  case ${1:-} in
+    _notify) shift; cap_notify_wait "$@"; return ;;
+    _freeze) cap_need_node; cap_freeze; return ;;
+    config) shift; cap_need_node; cap_config "$@"; return ;;
+    camera) shift; cap_need_node; cap_camera "$@"; return ;;
+    cancel)
+      [[ $# -eq 1 ]] || die "usage: nagi capture cancel"
+      shell_running || { echo "nagi: nothing to cancel (the shell is not running)"; return 0; }
+      echo "nagi: $(window_ipc captureCancel)"
+      return ;;
+  esac
+  cap_need_node
+  local o err mode geometry address output delay copy save edit
+  o=$(cap_js parseCapture "[$(json_args "$@")]")
+  err=$(jq -r '.error // empty' <<<"$o")
+  [[ -z $err ]] || die "$err"
+  mode=$(jq -r .mode <<<"$o")
+  if [[ $mode == folder ]]; then
+    local dir
+    dir=$(captures_dir)
+    mkdir -p -- "$dir"
+    cmd_open "$dir"
+    return
+  fi
+  if [[ $mode == ui ]]; then
+    cap_ui "$o"
+    return
+  fi
+  geometry=$(jq -r .geometry <<<"$o") address=$(jq -r .address <<<"$o") output=$(jq -r .output <<<"$o")
+  delay=$(jq -r .delay <<<"$o") copy=$(jq -r .copy <<<"$o") save=$(jq -r .save <<<"$o") edit=$(jq -r .edit <<<"$o")
+  local frozen
+  frozen=$(jq -r .frozen <<<"$o")
+  if [[ -n $frozen ]]; then
+    # removed afterwards: only ever one of our own frame folders
+    [[ $frozen == "$(cap_freeze_root)"/freeze-?????? && -r $frozen/frames.json ]] || cap_die "no frozen frames in $frozen"
+    CAP_FROZEN=$frozen
+    trap 'rm -rf -- "$CAP_FROZEN"' EXIT
+  fi
+  # not asked: only the clipboard was wanted (--no-save), else as configured
+  if [[ $copy == null ]]; then
+    if [[ $save != true ]]; then copy=true
+    else copy=$([[ $(cap_setting copy) == false ]] && echo false || echo true); fi
+  fi
+
+  cap_need grim hyprctl
+  [[ $copy != true ]] || cap_need wl-copy
+  [[ $edit != true ]] || cap_need satty wl-copy
+  if [[ $mode == region && -z $geometry ]]; then
+    # the layer takes the rest from here and runs this command again with --geometry
+    if shell_running; then
+      cap_ui "$(jq -c '{target: "region", record: false, delay, extra:
+        ([if .copy == true then "--copy" elif .copy == false then "--no-copy" else empty end, if .save then empty else "--no-save" end,
+          if .edit then "--edit" else empty end])}' <<<"$o")"
+      return
+    fi
+    cap_need slurp
+  fi
+  if [[ -z $frozen ]]; then
+    cap_wait_layers
+    if [[ $mode == region && -z $geometry ]]; then
+      geometry=$(cap_select) || { echo "nagi: capture cancelled"; return 0; }
+    fi
+    cap_delay "$delay" capture
+    cap_wait_layers
+    cap_settle
+  fi
+
+  local t monitors client size=""
+  local -a shot=(grim)
+  case $mode in
+    region) shot+=(-g "$geometry") ;;
+    window)
+      monitors=$(hyprctl -j monitors)
+      if [[ -n $address ]]; then
+        client=$(hyprctl -j clients | jq -c --arg a "${address,,}" 'first(.[] | select(.address == $a)) // {}')
+      else
+        client=$(hyprctl -j activewindow)
+      fi
+      t=$(cap_js windowTarget "$(jq -cn --argjson c "$client" --argjson m "$monitors" '[$c, $m]')")
+      err=$(jq -r '.error // empty' <<<"$t")
+      [[ -z $err ]] || cap_die "$err"
+      geometry=$(jq -r .geometry <<<"$t")
+      shot+=(-g "$geometry") ;;
+    screen)
+      if [[ -n $frozen ]]; then monitors=$(jq -c .monitors "$frozen/frames.json")
+      else monitors=$(hyprctl -j monitors); fi
+      t=$(cap_js monitorTarget "$(jq -c --arg n "$output" '[., $n]' <<<"$monitors")")
+      err=$(jq -r '.error // empty' <<<"$t")
+      [[ -z $err ]] || cap_die "$err"
+      output=$(jq -r .output <<<"$t")
+      size=$(jq -r --arg n "$output" '.[] | select(.name == $n) | "\(.width / .scale | round) × \(.height / .scale | round)"' <<<"$monitors")
+      shot+=(-o "$output") ;;
+  esac
+  [[ -n $size ]] || size=$(cap_js sizeOfGeometry "$(json_args "$geometry")" | jq -r .)
+
+  local file
+  if [[ $save == true ]]; then
+    file=$(cap_file "$(captures_dir)" capture)
+  else
+    # only for the clipboard or satty: a private file, gone at logout
+    local tmp=${XDG_RUNTIME_DIR:?}/nagi/capture
+    (umask 077; mkdir -p -- "$tmp")
+    file=$(cap_file "$tmp" capture)
+  fi
+  local source=fresh shown frame_at="" frame_hash="" frame_dir="" file_hash=""
+  if [[ -n $frozen ]]; then
+    # the frame taken when the selection began: nothing is shot now
+    node "$NAGI_PATH/bin/nagi-capture.mjs" crop "$frozen" "${output:-$geometry}" "$file" >/dev/null || cap_die "can't cut the frozen frame"
+    source=frozen shown=$(jq -c .monitors "$frozen/frames.json") frame_at=$(jq -r .at "$frozen/frames.json")
+    frame_hash=$(cat "$frozen"/*.ppm 2>/dev/null | sha256sum | cut -c1-12) frame_dir=${frozen##*/}
+  else
+    shown=$(hyprctl -j monitors)
+    "${shot[@]}" "$file" || cap_die "grim failed"
+  fi
+  # what this capture is, before anything can touch the file again
+  file_hash=$(cap_hash "$file")
+  if [[ $copy == true ]]; then
+    wl-copy --type image/png <"$file" >/dev/null 2>&1 || cap_die "wl-copy failed"
+    cap_clip_check "$file" "$file_hash"
+  fi
+
+  if [[ $edit == true ]]; then
+    if [[ $save == true ]]; then
+      cap_edit "$file" "$(cap_js editedName "$(json_args "$file")" | jq -r .)"
+    else
+      cap_edit "$file"
+    fi
+  elif [[ $save != true ]]; then
+    rm -f -- "$file"
+  fi
+  if [[ $save == true ]]; then
+    cap_notify image "$file" "$copy"
+    echo "$file"
+  elif [[ $copy == true ]]; then
+    # no file to show: the shell's OSD ("Screenshot copied  812 × 466"), else a notification
+    if ! { shell_running && [[ -z $(window_ipc captureOsd "Screenshot copied" "$size") ]]; }; then
+      command -v notify-send >/dev/null && notify-send -a Capture "Screenshot copied" "$size" || true
+    fi
+    echo "nagi: copied to the clipboard"
+  fi
+  # last: nothing the user waits for
+  # a fresh shot is its own frame; the notice previews the file itself (a saved one)
+  cap_log shot "$mode" "$geometry" "$output" "$source" "$shown" "$frame_at" "$(jq -cn --arg f "$file" --arg h "$file_hash" \
+    --arg fh "$frame_hash" --arg fd "$frame_dir" --arg s "$save" '{file: $f, fileHash: $h, frameHash: $fh, frameDir: $fd,
+    previewHash: (if $s == "true" then $h else "" end)}')"
+}
+
+record_state_dir() { printf '%s' "${NAGI_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nagi}"; }
+record_json() { printf '%s' "$(record_state_dir)/record.json"; }
+
+# a process's start time (field 22 of stat, counted after the "(name)"); empty: gone
+proc_start() {
+  local stat
+  stat=$(cat "/proc/$1/stat" 2>/dev/null) || return 0
+  stat=${stat##*) }
+  # a zombie is gone too
+  [[ $stat != Z* ]] || return 0
+  awk '{ print $20 }' <<<"$stat"
+}
+
+# the status object (as `record status --json`)
+record_status() {
+  local text="" state alive=false pid
+  [[ ! -r $(record_json) ]] || text=$(cat "$(record_json)")
+  state=$(cap_js parseState "$(jq -cn --arg t "$text" '[$t]')")
+  if [[ $state != null ]]; then
+    pid=$(proc_start "$(jq -r .pid <<<"$state")")
+    [[ -z $pid || $pid != "$(jq -r .pidStart <<<"$state")" ]] || alive=true
+  fi
+  cap_js status "[$state,$alive,$(date +%s)]"
+}
+
+# the process that owns a recording: runs the recorder, writes record.json, and when the
+# recorder ends (stop, or on its own) removes it and says how it went
+record_run() {
+  local file=$1 mode=$2 audio=$3 mic=$4 geometry=$5 output=$6 dir pid rc=0
+  shift 6
+  # nested: this hidden entry is for the fake recorder of the tests, never a real one
+  if [[ ${NAGI_NESTED:-} == 1 ]]; then
+    local bin
+    bin=$(readlink -f -- "$(command -v -- "$1" || echo "$1")")
+    case ${bin##*/} in
+      gpu-screen-recorder | wf-recorder)
+        [[ $bin != /usr/* ]] || die "nested: record _run refuses the installed ${bin##*/}" ;;
+    esac
+  fi
+  dir=$(record_state_dir)
+  # a script's background job ignores INT, which is how the recorder is told to finish
+  env --default-signal=INT,QUIT "$@" >"$dir/record.log" 2>&1 </dev/null &
+  pid=$!
+  cap_js makeState "$(jq -cn --argjson p "$pid" --arg s "$(proc_start "$pid")" --argjson t "$(date +%s)" \
+    --arg f "$file" --arg m "$mode" --arg r "${1##*/}" --argjson a "$audio" --argjson i "$mic" \
+    --arg g "$geometry" --arg o "$output" --argjson c "$([[ ${NAGI_RECORD_CAMERA:-} == true ]] && echo true || echo false)" \
+    '[$p, $s, $t, $f, $m, $r, $a, $i, $g, $o, $c]')" >"$dir/record.json.tmp"
+  mv -f -- "$dir/record.json.tmp" "$dir/record.json"
+  wait "$pid" || rc=$?
+  # the camera window never outlives the recording
+  [[ ${NAGI_RECORD_CAMERA:-} != true ]] || cam_close
+  local result="failed ($rc)"
+  [[ ! -s $file ]] || ((rc != 0 && rc != 130)) || result=saved
+  # `record discard`: the file goes, nothing to say
+  if [[ -e $dir/record.discard ]]; then
+    rm -f -- "$file" "$dir/record.discard"
+    result=discarded
+  fi
+  # the result first: `record stop` reads it as soon as record.json is gone
+  echo "$result" >"$dir/record.result"
+  rm -f -- "$dir/record.json"
+  if [[ $result == discarded ]]; then
+    :
+  elif [[ $result == saved ]]; then
+    local copied=false
+    if [[ $(cap_setting recordingCopy) == true ]]; then
+      # the file, not its bytes: what a file manager or a chat pastes
+      if command -v wl-copy >/dev/null &&
+        printf '%s\r\n' "$(cap_js fileUri "$(json_args "$file")" | jq -r .)" | wl-copy --type text/uri-list >/dev/null 2>&1; then
+        copied=true
+      else
+        echo "wl-copy failed: the recording is not on the clipboard" >>"$dir/record.log"
+      fi
+    fi
+    cap_notify video "$file" "$copied"
+  else
+    command -v notify-send >/dev/null &&
+      notify-send -a Nagi -i dialog-error "Recording failed" "$(tail -n 3 "$dir/record.log")" || true
+  fi
+}
+
+record_start() {
+  local o=$1 mode geometry output audio mic camera dir delay
+  delay=$(jq -r .delay <<<"$o")
+  mode=$(jq -r .mode <<<"$o") geometry=$(jq -r .geometry <<<"$o") output=$(jq -r .output <<<"$o")
+  audio=$(jq -r .audio <<<"$o") mic=$(jq -r .mic <<<"$o") camera=$(jq -r '.camera // false' <<<"$o")
+  need flock
+  cap_need hyprctl
+  dir=$(record_state_dir)
+  mkdir -p -- "$dir"
+  # one at a time, the selection included
+  exec 9>"$dir/record.lock"
+  flock -n 9 || cap_die "a recording is already being started"
+  [[ $(record_status | jq -r .recording) != true ]] || cap_die "already recording (nagi record stop)"
+
+  local have recorder t err r
+  have=$(for r in gpu-screen-recorder wf-recorder; do
+    jq -cn --arg r "$r" --argjson h "$(command -v "$r" >/dev/null && echo true || echo false)" '{($r): $h}'
+  done | jq -cs add)
+  t=$(cap_js pickRecorder "$(jq -cn --arg f "${NAGI_RECORDER:-}" --argjson n "$([[ ${NAGI_NESTED:-} == 1 ]] && echo true || echo false)" \
+    --argjson h "$have" --argjson w "$([[ ${NAGI_ALLOW_NESTED_RECORD:-} == 1 ]] && echo true || echo false)" \
+    '[$f, $n, $h, $w]')")
+  err=$(jq -r '.error // empty' <<<"$t")
+  [[ -z $err ]] || cap_die "$err"
+  recorder=$(jq -r .name <<<"$t")
+  if [[ $mode == region && -z $geometry ]]; then
+    if shell_running; then
+      cap_ui "$(jq -c '{target: "region", record: true, audio, mic, camera, delay}' <<<"$o")"
+      return
+    fi
+    cap_need slurp
+  fi
+  local sink="" source=""
+  if [[ $recorder == wf-recorder && ($audio == true || $mic == true) ]]; then
+    cap_need pactl
+    sink=$(pactl get-default-sink) source=$(pactl get-default-source)
+  fi
+  cap_wait_layers
+  if [[ $mode == region && -z $geometry ]]; then
+    geometry=$(cap_select) || { echo "nagi: recording cancelled"; return 0; }
+  fi
+  cap_delay "$delay" record
+  cap_wait_layers
+  cap_settle
+  if [[ $mode == screen ]]; then
+    t=$(cap_js monitorTarget "$(hyprctl -j monitors | jq -c --arg n "$output" '[., $n]')")
+    err=$(jq -r '.error // empty' <<<"$t")
+    [[ -z $err ]] || cap_die "$err"
+    output=$(jq -r .output <<<"$t")
+  fi
+
+  # the camera is a window of its own (opened below, once nothing can fail any more); a missing
+  # one is an error now
+  [[ $camera != true || -n ${NAGI_CAMERA_SOURCE:-} ]] || cam_device >/dev/null
+  local monitors
+  monitors=$(hyprctl -j monitors)
+
+  local file
+  file=$(cap_file "$(recordings_dir)" recording)
+  t=$(cap_js recorderArgv "$(jq -cn --arg r "$recorder" --arg m "$mode" --arg g "$geometry" --arg o "$output" \
+    --argjson a "$audio" --argjson i "$mic" --arg f "$file" --arg k "$sink" --arg s "$source" \
+    '[$r, {mode: $m, geometry: $g, output: $o, audio: $a, mic: $i, file: $f, sink: $k, source: $s}]')")
+  err=$(jq -r '.error // empty' <<<"$t")
+  [[ -z $err ]] || cap_die "$err"
+  local -a argv
+  mapfile -d '' -t argv < <(jq -j '.argv[] + "\u0000"' <<<"$t")
+
+  cap_log record "$mode" "$geometry" "$([[ $mode == screen ]] && echo "$output")" fresh "$monitors" "" \
+    "$(jq -cn --arg f "$file" --arg c "$([[ $camera == true ]] && echo "$(cap_setting cameraCorner) $(cap_setting cameraSize)")" '{file: $f, camera: $c}')"
+  rm -f -- "$dir/record.result" "$dir/record.json" "$dir/record.discard"
+  # the camera window first, so it is in the video from its first frame
+  [[ $camera != true ]] || cam_open "$([[ $mode == region ]] && echo "$geometry")"
+  NAGI_RECORD_CAMERA=$camera setsid -f "$NAGI_PATH/bin/nagi" record _run "$file" "$mode" "$audio" "$mic" "$geometry" "$output" "${argv[@]}" >/dev/null 2>&1 </dev/null 9>&-
+  local i
+  for ((i = 0; i < 40; i++)); do
+    [[ -e $dir/record.json || -e $dir/record.result ]] && break
+    sleep 0.1
+  done
+  # a recorder that can't start dies at once
+  sleep 0.7
+  if [[ $(record_status | jq -r .recording) != true ]]; then
+    [[ $camera != true ]] || cam_close
+    die "$recorder did not start: $(tail -n 3 "$dir/record.log" 2>/dev/null)"
+  fi
+  echo "nagi: recording to $file (nagi record stop)"
+}
+
+# record_stop [discard]: discard = the file is deleted instead of kept
+record_stop() {
+  local s pid file i dir discard=${1:-}
+  dir=$(record_state_dir)
+  s=$(record_status)
+  if [[ $(jq -r .recording <<<"$s") != true ]]; then
+    rm -f -- "$dir/record.json"
+    echo "nagi: not recording"
+    return 0
+  fi
+  pid=$(jq -r .pid <<<"$s") file=$(jq -r .file <<<"$s")
+  [[ -z $discard ]] || : >"$dir/record.discard"
+  kill -INT "$pid"
+  for ((i = 0; i < 100; i++)); do
+    [[ -e $dir/record.json ]] || break
+    sleep 0.1
+  done
+  [[ ! -e $dir/record.json ]] || die "the recorder (pid $pid) did not finish in 10 s"
+  if [[ -n $discard ]]; then
+    [[ $(cat "$dir/record.result" 2>/dev/null) == discarded ]] || die "the recording was not discarded (see $dir/record.log)"
+    echo "nagi: recording discarded"
+    return 0
+  fi
+  [[ $(cat "$dir/record.result" 2>/dev/null) == saved ]] || die "the recording failed (see $dir/record.log)"
+  echo "$file"
+}
+
+# record_pause true|false: gpu-screen-recorder only (SIGUSR2 toggles it); the pause is kept
+# in record.json, so the clock stops
+record_pause() {
+  local pause=$1 s dir state
+  dir=$(record_state_dir)
+  s=$(record_status)
+  [[ $(jq -r .recording <<<"$s") == true ]] || { echo "nagi: not recording"; return 0; }
+  [[ $(jq -r .canPause <<<"$s") == true ]] || die "$(jq -r .recorder <<<"$s") can't pause (only gpu-screen-recorder)"
+  if [[ $(jq -r .paused <<<"$s") == "$pause" ]]; then
+    echo "nagi: already $([[ $pause == true ]] && echo paused || echo recording)"
+    return 0
+  fi
+  kill -USR2 "$(jq -r .pid <<<"$s")" || die "can't signal the recorder"
+  state=$(cap_js pauseState "$(jq -c --argjson p "$pause" --argjson t "$(date +%s)" '[., $p, $t]' "$dir/record.json")")
+  printf '%s\n' "$state" >"$dir/record.json.tmp"
+  mv -f -- "$dir/record.json.tmp" "$dir/record.json"
+  echo "nagi: $([[ $pause == true ]] && echo paused || echo recording again)"
+}
+
+cmd_record() {
+  case ${1:-} in
+    _run) shift; record_run "$@"; return ;;
+    # one key for both ends (ALT + PRINT): stop, else the selection layer in record mode
+    toggle)
+      [[ $# -eq 1 ]] || die "usage: nagi record toggle"
+      cap_need_node
+      if [[ $(jq -r .recording <<<"$(record_status)") == true ]]; then record_stop
+      else cmd_capture ui --record
+      fi
+      return ;;
+  esac
+  cap_need_node
+  local o err
+  o=$(cap_js parseRecord "[$(json_args "$@")]")
+  err=$(jq -r '.error // empty' <<<"$o")
+  [[ -z $err ]] || die "$err"
+  case $(jq -r .action <<<"$o") in
+    start) record_start "$o" ;;
+    stop) record_stop ;;
+    discard) record_stop discard ;;
+    pause) record_pause true ;;
+    resume) record_pause false ;;
+    confirm-discard)
+      # the shell's dialog; confirming runs `nagi record discard`
+      local out
+      out=$(window_ipc recordConfirmDiscard)
+      [[ -z $out ]] || die "$out" ;;
+    folder)
+      local dir
+      dir=$(recordings_dir)
+      mkdir -p -- "$dir"
+      cmd_open "$dir" ;;
+    status)
+      local s
+      s=$(record_status)
+      if [[ $(jq -r .json <<<"$o") == true ]]; then echo "$s"
+      elif [[ $(jq -r .recording <<<"$s") == true ]]; then
+        echo "recording ($(jq -r .mode <<<"$s"), $(cap_js elapsedText "[$(jq -r .elapsed <<<"$s")]" | jq -r .)): $(jq -r .file <<<"$s")"
+      else echo "not recording"
+      fi ;;
+  esac
+}
+
+# ------------------------------------------------------------------ launch, media, keys
+# What the base config's binds run (default/hypr/bindings.lua).
+
+# a failure nobody would see from a keybind: also a notification
+launch_die() {
+  [[ -t 2 ]] || ! command -v notify-send >/dev/null || notify-send -a Nagi "Nothing to open" "$1" || true
+  die "launch: $1"
+}
+
+# Vicinae's window, else the Nagi menu on Apps. In nested never Vicinae: its server is
+# reached through XDG_RUNTIME_DIR, so it would open in the outer session.
+launch_apps() {
+  local vicinae=${NAGI_VICINAE-vicinae}
+  [[ ${NAGI_NESTED:-} == 1 && -z ${NAGI_VICINAE+set} ]] && vicinae=""
+  if [[ -n $vicinae ]] && command -v "$vicinae" >/dev/null; then
+    if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then
+      echo "would run: $vicinae toggle"
+      return
+    fi
+    # fails when its server isn't running: the menu then
+    "$vicinae" toggle >/dev/null 2>&1 && return
+  fi
+  if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then
+    echo "would run: nagi menu toggle apps"
+    return
+  fi
+  cmd_menu toggle apps
+}
+
+# the default app of a role (settings, Default apps); no terminal chosen: the first found
+cmd_launch() {
+  local what=${1:-} id t
+  [[ $# -eq 1 && $what =~ ^(terminal|browser|files|editor|apps)$ ]] || die "usage: nagi launch terminal|browser|files|editor|apps"
+  if [[ $what == apps ]]; then
+    launch_apps
+    return
+  fi
+  id=$(sys_js default-app "$what" 2>/dev/null) || id=""
+  if [[ -n $id ]]; then
+    cmd_app launch "$id"
+    return
+  fi
+  [[ $what == terminal ]] || launch_die "no default $what app (Settings > Default apps, or: nagi default-app set $what <desktop-id>)"
+  for t in xdg-terminal-exec "${TERMINAL:-}" ghostty alacritty kitty foot; do
+    { [[ -n $t ]] && command -v "$t" >/dev/null; } || continue
+    launch_detached terminal "$t"
+    return
+  done
+  launch_die "no terminal found"
+}
+
+# the player on the session bus (MPRIS) that is playing, else the first one
+media_player() {
+  local p first=""
+  while read -r p; do
+    [[ -n $first ]] || first=$p
+    if [[ $(busctl --user get-property "$p" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player PlaybackStatus 2>/dev/null) == 's "Playing"' ]]; then
+      echo "$p"
+      return
+    fi
+  done < <(busctl --user list --no-legend 2>/dev/null | awk '$1 ~ /^org\.mpris\.MediaPlayer2\./ { print $1 }')
+  echo "$first"
+}
+
+cmd_media() {
+  local method p
+  case ${1:-} in
+    play-pause) method=PlayPause ;;
+    next) method=Next ;;
+    previous) method=Previous ;;
+    *) die "usage: nagi media play-pause|next|previous|list|mount <dev>|unmount <dev>|eject <dev|--all>" ;;
+  esac
+  need busctl
+  p=$(media_player)
+  if [[ -z $p ]]; then
+    echo "nagi: media: no player"
+    return 0
+  fi
+  if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then
+    echo "would call: $method on $p"
+    return 0
+  fi
+  busctl --user call "$p" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player "$method" || die "media: $p refused $method"
+  echo "nagi: media: $1 (${p#org.mpris.MediaPlayer2.})"
+}
+
+cmd_keys() {
+  command -v node >/dev/null || die "needs 'node' (not in PATH; package: nodejs)"
+  node "$NAGI_PATH/bin/nagi-keys.mjs" "$@"
+}
+
+# ------------------------------------------------------------------ settings, about
+
+# the files and the checks are in bin/nagi-settings.mjs (docs/agents/settings.md)
+cmd_settings() {
+  command -v node >/dev/null || die "needs 'node' (not in PATH; package: nodejs)"
+  local verb=${1:-open} out
+  (($#)) && shift
+  # the window lives in the shell: ask it over IPC
+  case $verb in
+    open)
+      (($# <= 1)) || die "usage: nagi settings open [page]"
+      out=$(menu_ipc settings open "${1:-}")
+      # an unknown page opens the window anyway: only a warning
+      [[ -z $out ]] || echo "nagi: settings: $out" >&2
+      return 0 ;;
+    close)
+      out=$(menu_ipc settings close "")
+      [[ -z $out ]] || die "settings: $out"
+      return 0 ;;
+    status)
+      need jq
+      out=$(menu_ipc settingsStatus)
+      if [[ ${1:-} == --json ]]; then printf '%s\n' "$out"
+      else jq -r 'if .open then "open: " + .page + (if .search != "" then " (search: " + .search + ")" else "" end) else "closed" end' <<<"$out"
+      fi
+      return 0 ;;
+  esac
+  # one writer at a time (the window will call this too)
+  if [[ $verb == set || $verb == reset ]]; then
+    need flock
+    exec 8>"${XDG_RUNTIME_DIR:-/tmp}/nagi-settings.lock"
+    flock -w 20 8 || die "settings: another change is still running"
+  fi
+  env NAGI_PATH="$NAGI_PATH" NAGI_CONFIG_DIR="$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-settings.mjs" "$verb" "$@"
+}
+
+theme_js() {
+  command -v node >/dev/null || die "needs 'node' (not in PATH; package: nodejs)"
+  exec env NAGI_PATH="$NAGI_PATH" NAGI_CONFIG_DIR="$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-theme.mjs" "$@"
+}
+
+# the older name of `nagi theme wallpaper`
+cmd_wallpaper() {
+  case "$#:${1:-}" in
+    0:) theme_js wallpaper ;;
+    2:set) theme_js wallpaper "$2" ;;
+    1:clear) theme_js wallpaper none ;;
+    *) die "usage: nagi wallpaper [set <file>|clear]" ;;
+  esac
+}
+
+# ── nagi-extras (extras/README.md, docs/agents/extras.md) ──
+# The shell knows no extra by name: it only looks in these folders. A later folder wins
+# for the same id; a built-in command always wins over an extra's.
+extra_dirs() {
+  local base d
+  for base in "$NAGI_PATH/extras" "${XDG_DATA_HOME:-$HOME/.local/share}/nagi/extras"; do
+    for d in "$base"/*/; do
+      [[ -f $d/extra.json ]] && echo "${d%/}"
+    done
+  done
+}
+
+# the folder of each extra, last one per id
+extras_found() {
+  local -A by_id=()
+  local -a order=()
+  local d id
+  while IFS= read -r d; do
+    id=${d##*/}
+    [[ -n ${by_id[$id]:-} ]] || order+=("$id")
+    by_id[$id]=$d
+  done < <(extra_dirs)
+  for id in "${order[@]}"; do echo "${by_id[$id]}"; done
+}
+
+# the executable of an extra's command, or nothing
+extra_command() {
+  local d found=""
+  [[ $1 =~ ^[a-z0-9][a-z0-9-]*$ ]] || return 1
+  while IFS= read -r d; do
+    [[ -x $d/bin/nagi-$1 ]] && found=$d/bin/nagi-$1
+  done < <(extras_found)
+  [[ -n $found ]] && echo "$found"
+}
+
+cmd_extras() {
+  need jq
+  case ${1:-} in
+    list)
+      local d cmds json='[]' f
+      while IFS= read -r d; do
+        cmds='[]'
+        for f in "$d"/bin/nagi-*; do
+          [[ -x $f ]] && cmds=$(jq -c --arg c "${f##*/nagi-}" '. + [$c]' <<<"$cmds")
+        done
+        json=$(jq -c --arg id "${d##*/}" --arg dir "$d" --argjson cmds "$cmds" --slurpfile m "$d/extra.json" \
+          '. + [{id: $id, name: ($m[0].name // $id), description: ($m[0].description // ""), dir: $dir, commands: $cmds}]' \
+          <<<"$json") || die "extras: bad extra.json in $d"
+      done < <(extras_found)
+      if [[ ${2:-} == --json ]]; then
+        jq . <<<"$json"
+      else
+        jq -r '.[] | "\(.id)\t\(.name)\t\(.commands | join(" "))"' <<<"$json"
+      fi ;;
+    *) die "usage: nagi extras list [--json]" ;;
+  esac
+}
+
+cmd_about() {
+  case ${1:-} in
+    '') cmd_settings open about ;;
+    version) nagi_version ;;
+    quickshell)
+      local qs
+      qs=$(qs_bin)
+      [[ -n $qs ]] || die "needs qs or quickshell"
+      "$qs" --version | awk '{ print $2; exit }' ;;
+    os) (. /etc/os-release && echo "$PRETTY_NAME") ;;
+    kernel) uname -r ;;
+    hyprland)
+      need hyprctl
+      need jq
+      hyprctl version -j | jq -r '.version // .tag | ltrimstr("v")' ;;
+    *) die "usage: nagi about [version|quickshell|os|kernel|hyprland]" ;;
+  esac
+}
+
+main() {
+  case "${1:-}" in
+    applet)
+      case "${2:-}" in
+        list) cmd_list "${3:-}" ;;
+        enable) cmd_enable "${3:-}" "${4:-}" ;;
+        move) cmd_move "${3:-}" "${4:-}" "${5:-}" ;;
+        collapsible) cmd_collapsible "${3:-}" "${4:-}" ;;
+        disable) cmd_disable "${3:-}" ;;
+        new) cmd_new "${3:-}" ;;
+        *) usage; exit 1 ;;
+      esac
+      ;;
+    bar)
+      case "${2:-}" in
+        edit) cmd_bar_edit ;;
+        *) usage; exit 1 ;;
+      esac
+      ;;
+    panel) cmd_panel "${2:-}" "${3:-}" ;;
+    system) cmd_system "${2:-}" ;;
+    shell) shift; cmd_shell "$@" ;;
+    doctor) shift; exec "$NAGI_PATH/bin/nagi-doctor" "$@" ;;
+    about) cmd_about "${2:-}" ;;
+    wallpaper) shift; cmd_wallpaper "$@" ;;
+    settings) shift; cmd_settings "$@" ;;
+    launch) shift; cmd_launch "$@" ;;
+    media) shift; cmd_media_any "$@" ;;
+    docker) shift; cmd_docker "$@" ;;
+    tailscale) shift; cmd_tailscale "$@" ;;
+    github) shift; cmd_github "$@" ;;
+    localsend) shift; cmd_localsend "$@" ;;
+    agents) shift; extras_js agents "$@" ;;
+    keys) shift; cmd_keys "$@" ;;
+    alttab) shift; cmd_alttab "$@" ;;
+    overview) shift; cmd_overview "$@" ;;
+    capture) shift; cmd_capture "$@" ;;
+    record) shift; cmd_record "$@" ;;
+    toggle) shift; cmd_planned toggle "${1:-}" "nightlight" "${@:2}" ;;
+    style) shift; cmd_planned style "${1:-}" "theme font" "${@:2}" ;;
+    install) shift; cmd_planned install "${1:-}" "package aur webapp theme applet" "${@:2}" ;;
+    remove) shift; cmd_planned remove "${1:-}" "package webapp theme applet" "${@:2}" ;;
+    update)
+      shift
+      (($#)) || exec "$NAGI_PATH/bin/nagi-update"
+      cmd_planned update "${1:-}" "system nagi firmware" "${@:2}" ;;
+    snapshot) shift; cmd_snapshot "$@" ;;
+    menu) shift; cmd_menu "$@" ;;
+    workspace | workspaces) shift; cmd_workspace "$@" ;;
+    keyboard) shift; cmd_keyboard "$@" ;;
+    window) shift; cmd_window "$@" ;;
+    app) cmd_app "${2:-}" "${3:-}" ;;
+    dock) shift; cmd_dock "$@" ;;
+    open) cmd_open "${2:-}" "${3:-}" ;;
+    trash) cmd_trash "${2:-}" "${3:-}" ;;
+    pkg)
+      [[ ${2:-} == remove && -n ${3:-} ]] || die "usage: nagi pkg remove <desktop-id>"
+      not_implemented "pkg remove $3" ;;
+    monitor) shift; cmd_monitor "$@" ;;
+    display)
+      shift
+      [[ ${1:-} == primary ]] || die "usage: nagi display primary [<monitor>|--clear] [--json]"
+      shift
+      command -v node >/dev/null || die "needs 'node' (not in PATH; package: nodejs)"
+      env NAGI_PATH="$NAGI_PATH" node "$NAGI_PATH/bin/nagi-settings.mjs" primary "$@" ;;
+    audio) shift; cmd_audio "$@" ;;
+    volume) shift; cmd_volume "$@" ;;
+    # exec: a signal (the settings page stopping a scan or a pairing) reaches node itself
+    wifi | airplane | network | bluetooth | battery | timezone | locale | default-app) sys_js_exec "$@" ;;
+    theme) shift; theme_js "$@" ;;
+    brightness) cmd_brightness "${2:-}" ;;
+    osd) cmd_osd "${2:-}" "${3:-}" "${4:-}" ;;
+    power) shift; cmd_power "$@" ;;
+    notify) shift; cmd_notify "$@" ;;
+    lock) shift; cmd_lock "$@" ;;
+    polkit) shift; cmd_polkit "$@" ;;
+    greeter) shift; cmd_greeter "$@" ;;
+    idle) shift; cmd_idle "$@" ;;
+    --version | version) echo "nagi $(nagi_version)" ;;
+    -h | --help | help) usage ;;
+    extras) shift; cmd_extras "$@" ;;
+    *)
+      local x
+      if [[ -n ${1:-} ]] && x=$(extra_command "$1"); then
+        shift
+        NAGI_PATH="$NAGI_PATH" exec "$x" "$@"
+      fi
+      usage; exit 1 ;;
+  esac
+}
+
+main "$@"

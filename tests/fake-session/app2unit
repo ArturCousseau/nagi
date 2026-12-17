@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# fake app2unit (tests/fake-system.mjs): state in $NAGI_FAKE_SYSTEM, never the real session
+exec node "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../fake-system.mjs" app2unit "$@"

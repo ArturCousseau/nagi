@@ -1,0 +1,16 @@
+{
+  "id": "toggles",
+  "name": "Toggles",
+  "version": "0.2.0",
+  "requires": [],
+  "mode": "none",
+  "section": "center",
+  "collapsible": false,
+  "settings": {
+    "show": [
+      "layout",
+      "stay-awake",
+      "mic-mute"
+    ]
+  }
+}

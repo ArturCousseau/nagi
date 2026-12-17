@@ -1,0 +1,38 @@
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║                          NAGI SHELL SERVICE                          ║
+# ╠══════════════════════════════════════════════════════════════════════╣
+# ║  Copied to ~/.config/systemd/user and enabled by install.sh. The     ║
+# ║  Hyprland base config (autostart.lua) restarts it with the session's ║
+# ║  environment. `nagi shell restart|stop|status`. docs/agents/         ║
+# ║  install.md.                                                         ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+
+[Unit]
+Description=Nagi shell (bar, dock, menu, notifications, lock, idle)
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+# a Hyprland session only: another desktop of this account gets no Nagi bar
+ConditionEnvironment=XDG_CURRENT_DESKTOP=Hyprland
+
+[Service]
+Type=simple
+# Settings > Displays may change the real monitors (it passes `--real`); every change is
+# hyprmoncfgd's 15 s preview. The `nagi monitor` CLI still asks for --real.
+Environment=NAGI_MONITOR_REAL=1
+ExecStart=%h/.local/bin/nagi shell run
+Restart=on-failure
+RestartSec=1
+# Stopped by SIGTERM, never `quickshell kill` (it can segfault Quickshell 0.3.2)
+KillSignal=SIGTERM
+# The shell is the session's polkit agent while it runs: whenever it stops (restart, stop,
+# crash) the old one comes back, and the next shell stops it again (`nagi polkit takeover`,
+# docs/agents/polkit.md). reset-failed: a crash loop mustn't use up its start limit
+ExecStopPost=-/usr/bin/systemctl --user reset-failed hyprpolkitagent.service
+ExecStopPost=-/usr/bin/systemctl --user start --no-block hyprpolkitagent.service
+# Only the shell: apps and recordings it started stay up across a restart
+KillMode=process
+Slice=session.slice
+
+[Install]
+WantedBy=graphical-session.target

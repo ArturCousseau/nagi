@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# nagi-power-sample: battery power sampler.
+# Changes nothing on the system.
+#
+#   nagi-power-sample run <scenario> <seconds> [interval=5]
+#       Records the conditions to docs/power/<scenario>.conditions.txt, then every
+#       <interval> s appends "epoch,iso_time,watts,status,capacity" to
+#       docs/power/<scenario>.csv.
+#   nagi-power-sample stats <csv> [skip_seconds=60]
+#       Mean, median, sample standard deviation of watts, after dropping the first
+#       <skip_seconds> and any sample not taken on battery ("Discharging").
+#
+# Watts: power_now (µW) when the battery has it, else current_now (µA) ×
+# voltage_now (µV).
+
+set -euo pipefail
+
+NAGI_DEV_PATH="${NAGI_DEV_PATH:-$HOME/Developer/projects/nagi}"
+OUT_DIR="$NAGI_DEV_PATH/docs/power"
+
+die() { echo "nagi-power-sample: $*" >&2; exit 1; }
+
+battery() {
+  local b
+  for b in /sys/class/power_supply/BAT*; do
+    [[ -d $b ]] && { echo "$b"; return 0; }
+  done
+  die "no battery under /sys/class/power_supply"
+}
+
+watts() {
+  local bat=$1 p c v
+  if [[ -r $bat/power_now ]]; then
+    p=$(<"$bat/power_now")
+    awk -v p="$p" 'BEGIN { printf "%.3f", p / 1e6 }'
+  else
+    c=$(<"$bat/current_now")
+    v=$(<"$bat/voltage_now")
+    awk -v c="$c" -v v="$v" 'BEGIN { printf "%.3f", c * v / 1e12 }'
+  fi
+}
+
+conditions() {
+  local bat=$1
+  echo "date:           $(date -Iseconds)"
+  echo "kernel:         $(uname -r)"
+  echo "battery:        $(basename "$bat") $(cat "$bat/manufacturer" 2>/dev/null || true) $(cat "$bat/model_name" 2>/dev/null || true)"
+  echo "battery status: $(<"$bat/status") ($(<"$bat/capacity") %)"
+  if [[ -r $bat/power_now ]]; then
+    echo "power source:   power_now"
+  else
+    echo "power source:   current_now × voltage_now"
+  fi
+  echo "quickshell:     $(pgrep -af '^(/usr/bin/)?(quickshell|qs)( |$)' | sed 's/^[0-9]* //' | paste -sd ';' - || true)"
+  if command -v brightnessctl >/dev/null; then
+    # raw value and max, so the same brightness can be set on another system
+    echo "brightness:     raw $(brightnessctl get) / max $(brightnessctl max) ($(brightnessctl -m | cut -d, -f4), device $(brightnessctl -m | cut -d, -f1))"
+  fi
+  if command -v powerprofilesctl >/dev/null; then
+    echo "power profile:  $(powerprofilesctl get)"
+  fi
+  if command -v nmcli >/dev/null; then
+    echo "wifi radio:     $(nmcli radio wifi)"
+    echo "wifi active:    $(nmcli -t -f TYPE,STATE device | grep '^wifi:' | cut -d: -f2 | paste -sd ',' - || true)"
+  fi
+}
+
+run() {
+  local scenario=${1:?scenario name} seconds=${2:?duration in seconds} interval=${3:-5}
+  [[ $scenario =~ ^[a-z0-9-]+$ ]] || die "scenario: lowercase letters, digits and - only"
+  local bat csv cond start now next status
+  bat=$(battery)
+  mkdir -p "$OUT_DIR"
+  csv="$OUT_DIR/$scenario.csv"
+  cond="$OUT_DIR/$scenario.conditions.txt"
+
+  conditions "$bat" | tee "$cond"
+  status=$(<"$bat/status")
+  if [[ $status != Discharging ]]; then
+    echo "nagi-power-sample: WARNING: battery is '$status', not Discharging (on AC?)." >&2
+  fi
+
+  echo "epoch,time,watts,status,capacity" >"$csv"
+  start=$(date +%s)
+  next=$start
+  echo "sampling $scenario for $seconds s every $interval s -> $csv"
+  while :; do
+    now=$(date +%s)
+    ((now - start <= seconds)) || break
+    printf '%s,%s,%s,%s,%s\n' "$now" "$(date -d "@$now" -Iseconds)" "$(watts "$bat")" \
+      "$(<"$bat/status")" "$(<"$bat/capacity")" >>"$csv"
+    next=$((next + interval))
+    now=$(date +%s)
+    ((next > now)) && sleep $((next - now))
+  done
+  echo "done: $(($(wc -l <"$csv") - 1)) samples"
+}
+
+stats() {
+  local csv=${1:?csv file} skip=${2:-60}
+  [[ -r $csv ]] || die "can't read $csv"
+  awk -F, -v skip="$skip" '
+    NR == 1 { next }
+    NR == 2 { t0 = $1 }
+    $1 - t0 < skip { dropped_start++; next }
+    $4 != "Discharging" { dropped_ac++; next }
+    { w[++n] = $3; sum += $3 }
+    END {
+      if (n == 0) { print "no samples left"; exit 1 }
+      mean = sum / n
+      for (i = 1; i <= n; i++) ss += (w[i] - mean) ^ 2
+      sd = n > 1 ? sqrt(ss / (n - 1)) : 0
+      # median: insertion sort is fine for a few hundred samples
+      for (i = 2; i <= n; i++) { x = w[i]; j = i - 1; while (j > 0 && w[j] > x) { w[j + 1] = w[j]; j-- } w[j + 1] = x }
+      med = n % 2 ? w[(n + 1) / 2] : (w[n / 2] + w[n / 2 + 1]) / 2
+      printf "samples=%d mean=%.2f median=%.2f sd=%.2f min=%.2f max=%.2f dropped_first=%d dropped_not_discharging=%d\n", \
+        n, mean, med, sd, w[1], w[n], dropped_start, dropped_ac
+    }
+  ' "$csv"
+}
+
+case "${1:-}" in
+  run) shift; run "$@" ;;
+  stats) shift; stats "$@" ;;
+  *)
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    exit 1
+    ;;
+esac

@@ -1,0 +1,57 @@
+import QtQuick
+import qs
+import qs.components
+import qs.greeter
+
+// "session  Hyprland  ›": Enter, Space, → or ↓ (or a click) asks for the list (`open`).
+Item {
+  id: root
+
+  required property PointerGate gate
+  property bool listed: false
+  signal open()
+
+  activeFocusOnTab: true
+  width: row.width
+  height: Theme.greeter.userHeight
+
+  Keys.onReturnPressed: root.open()
+  Keys.onEnterPressed: root.open()
+  Keys.onSpacePressed: root.open()
+  Keys.onRightPressed: root.open()
+  Keys.onDownPressed: root.open()
+  Keys.onUpPressed: root.open()
+
+  GreeterRing { visible: root.activeFocus }
+
+  Row {
+    id: row
+    anchors.verticalCenter: parent.verticalCenter
+    spacing: Theme.greeter.itemGap
+
+    Label {
+      anchors.verticalCenter: parent.verticalCenter
+      color: Theme.color.fgSubtle
+      text: "session"
+    }
+
+    Label {
+      anchors.verticalCenter: parent.verticalCenter
+      text: Greeter.session ? Greeter.session.name : "none"
+    }
+
+    Icon {
+      anchors.verticalCenter: parent.verticalCenter
+      name: "chevron-right"
+      rotation: root.listed ? 90 : 0
+      color: area.hovered ? Theme.color.fg : Theme.color.fgSubtle
+    }
+  }
+
+  GreeterHover {
+    id: area
+    anchors.fill: parent
+    gate: root.gate
+    onClicked: root.open()
+  }
+}

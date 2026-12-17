@@ -1,0 +1,9 @@
+{
+  "id": "displays",
+  "title": "Displays",
+  "kanji": "画",
+  "icon": "monitor",
+  "order": 40,
+  "view": "displays",
+  "command": "nagi monitor list"
+}

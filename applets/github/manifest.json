@@ -1,0 +1,17 @@
+{
+  "id": "github",
+  "name": "GitHub",
+  "version": "0.1.0",
+  "requires": [
+    "gh",
+    "node"
+  ],
+  "mode": "poll",
+  "interval": 300,
+  "section": "right",
+  "collapsible": true,
+  "settings": {
+    "batteryFactor": 3
+  },
+  "status": "wip"
+}

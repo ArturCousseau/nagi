@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Inside the greeter's Hyprland (hyprland.lua): the greeter once, its exit code left for
+# greeter-session, then Hyprland leaves (greetd starts the session after that).
+
+set -u
+
+dir=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+
+: >"$NAGI_GREETER_STARTED"
+# a crash must be a failed exit, not Quickshell's own relaunch and report window
+QS_DISABLE_CRASH_HANDLER=1 quickshell -p "$dir/shell/greeter.qml" >>"$NAGI_GREETER_LOG" 2>&1
+echo $? >"$NAGI_GREETER_RESULT"
+hyprctl dispatch 'hl.dsp.exit()' >>"$NAGI_GREETER_LOG" 2>&1
