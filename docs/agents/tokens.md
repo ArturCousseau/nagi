@@ -14,7 +14,10 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 |---|---|---|
 | `color.bg` / `bgAlt` | `#16161e` / `#1a1b26` | desktop, bar |
 | `color.surface` / `surfaceAlt` | `#24283b` / `#292e42` | panels / open chip, focused item |
-| `color.border` | `#3b4261` | dividers, empty blocks, inactive window border |
+| `color.border` | `#3b4261` | empty blocks, inactive window border |
+| `color.line` / `barLine` | `#3b4261` / `#292e42` | panel lines: dividers and the thin border round surfaces (`SurfaceBorder`) / the line under the bar. Akane: both `#23253a` |
+| `color.fgStrong` / `item` | `#c0caf5` / `#c0caf5` | an item's name: `layout.focus` square's current / focused one / the others (`PanelItem`'s default tint). Akane `#eef1ff` / `#b7bfe2` |
+| `color.valueTop` / `valueBottom` | `#c0caf5` / `#c0caf5` | the big number's vertical gradient (`ValueText`; the same two: no gradient). Akane `#f3f5ff` → `#b7bfe2`. Muted: `valueMutedTop` / `valueMutedBottom` |
 | `color.fg` / `fgMuted` / `fgSubtle` | `#c0caf5` / `#a9b1d6` / `#9aa5ce` | text |
 | `color.off` / `offMuted` / `offDim` | `#737aa2` / `#565f89` / `#414868` | "turned off" grey |
 | `color.active` / `activeFg` | `#db4b4b` / `#16161e` | stamp red, see below |
@@ -43,6 +46,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `applet.labelSize` / `itemGap` / `sectionGap` | 12 / 12 / 18 | body in sections (`PanelSection`): the label (`off`; panel off: `offMuted`), `itemGap` under it and between items; a 1 px divider (`border`) between sections, `sectionGap` above and below |
 | `applet.itemSize` / `metaSize` / `secondarySize` / `iconGap` | 15 / 12 / 14 / 12 | an item's name (`PanelItem`, `fg`); the meta on the right (`off`: "eDP-1", "focused", "connecting…"; a failure `warning`; urgent `active`); secondary text ("3 h 40 min left", the calendar's date, a notification's body, `fgSubtle` / `fgMuted`); icon ↔ text |
 | `applet.valueSize` / `unitSize` / `valueGap` / `blockSize` | 44 / 20 / 18 / 22 | big value (`font.display`: volume, battery, the calendar's day), its "%", the gap to the blocks; the blocks (`BlockMeter` `targetSize`: Departure Mono at the nearest multiple of 11 physical px, 22 at 1.5) |
+| `applet.headlineSize` / `headlineSmallSize` / `headlineUnitSize` / `headlineBlockSize` | Akane 60 / 36 / 60 / 33 | `layout.headline` stacked: the big number (`font.display` bold, `ValueText`), the secondary one (Audio's input: blocks at `blockSize`), the "%", the main meter's blocks (Departure Mono, multiples of 11). Shizuka 44 / 44 / 20 / 22, not drawn |
 | `applet.markSize` / `markGap` | 8 / 10 | the chosen item's stamp (`StampMark`, `active`; panel off: hollow, `offMuted` outline), this far after the name |
 | `applet.cellSize` | 22 | the workspaces panel's label cell (the current one: the stamp, `active` with `activeFg`) |
 | `applet.columnWidth` / `closeSize` | 26 / 10 | fixed columns at an item's right (`PanelSlot`; Wi-Fi: × · lock · signal, always in that order and place); the × icon |
@@ -232,28 +236,36 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 ## Themes and layout tokens
 
 Two themes: `themes/nagi-shizuka/` (the first; id `nagi-dark` until 44a, still accepted and
-converted in silence) and `themes/nagi-akane/` (skeleton: Shizuka's colors, the new layouts).
-No QML per theme: a theme picks colors, fonts and the **arrangement** of the common pieces,
-never content, order of items, actions or commands. `themes/<id>/theme.json` has a top-level
-`name` (shown) and `layout`.
+converted in silence) and `themes/nagi-akane/` (44b: its palette, its wallpaper, the new
+layouts). No QML per theme: a theme picks colors, fonts and the **arrangement** of the common
+pieces, never content, order of items, actions or commands. `themes/<id>/theme.json` has a
+top-level `name` (shown), `wallpaper` and `layout`. Every theme has the same tokens
+(`tests/theme/select.test.mjs`); the tables above give Shizuka's values, Akane's where it differs.
 
 - **Which theme:** `appearance.theme` of `settings.json` (default `nagi-shizuka`), written by
   `nagi theme set <id>`; `nagi theme list|get [--json]`. `Theme.qml` reads that file itself
   (not through `Settings`: the greeter's installed copy has no `Settings.qml`), blocking at
   startup, and **switches live** when it changes: no restart. An unknown id: a warning, Shizuka.
-  The greeter, Hyprland's `look.lua` and `nagi greeter` stay on `themes/nagi-shizuka`.
-- **Layout tokens** (`Theme.layout.*`, in `theme.json` `layout`). Only the first value is
-  drawn today; any other is read as the first, with one warning in the log per value.
+- **Hyprland:** `default/hypr/look.lua` reads the same choice (borders `active` / `border`,
+  background `bg`); `nagi theme set` reloads Hyprland when it runs Nagi's config (`NAGI_HYPR`)
+  or in nested, as `nagi settings`. The greeter and `nagi greeter` stay on `themes/nagi-shizuka`.
+- **Wallpaper:** each theme's `wallpaper` (a name of Nagi's: Shizuka `nagi-horizon-ocean`,
+  Akane `nagi-sun-akane`) shows while the user has chosen none. The user's own: `<config>/theme.json`
+  `wallpaper` (`nagi theme wallpaper <file>|none`, Settings > Appearance) or the user's
+  `settings.json` `wallpaper`; it stays when the theme changes. `nagi theme wallpaper default`
+  removes it (back to the theme's).
+- **Layout tokens** (`Theme.layout.*`, in `theme.json` `layout`). A value the pieces don't draw
+  yet is read as the first, with one warning in the log per value.
 
-| Token | Values (today first) | Piece that reads it |
+| Token | Values (Shizuka first) | Piece that reads it |
 |---|---|---|
-| `layout.headline` | `inline` (number beside the blocks) \| `stacked` (big number above) | `VolumeRow` |
-| `layout.meter` | `fixed` (block count) \| `full` (the panel's width) | `BlockMeter` |
-| `layout.divider` | `space` (a gap) \| `line` (a rule edge to edge) | `Divider` (horizontal) |
-| `layout.connection` | `row` (current network / device as a list item) \| `headline` (big name on top, state below, Disconnect and Forget) | `PanelItem` |
-| `layout.focus` | `marker` (today's stamp / hover marker) \| `square` (red square beside the name, light text, no band) | `PanelItem` |
+| `layout.headline` | `inline` (number beside the blocks) \| `stacked` (big number on top in `ValueText`, the section's label / battery's status at its right on its baseline, the meter under it) | `VolumeRow` (+ `PanelSection.labelInHeadline`), the calendar's day |
+| `layout.meter` | `fixed` (at most 14 blocks) \| `full` (as many as the width holds) | `BlockMeter` (with a `maxWidth`) |
+| `layout.divider` | `space` (the line inside the padding) \| `line` (edge to edge, `color.line`) | `Divider` (`bleed`: `PanelSection`, the notifications' day groups) |
+| `layout.connection` | `row` \| `headline` (not drawn yet: 44c) | `PanelItem` |
+| `layout.focus` | `marker` (stamp after the chosen; hover: `surfaceAlt` band) \| `square` (the stamp after the chosen one's name and after the hovered / focused one's, its name `fgStrong`, no band) | `PanelItem` |
 
-A piece reads the token as a `readonly property` (see the five files); to draw a new value,
+A piece reads the token as a `readonly property` (see those files); to draw a new value,
 branch on it there and add the value to the `drawn` list in `Theme._layout`.
 
 ## UI rules

@@ -4,7 +4,7 @@ import "../env-guard.mjs"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs"
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -66,5 +66,14 @@ test("the themes carry the layout tokens; Shizuka draws today's arrangement", ()
   assert.deepEqual(read("nagi-shizuka").layout, { headline: "inline", meter: "fixed", divider: "space", connection: "row", focus: "marker" })
   assert.deepEqual(read("nagi-akane").layout, { headline: "stacked", meter: "full", divider: "line", connection: "headline", focus: "square" })
   assert.equal(read("nagi-shizuka").name, "Nagi Shizuka")
-  assert.equal(JSON.stringify({ ...read("nagi-akane"), name: 0, layout: 0 }), JSON.stringify({ ...read("nagi-shizuka"), name: 0, layout: 0 }), "Akane has Shizuka's colors for now")
+  // every theme has the same tokens (Theme.qml warns on a missing one), each its own values
+  const shape = v => v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shape(x)])) : typeof v
+  for (const id of ["nagi-akane", "_fallback"]) {
+    const { wallpaper, layout, ...rest } = read(id)
+    const { wallpaper: _w, layout: _l, ...shizuka } = read("nagi-shizuka")
+    assert.deepEqual(shape(rest), shape(shizuka), id + " has Shizuka's tokens")
+  }
+  // each theme's own wallpaper, one of Nagi's
+  for (const id of ["nagi-shizuka", "nagi-akane"])
+    assert.ok(existsSync(join(repo, "default/wallpapers", read(id).wallpaper, "1920x1080.png")), id + ": its wallpaper is rendered")
 })

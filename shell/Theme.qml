@@ -135,15 +135,31 @@ Singleton {
 
   // ---------------------------------------------------------------- tokens
 
+  // the theme's own wallpaper (a name of Nagi's, default/wallpapers): Settings shows it while
+  // the user has chosen none (settings.json / <config>/theme.json `wallpaper`). "" when unset
+  readonly property string wallpaper: root.ok && typeof json.wallpaper === "string" ? json.wallpaper : ""
+
   readonly property QtObject color: QtObject {
     readonly property color bg: root._color("bg")
     readonly property color bgAlt: root._color("bgAlt")
     readonly property color surface: root._color("surface")
     readonly property color surfaceAlt: root._color("surfaceAlt")
     readonly property color border: root._color("border")
+    // panel lines: dividers, the thin border round surfaces (SurfaceBorder); the bar's own line
+    readonly property color line: root._color("line")
+    readonly property color barLine: root._color("barLine")
     readonly property color fg: root._color("fg")
     readonly property color fgMuted: root._color("fgMuted")
     readonly property color fgSubtle: root._color("fgSubtle")
+    // the current / focused item's name with layout.focus square; other items' names
+    readonly property color fgStrong: root._color("fgStrong")
+    readonly property color item: root._color("item")
+    // the big number's vertical gradient, top → bottom (same two colors: no gradient), and
+    // the same muted (the panel off)
+    readonly property color valueTop: root._color("valueTop")
+    readonly property color valueBottom: root._color("valueBottom")
+    readonly property color valueMutedTop: root._color("valueMutedTop")
+    readonly property color valueMutedBottom: root._color("valueMutedBottom")
     readonly property color off: root._color("off")
     readonly property color offMuted: root._color("offMuted")
     readonly property color offDim: root._color("offDim")
@@ -248,6 +264,12 @@ Singleton {
     readonly property int unitSize: root._num("applet", "unitSize")
     readonly property int valueGap: root._num("applet", "valueGap")
     readonly property int blockSize: root._num("applet", "blockSize")
+    // layout.headline stacked: the big number (main / secondary: the mic), its unit ("%"),
+    // the main meter's blocks (the secondary takes blockSize)
+    readonly property int headlineSize: root._num("applet", "headlineSize")
+    readonly property int headlineSmallSize: root._num("applet", "headlineSmallSize")
+    readonly property int headlineUnitSize: root._num("applet", "headlineUnitSize")
+    readonly property int headlineBlockSize: root._num("applet", "headlineBlockSize")
     readonly property int markSize: root._num("applet", "markSize")
     readonly property int markGap: root._num("applet", "markGap")
     readonly property int cellSize: root._num("applet", "cellSize")
@@ -278,19 +300,19 @@ Singleton {
   }
 
   // Arrangement of the common pieces (tokens.md, "Layout tokens"): the theme picks a
-  // layout, never content, order or actions. Only today's arrangement is drawn: a value the
-  // pieces don't draw yet is read as today's, with one warning in the log.
+  // layout, never content, order or actions. A value the pieces don't draw yet (connection
+  // headline: 44c) is read as today's, with one warning in the log.
   //   headline    inline | stacked     VolumeRow: the number beside the meter | big, above it
   //   meter       fixed | full         BlockMeter: fixed block count | the panel's width
   //   divider     space | line         Divider (horizontal): a gap | a rule edge to edge
   //   connection  row | headline       the current network / device: a list item | a headline
   //   focus       marker | square      the current / focused item: PanelItem's marker | a square
   readonly property QtObject layout: QtObject {
-    readonly property string headline: root._layout("headline", ["inline", "stacked"], ["inline"])
-    readonly property string meter: root._layout("meter", ["fixed", "full"], ["fixed"])
-    readonly property string divider: root._layout("divider", ["space", "line"], ["space"])
+    readonly property string headline: root._layout("headline", ["inline", "stacked"], ["inline", "stacked"])
+    readonly property string meter: root._layout("meter", ["fixed", "full"], ["fixed", "full"])
+    readonly property string divider: root._layout("divider", ["space", "line"], ["space", "line"])
     readonly property string connection: root._layout("connection", ["row", "headline"], ["row"])
-    readonly property string focus: root._layout("focus", ["marker", "square"], ["marker"])
+    readonly property string focus: root._layout("focus", ["marker", "square"], ["marker", "square"])
   }
 
   property var _layoutWarned: ({})
@@ -740,6 +762,7 @@ Singleton {
       id: json
 
       property var color
+      property var wallpaper
       property var layout
       property var font
       property var size
