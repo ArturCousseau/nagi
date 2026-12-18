@@ -77,6 +77,12 @@ Nagi is a personal project, made in my free time. It is developed with AI (Claud
 and it is tested only on my own machine. It comes without any promise of support: issues
 and ideas are welcome, but I may not get to them.
 
+## Known issues
+
+- A screenshot can rarely show another workspace. The image comes wrong from Hyprland's
+  screencopy (grim). Wait a second after switching workspaces and check the preview.
+- The extra applets are work in progress and off by default.
+
 ## License
 
 - **Code:** [MIT](LICENSE).
