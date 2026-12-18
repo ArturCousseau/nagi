@@ -229,6 +229,33 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `menu.panelListHeight` | 216 | the panel's actions scroll past this (6 rows) |
 | `menu.dimOpacity` | 0.45 | the list's opacity while the panel is open |
 
+## Themes and layout tokens
+
+Two themes: `themes/nagi-shizuka/` (the first; id `nagi-dark` until 44a, still accepted and
+converted in silence) and `themes/nagi-akane/` (skeleton: Shizuka's colors, the new layouts).
+No QML per theme: a theme picks colors, fonts and the **arrangement** of the common pieces,
+never content, order of items, actions or commands. `themes/<id>/theme.json` has a top-level
+`name` (shown) and `layout`.
+
+- **Which theme:** `appearance.theme` of `settings.json` (default `nagi-shizuka`), written by
+  `nagi theme set <id>`; `nagi theme list|get [--json]`. `Theme.qml` reads that file itself
+  (not through `Settings`: the greeter's installed copy has no `Settings.qml`), blocking at
+  startup, and **switches live** when it changes: no restart. An unknown id: a warning, Shizuka.
+  The greeter, Hyprland's `look.lua` and `nagi greeter` stay on `themes/nagi-shizuka`.
+- **Layout tokens** (`Theme.layout.*`, in `theme.json` `layout`). Only the first value is
+  drawn today; any other is read as the first, with one warning in the log per value.
+
+| Token | Values (today first) | Piece that reads it |
+|---|---|---|
+| `layout.headline` | `inline` (number beside the blocks) \| `stacked` (big number above) | `VolumeRow` |
+| `layout.meter` | `fixed` (block count) \| `full` (the panel's width) | `BlockMeter` |
+| `layout.divider` | `space` (a gap) \| `line` (a rule edge to edge) | `Divider` (horizontal) |
+| `layout.connection` | `row` (current network / device as a list item) \| `headline` (big name on top, state below, Disconnect and Forget) | `PanelItem` |
+| `layout.focus` | `marker` (today's stamp / hover marker) \| `square` (red square beside the name, light text, no band) | `PanelItem` |
+
+A piece reads the token as a `readonly property` (see the five files); to draw a new value,
+branch on it there and add the value to the `drawn` list in `Theme._layout`.
+
 ## UI rules
 
 - **All text uses the Label component; never a bare Text.** (`shell/components/Label.qml`;

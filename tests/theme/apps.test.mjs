@@ -13,7 +13,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const repo = fileURLToPath(new URL("../../", import.meta.url))
-const tokens = JSON.parse(readFileSync(join(repo, "themes/nagi-dark/theme.json"), "utf8"))
+const tokens = JSON.parse(readFileSync(join(repo, "themes/nagi-shizuka/theme.json"), "utf8"))
 
 const USER = {
   "gtk-3.0/gtk.css": "/* mine */\n.window { margin: 0; }\n",

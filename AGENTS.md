@@ -111,7 +111,7 @@ applets/       bar applets (applets/README.md)
 extras/        nagi-extras: optional parts, outside the shell (extras/README.md)
 bin/           nagi (the CLI), nagi-logind: the product
 default/       default config (nagi/*.json, hypr/*.lua, pam/, gtk-*/, qt6ct/)
-themes/        theme.json: nagi-dark, _fallback
+themes/        theme.json: nagi-shizuka, nagi-akane, _fallback
 dev/           dev tooling: nagi-dev (the nested session), test PAM and logind
 tests/         Node tests; fake-bin/, fake-system.mjs, fake-apps/: the fake system
 docs/          agents/ (area instructions), keys.md

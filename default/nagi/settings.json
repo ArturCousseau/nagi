@@ -1,6 +1,7 @@
 {
   "wallpaper": "nagi-horizon-ocean",
   "appearance": {
+    "theme": "nagi-shizuka",
     "surfaceBorders": true
   },
   "osd": {

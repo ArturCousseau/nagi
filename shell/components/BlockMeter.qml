@@ -14,6 +14,8 @@ import qs
 Item {
   id: root
 
+  // arrangement (Theme.layout.meter): only fixed (a block count) is drawn
+  readonly property string layout: Theme.layout.meter
   property real value: 0
   property int blocks: 14
   // the room there is (logical px; 0: no limit): blocks that don't fit are left out, so the

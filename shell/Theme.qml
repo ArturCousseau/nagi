@@ -14,7 +14,13 @@ import Quickshell.Io
 Singleton {
   id: root
 
-  property string name: "nagi-dark"
+  // The active theme's id: appearance.theme of <config>/settings.json (`nagi theme set`), read
+  // here and not through Settings because the greeter's installed copy has no Settings.
+  // An old id is converted (renames), an id with no theme folder is ignored (a warning).
+  // Live: a change in the file switches the theme without a restart.
+  readonly property string defaultName: "nagi-shizuka"
+  readonly property var renamed: ({ "nagi-dark": "nagi-shizuka" })
+  property string name: root._pick()
   readonly property string themesDir: Quickshell.shellDir + "/../themes/"
   readonly property string activePath: themesDir + name + "/theme.json"
   readonly property string fallbackPath: themesDir + "_fallback/theme.json"
@@ -31,6 +37,41 @@ Singleton {
   // First read is blocking (text() with blockLoading), so every token has
   // its value before any consumer binding runs. Later reloads are async.
   readonly property bool _booted: file.text() !== null
+
+  // First read of settings.json is blocking too, before anything reads `name`.
+  readonly property bool _choiceBooted: choice.text() !== null
+
+  function _configDir() {
+    const own = Quickshell.env("NAGI_CONFIG_DIR")
+    if (own) return own
+    return (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/nagi"
+  }
+
+  // the id wanted by settings.json (renames applied); defaultName when it has none
+  function _wanted() {
+    void root._choiceBooted
+    const a = choiceJson.appearance
+    const id = a && typeof a.theme === "string" && a.theme !== "" ? a.theme : root.defaultName
+    return root.renamed[id] || id
+  }
+
+  function _pick() {
+    const id = root._wanted()
+    if (id === root.defaultName || /^[A-Za-z0-9._-]+$/.test(id) && id[0] !== "_" && root._exists(id)) return id
+    console.warn("Theme: settings.json asks for theme \"" + id + "\", which is not installed; using " + root.defaultName)
+    return root.defaultName
+  }
+
+  // a theme folder with a theme.json that parses
+  function _exists(id) {
+    candidate.path = root.themesDir + id + "/theme.json"
+    try {
+      JSON.parse(candidate.text())
+      return true
+    } catch (e) {
+      return false
+    }
+  }
 
   function reload() {
     if (usingFallback) activeWatch.reload()
@@ -234,6 +275,39 @@ Singleton {
     readonly property int gap: root._num("bar", "gap")
     readonly property int iconGap: root._num("bar", "iconGap")
     readonly property int edge: root._num("bar", "edge")
+  }
+
+  // Arrangement of the common pieces (tokens.md, "Layout tokens"): the theme picks a
+  // layout, never content, order or actions. Only today's arrangement is drawn: a value the
+  // pieces don't draw yet is read as today's, with one warning in the log.
+  //   headline    inline | stacked     VolumeRow: the number beside the meter | big, above it
+  //   meter       fixed | full         BlockMeter: fixed block count | the panel's width
+  //   divider     space | line         Divider (horizontal): a gap | a rule edge to edge
+  //   connection  row | headline       the current network / device: a list item | a headline
+  //   focus       marker | square      the current / focused item: PanelItem's marker | a square
+  readonly property QtObject layout: QtObject {
+    readonly property string headline: root._layout("headline", ["inline", "stacked"], ["inline"])
+    readonly property string meter: root._layout("meter", ["fixed", "full"], ["fixed"])
+    readonly property string divider: root._layout("divider", ["space", "line"], ["space"])
+    readonly property string connection: root._layout("connection", ["row", "headline"], ["row"])
+    readonly property string focus: root._layout("focus", ["marker", "square"], ["marker"])
+  }
+
+  property var _layoutWarned: ({})
+
+  // the value of layout.<key> that the pieces draw: `valid` are the names the theme format
+  // knows, `drawn` the ones drawn now (the first is today's). Missing → today's, silently.
+  function _layout(key, valid, drawn) {
+    const g = json.layout
+    const v = g && typeof g[key] === "string" ? g[key] : drawn[0]
+    if (drawn.indexOf(v) >= 0) return v
+    const seen = root._layoutWarned
+    const why = valid.indexOf(v) >= 0 ? "is not drawn yet" : "is not one of " + valid.join(" | ")
+    if (!seen[key + "=" + v]) {
+      seen[key + "=" + v] = true
+      console.warn("Theme: layout." + key + " \"" + v + "\" " + why + ", using \"" + drawn[0] + "\"")
+    }
+    return drawn[0]
   }
 
   // outline buttons in panels (Button): text size.textSmall, no fill
@@ -666,6 +740,7 @@ Singleton {
       id: json
 
       property var color
+      property var layout
       property var font
       property var size
       property var radius
@@ -694,6 +769,29 @@ Singleton {
       property var settings
       property var identify
       property var displays
+    }
+  }
+
+  // a theme asked for, read once to know that it exists (blocking)
+  FileView {
+    id: candidate
+    path: ""
+    blockLoading: true
+    printErrors: false
+  }
+
+  // settings.json: only appearance.theme matters here
+  FileView {
+    id: choice
+    path: root._configDir() + "/settings.json"
+    blockLoading: true
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+
+    adapter: JsonAdapter {
+      id: choiceJson
+      property var appearance
     }
   }
 

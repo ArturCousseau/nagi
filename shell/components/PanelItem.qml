@@ -16,6 +16,10 @@ Item {
   property string text: ""
   property string meta: ""
   property bool chosen: false
+  // arrangement (Theme.layout): the current network / device as an item (connection) and the
+  // marker of the current / focused one (focus); only row and marker are drawn
+  readonly property string connection: Theme.layout.connection
+  readonly property string focusStyle: Theme.layout.focus
   property bool dimmed: false
   property bool clickable: true
   // meta and trailing items centred over both lines (a button beside a two-line item)

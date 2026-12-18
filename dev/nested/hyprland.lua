@@ -143,7 +143,7 @@ hl.config({
 if not base then
   -- LOOK
   -- ────
-  -- Solid background (color.bg of nagi-dark), no logo, no splash, no news or nags.
+  -- Solid background (color.bg of nagi-shizuka), no logo, no splash, no news or nags.
   hl.config({
     misc = {
       disable_hyprland_logo = true,

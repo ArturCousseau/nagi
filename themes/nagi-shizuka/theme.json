@@ -1,4 +1,5 @@
 {
+  "name": "Nagi Shizuka",
   "color": {
     "bg": "#16161e",
     "bgAlt": "#1a1b26",
@@ -505,5 +506,12 @@
     "gap": 20,
     "keepPoll": 1000,
     "reloadDelay": 300
+  },
+  "layout": {
+    "headline": "inline",
+    "meter": "fixed",
+    "divider": "space",
+    "connection": "row",
+    "focus": "marker"
   }
 }

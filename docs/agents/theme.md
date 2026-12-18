@@ -51,7 +51,7 @@ Gruvbox Plus only, with no root and no script: a user theme **`Nagi-Gruvbox`** i
 **What Nagi themes (rule, 40b2):** the toolkits (GTK 3 and 4, Qt) and Vicinae. **Never an individual app**
 (Ghostty, a browser, an editor, any other): each keeps its own theme. No target, token or Settings row for one.
 
-`bin/nagi-theme-apps.mjs`. One source: `themes/nagi-dark/theme.json` (`color.*` and `ansi.*`). No color is written
+`bin/nagi-theme-apps.mjs`. One source: `themes/nagi-shizuka/theme.json` (`color.*` and `ansi.*`). No color is written
 in the code. `nagi theme apps` generates and applies; `--reset` takes out; `status [--json|--line]` reads.
 
 | Target | Generated | The user's file gets |

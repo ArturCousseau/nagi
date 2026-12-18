@@ -8,7 +8,7 @@ local root = nagi_path or os.getenv("NAGI_PATH")
 -- ────────────
 -- From the theme the shell reads, so a color lives in one place. A missing one: magenta
 -- and a warning, as in the shell.
-local theme = root .. "/themes/nagi-dark/theme.json"
+local theme = root .. "/themes/nagi-shizuka/theme.json"
 local colors = ""
 local f = io.open(theme, "r")
 if f then

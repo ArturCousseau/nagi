@@ -14,7 +14,7 @@ const GTK_THEME = "adw-gtk3-dark"
 
 // ── the palette ─────────────────────────────────────────────────────────
 
-const themeFile = () => process.env.NAGI_THEME_FILE || path.join(root, "themes/nagi-dark/theme.json")
+const themeFile = () => process.env.NAGI_THEME_FILE || path.join(root, "themes/nagi-shizuka/theme.json")
 
 function palette() {
   let t

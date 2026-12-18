@@ -1,0 +1,70 @@
+// `nagi theme list|get|set`: the shell's theme in appearance.theme of settings.json; the old id
+// nagi-dark is accepted and converted in silence; every theme carries the layout tokens
+import "../env-guard.mjs"
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { fileURLToPath } from "node:url"
+
+const repo = fileURLToPath(new URL("../../", import.meta.url))
+
+function setup(t, settings) {
+  const dir = mkdtempSync(join(tmpdir(), "nagi-theme-select-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  if (settings !== undefined) writeFileSync(join(dir, "settings.json"), settings)
+  const nagi = (...args) => spawnSync(join(repo, "bin/nagi"), ["theme", ...args],
+    { encoding: "utf8", env: { PATH: process.env.PATH, HOME: dir, NAGI_PATH: repo, NAGI_CONFIG_DIR: dir } })
+  return { dir, nagi, saved: () => JSON.parse(readFileSync(join(dir, "settings.json"), "utf8")) }
+}
+
+test("list: both themes, Shizuka the one in use by default", t => {
+  const s = setup(t)
+  const r = s.nagi("list", "--json")
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(JSON.parse(r.stdout), [
+    { value: "nagi-akane", label: "Nagi Akane", current: false },
+    { value: "nagi-shizuka", label: "Nagi Shizuka", current: true }])
+  assert.equal(s.nagi("get").stdout.trim(), "nagi-shizuka")
+})
+
+test("set: writes appearance.theme and keeps the rest of settings.json", t => {
+  const s = setup(t, '{ "osd": { "capsLock": true }, "appearance": { "surfaceBorders": false } }')
+  const r = s.nagi("set", "nagi-akane", "--json")
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(JSON.parse(r.stdout), { value: "nagi-akane", label: "Nagi Akane" })
+  assert.deepEqual(s.saved(), { osd: { capsLock: true }, appearance: { surfaceBorders: false, theme: "nagi-akane" } })
+  assert.equal(s.nagi("get").stdout.trim(), "nagi-akane")
+})
+
+test("the old id nagi-dark: accepted by set and by settings.json, converted without a word", t => {
+  const s = setup(t, '{ "appearance": { "theme": "nagi-dark" } }')
+  const g = s.nagi("get", "--json")
+  assert.deepEqual(JSON.parse(g.stdout), { value: "nagi-shizuka", label: "Nagi Shizuka", installed: true })
+  assert.equal(g.stderr, "")
+  s.nagi("set", "nagi-akane")
+  const r = s.nagi("set", "nagi-dark")
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.stderr, "")
+  assert.equal(s.saved().appearance.theme, "nagi-shizuka")
+})
+
+test("set: an unknown id or a broken settings.json changes nothing", t => {
+  const s = setup(t, "{ nope")
+  assert.notEqual(s.nagi("set", "nagi-akane").status, 0)
+  assert.equal(readFileSync(join(s.dir, "settings.json"), "utf8"), "{ nope")
+  const u = setup(t)
+  const r = u.nagi("set", "nagi-nothing")
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /no theme "nagi-nothing"/)
+})
+
+test("the themes carry the layout tokens; Shizuka draws today's arrangement", () => {
+  const read = id => JSON.parse(readFileSync(join(repo, "themes", id, "theme.json"), "utf8"))
+  assert.deepEqual(read("nagi-shizuka").layout, { headline: "inline", meter: "fixed", divider: "space", connection: "row", focus: "marker" })
+  assert.deepEqual(read("nagi-akane").layout, { headline: "stacked", meter: "full", divider: "line", connection: "headline", focus: "square" })
+  assert.equal(read("nagi-shizuka").name, "Nagi Shizuka")
+  assert.equal(JSON.stringify({ ...read("nagi-akane"), name: 0, layout: 0 }), JSON.stringify({ ...read("nagi-shizuka"), name: 0, layout: 0 }), "Akane has Shizuka's colors for now")
+})

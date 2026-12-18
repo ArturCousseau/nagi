@@ -16,6 +16,8 @@ import qs
 Item {
   id: root
 
+  // arrangement (Theme.layout.headline): only inline (the number beside the blocks) is drawn
+  readonly property string headline: Theme.layout.headline
   property real value: 0          // 0–1
   property bool muted: false
   property bool interactive: true

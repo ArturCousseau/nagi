@@ -159,7 +159,7 @@ option() {
 
 background() {
   local c
-  c=$(jq -r '.color.bg // empty' "$REPO/themes/nagi-dark/theme.json")
+  c=$(jq -r '.color.bg // empty' "$REPO/themes/nagi-shizuka/theme.json")
   [[ $c =~ ^#[0-9a-fA-F]{6}$ ]] || return 1
   printf 'rgb(%s)' "${c#\#}"
 }

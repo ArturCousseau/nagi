@@ -87,7 +87,7 @@ test("the check fails when the greeter leaves by itself", t => {
 // The first try saw HoverHandler's pointChanged arrive with the pointer at rest, forever.
 test("the demo leaves by itself after greeter.demoTimeout without input", { skip: !quickshell && "no quickshell" }, t => {
   const c = copy(t)
-  const theme = join(c, "themes/nagi-dark/theme.json")
+  const theme = join(c, "themes/nagi-shizuka/theme.json")
   chmodSync(theme, 0o644)
   writeFileSync(theme, readFileSync(theme, "utf8").replace(/"demoTimeout": \d+/, '"demoTimeout": 1500'))
   const dir = mkdtempSync(join(tmpdir(), "nagi-greeter-idle-"))

@@ -13,6 +13,8 @@ Item {
   id: root
 
   property bool horizontal: false
+  // arrangement of the horizontal one (Theme.layout.divider): only space is drawn
+  readonly property string layout: Theme.layout.divider
 
   anchors.verticalCenter: !horizontal && parent ? parent.verticalCenter : undefined
   implicitWidth: horizontal ? 0 : Theme.size.dividerWidth

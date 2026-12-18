@@ -58,7 +58,7 @@ shell/
                          #   the Network and Bluetooth lists (pure, tests/settings/)
   js/                    # merge.js: the deep merge Settings, DockConfig and MenuConfig share;
                          #   monitors.js: the rules of `nagi monitor` (tests/monitors/)
-themes/nagi-dark/theme.json
+themes/nagi-shizuka/theme.json
 bin/                     # nagi-* (the real product); nagi-logind: Idle's logind backend;
                          #   nagi-capture.mjs: runs services/js/capture.js for `nagi capture|record`;
                          #   nagi-settings.mjs: `nagi settings` (settings.md)

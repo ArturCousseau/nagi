@@ -505,5 +505,6 @@
     "gap": 20,
     "keepPoll": 1000,
     "reloadDelay": 300
-  }
+  },
+  "name": "Fallback"
 }

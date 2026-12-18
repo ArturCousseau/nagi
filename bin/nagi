@@ -226,6 +226,8 @@
 #   nagi power profile [list [--json] | <profile>] the power profile (powerprofilesctl)
 #   nagi battery info [percent|state|time|health] [--json]   the battery (upower)
 #   nagi timezone [list [--json] | <zone>]        the time zone (timedatectl)
+#   nagi theme list|get [--json]                  the shell's themes (nagi-shizuka, nagi-akane); `get`: the one in use
+#   nagi theme set <id> [--json]                  switch the shell's theme live (appearance.theme of settings.json)
 #   nagi theme icons [<name>] [--folders <color>|default] [--json]
 #                                                 the icon theme of GTK, qt6ct and the shell (none: show them)
 #   nagi theme icons list [--json] | get | folders [list|get|<color>]
@@ -972,7 +974,7 @@ cmd_greeter() {
   [[ -n $qs ]] || die "greeter: needs quickshell (not in PATH)"
   [[ ${2:-} != --fullscreen ]] || { windowed=0 where="over the whole screen"; }
   # 40a2: the demo covered the screen with no word of how to leave
-  timeout=$(jq -r '(.greeter.demoTimeout // 120000) / 1000 | floor' "$NAGI_PATH/themes/nagi-dark/theme.json" 2>/dev/null) || timeout=120
+  timeout=$(jq -r '(.greeter.demoTimeout // 120000) / 1000 | floor' "$NAGI_PATH/themes/nagi-shizuka/theme.json" 2>/dev/null) || timeout=120
   cat <<TEXT
 nagi greeter demo: the login screen with a pretend greetd, $where.
   Nothing logs in, restarts or shuts down; the users are made up.

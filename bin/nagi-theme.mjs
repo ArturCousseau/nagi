@@ -12,6 +12,7 @@ import path from "node:path"
 import { home, xdgConfig, xdgData, fail, print, run, readState, writeState, refuseRealInNested } from "./nagi-theme-lib.mjs"
 import { apps } from "./nagi-theme-apps.mjs"
 import { wallpaper } from "./nagi-theme-wallpaper.mjs"
+import { select } from "./nagi-theme-select.mjs"
 
 const GTK_FILES = ["gtk-3.0/settings.ini", "gtk-4.0/settings.ini"].map(f => path.join(xdgConfig, f))
 const QT_FILE = path.join(xdgConfig, "qt6ct/qt6ct.conf")
@@ -306,4 +307,5 @@ const [area, ...rest] = process.argv.slice(2)
 if (area === "icons") icons(rest)
 else if (area === "apps") apps(rest)
 else if (area === "wallpaper") await wallpaper(rest)
-else fail("usage: nagi theme icons|apps|wallpaper …")
+else if (["list", "get", "set"].includes(area)) select([area, ...rest])
+else fail("usage: nagi theme list|get|set | icons|apps|wallpaper …")
