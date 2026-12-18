@@ -13,6 +13,9 @@ import qs.components
 // The selected tile has a color.surfaceAlt background and fg text; the others fgMuted.
 // Keys: ←/→ and Tab / Shift+Tab move, Home/End, Enter or Space chooses, Esc closes.
 // Hover selects, a click chooses, a click outside closes.
+// Theme.layout.divider line + focus square (Akane, 44c): no padding and no gap, a divider
+// between the tiles from edge to edge, the selected tile not filled: its label color.fgStrong
+// and the stamp after it.
 // Lock and Suspend run at once; Restart, Shut down and Log out open their dialog.
 LazyLoader {
   active: Dialogs.menuOpen
@@ -43,6 +46,9 @@ LazyLoader {
       { id: "logout", label: "Log out", icon: "logout" }
     ]
     property int selected: 0
+    // the Akane arrangement: lines between the tiles, the selected one marked by the stamp
+    readonly property bool lined: Theme.layout.divider === "line" && Theme.layout.focus === "square"
+    readonly property real pad: lined ? 0 : Theme.power.padding
 
     function choose(i) {
       console.info("power: " + win.entries[i].id)
@@ -88,8 +94,8 @@ LazyLoader {
 
     Rectangle {
       id: card
-      width: row.implicitWidth + 2 * Theme.power.padding
-      height: row.implicitHeight + 2 * Theme.power.padding
+      width: row.implicitWidth + 2 * win.pad
+      height: row.implicitHeight + 2 * win.pad
       x: win.px((win.width - width) / 2)
       y: win.px((win.height - height) / 2)
       color: Theme.color.bgAlt
@@ -102,9 +108,9 @@ LazyLoader {
 
       Row {
         id: row
-        x: Theme.power.padding
-        y: Theme.power.padding
-        spacing: Theme.power.gap
+        x: win.pad
+        y: win.pad
+        spacing: win.lined ? 0 : Theme.power.gap
 
         Repeater {
           model: win.entries
@@ -117,24 +123,47 @@ LazyLoader {
             width: Theme.power.tileWidth
             height: Theme.power.tileHeight
             radius: Theme.radius.chip
-            color: isSelected ? Theme.color.surfaceAlt : "transparent"
+            color: isSelected && !win.lined ? Theme.color.surfaceAlt : "transparent"
+
+            // the line after every tile but the last (edge to edge: the card has no padding)
+            Divider {
+              visible: win.lined && tile.index < win.entries.length - 1
+              horizontal: false
+              anchors.right: parent.right
+              anchors.verticalCenter: undefined
+              y: 0
+              height: parent.height
+            }
 
             Column {
               anchors.centerIn: parent
-              spacing: Theme.space.md
+              spacing: win.lined ? Theme.space.lg : Theme.space.md
 
               Icon {
                 anchors.horizontalCenter: parent.horizontalCenter
                 name: tile.modelData.icon
                 size: Theme.power.iconSize
-                color: tile.isSelected ? Theme.color.fg : Theme.color.fgMuted
+                color: tile.isSelected ? (win.lined ? Theme.color.fgStrong : Theme.color.fg) : Theme.color.fgMuted
               }
 
-              Label {
+              Item {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: tile.modelData.label
-                font.pixelSize: Theme.size.textSmall
-                color: tile.isSelected ? Theme.color.fg : Theme.color.fgMuted
+                width: tileLabel.implicitWidth
+                height: tileLabel.implicitHeight
+
+                Label {
+                  id: tileLabel
+                  text: tile.modelData.label
+                  font.pixelSize: Theme.size.textSmall
+                  color: tile.isSelected ? (win.lined ? Theme.color.fgStrong : Theme.color.fg) : Theme.color.fgMuted
+                }
+
+                // after the label, outside the centred box: the label never moves
+                StampMark {
+                  visible: win.lined && tile.isSelected
+                  anchors.verticalCenter: tileLabel.verticalCenter
+                  x: tileLabel.width + Theme.applet.markGap
+                }
               }
             }
 

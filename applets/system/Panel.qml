@@ -12,6 +12,9 @@ import qs.components
 //            labels and no keyboard shortcuts:
 //            About Nagi · Settings | Lock · Suspend · Restart… · Shut down… · Log out…
 //   no footer (no System page in the Settings: decision kept from 35a)
+// Theme.layout.headline stacked (Akane, 44c): the same content arranged as the other applets'
+//   headline: the version in the header (right), the user's name big (ValueText) with the host at
+//   its right on its baseline. Nothing else moves; the groups' dividers go edge to edge.
 // Every item runs a `nagi` command and closes the panel; its output goes to the log.
 // "…" = asks first: `nagi power confirm <action>` opens the shell's confirmation dialog.
 AppletPanel {
@@ -61,9 +64,43 @@ AppletPanel {
     }
   }
 
+  readonly property bool stacked: root.theme.layout.headline === "stacked"
+
   // ------------------------------------------------------------ who
+  // stacked: the version sits in the header, on the right
+  headerContent: Label {
+    visible: root.stacked && root.info !== null
+    text: root.info ? "v" + root.info.version : ""
+    font.family: root.theme.font.display
+    font.weight: root.theme.font.displayWeight
+    font.pixelSize: root.theme.applet.metaSize
+    color: root.theme.color.fgSubtle
+  }
+
+  Item {
+    visible: root.stacked && root.info !== null
+    width: parent ? parent.width : 0
+    height: visible ? bigName.implicitHeight : 0
+
+    ValueText {
+      id: bigName
+      text: root.info ? root.info.user : ""
+      pixelSize: root.theme.applet.headlineSize
+      maxWidth: parent.width - host.implicitWidth - root.theme.applet.iconGap
+    }
+
+    Label {
+      id: host
+      anchors.right: parent.right
+      y: bigName.baselineOffset - baselineOffset
+      text: root.info ? root.info.host : ""
+      font.pixelSize: root.theme.applet.secondarySize
+      color: root.theme.color.fgSubtle
+    }
+  }
+
   Row {
-    visible: root.info !== null
+    visible: !root.stacked && root.info !== null
 
     Label {
       text: root.info ? root.info.user + "@" + root.info.host : ""
