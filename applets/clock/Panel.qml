@@ -103,21 +103,54 @@ AppletPanel {
   readonly property bool stacked: root.theme.layout.headline === "stacked"
 
   Item {
+    id: stackedHead
     visible: root.stacked
     width: root.contentWidth
-    height: visible ? stackedDay.baselineOffset : 0
+
+    readonly property string weekday: root.now.toLocaleString(root.locale, "dddd")
+    readonly property string monthYear: root.now.toLocaleString(root.locale, "MMMM yyyy")
+    // the date in the day's font, smaller; it doesn't fit beside the day: two lines (never elided)
+    readonly property bool two: stackedDay.implicitWidth + root.theme.space.md + oneLine.implicitWidth > width
+    // the date block's baseline (its last line), and how far the day sits below the head's top
+    readonly property real dateBase: two ? weekdayLine.implicitHeight + monthLine.baselineOffset : oneLine.baselineOffset
+    readonly property real dayY: Math.max(0, dateBase - stackedDay.baselineOffset)
+
+    height: visible ? dayY + stackedDay.baselineOffset : 0
 
     ValueText {
       id: stackedDay
+      y: stackedHead.dayY
       text: root.todayDay
     }
 
-    Label {
+    // the one-line date; also measures it for the choice above
+    ValueText {
+      id: oneLine
+      visible: !stackedHead.two
       anchors.right: parent.right
-      y: stackedDay.baselineOffset - baselineOffset
-      text: root.now.toLocaleString(root.locale, "dddd, MMMM yyyy")
-      font.pixelSize: root.theme.applet.secondarySize
-      color: root.theme.color.fgSubtle
+      y: stackedHead.dayY + stackedDay.baselineOffset - baselineOffset
+      text: stackedHead.weekday + ", " + stackedHead.monthYear
+      pixelSize: root.theme.applet.headlineDateSize
+    }
+
+    Column {
+      visible: stackedHead.two
+      anchors.right: parent.right
+      y: stackedHead.dayY + stackedDay.baselineOffset - stackedHead.dateBase
+
+      ValueText {
+        id: weekdayLine
+        x: parent.width - width
+        text: stackedHead.weekday
+        pixelSize: root.theme.applet.headlineDateSize
+      }
+
+      ValueText {
+        id: monthLine
+        x: parent.width - width
+        text: stackedHead.monthYear
+        pixelSize: root.theme.applet.headlineDateSize
+      }
     }
   }
 

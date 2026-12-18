@@ -135,6 +135,7 @@
     "valueGap": 12,
     "blockSize": 22,
     "headlineSize": 36,
+    "headlineDateSize": 19,
     "headlineSmallSize": 36,
     "headlineUnitSize": 36,
     "headlineBlockSize": 22,

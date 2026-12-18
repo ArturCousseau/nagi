@@ -267,6 +267,8 @@ Singleton {
     // layout.headline stacked: the big number (main / secondary: the mic), its unit ("%"),
     // the main meter's blocks (the secondary takes blockSize)
     readonly property int headlineSize: root._num("applet", "headlineSize")
+    // the calendar's date beside the day (Shippori Mincho, ValueText): this size, never under 16
+    readonly property int headlineDateSize: root._num("applet", "headlineDateSize")
     readonly property int headlineSmallSize: root._num("applet", "headlineSmallSize")
     readonly property int headlineUnitSize: root._num("applet", "headlineUnitSize")
     readonly property int headlineBlockSize: root._num("applet", "headlineBlockSize")
