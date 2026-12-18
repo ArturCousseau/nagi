@@ -13,11 +13,12 @@ import { widen, SIZES } from "../../dev/wallpapers.mjs"
 const repo = fileURLToPath(new URL("../../", import.meta.url))
 const dir = join(repo, "default/wallpapers")
 const source = name => readFileSync(join(dir, "src", name + ".svg"), "utf8")
-const names = readdirSync(join(dir, "src")).map(f => f.replace(/\.svg$/, ""))
+const names = readdirSync(join(dir, "src")).map(f => f.replace(/\.(svg|mjs)$/, ""))
+const svgNames = readdirSync(join(dir, "src")).filter(f => f.endsWith(".svg")).map(f => f.replace(/\.svg$/, ""))
 const { resolve, sized, SIZES: shellSizes } = new Function(readFileSync(join(repo, "shell/wallpaper/js/source.js"), "utf8") + "\nreturn { resolve, sized, SIZES }")()
 
 test("every source has its three PNGs, at their sizes", () => {
-  assert.equal(names.length, 13)
+  assert.equal(names.length, 14)
   for (const name of names)
     for (const [w, h] of SIZES) {
       const png = readFileSync(join(dir, name, w + "x" + h + ".png"))
@@ -26,7 +27,7 @@ test("every source has its three PNGs, at their sizes", () => {
 })
 
 test("16:9 is the drawing itself; wider keeps the ratio of the canvas", () => {
-  for (const name of names) {
+  for (const name of svgNames) {
     const concept = name.split("-")[1]
     assert.equal(widen(source(name), concept, 1920, 1080), source(name))
     const wide = widen(source(name), concept, 3440, 1440)
@@ -82,4 +83,17 @@ test("the shell takes the size of the screen's ratio", () => {
   assert.equal(resolve("nagi-horizon-ocean", "/x/default/wallpapers"), at("1920x1080"))
   assert.equal(resolve("", "/x"), "")
   assert.equal(resolve("~/a.png", "/x"), "~/a.png")
+})
+
+test("a wallpaper drawn by code (src/<name>.mjs) is the same every time, at any size", async () => {
+  const { draw } = await import(join(dir, "src", "nagi-sun-akane.mjs"))
+  const { png } = await import(join(repo, "dev/wallpapers.mjs"))
+  const a = draw(192, 108), b = draw(192, 108)
+  assert.equal(a.length, 192 * 108 * 3)
+  assert.ok(a.equals(b), "deterministic")
+  // the PNG writer: the signature, IHDR with the size
+  const file = png(a, 192, 108)
+  assert.deepEqual([...file.subarray(1, 4)], [0x50, 0x4e, 0x47])
+  assert.equal(file.readUInt32BE(16), 192)
+  assert.equal(file.readUInt32BE(20), 108)
 })

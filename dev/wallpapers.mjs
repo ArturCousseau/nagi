@@ -1,12 +1,15 @@
-// `nagi-dev wallpapers [--out <dir>]`: Nagi's wallpapers, from default/wallpapers/src/*.svg
+// `nagi-dev wallpapers [--out <dir>] [<name>…]`: Nagi's wallpapers, from default/wallpapers/src/*.svg
 // (drawn at 1920x1080) to <dir>/<name>/<width>x<height>.png (default: default/wallpapers,
-// versioned), with rsvg-convert. Nothing is stretched: the canvas keeps its 1080 height and
+// versioned), with rsvg-convert. A src/<name>.mjs is drawn by code instead (its draw(width,
+// height) gives the RGB pixels, already as wide as the ratio asks): PNG written here, zlib.
+// Names given: only those. Nothing is stretched: the canvas keeps its 1080 height and
 // gets as wide as the ratio asks. What spans the 1920 spans the new width; the rest keeps
 // its size and moves by its anchor: the same fraction of the width from the sides.
 import fs from "node:fs"
 import path from "node:path"
+import zlib from "node:zlib"
 import { spawnSync } from "node:child_process"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 
 export const SIZES = [[1920, 1080], [2560, 1440], [3440, 1440]]
 
@@ -58,14 +61,58 @@ export function widen(svg, concept, width, height) {
   })
 }
 
-function render(src, out) {
-  for (const file of fs.readdirSync(src).filter(f => f.endsWith(".svg")).sort()) {
-    const name = file.slice(0, -4)
-    const svg = fs.readFileSync(path.join(src, file), "utf8")
+// a PNG (8-bit RGB, no interlace) of `rgb`, width × height × 3 bytes
+const CRC = Array.from({ length: 256 }, (_, n) => {
+  let c = n
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+  return c >>> 0
+})
+function crc32(buf) {
+  let c = 0xffffffff
+  for (const b of buf) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8)
+  return (c ^ 0xffffffff) >>> 0
+}
+function chunk(type, data) {
+  const head = Buffer.alloc(8)
+  head.writeUInt32BE(data.length, 0)
+  head.write(type, 4, "ascii")
+  const crc = Buffer.alloc(4)
+  crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])), 0)
+  return Buffer.concat([head, data, crc])
+}
+export function png(rgb, width, height) {
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr.set([8, 2, 0, 0, 0], 8)
+  // each row: filter 1 (sub), so flat runs of the sky compress to almost nothing
+  const raw = Buffer.alloc((width * 3 + 1) * height)
+  for (let y = 0; y < height; y++) {
+    const o = y * (width * 3 + 1), r = y * width * 3
+    raw[o] = 1
+    for (let i = 0; i < width * 3; i++) raw[o + 1 + i] = (rgb[r + i] - (i >= 3 ? rgb[r + i - 3] : 0)) & 0xff
+  }
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", ihdr),
+    chunk("IDAT", zlib.deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))])
+}
+
+// the sources: <name>.svg or <name>.mjs
+export const sources = src => fs.readdirSync(src).filter(f => /\.(svg|mjs)$/.test(f)).sort()
+
+async function render(src, out, only) {
+  for (const file of sources(src)) {
+    const name = file.replace(/\.(svg|mjs)$/, "")
+    if (only.length && !only.includes(name)) continue
     fs.mkdirSync(path.join(out, name), { recursive: true })
+    const code = file.endsWith(".mjs") ? await import(pathToFileURL(path.join(src, file)).href) : null
+    const svg = code ? "" : fs.readFileSync(path.join(src, file), "utf8")
     for (const [w, h] of SIZES) {
-      const png = path.join(out, name, w + "x" + h + ".png")
-      const r = spawnSync("rsvg-convert", ["-o", png], { input: widen(svg, name.split("-")[1], w, h), encoding: "utf8" })
+      const target = path.join(out, name, w + "x" + h + ".png")
+      if (code) {
+        fs.writeFileSync(target, png(code.draw(w, h), w, h))
+        continue
+      }
+      const r = spawnSync("rsvg-convert", ["-o", target], { input: widen(svg, name.split("-")[1], w, h), encoding: "utf8" })
       if (r.status !== 0) throw new Error("wallpapers: rsvg-convert: " + (r.error?.message || r.stderr))
     }
     console.log(name)
@@ -75,10 +122,15 @@ function render(src, out) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const repo = fileURLToPath(new URL("..", import.meta.url))
   const args = process.argv.slice(2)
-  if (args.length && !(args[0] === "--out" && args[1] && args.length === 2)) {
-    console.error("usage: nagi-dev wallpapers [--out <dir>]")
-    process.exit(1)
+  let out = null
+  if (args[0] === "--out") {
+    if (!args[1]) {
+      console.error("usage: nagi-dev wallpapers [--out <dir>] [<name>…]")
+      process.exit(1)
+    }
+    out = path.resolve(args[1])
+    args.splice(0, 2)
   }
   const dir = path.join(repo, "default/wallpapers")
-  render(path.join(dir, "src"), args[1] ? path.resolve(args[1]) : dir)
+  await render(path.join(dir, "src"), out || dir, args)
 }

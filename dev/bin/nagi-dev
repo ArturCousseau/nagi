@@ -16,8 +16,8 @@ usage() {
   cat <<EOF
 Usage: nagi-dev <command>
 
-  wallpapers [--out <dir>]
-                        render default/wallpapers/src/*.svg to the PNGs (versioned)
+  wallpapers [--out <dir>] [<name>…]
+                        render default/wallpapers/src/*.svg / *.mjs to the PNGs (versioned)
   nested start [--base] [--idle]
                         Hyprland in a window (own D-Bus session bus), Nagi shell inside;
                         --base: Nagi's base config (default/hypr/hyprland.lua) with only

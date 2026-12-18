@@ -14,8 +14,9 @@ import "wallpaper/js/source.js" as Wallpapers
 // <config>: $NAGI_CONFIG_DIR, else ${XDG_CONFIG_HOME:-~/.config}/nagi (as bin/nagi).
 //   capture.freeze  the selection layer starts frozen (default false); the rest of capture.*
 //                 (folders, clipboard) is read by bin/nagi
-//   wallpaper     image behind the screens: a path, or the name of one of Nagi's (the
-//                 default, nagi-horizon-ocean); "": the theme's background.
+//   wallpaper     image behind the screens: a path, or the name of one of Nagi's; "": the
+//                 theme's background color. None set: the active theme's own (theme.json
+//                 `wallpaper`), else the default's (nagi-horizon-ocean).
 //                 <config>/theme.json `wallpaper` (`nagi theme wallpaper`) wins over it
 //   osd.capsLock  Caps Lock OSD; off = no LED poll at all (default false)
 //   brightness.minPercent  floor of `nagi brightness` (default 5); read by bin/nagi, not here
@@ -44,12 +45,19 @@ Singleton {
   // a thin border on panels, menus, the dock, dialogs, toasts and the OSD (appearance.surfaceBorders, on)
   readonly property bool surfaceBorders: root.get("appearance", "surfaceBorders") !== false
 
-  // the image behind every screen (shell/wallpaper); "": the theme's background
+  // the image behind every screen (shell/wallpaper); "": the theme's background.
+  // The user's own choice wins (<config>/theme.json `wallpaper`, then the user's settings.json
+  // `wallpaper`, the older place); with none, the active theme's wallpaper (themes/<id>/
+  // theme.json `wallpaper`: switching the theme switches it), then the default settings.json's
   readonly property string wallpaper: Wallpapers.resolve(root._themeWallpaper !== null ? root._themeWallpaper
-                                      : typeof root.values.wallpaper === "string" ? root.values.wallpaper : "",
+                                      : root._userWallpaper !== null ? root._userWallpaper
+                                      : Theme.wallpaper !== "" ? Theme.wallpaper
+                                      : typeof root.defaultValues.wallpaper === "string" ? root.defaultValues.wallpaper : "",
                                       Quickshell.shellDir + "/../default/wallpapers")
   // theme.json's, or null when it has none (settings.json, the older place, then)
   property var _themeWallpaper: null
+  // the user's settings.json's, or null when it has none
+  property var _userWallpaper: null
 
   // the user's config folder (settings.json, bar.json, applets/)
   // the workspaces applet (and wherever a workspace's label shows)
@@ -97,6 +105,7 @@ Singleton {
     const user = root._parse(userFile, root.userPath)
     root.defaultValues = base
     root.values = Merge.deepMerge(base, user)
+    root._userWallpaper = user && typeof user.wallpaper === "string" ? user.wallpaper : null
     // no theme.json yet is not an error
     const theme = themeFile.text() ? root._parse(themeFile, root.userDir + "/theme.json") : ({})
     root._themeWallpaper = typeof theme.wallpaper === "string" ? theme.wallpaper : null

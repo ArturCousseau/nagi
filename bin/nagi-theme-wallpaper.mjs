@@ -1,8 +1,10 @@
-// `nagi theme wallpaper [<file>|none] [--json] | --add|--remove <file|folder> | --list [--json]
-// | thumbs`: the picture behind the windows. State: <config>/theme.json `wallpaper` (the shell
-// watches it, so it applies at once and at the next login) and `wallpaperRefs`; settings.json
-// `wallpaper` is the older place, read only while theme.json has none; with none in either,
-// the default of default/nagi/settings.json (a name of Nagi's). "" is the plain color. The
+// `nagi theme wallpaper [<file>|none|default] [--json] | --add|--remove <file|folder> | --list
+// [--json] | thumbs`: the picture behind the windows. State: <config>/theme.json `wallpaper` (the
+// shell watches it, so it applies at once and at the next login) and `wallpaperRefs`;
+// settings.json `wallpaper` is the older place, read only while theme.json has none. Either is
+// the user's own choice and stays when the theme changes. With none (`default` removes both),
+// the active theme's own (themes/<id>/theme.json `wallpaper`, a name of Nagi's: `nagi theme set`
+// switches it), else the default of default/nagi/settings.json. "" is the plain color. The
 // shell draws it (shell/wallpaper). Pictures offered, by origin:
 //   nagi       the repo's default/wallpapers/<name>/<width>x<height>.png: one entry a name,
 //              by its 1920x1080; the shell takes the size that fits each screen
@@ -15,6 +17,7 @@ import path from "node:path"
 import crypto from "node:crypto"
 import { spawn } from "node:child_process"
 import { home, root, xdgData, xdgCache, configDir, fail, print, readJson, writeFile, readState, writeState } from "./nagi-theme-lib.mjs"
+import { activeTheme } from "./nagi-theme-select.mjs"
 
 const IMAGE = /\.(png|jpe?g|webp)$/i
 const settingsFile = path.join(configDir, "settings.json")
@@ -26,7 +29,11 @@ const nagiDir = path.join(root, "default/wallpapers")
 const customDir = path.join(xdgData, "nagi/wallpapers")
 const CANONICAL = "1920x1080.png"
 const nagiFile = name => path.join(nagiDir, name, CANONICAL)
-const defaultName = () => readJson(path.join(root, "default/nagi/settings.json")).wallpaper || ""
+// the wallpaper when the user has chosen none: the active theme's, else the defaults'
+function defaultName() {
+  const own = readJson(path.join(root, "themes", activeTheme(), "theme.json")).wallpaper
+  return typeof own === "string" ? own : readJson(path.join(root, "default/nagi/settings.json")).wallpaper || ""
+}
 
 // the name of Nagi's wallpaper a path is a size of, or ""
 function nagiName(file) {
@@ -85,9 +92,11 @@ function inUse() {
   return name ? nagiFile(name) : now
 }
 
+// file: the user's choice; null: none (back to the theme's own)
 function set(file) {
   const state = readState()
-  state.wallpaper = file
+  if (file === null) delete state.wallpaper
+  else state.wallpaper = file
   writeState(state)
   // one place from now on
   const settings = readJson(settingsFile)
@@ -201,7 +210,7 @@ async function thumbs() {
 }
 
 export async function wallpaper(args) {
-  const usage = "usage: nagi theme wallpaper [<file>|none] [--json] | --add|--remove <file|folder> | --list [--json] | thumbs"
+  const usage = "usage: nagi theme wallpaper [<file>|none|default] [--json] | --add|--remove <file|folder> | --list [--json] | thumbs"
   const json = args.includes("--json")
   const words = args.filter(a => a !== "--json")
   if (words.length === 0) return print(json ? { wallpaper: current() } : current())
@@ -217,6 +226,10 @@ export async function wallpaper(args) {
   }
   if (word.startsWith("-")) fail(usage)
   if (word === "thumbs") return thumbs()
+  if (word === "default") {
+    set(null)
+    return json ? print({ wallpaper: current() }) : undefined
+  }
   let file = ""
   if (word !== "none") {
     // a full path, a link kept as it is (a "current" one can be pointed elsewhere)

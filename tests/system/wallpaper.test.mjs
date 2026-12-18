@@ -36,15 +36,15 @@ test("the default without theme.json; a choice, the plain color too, is kept", t
   writeFileSync(join(s.dir, "config/theme.json"), JSON.stringify({ iconTheme: "x" }))
   assert.equal(s.theme().stdout, standard + "\n")
   const nagi = s.list().filter(p => p.origin === "nagi")
-  assert.equal(nagi.length, 13)
-  assert.deepEqual(s.list().slice(0, 13), nagi)
+  assert.equal(nagi.length, 14)
+  assert.deepEqual(s.list().slice(0, 14), nagi)
   assert.deepEqual(nagi.filter(p => p.default).map(p => [p.name, p.current, p.path]), [["Horizon · Ocean", true, standard]])
   assert.equal(s.theme("none").status, 0)
   assert.equal(s.theme().stdout, "\n")
   // another size of Nagi's is still its one entry
   assert.equal(s.theme(join(repo, "default/wallpapers/nagi-quiet-dusk/3440x1440.png")).status, 0)
   assert.deepEqual(s.list().filter(p => p.current).map(p => p.name), ["Quiet · Dusk"])
-  assert.equal(s.list().length, 13)
+  assert.equal(s.list().length, 14)
 })
 
 test("set writes a full path into theme.json; clear empties it", t => {
@@ -167,7 +167,7 @@ test("a reference that is gone is marked, can be removed, and never breaks the l
   assert.deepEqual(mine(s).map(p => [p.name, p.folder, p.missing, p.current, p.thumb]),
     [["one", false, true, true, ""], ["album", true, true, false, ""]])
   // only Nagi's own get one
-  assert.equal(ok(s.theme("thumbs")).trim(), "13")
+  assert.equal(ok(s.theme("thumbs")).trim(), "14")
   assert.match(s.theme("--list").stdout, /one\.png  \(missing\)$/m)
   ok(s.theme("--remove", file))
   ok(s.theme("--remove", join(s.dir, "album")))
@@ -214,4 +214,27 @@ test("the setting as a URL", () => {
   assert.equal(url("~/a b#.png", "/h"), "file:///h/a%20b%23.png")
   assert.equal(url("/x/ç.jpg", "/h"), "file:///x/%C3%A7.jpg")
   assert.equal(path("file:///h/a%20b%23.png"), "/h/a b#.png")
+})
+
+test("with no choice of the user's, the active theme's own; a choice stays across themes; default clears it", t => {
+  const s = setup(t)
+  const akane = join(repo, "default/wallpapers/nagi-sun-akane/1920x1080.png")
+  const setTheme = id => assert.equal(spawnSync(join(repo, "bin/nagi"), ["theme", "set", id], { encoding: "utf8", env: s.env, cwd: s.dir }).status, 0)
+  setTheme("nagi-akane")
+  assert.equal(s.theme().stdout, akane + "\n")
+  assert.deepEqual(s.list().filter(p => p.default).map(p => p.path), [akane])
+  setTheme("nagi-shizuka")
+  assert.equal(s.theme().stdout, standard + "\n")
+  // the user's own (one of Nagi's, the plain color, a settings.json value): kept by a theme switch
+  assert.equal(s.theme(join(repo, "default/wallpapers/nagi-quiet-dusk/1920x1080.png")).status, 0)
+  setTheme("nagi-akane")
+  assert.equal(s.theme().stdout, join(repo, "default/wallpapers/nagi-quiet-dusk/1920x1080.png") + "\n")
+  assert.equal(s.theme("default").status, 0)
+  assert.equal(s.json("config/theme.json").wallpaper, undefined)
+  assert.equal(s.theme().stdout, akane + "\n")
+  writeFileSync(join(s.dir, "config/settings.json"), JSON.stringify({ appearance: { theme: "nagi-akane" }, wallpaper: "" }))
+  assert.equal(s.theme().stdout, "\n")
+  assert.equal(s.theme("default").status, 0)
+  assert.equal(s.json("config/settings.json").wallpaper, undefined)
+  assert.equal(s.theme().stdout, akane + "\n")
 })

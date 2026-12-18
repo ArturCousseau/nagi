@@ -79,7 +79,7 @@ in the code. `nagi theme apps` generates and applies; `--reset` takes out; `stat
 ## Wallpaper (`nagi theme wallpaper`)
 
 `bin/nagi-theme-wallpaper.mjs`; the shell draws it (`shell/wallpaper/`). State: `theme.json` `wallpaper` (`""`:
-the plain color; no key: the default, `nagi-horizon-ocean`, a name in `default/nagi/settings.json`), watched by `Settings.qml`, so it applies at once and at login, and `wallpaperRefs`
+the plain color; no key: the active theme's own, `themes/<id>/theme.json` `wallpaper` (`nagi theme wallpaper default` goes back to it), else `nagi-horizon-ocean` of `default/nagi/settings.json`), watched by `Settings.qml`, so it applies at once and at login, and `wallpaperRefs`
 (`[{ "path", "folder" }]`). `settings.json` `wallpaper` is read only while `theme.json` has none, and dropped on
 the first set. `nagi wallpaper set|clear` is the older name.
 

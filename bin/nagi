@@ -227,15 +227,17 @@
 #   nagi battery info [percent|state|time|health] [--json]   the battery (upower)
 #   nagi timezone [list [--json] | <zone>]        the time zone (timedatectl)
 #   nagi theme list|get [--json]                  the shell's themes (nagi-shizuka, nagi-akane); `get`: the one in use
-#   nagi theme set <id> [--json]                  switch the shell's theme live (appearance.theme of settings.json)
+#   nagi theme set <id> [--json]                  switch the shell's theme live (appearance.theme of settings.json),
+#                                                 Hyprland's colors and, unless you chose one, the wallpaper
 #   nagi theme icons [<name>] [--folders <color>|default] [--json]
 #                                                 the icon theme of GTK, qt6ct and the shell (none: show them)
 #   nagi theme icons list [--json] | get | folders [list|get|<color>]
 #   nagi theme apps [--json] [--reset]            GTK, Qt and Vicinae in Nagi's colors, no app's
 #                                                 own theme (--reset: the user's files as before)
 #   nagi theme apps status [--json|--line]        what each has
-#   nagi theme wallpaper [<file>|none] [--json]   the image behind the windows (none given:
-#                                                 which one)
+#   nagi theme wallpaper [<file>|none|default] [--json]
+#                                                 the image behind the windows (none given: which
+#                                                 one; default: none of your own, the theme's)
 #   nagi theme wallpaper --add | --remove <file|folder>
 #                                                 your own, kept as paths (nothing is copied,
 #                                                 moved or deleted)
