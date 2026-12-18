@@ -36,6 +36,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `size.bar` / `text` / `chip` | 36 / 13 / 22 px | logical px |
 | `size.monoTarget` | 14 | logical px wanted; real size = nearest multiple of 11 *physical* px for that screen's scale (min 11), divided by the scale. Scale 1.5 → 14.67 |
 | `space.xs/sm/md/lg/xl` | 4 / 6 / 12 / 16 / 24 | |
+| `layout.focus` square, menus of actions | — | **Rule (44c2):** a menu of actions with no "current" item (the Nagi menu, the power menu) puts the stamp square (with `applet.markGlow`) on the item under the pointer or with the keyboard focus (`PanelItem.markOnHover`). Lists with a state (devices, profiles) keep it only on the current one; there hover only lights the name |
 | `radius.*` | 0 | square corners everywhere, except the dock and its popups (`dock.radius`, `dock.popupRadius`, `dock.thumbRadius`: task 19) |
 | `bar.gap` / `iconGap` / `edge` | 14 / 6 / 16 | the top bar (35b): ONE spacing between applets and around a divider; icon ↔ number inside an applet (audio "◁ 64", battery "82% ▭"); inset at both ends. Icons `size.icon` (14), text `size.text` (13) |
 | `applet.width` | 340 | applet panels (35b): one grammar for all, `AppletPanel` → `PanelBody`'s applet mode. Notifications: `notification.panelWidth` (380) |

@@ -14,7 +14,8 @@ import qs
 //   marker  the stamp after the chosen one's name; hover: surfaceAlt behind
 //   square  the stamp only after the chosen one's name; the chosen one, and the one under the
 //           pointer or with the keyboard focus, in color.fgStrong (a tint of its own stays);
-//           no band behind
+//           no band behind; `markOnHover` (menus with no current item): the stamp follows the
+//           pointer / keyboard focus instead
 Item {
   id: root
 
@@ -26,8 +27,11 @@ Item {
   readonly property string connection: Theme.layout.connection
   readonly property string focusStyle: Theme.layout.focus
   readonly property bool square: focusStyle === "square"
+  // action menus with no "current" item (the Nagi menu, 44c2): square: the stamp follows the
+  // item under the pointer or with the keyboard focus
+  property bool markOnHover: false
   // the stamp marks only the chosen one; square: hovered / focused only lights the name
-  readonly property bool marked: chosen
+  readonly property bool marked: chosen || markOnHover && square && clickable && (area.containsMouse || activeFocus)
   readonly property bool lit: chosen || square && clickable && (area.containsMouse || activeFocus)
   property bool dimmed: false
   property bool clickable: true

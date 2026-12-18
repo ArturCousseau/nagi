@@ -147,6 +147,7 @@ AppletPanel {
         PanelItem {
           required property var modelData
           text: modelData.label
+          markOnHover: true
           onClicked: root.run(modelData.args)
         }
       }
