@@ -92,10 +92,22 @@ function pickHeadline(connected, playing, order) {
   return list.slice().sort((a, b) => rank(a) - rank(b))[list.length - 1]
 }
 
+// whether the headline block is drawn (44c2): only once the first list arrived (the power answer
+// comes first, so "on" with no list yet used to draw an empty "Not connected" until the list
+// came) and only with a connected device; nothing connected: no block, the panel starts at "paired"
+function headlineShown(loaded, on, current) {
+  return !!loaded && !!on && !!current
+}
+
+// "no devices" is said only after the first list arrived
+function emptyShown(loaded, count) {
+  return !!loaded && count === 0
+}
+
 // the state line { lead, strong, tail }: "Connected, 20% battery" / "Playing audio, 70% battery"
 // (strong: the highlighted part); the panel's own work or a failure replaces it
 function headlineState(d, playing, ui, on) {
-  if (!d) return { lead: "No device in use", strong: "", tail: "", error: false, busy: false, buttons: false }
+  if (!d) return { lead: "", strong: "", tail: "", error: false, busy: false, buttons: false }
   const st = itemState(d, ui, on)
   if (st.meta !== "") return { lead: st.meta, strong: "", tail: "", error: st.error, busy: !!(ui && ui.busy), buttons: true }
   const what = playing ? "Playing audio" : "Connected"

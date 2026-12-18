@@ -39,6 +39,7 @@ AppletPanel {
   readonly property string nagi: Quickshell.shellDir + "/../bin/nagi"
 
   property var networks: []
+  property bool loaded: false      // the first `wifi list` answer arrived (the headline waits for it)
   property string radio: ""        // "on" / "off"; "" until known, or no Wi-Fi
   property bool wired: false
   property var ui: ({})            // ssid → { busy, error }
@@ -157,7 +158,7 @@ AppletPanel {
       root.searching = root.rescanNext
       let list = null
       try { list = JSON.parse(listOut.text) } catch (e) {}
-      if (code === 0 && Array.isArray(list)) root.networks = list
+      if (code === 0 && Array.isArray(list)) { root.networks = list; root.loaded = true }
       else console.warn("wifi: `nagi wifi list` failed (" + code + "): " + listErr.text.trim())
       if (root.rescanNext) {
         root.rescanNext = false
@@ -210,23 +211,20 @@ AppletPanel {
 
   // ------------------------------------------------------------ headline: the connected one
   ConnectionHeadline {
-    visible: root.headlined
+    visible: Rows.headlineShown(root.loaded, root.on, root.current)
     name: root.current ? root.current.ssid : ""
-    connected: root.current !== null
     lead: root.headState.lead
     strong: root.headState.strong
     tail: root.headState.tail
     error: root.headState.error
 
     Button {
-      visible: root.current !== null
       enabled: !root.headState.busy
       text: root.headState.login ? "Log in" : "Disconnect"
       onClicked: root.act(root.current, root.headState.login ? "login" : "disconnect")
     }
 
     Button {
-      visible: root.current !== null
       enabled: !root.headState.busy
       text: "Forget"
       onClicked: root.forget(root.current)

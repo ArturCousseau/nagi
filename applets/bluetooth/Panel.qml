@@ -33,6 +33,7 @@ AppletPanel {
   readonly property string nagi: Quickshell.shellDir + "/../bin/nagi"
 
   property var devices: []
+  property bool loaded: false      // the first `devices` answer arrived (the headline waits for it)
   property string power: ""        // "on" / "off"; "" until known, or no adapter
   property var ui: ({})            // address → { busy, error, code }
   readonly property bool on: power === "on"
@@ -146,6 +147,7 @@ AppletPanel {
     stderr: StdioCollector { id: listErr }
     onExited: code => {
       let list = null
+      root.loaded = true
       try { list = JSON.parse(listOut.text) } catch (e) {}
       if (code === 0 && Array.isArray(list)) {
         root.devices = list
@@ -222,7 +224,7 @@ AppletPanel {
 
   // ------------------------------------------------------------ empty / off
   Label {
-    visible: root.count === 0
+    visible: Rows.emptyShown(root.loaded, root.count)
     text: root.power === "" ? "no Bluetooth adapter" : !root.on ? "Bluetooth is off"
         : root.scanning ? "no devices yet" : "no devices"
     font.pixelSize: root.theme.applet.secondarySize
@@ -231,23 +233,20 @@ AppletPanel {
 
   // ------------------------------------------------------------ headline: the connected one
   ConnectionHeadline {
-    visible: root.headlined
+    visible: Rows.headlineShown(root.loaded, root.on, root.current)
     name: root.current ? root.current.name : ""
-    connected: root.current !== null
     lead: root.headState.lead
     strong: root.headState.strong
     tail: root.headState.tail
     error: root.headState.error
 
     Button {
-      visible: root.current !== null
       enabled: !root.headState.busy
       text: "Disconnect"
       onClicked: root.act(root.current, "disconnect")
     }
 
     Button {
-      visible: root.current !== null
       enabled: !root.headState.busy
       text: "Forget"
       onClicked: root.forget(root.current)

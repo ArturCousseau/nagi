@@ -127,7 +127,7 @@ test("wifi headline: the connected network, its state in words, nothing connecte
   assert.deepEqual(plain(W.headlineState(list[1], null)), { lead: "", strong: "Strong", tail: ", connected", error: false, busy: false, buttons: true, login: false })
   assert.equal(W.headlineState(net("Mid", 50, { active: true }), null).strong, "Fair")
   assert.equal(W.headlineState(net("Low", 20, { active: true }), null).strong, "Weak")
-  assert.deepEqual(plain(W.headlineState(null, null)), { lead: "No device in use", strong: "", tail: "", error: false, busy: false, buttons: false, login: false })
+  assert.deepEqual(plain(W.headlineState(null, null)), { lead: "", strong: "", tail: "", error: false, busy: false, buttons: false, login: false })
 })
 
 test("wifi headline: busy and failed take the state line; a portal asks for the login", () => {
@@ -165,5 +165,37 @@ test("bluetooth headline: the state line", () => {
   assert.deepEqual(plain(B.headlineState(d, true, null, true)), { lead: "Playing audio, ", strong: "70%", tail: " battery", error: false, busy: false, buttons: true })
   assert.deepEqual(plain(B.headlineState(Object.assign({}, d, { battery: null }), false, null, true)), { lead: "Connected", strong: "", tail: "", error: false, busy: false, buttons: true })
   assert.equal(B.headlineState(d, false, { busy: "disconnect" }, true).lead, "disconnecting…")
-  assert.equal(B.headlineState(null, false, null, true).lead, "No device in use")
+  assert.equal(B.headlineState(null, false, null, true).lead, "")
+})
+
+// ---- 44c2: the headline never says "Not connected" ----
+// Cause (44c): the panels load in a chain, power / radio first and the list after. `on` turned
+// true when the first answer came and the headline was drawn then, with the list still empty:
+// "Not connected" flashed (Bluetooth) or stayed while the search ran (Wi-Fi).
+
+test("headline: nothing is drawn until the first list arrived, even with the power already on (the old gap)", () => {
+  const dev = { name: "Buds", address: "AA:BB:CC:00:00:01", paired: true, connected: true }
+  const cur = B.pickHeadline(B.sections([dev], true, false).connected, "", [])
+  // after the power answer, before the list: loaded false, no devices yet
+  assert.equal(B.headlineShown(false, true, B.pickHeadline([], "", [])), false)
+  // the list arrived: the block is born with the connected device
+  assert.equal(B.headlineShown(true, true, cur), true)
+  assert.equal(B.emptyShown(false, 0), false)
+  assert.equal(B.emptyShown(true, 0), true)
+})
+
+test("headline: nothing connected, no block (Bluetooth and Wi-Fi); off, no block", () => {
+  assert.equal(B.headlineShown(true, true, null), false)
+  assert.equal(W.headlineShown(true, true, W.activeNetwork([net("Cafe", 60, {})])), false)
+  assert.equal(W.headlineShown(true, false, net("Home", 80, { active: true })), false)
+})
+
+test("wifi headline: the connected network is there as soon as the quick list arrives, a slow search never takes it away", () => {
+  const home = net("Home", 80, { active: true })
+  // quick list (what NetworkManager already has): the connected one
+  assert.equal(W.headlineShown(true, true, W.activeNetwork([home])), true)
+  // the search is running (loaded stays true; the list only changes when its answer arrives)
+  assert.equal(W.headlineShown(true, true, W.activeNetwork([home])), true)
+  // before the quick list: nothing
+  assert.equal(W.headlineShown(false, true, W.activeNetwork([])), false)
 })

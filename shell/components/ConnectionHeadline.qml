@@ -7,7 +7,7 @@ import qs
 // default property: Buttons), then a divider edge to edge. Same data and actions as the list's
 // row, only somewhere else (the Shizuka layout draws none of this: the owner shows it only when
 // Theme.layout.connection is headline).
-//   connected: false → "Not connected" in the muted gradient, no buttons
+//   drawn only with a connection (44c2): nothing connected, the owner draws no block at all
 //   name: from applet.connectionLongName letters on, applet.connectionSmallSize; still too wide: elided
 // The height only grows while the panel is open: a connection that drops under the pointer
 // doesn't pull the list up.
@@ -15,7 +15,6 @@ Item {
   id: root
 
   property string name: ""
-  property bool connected: true
   property string lead: ""
   property string strong: ""
   property string tail: ""
@@ -25,7 +24,7 @@ Item {
 
   readonly property bool long: name.length >= Theme.applet.connectionLongName
   readonly property real natural: titleBox.height + stateLabel.implicitHeight + Theme.applet.itemGap / 6
-                                  + (connected ? Theme.applet.itemGap + Theme.button.height + 2 : 0)
+                                  + Theme.applet.itemGap + Theme.button.height + 2
   property real held: 0
   onNaturalChanged: held = Math.max(held, natural)
 
@@ -39,11 +38,11 @@ Item {
 
     ValueText {
       anchors.verticalCenter: parent.verticalCenter
-      text: root.connected ? root.name : "Not connected"
-      pixelSize: root.long && root.connected ? Theme.applet.connectionSmallSize : Theme.applet.connectionSize
+      text: root.name
+      pixelSize: root.long ? Theme.applet.connectionSmallSize : Theme.applet.connectionSize
       maxWidth: parent.width
-      topColor: root.connected && !root.dimmed ? Theme.color.valueTop : Theme.color.valueMutedTop
-      bottomColor: root.connected && !root.dimmed ? Theme.color.valueBottom : Theme.color.valueMutedBottom
+      topColor: !root.dimmed ? Theme.color.valueTop : Theme.color.valueMutedTop
+      bottomColor: !root.dimmed ? Theme.color.valueBottom : Theme.color.valueMutedBottom
     }
   }
 
@@ -61,7 +60,6 @@ Item {
 
   Row {
     id: buttonRow
-    visible: root.connected
     anchors.top: stateLabel.bottom
     anchors.topMargin: Theme.applet.itemGap
     spacing: Theme.applet.connectionButtonGap

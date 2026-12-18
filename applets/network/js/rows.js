@@ -79,12 +79,19 @@ function activeNetwork(list) {
 
 // the headline's state line as { lead, strong, tail, error, busy, buttons }: "Strong, connected"
 // (strong: the highlighted word); the panel's own work ("disconnecting…") or a failure
-// replaces it; `login`: a captive portal asks for the login first. Nothing connected: "No device in use".
+// replaces it; `login`: a captive portal asks for the login first. Nothing connected: empty (the block is not drawn).
 function headlineState(n, ui) {
-  if (!n) return { lead: "No device in use", strong: "", tail: "", error: false, busy: false, buttons: false, login: false }
+  if (!n) return { lead: "", strong: "", tail: "", error: false, busy: false, buttons: false, login: false }
   const st = itemState(n, ui)
   const busy = !!(ui && ui.busy)
   if (st.meta !== "") return { lead: st.meta, strong: "", tail: "", error: st.error, busy: busy, buttons: true, login: false }
   return { lead: "", strong: strength(n), tail: st.portal ? ", sign-in needed" : ", connected", error: false,
     busy: false, buttons: true, login: st.portal }
+}
+
+// whether the headline block is drawn (44c2): only once the first list arrived (the radio answer
+// comes first: "on" with no list yet used to draw an empty "Not connected" while searching) and
+// only with a connected network; nothing connected: no block, the panel starts at "known"
+function headlineShown(loaded, on, current) {
+  return !!loaded && !!on && !!current
 }
