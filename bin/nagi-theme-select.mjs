@@ -1,10 +1,12 @@
 // `nagi theme list|get|set <id> [--json]`: the shell's theme (themes/<id>/theme.json).
 // The choice is appearance.theme of <config>/settings.json; the shell watches that file and
-// switches live (shell/Theme.qml). An old id (nagi-dark) is accepted and converted in silence.
+// switches live (shell/Theme.qml); Hyprland is reloaded so look.lua takes the theme's colors.
+// An old id (nagi-dark) is accepted and converted in silence.
 //   called by nagi-theme.mjs (`nagi theme list|get|set`)
 // Env (tests): NAGI_PATH (the repo), NAGI_CONFIG_DIR.
 import fs from "node:fs"
 import path from "node:path"
+import { spawnSync } from "node:child_process"
 import { root, configDir, fail, print, readJson, writeFile } from "./nagi-theme-lib.mjs"
 
 export const DEFAULT = "nagi-shizuka"
@@ -52,8 +54,12 @@ function main(args) {
       fail(settingsFile + " is not valid JSON: fix it first")
     settings.appearance = { ...(settings.appearance || {}), theme: want }
     writeFile(settingsFile, JSON.stringify(settings, null, 2) + "\n")
+    // Hyprland's borders and background follow the theme (default/hypr/look.lua): reload only
+    // a Hyprland that loads Nagi's config (NAGI_HYPR) or the nested one, as `nagi settings`
+    if (want !== now && (process.env.NAGI_HYPR === "1" || process.env.NAGI_NESTED === "1"))
+      spawnSync("hyprctl", ["reload"], { stdio: "ignore" })
     print(json ? { value: want, label: t.label } : want)
   } else fail("usage: nagi theme list [--json] | get [--json] | set <id> [--json]")
 }
 
-export { main as select }
+export { main as select, current as activeTheme }

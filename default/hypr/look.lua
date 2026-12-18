@@ -6,9 +6,35 @@ local root = nagi_path or os.getenv("NAGI_PATH")
 
 -- THEME COLORS
 -- ────────────
--- From the theme the shell reads, so a color lives in one place. A missing one: magenta
--- and a warning, as in the shell.
-local theme = root .. "/themes/nagi-shizuka/theme.json"
+-- From the theme the shell reads, so a color lives in one place: appearance.theme of
+-- <config>/settings.json (`nagi theme set`, which reloads Hyprland), as shell/Theme.qml
+-- reads it. An old id is converted; none, or one with no theme folder: nagi-shizuka.
+-- A missing color: magenta and a warning, as in the shell.
+local function read(file)
+  local h = io.open(file, "r")
+  if not h then return nil end
+  local text = h:read("a")
+  h:close()
+  return text
+end
+
+local function theme_id()
+  local config = os.getenv("NAGI_CONFIG_DIR")
+    or (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/nagi"
+  local settings = read(config .. "/settings.json") or ""
+  local appearance = settings:match('"appearance"%s*:%s*(%b{})') or ""
+  local id = appearance:match('"theme"%s*:%s*"([^"]*)"') or ""
+  local renamed = { ["nagi-dark"] = "nagi-shizuka" }
+  id = renamed[id] or id
+  if id ~= "" and id:match("^[%w._-]+$") and id:sub(1, 1) ~= "_"
+      and read(root .. "/themes/" .. id .. "/theme.json") then
+    return id
+  end
+  if id ~= "" then print("Nagi: theme '" .. id .. "' is not installed; using nagi-shizuka") end
+  return "nagi-shizuka"
+end
+
+local theme = root .. "/themes/" .. theme_id() .. "/theme.json"
 local colors = ""
 local f = io.open(theme, "r")
 if f then

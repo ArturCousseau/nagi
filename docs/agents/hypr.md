@@ -38,7 +38,7 @@ only the rest of that file. `<config>` is `$NAGI_CONFIG_DIR`, else `~/.config/na
 | `monitors.lua` | any screen preferred / auto; then `hyprmoncfg-monitors.lua` if there |
 | `displays.lua` | the main display (task 41b, `monitors.md`): keeps the main workspaces on it, or on the next monitor while it is off; the first focus at login |
 | `input.lua` | neutral defaults (layout `us`) of the options the Input page shows; `misc.middle_click_paste = false` (35b: the middle button pastes nothing, selecting still fills the primary selection; Settings › Input turns it on; `nagi doctor` says so when it is on) |
-| `look.lua` | gaps, native borders (active = theme `color.active`, read from `theme.json`; missing: magenta), layout, `decoration`, `misc`, `ecosystem` |
+| `look.lua` | gaps, native borders (active = theme `color.active`, read from the active theme's `theme.json`, `appearance.theme` of settings.json; `nagi theme set` reloads; missing: magenta), layout, `decoration`, `misc`, `ecosystem` |
 | `animations.lua` | animations, `nagi-*` and `selection` layers without them, the minimize fade rule (`windows.md`); nested's default mode loads it too |
 | `windows.lua` | window rules (the settings window floats); nested's default mode loads it too |
 | `bindings.lua` | every bind, each with a `description`; each action Nagi has is a `nagi` command |
