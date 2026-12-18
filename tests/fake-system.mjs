@@ -10,7 +10,7 @@
 // Failures to try: state.denied = ["timedatectl", "powerprofilesctl", …] → "Access denied"
 // (as polkit); state.wifi.passwords[ssid] is what a secured network takes (seed: nagitest).
 // Slow on purpose (milliseconds, in the state): wifi.scanMs (`device wifi list --rescan yes`),
-// a device's connectMs, bluetooth.pairMs (after the code is confirmed). A device's
+// a device's connectMs, wifi.listMs (every `device wifi list`, slow load) and bluetooth.listMs (`devices`), bluetooth.pairMs (after the code is confirmed). A device's
 // connectFails: its connect fails with that reason (after connectMs). bluetoothctl's
 // `--timeout N scan on` adds bluetooth.nearby to the devices after 1 s and lasts N s (SIGTERM
 // ends it; calls.log gets { tool, event: "scan ended", by }). bluetoothctl with no argument is
@@ -182,6 +182,7 @@ function nmcli() {
   }
   if (is("-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list")) {
     if (!radioOn()) return
+    sleep(w.listMs || 0)
     if (is("-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "yes")) sleep(w.scanMs || 0)
     for (const n of w.networks) out([n.ssid === w.active ? "*" : " ", esc(n.ssid), n.signal, n.security || "--"].join(":"))
     return
@@ -272,6 +273,7 @@ function bluetoothctl() {
     return out("Changing " + args[0] + " " + args[1] + " succeeded")
   }
   if (is("devices")) {
+    sleep(b.listMs || 0)
     for (const d of b.devices) out("Device " + d.address + " " + (d.name || d.address.replace(/:/g, "-")))
     return
   }
