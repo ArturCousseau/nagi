@@ -14,7 +14,8 @@ import qs
 Item {
   id: root
 
-  // arrangement (Theme.layout.meter): only fixed (a block count) is drawn
+  // arrangement (Theme.layout.meter): fixed (`blocks`, at most) | full (as many as maxWidth
+  // holds: the meter spans the panel; with no maxWidth, `blocks`)
   readonly property string layout: Theme.layout.meter
   property real value: 0
   property int blocks: 14
@@ -23,7 +24,7 @@ Item {
   property real maxWidth: 0
   readonly property real blockAdvance: one.advanceWidth * pixelSize / baseSize
   readonly property int count: maxWidth > 0 && blockAdvance > 0
-                               ? Math.max(1, Math.min(blocks, Math.floor(maxWidth / blockAdvance + 0.001))) : blocks
+                               ? Math.max(1, Math.min(layout === "full" ? 1000 : blocks, Math.floor(maxWidth / blockAdvance + 0.001))) : blocks
   property bool animated: Theme.motion.enabled
   // color of a full block (empty is always color.border); muted panels pass fgSubtle
   property color fillColor: Theme.color.fg

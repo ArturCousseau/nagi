@@ -13,11 +13,24 @@ import qs
 // the number ("%", applet.unitSize, on the number's baseline), meterColor for the fill,
 // and aligned: false: no fixed column. The meter (applet.blockSize) is applet.valueGap after
 // the number's column.
+// Theme.layout.headline:
+//   inline   the number beside the blocks (above)
+//   stacked  the number big on top (ValueText: applet.headlineSize, or headlineSmallSize when
+//            `secondary`; the unit at headlineUnitSize), `caption` at its right on its baseline
+//            (applet.secondarySize, captionColor), the meter under it, applet.valueGap apart
+//            (blocks applet.headlineBlockSize; secondary: blockSize). The owner hides the label
+//            or line it shows as the caption (PanelSection.labelInHeadline; battery's status).
+// Theme.layout.meter full: the meter takes the whole width (BlockMeter).
 Item {
   id: root
 
-  // arrangement (Theme.layout.headline): only inline (the number beside the blocks) is drawn
   readonly property string headline: Theme.layout.headline
+  readonly property bool stacked: headline === "stacked"
+  // stacked: the text at the number's right ("output", "3 h 40 min left")
+  property string caption: ""
+  property color captionColor: Theme.color.off
+  // stacked: the smaller headline (the input under the output)
+  property bool secondary: false
   property real value: 0          // 0–1
   property bool muted: false
   property bool interactive: true
@@ -33,8 +46,8 @@ Item {
                                                  : number.implicitWidth + unitLabel.implicitWidth) * dpr) / dpr
   readonly property real gap: Theme.applet.valueGap
 
-  implicitWidth: numberWidth + gap + meter.width
-  implicitHeight: Math.max(number.implicitHeight, meter.height)
+  implicitWidth: stacked ? (parent ? parent.width : big.implicitWidth) : numberWidth + gap + meter.width
+  implicitHeight: stacked ? big.baselineOffset + gap + meter.height : Math.max(number.implicitHeight, meter.height)
 
   TextMetrics {
     id: widest
@@ -42,8 +55,47 @@ Item {
     font: number.font
   }
 
+  // ---------------------------------------------------------------- stacked
+  Row {
+    id: big
+    visible: root.stacked
+    baselineOffset: bigNumber.baselineOffset
+
+    ValueText {
+      id: bigNumber
+      text: Math.round(root.value * 100)
+      pixelSize: root.secondary ? Theme.applet.headlineSmallSize : Theme.applet.headlineSize
+      topColor: root.muted ? Theme.color.valueMutedTop : Theme.color.valueTop
+      bottomColor: root.muted ? Theme.color.valueMutedBottom : Theme.color.valueBottom
+    }
+
+    ValueText {
+      visible: root.unit !== ""
+      anchors.baseline: bigNumber.baseline
+      text: root.unit
+      pixelSize: root.secondary ? Theme.applet.headlineSmallSize : Theme.applet.headlineUnitSize
+      topColor: bigNumber.topColor
+      bottomColor: bigNumber.bottomColor
+    }
+  }
+
+  Label {
+    visible: root.stacked && root.caption !== ""
+    anchors.right: parent.right
+    anchors.left: big.right
+    anchors.leftMargin: Theme.applet.iconGap
+    horizontalAlignment: Text.AlignRight
+    elide: Text.ElideRight
+    y: big.baselineOffset - baselineOffset
+    text: root.caption
+    font.pixelSize: Theme.applet.secondarySize
+    color: root.captionColor
+  }
+
+  // ---------------------------------------------------------------- inline
   Label {
     id: number
+    visible: !root.stacked
     anchors.verticalCenter: parent.verticalCenter
     text: Math.round(root.value * 100)
     font.family: Theme.font.display
@@ -54,7 +106,7 @@ Item {
 
   Label {
     id: unitLabel
-    visible: root.unit !== ""
+    visible: !root.stacked && root.unit !== ""
     x: number.implicitWidth
     anchors.baseline: number.baseline
     text: root.unit
@@ -66,14 +118,15 @@ Item {
 
   BlockMeter {
     id: meter
-    x: root.numberWidth + root.gap
+    x: root.stacked ? 0 : root.numberWidth + root.gap
     // whole physical px, so the glyph grid starts on a pixel boundary
-    y: Math.round((root.height - height) / 2 * root.dpr) / root.dpr
+    y: Math.round((root.stacked ? big.baselineOffset + root.gap : (root.height - height) / 2) * root.dpr) / root.dpr
     value: root.value
-    targetSize: Theme.applet.blockSize
+    targetSize: root.stacked && !root.secondary ? Theme.applet.headlineBlockSize : Theme.applet.blockSize
     // what is left of the panel's content after the number (the widest one, so the count
-    // doesn't change with the value)
-    maxWidth: root.parent ? root.parent.width - Math.ceil((widest.advanceWidth + (root.unit !== "" ? unitLabel.implicitWidth : 0)) * root.dpr) / root.dpr - root.gap : 0
+    // doesn't change with the value); stacked: the whole width
+    maxWidth: !root.parent ? 0 : root.stacked ? root.parent.width
+            : root.parent.width - Math.ceil((widest.advanceWidth + (root.unit !== "" ? unitLabel.implicitWidth : 0)) * root.dpr) / root.dpr - root.gap
     fillColor: root.muted ? Theme.color.offDim : root.meterColor
 
     MouseArea {

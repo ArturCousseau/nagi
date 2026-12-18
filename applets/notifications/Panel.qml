@@ -89,11 +89,15 @@ AppletPanel {
   // ------------------------------------------------------------ list
   // space.sm wider on each side than the content, so the hover background reaches past the
   // icon and the time (like the other panels' rows) without being clipped
+  // layout.divider line (Akane): the list reaches the panel's edges (applet.paddingX) so the
+  // divider between two days runs edge to edge; the rows keep their space.sm
+  readonly property real inset: root.theme.layout.divider === "line" ? root.theme.applet.paddingX : root.theme.space.sm
+
   Flickable {
     id: flick
     visible: root.groups.length > 0
-    x: -root.theme.space.sm
-    width: root.contentWidth + 2 * root.theme.space.sm
+    x: -root.inset
+    width: root.contentWidth + 2 * root.inset
     height: Math.min(contentHeight, root.theme.notification.listMaxHeight)
     contentWidth: width
     contentHeight: list.implicitHeight
@@ -103,7 +107,8 @@ AppletPanel {
 
     Column {
       id: list
-      width: flick.width
+      x: root.inset - root.theme.space.sm
+      width: root.contentWidth + 2 * root.theme.space.sm
 
       Repeater {
         model: root.groups
@@ -124,6 +129,7 @@ AppletPanel {
               horizontal: true
               x: root.theme.space.sm
               width: parent.width - 2 * root.theme.space.sm
+              bleed: root.inset
               y: root.theme.applet.sectionGap
             }
           }

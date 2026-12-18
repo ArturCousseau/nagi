@@ -101,7 +101,7 @@ AppletPanel {
 
           text: modelData.name
           centered: true
-          tint: modelData.online ? root.theme.color.fg : root.theme.color.fgSubtle
+          tint: modelData.online ? root.theme.color.item : root.theme.color.fgSubtle
           meta: modelData.meta
           clickable: modelData.online
           onClicked: actions.launch(["tailscale", "ssh", modelData.name])
@@ -138,7 +138,7 @@ AppletPanel {
 
           text: modelData.name
           chosen: modelData.exit
-          tint: modelData.online ? root.theme.color.fg : root.theme.color.fgSubtle
+          tint: modelData.online ? root.theme.color.item : root.theme.color.fgSubtle
           clickable: !modelData.exit && !actions.busy
           meta: actions.text("exit " + modelData.target)
           metaColor: actions.failed("exit " + modelData.target) ? root.theme.color.warning : root.theme.color.off

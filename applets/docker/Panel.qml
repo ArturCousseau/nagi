@@ -75,7 +75,7 @@ AppletPanel {
 
         text: modelData.name
         centered: true
-        tint: modelData.running ? root.theme.color.fg : root.theme.color.fgSubtle
+        tint: modelData.running ? root.theme.color.item : root.theme.color.fgSubtle
         meta: modelData.ports.join(", ")
         onClicked: root.logs(modelData.name)
 

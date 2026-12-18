@@ -46,14 +46,19 @@ AppletPanel {
     spacing: root.theme.space.xs
 
     VolumeRow {
+      id: level
       interactive: false
       aligned: false
       unit: "%"
       value: Battery.level
       meterColor: root.tint
+      // layout.headline stacked: the status at the number's right instead of under the meter
+      caption: root.status
+      captionColor: Battery.charging ? root.theme.color.charging : root.theme.color.fgSubtle
     }
 
     Label {
+      visible: !level.stacked
       text: root.status
       font.pixelSize: root.theme.applet.secondarySize
       color: Battery.charging ? root.theme.color.charging : root.theme.color.fgSubtle

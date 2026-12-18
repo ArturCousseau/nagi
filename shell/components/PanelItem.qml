@@ -8,8 +8,13 @@ import qs
 // name, applet.iconGap from it (the workspaces' cell).
 // A click on the item (the name) is `clicked` (the main action: connect / disconnect / go);
 // the trailing items take their own clicks. Hover: surfaceAlt behind, past the content.
-// Colors: `tint` (default fg); `dimmed` (the panel is off): name color.off, stamp hollow;
-// `clickable: false`: no hover, no pointer.
+// Colors: `tint` (default color.item); `dimmed` (the panel is off): name color.off, stamp
+// hollow; `clickable: false`: no hover, no pointer.
+// Theme.layout.focus:
+//   marker  the stamp after the chosen one's name; hover: surfaceAlt behind
+//   square  the stamp after the name of the chosen one AND of the one under the pointer or
+//           with the keyboard focus; that name in color.fgStrong (a tint of its own stays);
+//           no band behind
 Item {
   id: root
 
@@ -17,14 +22,17 @@ Item {
   property string meta: ""
   property bool chosen: false
   // arrangement (Theme.layout): the current network / device as an item (connection) and the
-  // marker of the current / focused one (focus); only row and marker are drawn
+  // marker of the current / focused one (focus); connection: only row is drawn (44c)
   readonly property string connection: Theme.layout.connection
   readonly property string focusStyle: Theme.layout.focus
+  readonly property bool square: focusStyle === "square"
+  // square: the stamp shows (chosen, or hovered / focused when clickable)
+  readonly property bool marked: chosen || square && clickable && (area.containsMouse || activeFocus)
   property bool dimmed: false
   property bool clickable: true
   // meta and trailing items centred over both lines (a button beside a two-line item)
   property bool centered: false
-  property color tint: Theme.color.fg
+  property color tint: Theme.color.item
   property color metaColor: Theme.color.off
   property Item leading: null
   default property alias trailing: trail.data
@@ -41,7 +49,7 @@ Item {
     y: -Theme.applet.itemGap / 2
     width: root.width + 2 * Theme.space.sm
     height: root.height + Theme.applet.itemGap
-    visible: root.clickable && area.containsMouse
+    visible: !root.square && root.clickable && area.containsMouse
     radius: Theme.radius.chip
     color: Theme.color.surfaceAlt
   }
@@ -81,15 +89,16 @@ Item {
 
       Label {
         id: name
-        width: Math.min(implicitWidth, parent.width - (root.chosen ? Theme.applet.markGap + Theme.applet.markSize : 0))
+        width: Math.min(implicitWidth, parent.width - (root.marked ? Theme.applet.markGap + Theme.applet.markSize : 0))
         elide: Text.ElideRight
         text: root.text
         font.pixelSize: Theme.applet.itemSize
-        color: root.dimmed ? Theme.color.off : root.tint
+        color: root.dimmed ? Theme.color.off
+             : root.square && root.marked && Qt.colorEqual(root.tint, Theme.color.item) ? Theme.color.fgStrong : root.tint
       }
 
       StampMark {
-        visible: root.chosen
+        visible: root.marked
         anchors.verticalCenter: name.verticalCenter
         x: name.width + Theme.applet.markGap
         hollow: root.dimmed

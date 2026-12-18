@@ -17,6 +17,8 @@ import qs.services
 //   off (the output muted): the whole panel cools to grey: title off, both levels
 //           offMuted / offDim, names off, stamps hollow.
 //   footer: "Sound settings" (`nagi settings open sound`)
+// layout.headline stacked (Akane): each section's label moves to the number's right (the
+// VolumeRow's caption); the input's headline is the smaller one.
 // settings.simulate: { "muted": true, "volume": 0.64 } (the widget's) draws that state here
 // too; clicks then only log.
 AppletPanel {
@@ -55,6 +57,7 @@ AppletPanel {
 
       visible: nodes.length > 0
       label: modelData.label
+      labelInHeadline: true
       dimmed: root.muted
       divider: input && Audio.sinks.length > 0
 
@@ -63,6 +66,10 @@ AppletPanel {
         value: section.input ? Audio.sourceVolume
              : root.simulate && root.simulate.volume !== undefined ? Number(root.simulate.volume) : Audio.volume
         muted: section.levelMuted
+        // layout.headline stacked: the section's label beside the number; the input smaller
+        caption: section.label
+        captionColor: root.muted ? root.theme.color.offMuted : root.theme.color.off
+        secondary: section.input
         interactive: root.simulate === null
         onSetRequested: fraction => {
           Audio.fromPanel()

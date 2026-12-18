@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 import qs
 
-// Divider line in color.border, size.dividerWidth thick.
+// Divider line in color.line, size.dividerWidth thick.
 //   vertical (default): size.dividerHeight tall, centered in its parent (the bar: only
 //   after 凪 and between collapsible and fixed applets)
 //   horizontal: set `horizontal: true` and a width (panels: between sections)
@@ -13,8 +13,12 @@ Item {
   id: root
 
   property bool horizontal: false
-  // arrangement of the horizontal one (Theme.layout.divider): only space is drawn
+  // arrangement of the horizontal one (Theme.layout.divider): space (as wide as the item) |
+  // line (edge to edge: `bleed` px past each side, the owner's padding; PanelSection passes
+  // applet.paddingX)
   readonly property string layout: Theme.layout.divider
+  property real bleed: 0
+  readonly property real reach: horizontal && layout === "line" ? bleed : 0
 
   anchors.verticalCenter: !horizontal && parent ? parent.verticalCenter : undefined
   implicitWidth: horizontal ? 0 : Theme.size.dividerWidth
@@ -31,10 +35,10 @@ Item {
   }
 
   Rectangle {
-    x: root.horizontal ? 0 : root._offset("x")
+    x: root.horizontal ? -root.reach : root._offset("x")
     y: root.horizontal ? root._offset("y") : 0
-    width: root.horizontal ? root.width : root.thickness
+    width: root.horizontal ? root.width + 2 * root.reach : root.thickness
     height: root.horizontal ? root.thickness : root.height
-    color: Theme.color.border
+    color: Theme.color.line
   }
 }

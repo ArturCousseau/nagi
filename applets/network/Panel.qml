@@ -259,7 +259,7 @@ AppletPanel {
           id: item
           text: entry.network.ssid
           chosen: entry.st.chosen
-          tint: entry.st.portal ? root.theme.color.warning : entry.st.away ? root.theme.color.off : root.theme.color.fg
+          tint: entry.st.portal ? root.theme.color.warning : entry.st.away ? root.theme.color.off : root.theme.color.item
           clickable: entry.st.action !== ""
           meta: entry.st.meta
           metaColor: entry.st.error ? root.theme.color.warning : root.theme.color.off

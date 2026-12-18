@@ -89,7 +89,7 @@ PanelWindow {
     anchors.right: parent.right
     anchors.bottom: parent.bottom
     height: Theme.size.barBorder
-    color: Theme.color.surfaceAlt
+    color: Theme.color.barLine
   }
 
   // ------------------------------------------------------------ left

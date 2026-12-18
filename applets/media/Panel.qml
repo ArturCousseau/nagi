@@ -76,7 +76,7 @@ AppletPanel {
 
         text: modelData.name
         centered: true
-        tint: mounted ? root.theme.color.fg : root.theme.color.fgSubtle
+        tint: mounted ? root.theme.color.item : root.theme.color.fgSubtle
         meta: modelData.size
         onClicked: act()
 

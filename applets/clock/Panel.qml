@@ -9,6 +9,7 @@ import qs.components
 //   header: "Calendar" 暦, no switch
 //   today:  the day number, big (font.display, applet.valueSize, fg), then on its baseline
 //           the date in words: "Saturday, December 2026" (applet.secondarySize, fgSubtle)
+//           (layout.headline stacked: the day bigger, in the gradient; the date at the right)
 //   a divider, then
 //   nav:    ‹ month › over the full width: the shown month ("December"; the year is
 //           added when it isn't the current one: "February 2027"), applet.itemSize
@@ -97,7 +98,31 @@ AppletPanel {
   }
 
   // ------------------------------------------------------------ today, big
+  // layout.headline stacked (Akane): the day big with the theme's gradient (ValueText), the
+  // date at the right end, on its baseline
+  readonly property bool stacked: root.theme.layout.headline === "stacked"
+
+  Item {
+    visible: root.stacked
+    width: root.contentWidth
+    height: visible ? stackedDay.baselineOffset : 0
+
+    ValueText {
+      id: stackedDay
+      text: root.todayDay
+    }
+
+    Label {
+      anchors.right: parent.right
+      y: stackedDay.baselineOffset - baselineOffset
+      text: root.now.toLocaleString(root.locale, "dddd, MMMM yyyy")
+      font.pixelSize: root.theme.applet.secondarySize
+      color: root.theme.color.fgSubtle
+    }
+  }
+
   Row {
+    visible: !root.stacked
     spacing: root.theme.space.md
 
     Label {
