@@ -38,6 +38,16 @@ AppletPanel {
   readonly property bool on: power === "on"
   readonly property bool scanning: scanProc.running
   readonly property var sections: Rows.sections(devices, on, true)
+  // layout.connection headline (44c): one connected device on top (the one playing audio; else
+  // the last that connected), the others in "also connected"
+  readonly property bool headlined: on && root.theme.layout.connection === "headline"
+  property string playing: ""      // address of the connected device that is the audio output
+  property var order: []           // addresses in the order they were seen connected
+  readonly property var current: headlined ? Rows.pickHeadline(sections.connected, playing, order) : null
+  readonly property var headState: Rows.headlineState(current, current !== null && current.address === playing,
+                                                      current ? ui[current.address] : null, on)
+  readonly property var alsoRows: headlined ? sections.connected.filter(d => !current || d.address !== current.address)
+                                            : sections.connected
   readonly property int count: sections.connected.length + sections.paired.length + sections.available.length
 
   title: "Bluetooth"
@@ -137,8 +147,25 @@ AppletPanel {
     onExited: code => {
       let list = null
       try { list = JSON.parse(listOut.text) } catch (e) {}
-      if (code === 0 && Array.isArray(list)) root.devices = list
+      if (code === 0 && Array.isArray(list)) {
+        root.devices = list
+        root.order = Rows.trackOrder(root.order, Rows.sections(list, root.on, false).connected.map(d => d.address))
+        if (root.headlined) outProc.running = true
+      }
       else if (root.power !== "") console.warn("bluetooth: `nagi bluetooth devices` failed (" + code + "): " + listErr.text.trim())
+    }
+  }
+
+  // which connected device is the audio output (the headline's "Playing audio")
+  Process {
+    id: outProc
+    command: [root.nagi, "audio", "outputs", "--json"]
+    stdout: StdioCollector { id: outOut }
+    stderr: StdioCollector {}
+    onExited: code => {
+      let list = null
+      try { list = JSON.parse(outOut.text) } catch (e) {}
+      root.playing = code === 0 && Array.isArray(list) ? Rows.playingAddress(list, root.devices) : ""
     }
   }
 
@@ -202,22 +229,48 @@ AppletPanel {
     color: root.on ? root.theme.color.fgSubtle : root.theme.color.off
   }
 
+  // ------------------------------------------------------------ headline: the connected one
+  ConnectionHeadline {
+    visible: root.headlined
+    name: root.current ? root.current.name : ""
+    connected: root.current !== null
+    lead: root.headState.lead
+    strong: root.headState.strong
+    tail: root.headState.tail
+    error: root.headState.error
+
+    Button {
+      visible: root.current !== null
+      enabled: !root.headState.busy
+      text: "Disconnect"
+      onClicked: root.act(root.current, "disconnect")
+    }
+
+    Button {
+      visible: root.current !== null
+      enabled: !root.headState.busy
+      text: "Forget"
+      onClicked: root.forget(root.current)
+    }
+  }
+
   // ------------------------------------------------------------ sections
   Section {
-    label: "connected"
-    devices: root.sections.connected
+    label: root.headlined ? "also connected" : "connected"
+    devices: root.alsoRows
+    trailingBattery: root.headlined
   }
 
   Section {
     label: "paired"
     devices: root.sections.paired
-    divider: root.sections.connected.length > 0
+    divider: root.alsoRows.length > 0
   }
 
   Section {
     label: "available"
     devices: root.sections.available
-    divider: root.sections.connected.length + root.sections.paired.length > 0
+    divider: root.alsoRows.length + root.sections.paired.length > 0
   }
 
   // ------------------------------------------------------------ parts
@@ -226,6 +279,8 @@ AppletPanel {
     id: section
 
     property var devices: []
+    // headline: the battery on the right ("20%" + icon) and not under the name
+    property bool trailingBattery: false
 
     visible: devices.length > 0
     dimmed: !root.on
@@ -248,7 +303,7 @@ AppletPanel {
         onClicked: root.act(device, st.action)
 
         below: Row {
-          visible: item.st.battery !== null
+          visible: item.st.battery !== null && !section.trailingBattery
           spacing: root.theme.space.xs
 
           Label {
@@ -265,6 +320,27 @@ AppletPanel {
             level: (item.st.battery || 0) / 100
             color: root.theme.color.fgSubtle
             knockout: item.hovered ? root.theme.color.surfaceAlt : root.theme.color.bgAlt
+          }
+        }
+
+        Row {
+          visible: section.trailingBattery && item.st.battery !== null
+          spacing: root.theme.space.xs
+
+          Label {
+            anchors.verticalCenter: parent.verticalCenter
+            text: item.st.battery + "%"
+            font.family: root.theme.font.display
+            font.weight: root.theme.font.displayWeight
+            font.pixelSize: root.theme.applet.metaSize
+            color: root.theme.color.fgSubtle
+          }
+
+          BatteryIcon {
+            anchors.verticalCenter: parent.verticalCenter
+            level: (item.st.battery || 0) / 100
+            color: root.theme.color.fgSubtle
+            knockout: root.theme.color.bgAlt
           }
         }
 

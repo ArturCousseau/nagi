@@ -47,6 +47,11 @@ AppletPanel {
   property bool showAllAway: false  // "Show all (N)": every saved network out of reach
   property bool rescanNext: false   // the quick list is running; the search follows it
   readonly property var sections: Wifi.sections(on ? networks : [], { showAll: showAllAway, max: settings.maxAvailable ?? 6 })
+  // layout.connection headline (44c): the connected network on top, out of the "known" list
+  readonly property bool headlined: on && root.theme.layout.connection === "headline"
+  readonly property var current: headlined ? Rows.activeNetwork(networks) : null
+  readonly property var headState: Rows.headlineState(current, current ? ui[current.ssid] : null)
+  readonly property var knownRows: headlined ? sections.known.filter(n => !n.active) : sections.known
   readonly property string showAllText: Wifi.showAllText(sections, showAllAway)
 
   // the network whose password field is open ("" = none)
@@ -196,11 +201,36 @@ AppletPanel {
 
   // ------------------------------------------------------------ empty / off
   Label {
-    visible: !root.on || root.sections.known.length + root.sections.available.length === 0
+    visible: !root.on || root.knownRows.length + root.sections.available.length + (root.current ? 1 : 0) === 0
     text: root.radio === "" ? "no Wi-Fi" : !root.on ? "Wi-Fi is off"
         : root.searching ? "searching…" : "no networks"
     font.pixelSize: root.theme.applet.secondarySize
     color: root.on ? root.theme.color.fgSubtle : root.theme.color.off
+  }
+
+  // ------------------------------------------------------------ headline: the connected one
+  ConnectionHeadline {
+    visible: root.headlined
+    name: root.current ? root.current.ssid : ""
+    connected: root.current !== null
+    lead: root.headState.lead
+    strong: root.headState.strong
+    tail: root.headState.tail
+    error: root.headState.error
+
+    Button {
+      visible: root.current !== null
+      enabled: !root.headState.busy
+      text: root.headState.login ? "Log in" : "Disconnect"
+      onClicked: root.act(root.current, root.headState.login ? "login" : "disconnect")
+    }
+
+    Button {
+      visible: root.current !== null
+      enabled: !root.headState.busy
+      text: "Forget"
+      onClicked: root.forget(root.current)
+    }
   }
 
   // ------------------------------------------------------------ wired + sections
@@ -219,7 +249,7 @@ AppletPanel {
 
   Section {
     label: "known"
-    networks: root.sections.known
+    networks: root.knownRows
     divider: root.wired
     moreText: root.showAllText
     onMore: root.showAllAway = true
@@ -228,7 +258,7 @@ AppletPanel {
   Section {
     label: "available"
     networks: root.sections.available
-    divider: root.wired || root.sections.known.length > 0
+    divider: root.wired || root.knownRows.length > 0
   }
 
   // ------------------------------------------------------------ parts

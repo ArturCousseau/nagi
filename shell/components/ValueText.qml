@@ -2,36 +2,34 @@ import QtQuick
 import QtQuick.Effects
 import qs
 
-// A big number (font.display) painted with a vertical gradient, `topColor` → `bottomColor` (the theme's
+// A big number (font.display) painted with a gradient, `topColor` → `bottomColor` (the theme's
 // color.valueTop / valueBottom; muted: valueMutedTop / valueMutedBottom). The same two colors:
 // a plain Label, no effect. Used by the stacked headline (VolumeRow, the calendar's day).
-// The gradient spans the digits (baseline up to the cap height), not the line box.
+// The gradient runs left to right across the text (the canvas's 100deg, nearly horizontal):
+// `topColor` up to 25% of the width, then fading to `bottomColor` at 100%.
 Item {
   id: root
 
   property alias text: label.text
   property int pixelSize: Theme.applet.headlineSize
   property int weight: Theme.font.displayBoldWeight
+  // >= 0: the text is at most this wide and elides at the right
+  property real maxWidth: -1
   property color topColor: Theme.color.valueTop
   property color bottomColor: Theme.color.valueBottom
   readonly property bool graded: !Qt.colorEqual(topColor, bottomColor)
 
-  implicitWidth: label.implicitWidth
+  implicitWidth: label.width
   implicitHeight: label.implicitHeight
   baselineOffset: label.baselineOffset
-  // the digits' height (they sit on the baseline): where the gradient starts
-  readonly property real digitHeight: metrics.tightBoundingRect("0").height
-
-  FontMetrics {
-    id: metrics
-    font: label.font
-  }
 
   Label {
     id: label
     font.family: Theme.font.display
     font.weight: root.weight
     font.pixelSize: root.pixelSize
+    width: root.maxWidth >= 0 ? Math.min(implicitWidth, root.maxWidth) : implicitWidth
+    elide: Text.ElideRight
     color: root.topColor
     visible: !root.graded
     layer.enabled: root.graded
@@ -43,15 +41,9 @@ Item {
     visible: false
     layer.enabled: root.graded
     gradient: Gradient {
-      // digits: from the cap height down to the baseline
-      GradientStop {
-        position: Math.max(0, (label.baselineOffset - root.digitHeight) / Math.max(1, label.height))
-        color: root.topColor
-      }
-      GradientStop {
-        position: Math.min(1, label.baselineOffset / Math.max(1, label.height))
-        color: root.bottomColor
-      }
+      orientation: Gradient.Horizontal
+      GradientStop { position: 0.25; color: root.topColor }
+      GradientStop { position: 1.0; color: root.bottomColor }
     }
   }
 

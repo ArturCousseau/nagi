@@ -17,7 +17,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `color.border` | `#3b4261` | empty blocks, inactive window border |
 | `color.line` / `barLine` | `#3b4261` / `#292e42` | panel lines: dividers and the thin border round surfaces (`SurfaceBorder`) / the line under the bar. Akane: both `#23253a` |
 | `color.fgStrong` / `item` | `#c0caf5` / `#c0caf5` | an item's name: `layout.focus` square's current / focused one / the others (`PanelItem`'s default tint). Akane `#eef1ff` / `#b7bfe2` |
-| `color.valueTop` / `valueBottom` | `#c0caf5` / `#c0caf5` | the big number's vertical gradient (`ValueText`; the same two: no gradient). Akane `#f3f5ff` → `#b7bfe2`. Muted: `valueMutedTop` / `valueMutedBottom` |
+| `color.valueTop` / `valueBottom` | `#c0caf5` / `#c0caf5` | the big number's vertical gradient (`ValueText`; the same two: no gradient). Akane: left to right (the canvas's 100deg, drawn horizontal), `#f3f5ff` up to 25% of the text's width, then to `#8d96c2`. Muted (`#8f97bd` → `#5c6389`): `valueMutedTop` / `valueMutedBottom` |
 | `color.fg` / `fgMuted` / `fgSubtle` | `#c0caf5` / `#a9b1d6` / `#9aa5ce` | text |
 | `color.off` / `offMuted` / `offDim` | `#737aa2` / `#565f89` / `#414868` | "turned off" grey |
 | `color.active` / `activeFg` | `#db4b4b` / `#16161e` | stamp red, see below |
@@ -46,7 +46,9 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `applet.labelSize` / `itemGap` / `sectionGap` | 12 / 12 / 18 | body in sections (`PanelSection`): the label (`off`; panel off: `offMuted`), `itemGap` under it and between items; a 1 px divider (`border`) between sections, `sectionGap` above and below |
 | `applet.itemSize` / `metaSize` / `secondarySize` / `iconGap` | 15 / 12 / 14 / 12 | an item's name (`PanelItem`, `fg`); the meta on the right (`off`: "eDP-1", "focused", "connecting…"; a failure `warning`; urgent `active`); secondary text ("3 h 40 min left", the calendar's date, a notification's body, `fgSubtle` / `fgMuted`); icon ↔ text |
 | `applet.valueSize` / `unitSize` / `valueGap` / `blockSize` | 44 / 20 / 18 / 22 | big value (`font.display`: volume, battery, the calendar's day), its "%", the gap to the blocks; the blocks (`BlockMeter` `targetSize`: Departure Mono at the nearest multiple of 11 physical px, 22 at 1.5) |
-| `applet.headlineSize` / `headlineSmallSize` / `headlineUnitSize` / `headlineBlockSize` | Akane 60 / 36 / 60 / 33 | `layout.headline` stacked: the big number (`font.display` bold, `ValueText`), the secondary one (Audio's input: blocks at `blockSize`), the "%", the main meter's blocks (Departure Mono, multiples of 11). Shizuka 44 / 44 / 20 / 22, not drawn |
+| `applet.headlineSize` / `headlineSmallSize` / `headlineUnitSize` / `headlineBlockSize` | Akane 36 / 36 / 36 / 22 (44c: the open applets' main number is as small as the input's) | `layout.headline` stacked: the big number (`font.display` bold, `ValueText`), the secondary one (Audio's input: blocks at `blockSize`), the "%", the main meter's blocks (Departure Mono, multiples of 11). Shizuka 44 / 44 / 20 / 22, not drawn |
+| `applet.connectionSize` / `connectionSmallSize` / `connectionLongName` / `connectionHeight` / `connectionButtonGap` | 34 / 24 / 15 / 42 / 8 | `layout.connection` headline (`components/ConnectionHeadline`): the connection's name (`ValueText`; Akane only draws it), `connectionSmallSize` from `connectionLongName` letters on, elided if still too wide; its line's height; Disconnect · Forget this far apart |
+| `applet.markGlow` / `markGlowOpacity` / `switchGlow` / `switchGlowOpacity` | Akane 10 / 0.9 / 14 / 0.75; Shizuka 0 | the red glow of the stamp square (`StampMark`, not when hollow) and of an applet switch's red knob when on (`PixelSwitch`); blur px and opacity of `color.active`. 0: none |
 | `applet.markSize` / `markGap` | 8 / 10 | the chosen item's stamp (`StampMark`, `active`; panel off: hollow, `offMuted` outline), this far after the name |
 | `applet.cellSize` | 22 | the workspaces panel's label cell (the current one: the stamp, `active` with `activeFg`) |
 | `applet.columnWidth` / `closeSize` | 26 / 10 | fixed columns at an item's right (`PanelSlot`; Wi-Fi: × · lock · signal, always in that order and place); the × icon |
@@ -118,7 +120,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `idle.dimOpacity` | 0.5 | the idle dim: `color.scrim` at this opacity over every monitor, the bar included (overlay layer, no input: clicks go through). No canvas: value chosen in task 14 |
 | `dialog.countdown` | 10000 ms | Shut down / Restart (and Log out with no app open) act on their own after this; a BlockMeter empties over it |
 | `dialog.appIconSize` | 16 | app icons in Log out's "apps still open" list |
-| `power.tileWidth` / `tileHeight` | 76 / 68 | power menu tiles (icon over label, `size.textSmall`); selected tile `surfaceAlt`, text `fg`, others `fgMuted` |
+| `power.tileWidth` / `tileHeight` | 76 / 68 (Akane 116 / 112, icon 26) | power menu tiles (icon over label, `size.textSmall`); selected tile `surfaceAlt`, text `fg`, others `fgMuted` |
 | `power.padding` / `gap` / `iconSize` | 12 / 4 / 16 | power menu card padding (`bgAlt`), gap between tiles, icon size |
 | `notification.width` / `gap` | 360 / 8 | toast card width; gap under the bar, from the screen's right edge and between cards. Top right of the focused monitor, overlay layer, no keyboard focus. Background `bgAlt`, `radius.panel`, no border |
 | `notification.padding` / `rowGap` | 16 / 8 | inside the card; between header, title, body and actions |
@@ -262,8 +264,8 @@ top-level `name` (shown), `wallpaper` and `layout`. Every theme has the same tok
 | `layout.headline` | `inline` (number beside the blocks) \| `stacked` (big number on top in `ValueText`, the section's label / battery's status at its right on its baseline, the meter under it) | `VolumeRow` (+ `PanelSection.labelInHeadline`), the calendar's day |
 | `layout.meter` | `fixed` (at most 14 blocks) \| `full` (as many as the width holds) | `BlockMeter` (with a `maxWidth`) |
 | `layout.divider` | `space` (the line inside the padding) \| `line` (edge to edge, `color.line`) | `Divider` (`bleed`: `PanelSection`, the notifications' day groups) |
-| `layout.connection` | `row` \| `headline` (not drawn yet: 44c) | `PanelItem` |
-| `layout.focus` | `marker` (stamp after the chosen; hover: `surfaceAlt` band) \| `square` (the stamp after the chosen one's name and after the hovered / focused one's, its name `fgStrong`, no band) | `PanelItem` |
+| `layout.connection` | `row` \| `headline` (44c: the connected Wi-Fi network / Bluetooth device on top: name big, state, Disconnect · Forget, a divider; out of the list. Bluetooth: one only, the one playing audio, else the last that connected; the others "also connected". Nothing connected: "Not connected", "No device in use". The height only grows while the panel is open) | `components/ConnectionHeadline`, the Wi-Fi and Bluetooth panels (`applets/*/js/rows.js`); Settings keeps the list |
+| `layout.focus` | `marker` (stamp after the chosen; hover: `surfaceAlt` band) \| `square` (the stamp only after the chosen one's name; it and the hovered / focused one in `fgStrong`, no band; the power menu: selected tile with the stamp, lines between the tiles) | `PanelItem`, `dialogs/PowerMenu` |
 
 A piece reads the token as a `readonly property` (see those files); to draw a new value,
 branch on it there and add the value to the `drawn` list in `Theme._layout`.

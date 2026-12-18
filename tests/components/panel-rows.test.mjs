@@ -117,3 +117,53 @@ test("github pages only on github.com", () => {
   assert.equal(G.validUrl("https://github.com.evil.test/x"), false)
   assert.equal(G.pageUrl({ repository: { full_name: "a/b" }, subject: { url: "https://api.github.com/repos/a/b/issues/3" } }), "https://github.com/a/b/issues/3")
 })
+
+// ---- layout.connection headline (44c) ----
+
+test("wifi headline: the connected network, its state in words, nothing connected", () => {
+  const list = [net("Cafe", 50), net("Home", 82, { known: true, active: true })]
+  assert.equal(W.activeNetwork(list).ssid, "Home")
+  assert.equal(W.activeNetwork([net("Cafe", 50)]), null)
+  assert.deepEqual(plain(W.headlineState(list[1], null)), { lead: "", strong: "Strong", tail: ", connected", error: false, busy: false, buttons: true, login: false })
+  assert.equal(W.headlineState(net("Mid", 50, { active: true }), null).strong, "Fair")
+  assert.equal(W.headlineState(net("Low", 20, { active: true }), null).strong, "Weak")
+  assert.deepEqual(plain(W.headlineState(null, null)), { lead: "No device in use", strong: "", tail: "", error: false, busy: false, buttons: false, login: false })
+})
+
+test("wifi headline: busy and failed take the state line; a portal asks for the login", () => {
+  const home = net("Home", 82, { known: true, active: true })
+  const busy = plain(W.headlineState(home, { busy: "disconnect" }))
+  assert.deepEqual([busy.lead, busy.busy, busy.buttons], ["disconnecting…", true, true])
+  const failed = plain(W.headlineState(home, { error: "couldn't connect" }))
+  assert.deepEqual([failed.lead, failed.error], ["couldn't connect", true])
+  const portal = plain(W.headlineState(net("Hotel", 70, { active: true, portal: true }), null))
+  assert.deepEqual([portal.tail, portal.login], [", sign-in needed", true])
+})
+
+test("bluetooth headline: the one playing audio, else the last that connected", () => {
+  const a = dev("A", { address: "AA:BB:CC:00:00:01", paired: true, connected: true })
+  const b = dev("B", { address: "AA:BB:CC:00:00:02", paired: true, connected: true })
+  const c = dev("C", { address: "AA:BB:CC:00:00:03", paired: true, connected: true })
+  const outputs = [{ id: "test.sink.speakers", default: false }, { id: "bluez_output.AA_BB_CC_00_00_02.1", default: true }]
+  assert.equal(B.playingAddress(outputs, [a, b, c]), "AA:BB:CC:00:00:02")
+  assert.equal(B.playingAddress([{ id: "test.sink.speakers", default: true }], [a, b]), "")
+  assert.equal(B.playingAddress([{ id: "bluez_output.AA_BB_CC_00_00_09.1", default: true }], [a, b]), "")
+  assert.equal(B.pickHeadline([a, b, c], "AA:BB:CC:00:00:02", []).name, "B")
+  assert.equal(B.pickHeadline([a, b, c], "", ["AA:BB:CC:00:00:03", "AA:BB:CC:00:00:01", "AA:BB:CC:00:00:02"]).name, "B")
+  assert.equal(B.pickHeadline([a, b], "", []).name, "B")
+  assert.equal(B.pickHeadline([], "", []), null)
+})
+
+test("bluetooth headline: the connection order keeps those still connected, new ones last", () => {
+  assert.deepEqual(plain(B.trackOrder([], ["x", "y"])), ["x", "y"])
+  assert.deepEqual(plain(B.trackOrder(["x", "y"], ["y", "z"])), ["y", "z"])
+  assert.deepEqual(plain(B.trackOrder(["y", "x"], ["x", "y", "w"])), ["y", "x", "w"])
+})
+
+test("bluetooth headline: the state line", () => {
+  const d = dev("Pods", { paired: true, connected: true, battery: 70 })
+  assert.deepEqual(plain(B.headlineState(d, true, null, true)), { lead: "Playing audio, ", strong: "70%", tail: " battery", error: false, busy: false, buttons: true })
+  assert.deepEqual(plain(B.headlineState(Object.assign({}, d, { battery: null }), false, null, true)), { lead: "Connected", strong: "", tail: "", error: false, busy: false, buttons: true })
+  assert.equal(B.headlineState(d, false, { busy: "disconnect" }, true).lead, "disconnecting…")
+  assert.equal(B.headlineState(null, false, null, true).lead, "No device in use")
+})

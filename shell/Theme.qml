@@ -272,6 +272,19 @@ Singleton {
     readonly property int headlineBlockSize: root._num("applet", "headlineBlockSize")
     readonly property int markSize: root._num("applet", "markSize")
     readonly property int markGap: root._num("applet", "markGap")
+    // layout.connection headline: the current connection's name (Wi-Fi, Bluetooth) at
+    // connectionSize, connectionSmallSize from connectionLongName letters on; its line is
+    // connectionHeight tall; the Disconnect / Forget buttons connectionButtonGap apart
+    readonly property int connectionSize: root._num("applet", "connectionSize")
+    readonly property int connectionSmallSize: root._num("applet", "connectionSmallSize")
+    readonly property int connectionLongName: root._num("applet", "connectionLongName")
+    readonly property int connectionHeight: root._num("applet", "connectionHeight")
+    readonly property int connectionButtonGap: root._num("applet", "connectionButtonGap")
+    // the red glow of the "active" square (blur px, opacity) and of a switch's red knob; 0: none
+    readonly property int markGlow: root._num("applet", "markGlow")
+    readonly property real markGlowOpacity: root._num("applet", "markGlowOpacity")
+    readonly property int switchGlow: root._num("applet", "switchGlow")
+    readonly property real switchGlowOpacity: root._num("applet", "switchGlowOpacity")
     readonly property int cellSize: root._num("applet", "cellSize")
     readonly property int actionSize: root._num("applet", "actionSize")
     readonly property int linkSize: root._num("applet", "linkSize")
@@ -311,7 +324,7 @@ Singleton {
     readonly property string headline: root._layout("headline", ["inline", "stacked"], ["inline", "stacked"])
     readonly property string meter: root._layout("meter", ["fixed", "full"], ["fixed", "full"])
     readonly property string divider: root._layout("divider", ["space", "line"], ["space", "line"])
-    readonly property string connection: root._layout("connection", ["row", "headline"], ["row"])
+    readonly property string connection: root._layout("connection", ["row", "headline"], ["row", "headline"])
     readonly property string focus: root._layout("focus", ["marker", "square"], ["marker", "square"])
   }
 

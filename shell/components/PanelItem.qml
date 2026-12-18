@@ -12,8 +12,8 @@ import qs
 // hollow; `clickable: false`: no hover, no pointer.
 // Theme.layout.focus:
 //   marker  the stamp after the chosen one's name; hover: surfaceAlt behind
-//   square  the stamp after the name of the chosen one AND of the one under the pointer or
-//           with the keyboard focus; that name in color.fgStrong (a tint of its own stays);
+//   square  the stamp only after the chosen one's name; the chosen one, and the one under the
+//           pointer or with the keyboard focus, in color.fgStrong (a tint of its own stays);
 //           no band behind
 Item {
   id: root
@@ -26,8 +26,9 @@ Item {
   readonly property string connection: Theme.layout.connection
   readonly property string focusStyle: Theme.layout.focus
   readonly property bool square: focusStyle === "square"
-  // square: the stamp shows (chosen, or hovered / focused when clickable)
-  readonly property bool marked: chosen || square && clickable && (area.containsMouse || activeFocus)
+  // the stamp marks only the chosen one; square: hovered / focused only lights the name
+  readonly property bool marked: chosen
+  readonly property bool lit: chosen || square && clickable && (area.containsMouse || activeFocus)
   property bool dimmed: false
   property bool clickable: true
   // meta and trailing items centred over both lines (a button beside a two-line item)
@@ -94,7 +95,7 @@ Item {
         text: root.text
         font.pixelSize: Theme.applet.itemSize
         color: root.dimmed ? Theme.color.off
-             : root.square && root.marked && Qt.colorEqual(root.tint, Theme.color.item) ? Theme.color.fgStrong : root.tint
+             : root.square && root.lit && Qt.colorEqual(root.tint, Theme.color.item) ? Theme.color.fgStrong : root.tint
       }
 
       StampMark {

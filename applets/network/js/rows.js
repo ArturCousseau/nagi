@@ -63,3 +63,28 @@ function reason(text) {
   if (/Secrets were required|secrets|802-11-wireless-security|wrong password|psk/i.test(t)) return "wrong password"
   return "couldn't connect"
 }
+
+// ---- layout.connection headline (44c): the connected network on top, out of the list ----
+
+// "Strong" / "Fair" / "Weak": the signal in words (the headline's state)
+function strength(n) {
+  return n.signal >= 67 ? "Strong" : n.signal >= WEAK_SIGNAL ? "Fair" : "Weak"
+}
+
+// the connected network of `list` (the first active one), or null. Same data as the list: the
+// headline only moves it
+function activeNetwork(list) {
+  return (list || []).find(n => n.active) || null
+}
+
+// the headline's state line as { lead, strong, tail, error, busy, buttons }: "Strong, connected"
+// (strong: the highlighted word); the panel's own work ("disconnecting…") or a failure
+// replaces it; `login`: a captive portal asks for the login first. Nothing connected: "No device in use".
+function headlineState(n, ui) {
+  if (!n) return { lead: "No device in use", strong: "", tail: "", error: false, busy: false, buttons: false, login: false }
+  const st = itemState(n, ui)
+  const busy = !!(ui && ui.busy)
+  if (st.meta !== "") return { lead: st.meta, strong: "", tail: "", error: st.error, busy: busy, buttons: true, login: false }
+  return { lead: "", strong: strength(n), tail: st.portal ? ", sign-in needed" : ", connected", error: false,
+    busy: false, buttons: true, login: st.portal }
+}

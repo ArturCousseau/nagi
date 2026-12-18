@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import qs
 
@@ -47,6 +48,15 @@ Item {
     height: root.knob
     radius: Theme.radius.chip
     color: root.checked ? Theme.color.active : Theme.color.offMuted
+    // applet.switchGlow > 0 (Akane): the red knob glows
+    layer.enabled: root.checked && root.applet && Theme.applet.switchGlow > 0
+    layer.effect: MultiEffect {
+      autoPaddingEnabled: true
+      shadowEnabled: true
+      shadowColor: Theme.color.active
+      shadowOpacity: Theme.applet.switchGlowOpacity
+      shadowBlur: Math.min(1, Theme.applet.switchGlow / 16)
+    }
   }
 
   // dotted empty part: a dot of `unit` every 2 units, rows offset (░), inset 2 units

@@ -56,3 +56,49 @@ function reason(out) {
   const t = String(out || "").split("\n")[0].replace(/^nagi: /, "").replace(/^\w+ [0-9A-Fa-f:]{17}: /, "")
   return (t.split(":")[0] || "failed").trim()
 }
+
+// ---- layout.connection headline (44c): one connected device on top, the rest "also connected" ----
+
+// "AA:BB:CC:00:00:01" → the way PipeWire writes it in a sink's name, "AA_BB_CC_00_00_01"
+function sinkAddress(address) {
+  return String(address || "").toUpperCase().replace(/:/g, "_")
+}
+
+// the address of the connected device that is the default audio output (`nagi audio outputs
+// --json`: { id, default }), or "": a bluez sink's name carries the device's address
+function playingAddress(outputs, devices) {
+  const out = (outputs || []).find(o => o.default && /bluez/i.test(String(o.id)))
+  if (!out) return ""
+  const d = (devices || []).find(d => d.connected && String(out.id).toUpperCase().indexOf(sinkAddress(d.address)) >= 0)
+  return d ? d.address : ""
+}
+
+// the order in which the devices were seen connected: those still connected keep their place,
+// the new ones come after (several at once: in the list's order, by name). The panel keeps it
+// while it is open; BlueZ itself has no connection time
+function trackOrder(order, connectedAddresses) {
+  const now = connectedAddresses || []
+  return (order || []).filter(a => now.indexOf(a) >= 0).concat(now.filter(a => (order || []).indexOf(a) < 0))
+}
+
+// the one device in the headline: the one playing audio; none playing: the last connected (by
+// `order`); null when none is connected
+function pickHeadline(connected, playing, order) {
+  const list = connected || []
+  if (list.length === 0) return null
+  const playingOne = list.find(d => d.address === playing)
+  if (playingOne) return playingOne
+  const rank = d => (order || []).indexOf(d.address)
+  return list.slice().sort((a, b) => rank(a) - rank(b))[list.length - 1]
+}
+
+// the state line { lead, strong, tail }: "Connected, 20% battery" / "Playing audio, 70% battery"
+// (strong: the highlighted part); the panel's own work or a failure replaces it
+function headlineState(d, playing, ui, on) {
+  if (!d) return { lead: "No device in use", strong: "", tail: "", error: false, busy: false, buttons: false }
+  const st = itemState(d, ui, on)
+  if (st.meta !== "") return { lead: st.meta, strong: "", tail: "", error: st.error, busy: !!(ui && ui.busy), buttons: true }
+  const what = playing ? "Playing audio" : "Connected"
+  return st.battery === null ? { lead: what, strong: "", tail: "", error: false, busy: false, buttons: true }
+    : { lead: what + ", ", strong: st.battery + "%", tail: " battery", error: false, busy: false, buttons: true }
+}
