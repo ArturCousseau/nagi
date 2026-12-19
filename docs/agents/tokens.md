@@ -253,7 +253,10 @@ top-level `name` (shown), `wallpaper` and `layout`. Every theme has the same tok
   startup, and **switches live** when it changes: no restart. An unknown id: a warning, Shizuka.
 - **Hyprland:** `default/hypr/look.lua` reads the same choice (borders `active` / `border`,
   background `bg`); `nagi theme set` reloads Hyprland when it runs Nagi's config (`NAGI_HYPR`)
-  or in nested, as `nagi settings`. The greeter and `nagi greeter` stay on `themes/nagi-shizuka`.
+  or in nested, as `nagi settings`.
+- **The greeter** (44f): its own copy of the choice, `appearance.json` in the installed copy,
+  written by `install/greeter.sh` from `appearance.theme`; it changes only on the next install
+  (`nagi theme set` says so, `nagi doctor` `greeter-theme` warns). `greeter.md`.
 - **Wallpaper:** each theme's `wallpaper` (a name of Nagi's: Shizuka `nagi-horizon-ocean`,
   Akane `nagi-sun-akane`) shows while the user has chosen none. The user's own: `<config>/theme.json`
   `wallpaper` (`nagi theme wallpaper <file>|none`, Settings > Appearance) or the user's
@@ -275,6 +278,7 @@ top-level `name` (shown), `wallpaper` and `layout`. Every theme has the same tok
 | `layout.lock` | `plain` \| `akane` (44d: the picture behind (`Settings.lockWallpaper`), the time in `ValueText`, the user's name above the field, "Enter to unlock" inside it, `LockStatus` at the bottom left, 凪 at the top right) | `lock/LockView`, `PasswordField`, `SecretField`, `LockStatus` |
 | `layout.switcher` | `plain` \| `akane` (44e: alt-tab and the overview. The selected thumbnail's red border glows (`alttab.glow`), the others framed in `color.line` (`alttab.frame`), the kanji at the top left, the stamp (`StampMark`) after the selected one's name, names `fgStrong` / `item`; alt-tab's card has `SurfaceBorder`; the overview's current workspace frame glows too. Order, keys and behaviour as before) | `windows/AltTabCell`, `AltTabWindow`, `overview/OverviewWorkspace` |
 | `layout.dock` | `plain` \| `akane` (44e: the card's border and the popups' in `color.line`; the dividers the card's whole height in `color.line`; with `dock.radius` / `popupRadius` 0 the card and popups are square; the focus line glows, `dock.focusGlow`. Icons, order, marks' meaning and magnify unchanged) | `dock/DockRow`, `DockIndicator`, `DockTooltip`, `DockMenu`, `DockOverflow`, `FolderPopover` |
+| `layout.greeter` | `plain` \| `akane` (44f: the picture `greeter.wallpaper` behind on every screen, no emblem; 凪 top left centred on the time; the time in `ValueText` (`greeter.timeSize`) and the date (`font.display`, `dateSize`, `fgStrong`) centred on top; the people centred above the field: the chosen one's name in `ValueText` (`userSize`) with `StampMark`, the others `font.display` `otherSize` `item`, no icon; the field `greeter.field*` centred on the screen, filled with `bgAlt` at `lock.fieldFill`, border `color.fieldLine` with the focus; "Session Hyprland ⌄" centred under it (`sessionSize`, `item` / `fgStrong`); "Keyboard BR" (the layout in capitals, `font.display` `fgStrong`); the buttons `greeter.button*` (Akane 28 high). Words drawn with a capital; the same people, order, keys and actions) | `greeter/GreeterScreen`, `GreeterView`, `GreeterUsers`, `GreeterField`, `GreeterSession`, `GreeterSessionList`, `GreeterButton` |
 | `layout.capture` | `plain` \| `akane` (44e: the frame and handles in `color.selection`; "W × H" big in `ValueText` (`capture.sizeSize`), no backing, over the selection's top left, else under its bottom left, else inside (`capture.js sizeLabelPlace`); chosen chips not filled, `fgStrong` with the stamp after the name; an option's red square glows; dividers the bar's height in `color.line`; filled key hints; the chips' and hints' words drawn with a capital (the text is the same)) | `capture/CaptureWindow`, `ModeBar`, `ModeChip`, `BarDivider`, `CaptureHint` |
 
 A piece reads the token as a `readonly property` (see those files); to draw a new value,
@@ -337,6 +341,31 @@ pixels (1.5 → 2 px, 1.25 → 1 px), and an applet panel's x is a multiple of t
 physical size is whole (1.5: 2, 1.25: 4): the same border at any place, run after run.
 Test only: `NAGI_FIXED_TIME=<ISO time>` (honoured only with `NAGI_NESTED=1`) freezes the bar's,
 the calendar's and the lock screen's clock; `tests/visual/shots.sh` sets it.
+
+### 44f: tokens of the greeter
+
+Shizuka's greeter draws as before (`plain`; pixel for pixel, `tests/theme/select.test.mjs` checks
+the values it keeps); the new ones are read only by `layout.greeter` akane.
+
+| Token | Shizuka / Akane | Use |
+|---|---|---|
+| `color.fieldLine` | `#a9b1d6` (= `fgMuted`) / `#6b7299` | the field's border with the focus (akane) |
+| `greeter.wallpaper` | `""` / `nagi-sun-akane` | a name in `default/wallpapers/greeter/` (the copy carries it, with `LICENSE`); size by the screen (`wallpaper/js/source.js`) |
+| `greeter.markSize` / `timeSize` / `headerBaseline` / `dateSize` | 22 / 17 / 58 / 12 → Akane 26 / 40 / 69 / 16 | 凪, the time, the time's baseline from the top, the date (44f decision: the canvas's size, the time is already small) |
+| `greeter.userSize` / `otherSize` / `userHeight` / `userGap` / `stampGap` | 15 / 15 / 20 / 28 / 12 → Akane 34 / 20 / 41 / 30 / 11 | the chosen name, the others, the row, the gap between people, name → stamp (`applet.markSize`, glow `applet.markGlow`) |
+| `greeter.fieldWidth` / `fieldHeight` / `fieldPadding` / `cursorHeight` / `hintSize` | = `lock.*` (340 / 40 / 15 / 16) / 13 → Akane 360 / 46 / 14 / 19 / 15 | the akane field; plain keeps `lock.field*` |
+| `greeter.sessionOffset` / `sessionSize` / `sessionGap` | 60 / 13 / 14 → Akane 51 / 14 / 10 | the session line's centre under the field's, its text, its gaps |
+| `greeter.keyboardBottom` / `keyboardSize` | 41 / 12 → Akane 46 / 14 | "Keyboard BR" |
+| `greeter.buttonHeight` / `buttonPaddingX` / `buttonSize` | 30 / 15 / 13 → Akane 28 / 18 / 14 | Suspend, Restart, Shut down (and the demo's Start over) |
+
+### What follows the theme (44f)
+
+Live with `nagi theme set`: the bar and its applets, the applet panels, OSDs, toasts and the
+capture notice, dialogs (power menu, confirmations, polkit, the keep card), the lock screen,
+alt-tab and the overview, the dock, the capture layer and recording panel, the wallpaper
+(unless the user chose one), Hyprland's borders and background (`look.lua`, in a Hyprland that
+loads Nagi's config). On the next `nagi greeter install`: the greeter. Colors and fonts only, the
+arrangement still Shizuka's (to be redone): the launcher (Nagi menu) and Settings.
 
 ## UI rules
 

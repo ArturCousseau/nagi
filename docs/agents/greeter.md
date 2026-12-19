@@ -45,7 +45,11 @@ real PAM.**
   `greeter/`, `Theme.qml`, `components/`, `icons/`, `fonts/`, `js/`), `themes/`, `branding/` (the emblem), `bin/`
   (`nagi`, `greeter-session`, `greeter-run`, `nagi-session`), `hyprland.lua`,
   `machine.lua`, `display.json` (41b: `{ "primary": … }`, the main display of whoever ran
-  sudo, from their `settings.json`; `greeter_primary`), `VERSION` (the commit, `-dirty` when what was copied isn't it; then
+  sudo, from their `settings.json`; `greeter_primary`), `appearance.json` (44f:
+  `{ "appearance": { "theme": … } }`, their `appearance.theme` as written and nothing else, `{}`
+  for none; `greeter_theme`), `default/wallpapers/greeter/` and its `LICENSE` (the Akane
+  greeter's picture), `shell/wallpaper/js/` (a part inside a folder: `source.js` picks the
+  picture's size), `VERSION` (the commit, `-dirty` when what was copied isn't it; then
   `files <hash>`). The list and the layout are `install/greeter-files.sh` (`greeter_copy`,
   `greeter_modes`; a new import of the greeter must be in `GREETER_SHELL_PARTS`). Rebuilt
   whole on every run; `install.sh` compares the hash only, so a commit that touches
@@ -104,7 +108,8 @@ Source files: `default/greeter/system/`. Tests: `tests/system/greeter-install.te
 `node dev/greetd/fake-greetd.mjs <socket>` speaks greetd's IPC (password `nagitest`, logs
 no answer). In nested, from an installed copy (`NAGI_ROOT=<tmp> install/greeter.sh`):
 `nested run env GREETD_SOCK=<socket> quickshell -p <tmp>/usr/local/share/nagi-greeter/shell/greeter.qml`.
-It reads the real `/etc/passwd`: no screenshot of it. The whole wrapper works too
+It reads the real `/etc/passwd`: no screenshot of it. Add `NAGI_GREETER=1` to read the copy's
+`appearance.json` (else the nested config's `settings.json`). The whole wrapper works too
 (`… <copy>/bin/greeter-session` with `NAGI_GREETER_STATE_DIR`): its Hyprland is a window
 inside nested. Greetd itself gives the greeter `GREETD_SOCK`.
 
@@ -154,10 +159,32 @@ inside nested. Greetd itself gives the greeter `GREETD_SOCK`.
   crashed the greeter (SIGSEGV in `QQmlComponent::errorString`; before 41b, at about the third
   plug in nested).
 
+## The theme (44f)
+
+- The greeter never reads `settings.json`. `Theme.qml` knows it is the greeter by
+  `NAGI_GREETER=1` (set by `greeter-run`) or `NAGI_GREETER_DEMO=1`, and then reads
+  `appearance.json` beside the shell (the copy's); the demo reads `NAGI_GREETER_APPEARANCE`
+  instead (none: Shizuka). The old id `nagi-dark` is Shizuka; a theme the copy doesn't carry:
+  a warning ("appearance.json asks for theme …") and Shizuka. The log says
+  `greeter: theme <id>`.
+- `nagi greeter demo` writes your `appearance.theme` to a file of its own and passes it (what a
+  reinstall would show); `nested greeter` the nested config's. `NAGI_GREETER_APPEARANCE=<file>`
+  given: that file.
+- `install/greeter.sh` prints `theme: <id>`; the greeter's Hyprland background
+  (`machine.lua`) is that theme's `color.bg`. `nagi theme set` says in one line that the
+  login screen changes only on the next install; `nagi doctor`'s `greeter-theme` warns when the
+  copy's theme differs from yours (or the copy has none: an older install) and gives
+  `nagi greeter install`. Changing the theme later needs a reinstall, like the main display.
+- `layout.greeter` akane (`tokens.md`): the picture behind on every screen instead of the
+  emblem, 凪 top left, the time (`ValueText`) and date centred on top, the people, field and
+  session centred inside the sun, "Keyboard BR" and Suspend / Restart / Shut down below. Same
+  people, order, keys, actions and screen choice as plain.
+
 ## Rules
 
 - **Nothing here reads `~/.config`**: never `Settings`, `DockConfig`, `Lock` or a service
-  that reads them (`CapsLock` does: use `components/CapsLeds`). The theme is the repo's.
+  that reads them (`CapsLock` does: use `components/CapsLeds`). The theme is the copy's
+  `appearance.json` (above).
 - An answer goes from the hidden `TextInput` to the backend's `respond` and nowhere else.
 - Restart and Shut down ask first; the actions are `nagi system …`. In the demo that
   command gets `NAGI_NESTED=1`, so it only says "skipped", even in the real session.

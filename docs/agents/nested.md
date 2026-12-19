@@ -51,6 +51,12 @@ systemd user manager are the real ones.
   (`tests/fake-home.mjs` → `nested/fake-home`: `NAGI_CLAUDE_DIR`, `NAGI_CODEX_DIR`,
   `NAGI_LOCALSEND_DIR`, `NAGI_PROC_DIR`). A flag file keeps it for `nested run` and
   `shell-restart` until `nested stop`. See `system.md`.
+  44f: also a **test PipeWire** (`dev/nested/test-pipewire.sh`, the one `tests/visual/shots.sh`
+  uses): one null sink, "Test Speakers", in `nested/pipewire/`; the nested Hyprland, its shell
+  and `nested run` get `PIPEWIRE_REMOTE` / `PIPEWIRE_RUNTIME_DIR` there, so scrolling the volume
+  in nested never moves the real audio (the shell's audio service is Quickshell's, not `wpctl`).
+  `nested start` refuses when it holds another sink; `nested stop` ends it.
+  `tests/nested/test-pipewire.test.mjs` fails if the nested env could reach the user's.
 - `nested polkit [one|two|cancel|caps|long]`: the polkit window with the pretend polkit
   (`polkit.md`).
 - `nested greeter [stop] [--window]`: the greeter's demo over the nested desktop, or in a window (`greeter.md`).

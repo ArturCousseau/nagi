@@ -50,6 +50,19 @@ Work in progress, in daily use on one laptop.
 3. Answer its root steps at the end (each is shown first), and set up a login.
 4. Reboot. `nagi doctor` tells what is still missing.
 
+## Themes
+
+Two themes: **Nagi Shizuka** (`nagi-shizuka`, the default) and **Nagi Akane** (`nagi-akane`).
+A theme changes colors, fonts, the wallpaper and the arrangement of the pieces, never what
+they say or do.
+
+- `nagi theme list | get` shows them and the one in use; `nagi theme set <id>` switches the
+  shell live (Hyprland's borders too).
+- `nagi theme wallpaper <file> | none | default`: your own wallpaper stays when the theme
+  changes; `default` goes back to the theme's.
+- The login screen keeps a copy of the theme from when it was installed: after
+  `nagi theme set`, run `nagi greeter install` again (`nagi doctor` says when they differ).
+
 ## The HYPR key
 
 Nagi's shortcuts use a modifier called **HYPR**: `CTRL + ALT + SUPER` held together (for
