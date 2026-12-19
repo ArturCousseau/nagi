@@ -45,7 +45,18 @@ bars=$("$nd" nested run hyprctl -j layers | jq '[.. | .namespace? // empty | sel
 [[ $bars == 1 ]] || { echo "shots.sh: $bars bars in the nested session (two shells?); wait after nested start and run again" >&2; exit 1; }
 
 run() { "$nd" nested run "$@"; }
-shot() { sleep "${SETTLE:-2}"; "$nd" nested shot "$out/$1.png"; }
+# 45d2: a panel keeps moving after it opens (the Bluetooth list, the notifications' toggle): two runs of one
+# checkout differed by 1000-2000 px in a panel. A shot is taken again until two in a row are identical.
+shot() {
+  sleep "${SETTLE:-2}"; "$nd" nested shot "$out/$1.png" >/dev/null
+  local try
+  for try in 1 2 3 4 5 6; do
+    sleep 0.5; "$nd" nested shot "$out/.again.png" >/dev/null
+    if cmp -s "$out/$1.png" "$out/.again.png"; then rm -f "$out/.again.png"; echo "nagi-dev: nested: $out/$1.png"; return 0; fi
+    mv "$out/.again.png" "$out/$1.png"
+  done
+  echo "shots.sh: $1 never settled (6 tries)" >&2
+}
 
 if [[ -n ${FROM:-} ]]; then
   # two rounds: the screens in the start theme, then a switch with a toast and an OSD on screen
