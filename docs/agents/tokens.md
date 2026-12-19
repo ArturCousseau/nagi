@@ -86,7 +86,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `osd.markSize` / `markBorder` | 7 / 1 | the on/off square: stamp red when on, an outline in `off` when off |
 | `osd.timeout` | 1500 ms | time the OSD stays after the last event |
 | `osd.capsPoll` | 250 ms | Caps Lock LED poll (no event exists for it), only when `osd.capsLock` is on in settings.json |
-| `osd.groupDelay` / `groupWindow` | 400 / 2000 ms | one OSD per action (44d2, `shell/js/osdgroup.js`): a real Wi-Fi or Bluetooth change waits `groupDelay` (longer while the rfkill read is pending) in case airplane mode is behind it; radio changes for `groupWindow` after an airplane change are part of it. Same in every theme |
+| `osd.groupDelay` / `groupWindow` | 400 / 2000 ms | one OSD per action (44d2, `shell/js/osdgroup.js`): a real Wi-Fi or Bluetooth change waits `groupDelay` (longer while the rfkill read is pending) in case airplane mode is behind it; radio changes for `groupWindow` after an airplane change are part of it; `nagi airplane`'s intent counts for `groupWindow` (44e, `commands.md`). Same in every theme |
 | `dock.iconSize` | 36 | dock icons: the apps' own (`AppIcon` with `backing: false`; no icon: a `surface` square); folders: the theme's icons. **Task 19: Artur's decision, not the canvas** (it was 52, measured on the crops): for the dock, these sizes and the rounded card replace the canvas. Every `dock.*` size below was scaled by 36/52 and rounded to an even number (whole physical px at 1.5) |
 | `dock.paddingX` / `paddingTop` / `paddingBottom` | 18 / 10 / 4 | dock card (`bgAlt`): sides; above the icons; under the marks. Card 10 + 36 + 6 + 2 + 4 = 58 |
 | `dock.radius` / `border` | 14 / 1 | the card's corners and its border, in `surfaceAlt` (a step lighter than the card) |
@@ -310,7 +310,7 @@ Shizuka keeps its plain card.
 | `dialog.titleSize` / `kanjiSize` / `bodySize` / `countSize` / `countGap` / `meterSize` | 13 / 9 / 13 / 60 / 12 / 33 → Akane 17 / 10 / 15 | title, its kanji, text, the countdown's big number, its gap to the text, the meter |
 | `dialog.buttonHeight` / `buttonPaddingX` / `buttonSize` / `buttonGap` | 22 / 10 / 12 / 6 → Akane 36 / 18 / 14 / 12 | dialog buttons (the panels' own: `button.height`, Akane 28) |
 | `dialog.appIconSize` / `appRadius` / `itemHeight` | 16 / 0 / 27 → Akane 26 / 6 / 40 | Log out's list of open apps |
-| `lock.marginX` / `offsetY` / `timeSize` / `dateSize` / `userGap` / `fieldGap` | Akane 96 / -40 / 176 / 20 / 34 / 10 | the group (Shizuka's in the table above) |
+| `lock.marginX` / `offsetY` / `timeSize` / `dateSize` / `userGap` / `fieldGap` | Akane 96 / -40 / 120 / 14 / 34 / 10 (44e: the time 176 → 120, 180 physical px at 1.5; the date, its gap 10 and `timeSpacing` -2.4 in proportion) | the group (Shizuka's in the table above) |
 | `lock.fieldWidth` / `fieldHeight` / `fieldPadding` / `dotSize` / `dotGap` / `cursorHeight` | Akane 400 / 52 / 18 / 8 (squares) / 9 / 20 | the field |
 | `lock.userSize` / `hintSize` / `fieldFill` / `timeStop` / `timeSpacing` | 12 / 12 / 0 / 0.25 / 0 → Akane 14 / 13 / 0.86 / 0.35 / -3.5 | the name above the field, the hint in it, how much of `bgAlt` fills it, the time's gradient start, its letter spacing |
 | `lock.statusSize` / `statusGap` / `statusIcon` / `statusBottom` / `markTop` / `markRight` | Akane 15 / 22 / 16 / 48 / 40 / 48 | the status line (`LockStatus`) and the 凪 at the top right (`markSize` 26) |
