@@ -9,6 +9,8 @@
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync, chmodSync, renameSync, rmSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { homedir } from "node:os"
+import * as paths from "./paths.mjs"
+import { stateDir } from "./paths.mjs"
 import { spawnSync, spawn } from "node:child_process"
 
 const HOME = process.env.HOME || homedir()
@@ -21,13 +23,11 @@ export const PASSWORD_APPS = ["keepassxc", "keepass", "bitwarden", "1password", 
   "protonpass", "seahorse", "gnome-keyring", "lastpass", "dashlane", "nordpass", "keeper", "authenticator", "yubico"]
 
 export function dbDir() {
-  if (process.env.NAGI_CLIPBOARD_DIR) return process.env.NAGI_CLIPBOARD_DIR
-  return join(process.env.XDG_STATE_HOME || join(HOME, ".local/state"), "nagi/clipboard")
+  return stateDir("clipboard", "NAGI_CLIPBOARD_DIR")
 }
 
 export function cacheDir() {
-  if (process.env.NAGI_CLIPBOARD_CACHE) return process.env.NAGI_CLIPBOARD_CACHE
-  return join(process.env.XDG_CACHE_HOME || join(HOME, ".cache"), "nagi/launcher/clipboard")
+  return paths.cacheDir("launcher/clipboard", "NAGI_CLIPBOARD_CACHE")
 }
 
 export function ensureDir(dir) {

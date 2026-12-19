@@ -7,7 +7,7 @@ import "../env-guard.mjs"
 import { test, after } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, readdirSync } from "node:fs"
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, readdirSync, symlinkSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -29,15 +29,18 @@ writeFileSync(join(bin, "wl-copy"), `#!/bin/sh\necho "$*" > "${temp}/copy.args"\
 let n = 0
 function world() {
   const w = join(temp, "w" + n++)
-  for (const d of ["clip", "cache", "config", "math"]) mkdirSync(join(w, d), { recursive: true })
+  for (const d of ["clip", "cache", "config", "state", "home", "data", "qdata"]) mkdirSync(join(w, d), { recursive: true })
   writeFileSync(join(w, "hypr.log"), "")
   return w
 }
 function env(w, more = {}) {
   return Object.assign({}, process.env, {
-    PATH: [fakes, bin, process.env.PATH].join(":"), HOME: process.env.HOME,
+    PATH: [fakes, bin, process.env.PATH].join(":"), HOME: join(w, "home"),
+    // every folder the launcher writes to is the test's own (tests/env-guard.mjs turns the guard on)
+    NAGI_STATE_DIR: join(w, "state"), XDG_STATE_HOME: join(w, "state"), XDG_CACHE_HOME: join(w, "cache"), XDG_DATA_HOME: join(w, "data"),
+    NAGI_QALC_DATA: join(w, "qdata"),
     NAGI_CLIPBOARD_DIR: join(w, "clip"), NAGI_CLIPBOARD_CACHE: join(w, "cache"), NAGI_CONFIG_DIR: join(w, "config"),
-    NAGI_MATH_DIR: join(w, "math"), NAGI_NOW: String(NOW), TZ: "UTC", FAKE_HYPR_LOG: join(w, "hypr.log"),
+    NAGI_NOW: String(NOW), TZ: "UTC", FAKE_HYPR_LOG: join(w, "hypr.log"),
     FAKE_CLASS: "com.mitchellh.ghostty", CLIPBOARD_STATE: "data", FAKE_TYPES: "", FAKE_HINT: "" }, more)
 }
 const png = (w, h) => {
@@ -185,8 +188,11 @@ test("Clipboard actions: copy by kind, paste (Ctrl+V / Ctrl+Shift+V), delete + u
 
 test("Clipboard: cliphist missing says how to install it", () => {
   const w = world()
+  // a PATH with node and nothing else: it passes whether or not cliphist is installed here
+  mkdirSync(join(w, "only-node"))
+  symlinkSync(process.execPath, join(w, "only-node/node"))
   const r = spawnSync(join(repo, "shell/launcher/extensions/clipboard/backend.mjs"), [JSON.stringify({ context: "command", query: "" })],
-    { env: Object.assign(env(w), { PATH: bin + ":/usr/bin:/bin" }), encoding: "utf8" })
+    { env: Object.assign(env(w), { PATH: join(w, "only-node") }), encoding: "utf8" })
   assert.match(JSON.parse(r.stdout).error, /sudo pacman -S --needed cliphist/)
 })
 

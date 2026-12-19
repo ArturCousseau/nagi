@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync, mkdirSync, statSync, existsSync } from "no
 import { join } from "node:path"
 import { homedir } from "node:os"
 import { request, say, now } from "../../lib/files.mjs"
+import { stateDir, safe } from "../../lib/paths.mjs"
 
 const req = request()
 const HOME = process.env.HOME || homedir()
@@ -82,7 +83,7 @@ export function split(text) {
 
 // ---- how old the exchange rates are ("" nothing to say)
 function ratesNote() {
-  const data = process.env.NAGI_QALC_DATA || join(process.env.XDG_DATA_HOME || join(HOME, ".local/share"), "qalculate")
+  const data = safe(process.env.NAGI_QALC_DATA || join(process.env.XDG_DATA_HOME || join(HOME, ".local/share"), "qalculate"))
   const system = process.env.NAGI_QALC_SYSTEM || "/usr/share/qalculate"
   let when = 0
   for (const f of ["eurofxref-daily.xml", "rates.json", "btc.json"]) {
@@ -105,7 +106,7 @@ function ratesNote() {
 
 // ---- the short history (answers copied)
 function historyFile() {
-  const dir = process.env.NAGI_MATH_DIR || join(process.env.XDG_STATE_HOME || join(HOME, ".local/state"), "nagi/math")
+  const dir = stateDir("math", "NAGI_MATH_DIR")
   return { dir, file: join(dir, "history.json") }
 }
 

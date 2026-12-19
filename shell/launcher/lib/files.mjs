@@ -7,6 +7,7 @@
 import { readdirSync, statSync, readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, rmSync, cpSync } from "node:fs"
 import { join, extname, basename, dirname } from "node:path"
 import { homedir } from "node:os"
+import * as paths from "./paths.mjs"
 import { createHash } from "node:crypto"
 import { spawnSync, spawn } from "node:child_process"
 import { fileURLToPath } from "node:url"
@@ -269,7 +270,7 @@ export function tilde(path) {
 
 // ---- thumbnails: one small PNG per file version, made once (vips, else magick) in a cache
 export function cacheDir() {
-  return process.env.NAGI_THUMBNAIL_DIR || join(process.env.XDG_CACHE_HOME || join(HOME, ".cache"), "nagi/launcher")
+  return paths.cacheDir("launcher", "NAGI_THUMBNAIL_DIR")
 }
 
 export function thumbPath(file, width) {
@@ -358,7 +359,7 @@ export function trash(path) {
 // $XDG_DATA_HOME/Trash, where gio puts it) that came from `path`, by its .trashinfo (the trash spec). Never
 // overwrites: a file back at `path` already is an error.
 export function restore(path) {
-  const trashDir = process.env.NAGI_TRASH_DIR || join(process.env.XDG_DATA_HOME || join(HOME, ".local/share"), "Trash")
+  const trashDir = process.env.NAGI_TRASH_DIR ? paths.safe(process.env.NAGI_TRASH_DIR) : join(paths.dataRoot(), "Trash")
   let infos = []
   try {
     infos = readdirSync(join(trashDir, "info")).filter(n => n.endsWith(".trashinfo"))
