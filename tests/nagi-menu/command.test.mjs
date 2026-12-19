@@ -44,3 +44,20 @@ test("favorites: move up and down swap with the neighbour, the ends stay", () =>
   const items = [{ key: "a" }, { key: "c" }, { key: "x" }]
   assert.deepEqual(plain(F.present(["x", "gone", "a"], items).map(i => i.key)), ["x", "a"])
 })
+
+test("favorites: a ghost (an app that was uninstalled) between two does not make Move do nothing (45d2)", () => {
+  const saved = ["a", "gone", "b", "gone2"]
+  const visible = ["a", "b"]
+  const shown = list => plain(list).filter(k => visible.includes(k))
+  // before: a swap with the ghost left the visible order alone
+  const down = F.apply(saved, "down", "a", visible)
+  assert.equal(down.changed, true)
+  assert.deepEqual(shown(down.list), ["b", "a"])
+  const up = F.apply(saved, "up", "b", visible)
+  assert.deepEqual(shown(up.list), ["b", "a"])
+  // the ends of the visible ones stay, even with a ghost beyond them
+  assert.equal(F.apply(saved, "down", "b", visible).changed, false)
+  assert.equal(F.apply(["gone", "a", "b"], "up", "a", ["a", "b"]).changed, false)
+  // the ghosts are kept (the app may come back)
+  assert.deepEqual(plain(down.list).filter(k => k.startsWith("gone")).sort(), ["gone", "gone2"])
+})

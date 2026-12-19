@@ -151,7 +151,10 @@ Singleton {
 
   // op: add | remove | up | down
   function favoriteOp(op, key) {
-    LauncherExtensions.cli(["favorite", op, key, "--json"], (code, out, err) => {
+    // Move skips the saved favorites the root doesn't show (an app that was uninstalled)
+    const args = ["favorite", op, key, "--json"]
+    if (op === "up" || op === "down") args.push("--visible", JSON.stringify(root.favoriteKeys))
+    LauncherExtensions.cli(args, (code, out, err) => {
       if (code !== 0) {
         root._say(err.trim().replace(/^nagi: /, "") || "failed")
         return

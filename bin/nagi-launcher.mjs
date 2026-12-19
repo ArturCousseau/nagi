@@ -518,11 +518,11 @@ function favoritesRead() {
   }
 }
 
-function favorite(op, key, asJson) {
+function favorite(op, key, asJson, visible) {
   let list = favoritesRead()
   if (op !== "list") {
-    if (!key) die("usage: nagi launcher favorite add|remove|up|down <key> | list [--json]", 2)
-    const r = Favorites.apply(list, op, key)
+    if (!key) die("usage: nagi launcher favorite add|remove|up|down <key> [--visible <json list>] | list [--json]", 2)
+    const r = Favorites.apply(list, op, key, visible)
     if (r.changed) {
       list = Array.from(r.list)
       mkdirSync(stateRoot(), { recursive: true })
@@ -555,9 +555,17 @@ if (group === "ext") {
   else if (sub === "alias" && rest.length >= 1) configAlias(rest[0], rest[1])
   else die("usage: nagi launcher config pref <ext> <id> <json value> | alias <cmd> <alias|none>", 2)
 } else if (group === "favorite") {
-  if (["add", "remove", "up", "down"].includes(sub)) favorite(sub, rest.filter(a => a !== "--json")[0], json)
+  // `--visible '<json list>'` (up, down): the keys the launcher shows; saved ones that are not there are skipped over
+  const vAt = rest.indexOf("--visible")
+  let visible
+  if (vAt >= 0) {
+    try { visible = JSON.parse(rest[vAt + 1]) } catch { die("--visible takes a JSON list of keys", 2) }
+    if (!Array.isArray(visible)) die("--visible takes a JSON list of keys", 2)
+    rest.splice(vAt, 2)
+  }
+  if (["add", "remove", "up", "down"].includes(sub)) favorite(sub, rest.filter(a => a !== "--json")[0], json, visible)
   else if (sub === "list" || sub === "--json" || !sub) favorite("list", "", json)
-  else die("usage: nagi launcher favorite add|remove|up|down <key> | list [--json]", 2)
+  else die("usage: nagi launcher favorite add|remove|up|down <key> [--visible <json list>] | list [--json]", 2)
 } else if (group === "caps") {
   // the shell: the key caps of every working shortcut, by command
   const out = {}

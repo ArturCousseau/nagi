@@ -287,7 +287,7 @@ ctrl K on any item of the root (a command or an app; not a backend's answer such
 **Remove from Favorites**; a favorite also has **Move Up** / **Move Down** (with an empty search). With an empty search
 the root shows "Favorites" on top, in that order, and not again below. Kept in `<state>/launcher.json`
 (`{ "version": 1, "favorites": [keys] }`, a key is `command:ext/cmd` or `apps/apps/<desktop id>`): `nagi launcher
-favorite add|remove|up|down <key>` and `favorite list [--json]`; a favorite whose app is gone is skipped and kept.
+favorite add|remove|up|down <key>` and `favorite list [--json]`; a favorite whose app is gone is skipped and kept (Move skips it too: `up|down <key> --visible <json list>`, 45d2).
 `js/favorites.js` is the pure part (tests: `tests/nagi-menu/command.test.mjs`).
 
 ## State and tests (45d)

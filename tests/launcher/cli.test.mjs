@@ -173,3 +173,14 @@ test("nagi app index: paths and the entries that say Hidden", () => {
   assert.deepEqual(v.hidden, ["test-hidden"])
   assert.ok(existsSync(v.paths["test-editor"]))
 })
+
+test("favorite up|down --visible skips a saved favorite whose app is gone; the ghost stays in the file (45d2)", () => {
+  const h = home()
+  const st = { NAGI_STATE_DIR: join(h, "state") }
+  for (const k of ["apps/apps/a", "apps/apps/gone", "apps/apps/b"]) nagi(h, ["favorite", "add", k], st)
+  const visible = JSON.stringify(["apps/apps/a", "apps/apps/b"])
+  const r = nagi(h, ["favorite", "down", "apps/apps/a", "--visible", visible, "--json"], st)
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(JSON.parse(r.stdout).favorites, ["apps/apps/b", "apps/apps/gone", "apps/apps/a"])
+  assert.equal(nagi(h, ["favorite", "up", "apps/apps/a", "--visible", "nope"], st).status, 2)
+})
