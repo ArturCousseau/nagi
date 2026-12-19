@@ -339,6 +339,8 @@ Singleton {
     readonly property string dialog: root._layout("dialog", ["plain", "akane"], ["plain", "akane"])
     readonly property string lock: root._layout("lock", ["plain", "akane"], ["plain", "akane"])
     readonly property string switcher: root._layout("switcher", ["plain", "akane"], ["plain", "akane"])
+    readonly property string dock: root._layout("dock", ["plain", "akane"], ["plain", "akane"])
+    readonly property string capture: root._layout("capture", ["plain", "akane"], ["plain", "akane"])
   }
 
   property var _layoutWarned: ({})
@@ -480,6 +482,9 @@ Singleton {
     readonly property int indicatorGap: root._num("dock", "indicatorGap")
     readonly property int focusWidth: root._num("dock", "focusWidth")
     readonly property int focusHeight: root._num("dock", "focusHeight")
+    // 44e: the focus line's red glow (Akane), its opacity; 0: none
+    readonly property int focusGlow: root._num("dock", "focusGlow")
+    readonly property real focusGlowOpacity: root._num("dock", "focusGlowOpacity")
     readonly property int dashWidth: root._num("dock", "dashWidth")
     readonly property int dashHeight: root._num("dock", "dashHeight")
     readonly property int dashGap: root._num("dock", "dashGap")

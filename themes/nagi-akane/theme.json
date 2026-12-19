@@ -186,7 +186,7 @@
     "paddingTop": 10,
     "paddingBottom": 4,
     "gap": 12,
-    "radius": 14,
+    "radius": 0,
     "border": 1,
     "dividerWidth": 1,
     "dividerHeight": 26,
@@ -196,6 +196,8 @@
     "indicatorGap": 6,
     "focusWidth": 16,
     "focusHeight": 2,
+    "focusGlow": 14,
+    "focusGlowOpacity": 0.9,
     "dashWidth": 4,
     "dashHeight": 2,
     "dashGap": 2,
@@ -224,7 +226,7 @@
     "thumbRadius": 10,
     "thumbIconSize": 16,
     "thumbIconOffset": 2,
-    "popupRadius": 10,
+    "popupRadius": 0,
     "tooltipMaxWidth": 360,
     "magnifyScale": 1.5,
     "magnifyRange": 120,
@@ -592,6 +594,8 @@
     "feedback": "akane",
     "dialog": "akane",
     "lock": "akane",
-    "switcher": "akane"
+    "switcher": "akane",
+    "dock": "akane",
+    "capture": "akane"
   }
 }

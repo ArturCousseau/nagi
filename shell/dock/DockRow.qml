@@ -3,7 +3,7 @@ import qs
 import "js/magnify.js" as Magnify
 
 // The dock's card: color.bgAlt, dock.radius corners, a dock.border border in
-// color.surfaceAlt. Three sections: apps (pinned, then open: one row, dock.gap apart),
+// color.surfaceAlt (layout.dock akane, 44e: color.line, the dividers the card's whole height). Three sections: apps (pinned, then open: one row, dock.gap apart),
 // minimized windows, folders. A thin divider (dock.dividerWidth × dividerHeight,
 // color.border, centred on the icon row) between two sections that both show, with
 // dock.dividerGap each side; an empty section takes no room and brings no divider. Icons
@@ -48,7 +48,7 @@ Rectangle {
   color: Theme.color.bgAlt
   radius: Theme.dock.radius
   border.width: Settings.surfaceBorders ? Theme.dock.border : 0
-  border.color: Theme.color.surfaceAlt
+  border.color: Theme.layout.dock === "akane" ? Theme.color.line : Theme.color.surfaceAlt
   implicitWidth: sections.implicitWidth + 2 * Theme.dock.paddingX
   readonly property real restWidth: Magnify.restWidth(slots) + 2 * Theme.dock.paddingX
 
@@ -179,17 +179,27 @@ Rectangle {
     }
   }
 
-  // centred on the icon row
+  // centred on the icon row; layout.dock akane (44e): the card's whole height, color.line
   component SectionDivider: Item {
+    readonly property bool full: Theme.layout.dock === "akane"
     width: Theme.dock.dividerWidth
     height: Theme.dock.iconSize
 
     Rectangle {
       anchors.centerIn: parent
       anchors.verticalCenterOffset: (Theme.dock.iconSize - DockState.fit.size) / 2
+      visible: !parent.full
       width: Theme.dock.dividerWidth
       height: Theme.dock.dividerHeight
       color: Theme.color.border
+    }
+
+    Rectangle {
+      visible: parent.full
+      y: -Theme.dock.paddingTop
+      width: Theme.dock.dividerWidth
+      height: root.height
+      color: Theme.color.line
     }
   }
 }

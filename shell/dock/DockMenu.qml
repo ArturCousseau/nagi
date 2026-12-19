@@ -181,7 +181,7 @@ PopupWindow {
     radius: Theme.dock.popupRadius
     color: Theme.color.bgAlt
     border.width: Settings.surfaceBorders ? Theme.dock.border : 0
-    border.color: Theme.color.surfaceAlt
+    border.color: Theme.layout.dock === "akane" ? Theme.color.line : Theme.color.surfaceAlt
   }
 
   Item {

@@ -1,10 +1,11 @@
 import QtQuick
+import QtQuick.Effects
 import qs
 
 // The mark under a dock icon (js/marks.js): "focus" the red line (dock.focusWidth ×
 // focusHeight, color.active); "one" / "two" dashes (dock.dashWidth × dashHeight, color.fg,
 // dashGap apart); "none" nothing (the room stays, so icons don't move). Centred, x
-// snapped to the physical pixel grid.
+// snapped to the physical pixel grid. dock.focusGlow > 0 (Akane, 44e): the red line glows.
 Item {
   id: root
 
@@ -22,6 +23,15 @@ Item {
     width: Theme.dock.focusWidth
     height: Theme.dock.focusHeight
     color: Theme.color.active
+
+    layer.enabled: visible && Theme.dock.focusGlow > 0
+    layer.effect: MultiEffect {
+      autoPaddingEnabled: true
+      shadowEnabled: true
+      shadowColor: Theme.color.active
+      shadowOpacity: Theme.dock.focusGlowOpacity
+      shadowBlur: Math.min(1, Theme.dock.focusGlow / 16)
+    }
   }
 
   Row {
