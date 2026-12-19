@@ -31,9 +31,9 @@ hl.bind("SUPER + SHIFT + N", run("launch editor"), { description = "Editor" })
 
 -- MENU, POWER, LOCK
 -- ─────────────────
-hl.bind(HYPR .. " + SPACE", run("launch apps"), { description = "Launcher: Vicinae, else the menu's Apps" })
-hl.bind(HYPR .. " + SHIFT + SPACE", run("menu toggle"), { description = "Nagi menu" })
-hl.bind("SUPER + CTRL + C", run("menu toggle capture"), { description = "Capture menu" })
+hl.bind(HYPR .. " + SPACE", run("launcher toggle"), { description = "Launcher" })
+hl.bind(HYPR .. " + SHIFT + SPACE", run("launcher toggle nagi"), { description = "Nagi menu" })
+hl.bind("SUPER + CTRL + C", run("launcher toggle nagi/capture"), { description = "Capture menu" })
 hl.bind("SUPER + ESCAPE", run("power menu"), { description = "Power menu" })
 hl.bind("XF86PowerOff", run("power menu"), { description = "Power menu (power button)" })
 hl.bind("SUPER + CTRL + L", run("system lock"), { description = "Lock the screen" })

@@ -74,7 +74,8 @@ function command(raw, ext, warn) {
     placeholder: str(raw.placeholder) || "Search " + raw.name + "…",
     filters: filters,
     root: raw.root === true && mode !== "action" && mode !== "detail",
-    rootTop: raw.rootTop === true
+    rootTop: raw.rootTop === true,
+    hidden: raw.hidden === true
   }
 }
 

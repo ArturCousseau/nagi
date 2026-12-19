@@ -92,7 +92,7 @@ AppletWidget {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
         onClicked: mouse => {
-          if (mouse.button === Qt.RightButton) return root.run(["menu", "open", "toggle"])
+          if (mouse.button === Qt.RightButton) return root.run(["launcher", "open", "nagi/toggle"])
           layout.flash = true
           flashTimer.restart()
           root.run(["keyboard", "layout", "next"])
@@ -115,7 +115,7 @@ AppletWidget {
           anchors.margins: -root.theme.space.xs
           acceptedButtons: Qt.LeftButton | Qt.RightButton
           cursorShape: Qt.PointingHandCursor
-          onClicked: mouse => root.run(mouse.button === Qt.RightButton ? ["menu", "open", "toggle"]
+          onClicked: mouse => root.run(mouse.button === Qt.RightButton ? ["launcher", "open", "nagi/toggle"]
                                                                        : root.known[mark.modelData].off)
         }
       }

@@ -1,10 +1,10 @@
-// shell/menu/js/merge.js: the user's menu.json over the default tree, by id.
+// shell/launcher/extensions/nagi/js/merge.js: the user's menu.json over the default tree, by id.
 import "../env-guard.mjs"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { plain, load, items, tree } from "./fixture.mjs"
 
-const M = load("menu/js/merge.js")
+const M = load("launcher/extensions/nagi/js/merge.js")
 const base = () => [
   { id: "a", label: "A", children: [{ id: "a.x", label: "X", command: "nagi x" }, { id: "a.y", label: "Y", command: "nagi y" }] },
   { id: "b", label: "B", command: "nagi b" },

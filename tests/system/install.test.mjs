@@ -327,13 +327,13 @@ test("nagi shell: the service when there is one; outside systemd only status", t
   assert.deepEqual(s.calls().filter(c => !c.startsWith("qs ")), [])
 })
 
-test("nagi launch apps: Vicinae when there is one, else the menu; never Vicinae in nested", t => {
+test("nagi launch apps: the launcher's root, never Vicinae (45d)", t => {
   const s = setup(t)
   const say = extra => s.run(nagi, ["launch", "apps"], { NAGI_DRY_RUN: "1", ...extra }).stdout.trim()
-  assert.equal(say({ NAGI_VICINAE: "true" }), "would run: true toggle")
-  assert.equal(say({ NAGI_VICINAE: "" }), "would run: nagi menu toggle apps")
-  assert.equal(say({ NAGI_VICINAE: "nagi-no-such-command" }), "would run: nagi menu toggle apps")
-  assert.equal(say({ NAGI_NESTED: "1" }), "would run: nagi menu toggle apps")
+  // even with a Vicinae set and installed
+  assert.equal(say({ NAGI_VICINAE: "true" }), "would run: nagi launcher toggle")
+  assert.equal(say({}), "would run: nagi launcher toggle")
+  assert.equal(say({ NAGI_NESTED: "1" }), "would run: nagi launcher toggle")
 })
 
 test("a portals choice of yours is never written over or hidden", t => {

@@ -1,0 +1,19 @@
+{
+  "id": "nagi",
+  "name": "Nagi",
+  "icon": "gear",
+  "version": "1.0.0",
+  "description": "The Nagi menu: capture, toggles, style, settings, install, update, system (default/nagi/menu.json, and the user's menu.json over it)",
+  "requires": ["node"],
+  "backend": "backend.mjs",
+  "commands": [
+    { "id": "nagi", "name": "Nagi Menu", "subtitle": "Nagi", "mode": "list", "search": "backend",
+      "minQuery": 0, "debounceMs": 60, "timeoutMs": 4000,
+      "keywords": ["menu", "nagi", "settings", "capture", "toggle", "style", "install", "update", "system", "power"],
+      "placeholder": "Search Nagi menu…" },
+    { "id": "capture", "name": "Capture", "subtitle": "Nagi", "mode": "list", "search": "backend", "hidden": true,
+      "minQuery": 0, "debounceMs": 60, "timeoutMs": 4000, "placeholder": "Search capture…" },
+    { "id": "toggle", "name": "Toggle", "subtitle": "Nagi", "mode": "list", "search": "backend", "hidden": true,
+      "minQuery": 0, "debounceMs": 60, "timeoutMs": 4000, "placeholder": "Search toggles…" }
+  ]
+}

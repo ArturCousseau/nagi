@@ -53,11 +53,9 @@ end
 -- CLIPBOARD
 -- ─────────
 -- wl-clip-persist keeps what was copied after its app closes (the regular clipboard
--- only). The history is Vicinae's, when installed (optional, packages-aur.txt): its server,
--- unless one answers already. Never in the nested session: `vicinae server` would replace
--- the outer session's.
+-- only). The history is Nagi's own (nagi-clipboard.service, `clipboard.md`). Vicinae, when
+-- installed, is not started: `vicinae server` by hand if you want it.
 local persist = "command -v wl-clip-persist >/dev/null 2>&1 && exec wl-clip-persist --clipboard regular"
-local vicinae = "command -v vicinae >/dev/null 2>&1 && ! vicinae ping >/dev/null 2>&1 && exec vicinae server"
 
 -- MONITOR DAEMON
 -- ──────────────
@@ -72,7 +70,6 @@ hl.on("hyprland.start", function()
   hl.exec_cmd(export_env .. polkit .. start_shell)
   hl.exec_cmd(persist)
   if os.getenv("NAGI_NESTED") ~= "1" then
-    hl.exec_cmd(vicinae)
     hl.exec_cmd(check_monitord)
   end
 end)

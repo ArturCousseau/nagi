@@ -286,7 +286,7 @@ hl.bind("SUPER + Q", hl.dsp.window.close(), { description = "Close window" })
 hl.bind("SUPER + M", hl.dsp.exec_cmd(sh_quote(root .. "/bin/nagi") .. " window minimize"),
   { description = "Minimize window" })
 
-hl.bind("SUPER + ALT + SPACE", hl.dsp.exec_cmd(sh_quote(root .. "/bin/nagi") .. " menu toggle"),
+hl.bind("SUPER + ALT + SPACE", hl.dsp.exec_cmd(sh_quote(root .. "/bin/nagi") .. " launcher toggle nagi"),
   { description = "Nagi menu" })
 
 -- alt-tab and overview. ALT let go: alt-tab switches. As default/hypr/bindings.lua: the

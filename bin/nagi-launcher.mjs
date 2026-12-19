@@ -45,6 +45,8 @@ function pure(rel) {
   return ctx
 }
 const Manifest = pure("launcher/js/manifest.js")
+const Favorites = pure("launcher/js/favorites.js")
+import { stateRoot } from "../shell/launcher/lib/paths.mjs"
 
 function readJson(file) {
   try {
@@ -501,6 +503,38 @@ function shortcutsCheck(json) {
   process.exitCode = result.ok ? 0 : 1
 }
 
+// ------------------------------------------------------------------ favorites (45d)
+// <state>/launcher.json: the keys of the root items the user starred, in their order. The
+// shell asks for the list when the launcher opens and after each change it makes.
+function favoritesFile() {
+  return join(stateRoot(), "launcher.json")
+}
+
+function favoritesRead() {
+  try {
+    return Array.from(Favorites.parse(readFileSync(favoritesFile(), "utf8"), m => process.stderr.write("warning: launcher.json: " + m + "\n")))
+  } catch {
+    return []
+  }
+}
+
+function favorite(op, key, asJson) {
+  let list = favoritesRead()
+  if (op !== "list") {
+    if (!key) die("usage: nagi launcher favorite add|remove|up|down <key> | list [--json]", 2)
+    const r = Favorites.apply(list, op, key)
+    if (r.changed) {
+      list = Array.from(r.list)
+      mkdirSync(stateRoot(), { recursive: true })
+      const tmp = favoritesFile() + ".tmp"
+      writeFileSync(tmp, Favorites.serialize(list))
+      renameSync(tmp, favoritesFile())
+    }
+  }
+  if (asJson) process.stdout.write(JSON.stringify({ favorites: list }) + "\n")
+  else for (const k of list) process.stdout.write(k + "\n")
+}
+
 // ------------------------------------------------------------------ main
 
 const [group, sub, ...rest] = process.argv.slice(2)
@@ -520,11 +554,15 @@ if (group === "ext") {
   if (sub === "pref" && rest.length >= 3) configPref(rest[0], rest[1], rest[2])
   else if (sub === "alias" && rest.length >= 1) configAlias(rest[0], rest[1])
   else die("usage: nagi launcher config pref <ext> <id> <json value> | alias <cmd> <alias|none>", 2)
+} else if (group === "favorite") {
+  if (["add", "remove", "up", "down"].includes(sub)) favorite(sub, rest.filter(a => a !== "--json")[0], json)
+  else if (sub === "list" || sub === "--json" || !sub) favorite("list", "", json)
+  else die("usage: nagi launcher favorite add|remove|up|down <key> | list [--json]", 2)
 } else if (group === "caps") {
   // the shell: the key caps of every working shortcut, by command
   const out = {}
   for (const s of shortcuts().list) if (s.state === "ok") out[s.key] = s.caps
   process.stdout.write(JSON.stringify(out) + "\n")
 } else {
-  die("usage: nagi launcher ext … | shortcuts … | config …", 2)
+  die("usage: nagi launcher ext … | shortcuts … | config … | favorite …", 2)
 }

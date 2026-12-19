@@ -11,6 +11,7 @@ import "js/search.js" as Search
 import "js/nav.js" as Nav
 import "js/view.js" as View
 import "js/configure.js" as Configure
+import "js/favorites.js" as Favorites
 
 // State of the launcher (`nagi launcher`); LauncherWindow draws it. Everything listed is an
 // item with actions (js/items.js): the extensions' commands, the items of the commands that
@@ -103,7 +104,7 @@ Singleton {
   readonly property var commandItems: {
     const out = []
     for (const e of LauncherExtensions.list)
-      for (const c of e.commands) out.push(Items.fromCommand(e, c, LauncherExtensions.caps[c.key] || []))
+      for (const c of e.commands) if (!c.hidden) out.push(Items.fromCommand(e, c, LauncherExtensions.caps[c.key] || []))
     return out
   }
 
@@ -126,6 +127,46 @@ Singleton {
     let out = []
     for (const f of rootCommands) if (f.cmd.search === "local") out = out.concat(root._itemsOf(f))
     return out
+  }
+
+  // ------------------------------------------------------------ favorites (45d)
+  // the keys of the root items the user starred, in their order (nagi launcher favorite,
+  // <state>/launcher.json): at the top of the root while the search is empty
+  property var favorites: []
+  readonly property var favoriteItems: Favorites.present(favorites, commandItems.concat(rootItems))
+  readonly property var favoriteKeys: favoriteItems.map(i => i.key)
+
+  function _favoritesDone(code, out) {
+    if (code !== 0) return
+    try {
+      root.favorites = JSON.parse(out).favorites || []
+    } catch (e) {
+      console.warn("launcher: can't read the favorites: " + e.message)
+    }
+  }
+
+  function _loadFavorites() {
+    LauncherExtensions.cli(["favorite", "list", "--json"], (code, out) => root._favoritesDone(code, out))
+  }
+
+  // op: add | remove | up | down
+  function favoriteOp(op, key) {
+    LauncherExtensions.cli(["favorite", op, key, "--json"], (code, out, err) => {
+      if (code !== 0) {
+        root._say(err.trim().replace(/^nagi: /, "") || "failed")
+        return
+      }
+      root._favoritesDone(code, out)
+      root._say(op === "add" ? "Added to Favorites" : op === "remove" ? "Removed from Favorites" : "Moved")
+    })
+  }
+
+  // an item of the root (a command, or an item a command offers to the root: an app): the
+  // ones that can be starred. Not a backend's answer (Math's result)
+  function _favoritable(item) {
+    if (!item || root.top.kind !== "root") return false
+    if (item.kind === "command") return true
+    return root.rootItems.some(i => i.key === item.key)
   }
 
   // what the backends should be running now
@@ -186,7 +227,12 @@ Singleton {
       const all = found.ext.builtin === "apps" ? appItems : cacheEntry ? cacheEntry.items : []
       return View.list(Search.filter(all, query, command.search === "local"))
     }
-    if (!searching) return View.root(false, [], [], Search.alphabetical(commandItems), Search.alphabetical(rootItems))
+    if (!searching) {
+      const starred = root.favoriteKeys
+      return View.root(false, [], [], Search.alphabetical(commandItems.filter(i => starred.indexOf(i.key) < 0)),
+                       Search.alphabetical(rootItems.filter(i => starred.indexOf(i.key) < 0)),
+                       root.favoriteItems.map(i => ({ item: i, ranges: [], subtitleRanges: [] })))
+    }
     const extra = []
     for (const f of rootCommands) {
       if (f.cmd.search !== "backend") continue
@@ -238,6 +284,7 @@ Singleton {
       LauncherExtensions.reset()
       LauncherExtensions.scan()
       root._findPaths()
+      root._loadFavorites()
     }
     root.nav = Nav.start(f ? f.cmd.key : "")
     if (!root.open) console.info("launcher: open " + (f ? f.cmd.key : "root"))
@@ -509,7 +556,12 @@ Singleton {
     if (item && index >= item.actions.length) {
       const b = root.builtins[index - item.actions.length]
       root.closePanel()
-      if (b && b.id === "configure") root.openConfigure(root._commandOf(item))
+      if (!b) return
+      if (b.id === "configure") root.openConfigure(root._commandOf(item))
+      else if (b.id === "favorite-add") root.favoriteOp("add", item.key)
+      else if (b.id === "favorite-remove") root.favoriteOp("remove", item.key)
+      else if (b.id === "favorite-up") root.favoriteOp("up", item.key)
+      else if (b.id === "favorite-down") root.favoriteOp("down", item.key)
       return
     }
     const action = item ? item.actions[index] : null
@@ -636,7 +688,22 @@ Singleton {
   property string panelQuery: ""
   property int panelSelected: 0
   // the launcher's own actions on an item of a command (or a command): Configure…
-  readonly property var builtins: current && root._commandOf(current) !== "" ? [{ id: "configure", title: "Configure…", key: "" }] : []
+  // Favorites (45d): any item of the root; Move Up / Down while the favorites are shown in their order
+  readonly property var builtins: {
+    const out = []
+    if (!current) return out
+    if (root._favoritable(current)) {
+      const at = root.favoriteKeys.indexOf(current.key)
+      if (at < 0) out.push({ id: "favorite-add", title: "Add to Favorites", key: "" })
+      else {
+        out.push({ id: "favorite-remove", title: "Remove from Favorites", key: "" })
+        if (!searching && at > 0) out.push({ id: "favorite-up", title: "Move Up", key: "" })
+        if (!searching && at < root.favoriteKeys.length - 1) out.push({ id: "favorite-down", title: "Move Down", key: "" })
+      }
+    }
+    if (root._commandOf(current) !== "") out.push({ id: "configure", title: "Configure…", key: "" })
+    return out
+  }
   readonly property var panelActions: panelOpen ? View.panel(current, panelQuery, builtins) : []
 
   function openPanel() {
@@ -709,7 +776,8 @@ Singleton {
         description: root.configItems.map(r => r.description), recording: root.recording, editing: root.editing } : null,
       panel: root.panelOpen ? root.panelActions.map(a => a.id) : null,
       extensions: LauncherExtensions.ids(),
-      apps: root.appItems.length
+      apps: root.appItems.length,
+      favorites: root.favoriteKeys
     })
   }
 }

@@ -4,5 +4,6 @@ hyprmoncfg-bin            # hyprmoncfg and hyprmoncfgd: nagi monitor, Settings >
 gruvbox-plus-icon-theme   # Gruvbox-Plus-Dark: Nagi's icon theme (dock, menu, GTK, Qt; nagi theme icons)
 
 # Optional (not installed by install.sh: remove the # to have it, or `yay -S vicinae-bin`):
-# nothing in the defaults needs it (HYPR + SPACE opens the menu on Apps without it).
-# vicinae-bin            # launcher and clipboard history; autostart.lua starts its server
+# nothing needs it: the launcher on HYPR + SPACE is Nagi's own (45d). Nothing starts it or binds it;
+# by hand: `vicinae server &` once, then `vicinae toggle`.
+# vicinae-bin            # another launcher, with a clipboard history of its own

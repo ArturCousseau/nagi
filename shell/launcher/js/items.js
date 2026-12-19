@@ -31,9 +31,9 @@ function icon(spec, fallback) {
 function accessories(raw) {
   const out = []
   for (const a of Array.isArray(raw) ? raw : []) {
-    if (typeof a === "string" && a !== "") out.push({ text: a, mono: false, keys: [] })
-    else if (isObject(a) && (str(a.text) !== "" || Array.isArray(a.keys)))
-      out.push({ text: str(a.text), mono: a.mono === true, keys: strings(a.keys) })
+    if (typeof a === "string" && a !== "") out.push({ text: a, mono: false, keys: [], icon: "" })
+    else if (isObject(a) && (str(a.text) !== "" || Array.isArray(a.keys) || /^[a-z0-9-]+$/.test(str(a.icon))))
+      out.push({ text: str(a.text), mono: a.mono === true, keys: strings(a.keys), icon: /^[a-z0-9-]+$/.test(str(a.icon)) ? a.icon : "" })
   }
   return out.slice(0, 3)
 }
@@ -126,7 +126,7 @@ function fromCommand(ext, cmd, keys) {
     key: "command:" + cmd.key, id: cmd.key, kind: "command", title: cmd.name,
     subtitle: cmd.subtitle !== cmd.name ? cmd.subtitle : "",
     icon: icon(cmd.icon), section: "", keywords: cmd.keywords.concat([ext.name]),
-    accessories: [{ text: "Command", mono: false, keys: keys || [] }],
+    accessories: [{ text: "Command", mono: false, keys: keys || [], icon: "" }],
     actions: [open, action("copy", "Copy Command", "copy", { text: "nagi launcher open " + cmd.key, key: "ctrl shift c" })],
     drag: null, detail: null, hero: null, image: "", ext: ext.id, cmd: cmd.id
   }
@@ -145,7 +145,7 @@ function fromApp(app, path) {
     key: "apps/apps/" + app.id, id: app.id, kind: "app", title: str(app.name) || app.id,
     subtitle: "", icon: { kind: "theme", name: str(app.icon) || app.id }, section: "",
     keywords: [str(app.genericName)].concat(strings(app.keywords)).filter(k => k !== ""),
-    accessories: [{ text: "Application", mono: false, keys: [] }],
+    accessories: [{ text: "Application", mono: false, keys: [], icon: "" }],
     actions: actions, drag: path !== "" ? { kind: "file", path: path, text: "" } : null,
     detail: null, hero: null, image: ""
   }

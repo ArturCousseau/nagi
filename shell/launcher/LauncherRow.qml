@@ -60,6 +60,15 @@ Item {
           color: Theme.color.off
         }
 
+        // a glyph of Nagi's (the chevron of a row that opens a list)
+        Icon {
+          anchors.verticalCenter: parent.verticalCenter
+          visible: acc.modelData.icon !== ""
+          name: acc.modelData.icon !== "" ? acc.modelData.icon : "chevron-right"
+          size: Theme.launcher.glyphSize
+          color: Theme.color.off
+        }
+
         LauncherKeys {
           anchors.verticalCenter: parent.verticalCenter
           visible: acc.modelData.keys.length > 0

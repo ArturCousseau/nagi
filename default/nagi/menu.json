@@ -1,8 +1,8 @@
 {
   "items": [
-    { "id": "apps", "label": "Apps", "icon": "apps", "source": "apps" },
+    { "id": "apps", "label": "Apps", "icon": "apps", "source": "apps", "hint": "applications" },
     {
-      "id": "capture", "label": "Capture", "icon": "camera",
+      "id": "capture", "label": "Capture", "icon": "camera", "hint": "screenshot, record, region",
       "children": [
         { "id": "capture.region", "label": "Capture region", "icon": "region", "section": "Screenshot", "command": "nagi capture ui region", "keywords": ["screenshot"] },
         { "id": "capture.window", "label": "Capture window", "icon": "window", "section": "Screenshot", "command": "nagi capture ui window", "keywords": ["screenshot"] },
@@ -16,7 +16,7 @@
       ]
     },
     {
-      "id": "toggle", "label": "Toggle", "icon": "swap",
+      "id": "toggle", "label": "Toggle", "icon": "swap", "hint": "stay awake, mic, night light",
       "children": [
         { "id": "toggle.nightlight", "label": "Nightlight", "icon": "moon", "section": "Display", "command": "nagi toggle nightlight" },
         { "id": "toggle.magnify", "label": "Dock magnification", "icon": "magnify", "section": "Display", "command": "nagi dock magnify toggle" },
@@ -27,7 +27,7 @@
       ]
     },
     {
-      "id": "style", "label": "Style", "icon": "pencil",
+      "id": "style", "label": "Style", "icon": "pencil", "hint": "theme, wallpaper, font",
       "children": [
         { "id": "style.theme", "label": "Theme", "icon": "pencil", "command": "nagi style theme" },
         { "id": "style.wallpaper", "label": "Wallpaper", "icon": "image", "command": "nagi settings open appearance", "keywords": ["background"] },
@@ -36,7 +36,7 @@
       ]
     },
     {
-      "id": "configure", "label": "Configure", "icon": "gear",
+      "id": "configure", "label": "Configure", "icon": "gear", "hint": "Wi-Fi, Bluetooth, displays…",
       "children": [
         { "id": "configure.settings", "label": "Settings", "icon": "gear", "section": "General", "command": "nagi settings open" },
         {
@@ -64,7 +64,7 @@
       ]
     },
     {
-      "id": "install", "label": "Install", "icon": "plus",
+      "id": "install", "label": "Install", "icon": "plus", "hint": "packages, web apps",
       "children": [
         { "id": "install.package", "label": "Package", "icon": "package", "command": "nagi install package", "keywords": ["pacman"] },
         { "id": "install.aur", "label": "AUR package", "icon": "package", "command": "nagi install aur", "keywords": ["paru"] },
@@ -74,7 +74,7 @@
       ]
     },
     {
-      "id": "remove", "label": "Remove", "icon": "minus",
+      "id": "remove", "label": "Remove", "icon": "minus", "hint": "packages, web apps",
       "children": [
         { "id": "remove.package", "label": "Package", "icon": "package", "command": "nagi remove package", "keywords": ["uninstall"] },
         { "id": "remove.webapp", "label": "Web app", "icon": "globe", "command": "nagi remove webapp", "keywords": ["uninstall"] },
@@ -83,7 +83,7 @@
       ]
     },
     {
-      "id": "update", "label": "Update", "icon": "refresh",
+      "id": "update", "label": "Update", "icon": "refresh", "hint": "system, firmware",
       "children": [
         { "id": "update.system", "label": "System", "icon": "package", "command": "nagi update system", "keywords": ["upgrade", "packages"] },
         { "id": "update.nagi", "label": "Nagi", "icon": "refresh", "command": "nagi update nagi" },
@@ -91,7 +91,7 @@
       ]
     },
     {
-      "id": "system", "label": "System", "icon": "power",
+      "id": "system", "label": "System", "icon": "power", "hint": "lock, suspend, restart, shut down",
       "children": [
         { "id": "system.lock", "label": "Lock", "icon": "lock", "section": "Session", "command": "nagi system lock" },
         { "id": "system.suspend", "label": "Suspend", "icon": "moon", "section": "Session", "command": "nagi system suspend", "keywords": ["sleep"] },

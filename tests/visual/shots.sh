@@ -51,7 +51,7 @@ if [[ -n ${FROM:-} ]]; then
   # two rounds: the screens in the start theme, then a switch with a toast and an OSD on screen
   for to in nagi-shizuka "$FROM" nagi-shizuka; do
     for p in audio notifications; do run nagi panel open "$p"; sleep 1; run nagi panel close "$p"; sleep 0.5; done
-    run nagi menu open; sleep 1; run nagi menu close; sleep 0.5
+    run nagi launcher open nagi; sleep 1; run nagi launcher close; sleep 0.5
     run nagi power confirm poweroff; sleep 1; "$nd" nested key --on layer:nagi-dialog Escape >/dev/null; sleep 1
     run nagi lock demo empty; sleep 1; run nagi lock demo off; sleep 1
     run nagi notify test critical >/dev/null; run nagi notify test normal >/dev/null; run nagi osd volume 60; sleep 0.5
@@ -64,7 +64,7 @@ shot topbar
 for p in audio network bluetooth battery notifications; do
   run nagi panel open "$p"; shot "panel-$p"; run nagi panel close "$p"; sleep 0.5
 done
-run nagi menu open; shot menu; run nagi menu close; sleep 0.5
+run nagi launcher open nagi; shot menu; run nagi launcher close; sleep 0.5
 run nagi osd volume 60; sleep 0.9; "$nd" nested shot "$out/osd-volume.png"; sleep 2   # 0.9 s: the meter has finished its animation (blockMax 520 ms) and the card has not faded (1.5 s)
 run nagi power confirm poweroff; shot dialog-poweroff
 sleep 0.5

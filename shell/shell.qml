@@ -13,7 +13,6 @@ import qs.notifications
 import qs.lock
 import qs.idle
 import qs.dock
-import qs.menu
 import qs.launcher
 import qs.components // registers the module for applets outside shell/ (they import qs.components)
 import qs.services
@@ -48,7 +47,6 @@ ShellRoot {
   }
   ConfirmDialog {}
   PowerMenu {}
-  MenuWindow {}
   LauncherWindow {}
   AltTabWindow {}
   OverviewWindow {}
@@ -82,9 +80,6 @@ ShellRoot {
   // minimize / restore (services/Windows.qml): created now, not on first use, so it hears
   // Hyprland's events and loads its origins from the start
   readonly property bool windowsReady: Windows.ready
-
-  // the menu's state, created now: DesktopEntries starts scanning for its apps
-  readonly property int menuApps: Menu.apps.length
 
   IpcHandler {
     target: "nagi"
@@ -128,16 +123,6 @@ ShellRoot {
       return Dialogs.confirm(action)
     }
 
-    // the Nagi menu (`nagi menu …`, shell/menu): "" on success, else an error
-    // action: open | close | toggle; path: a category ("capture", "configure/display"), "" = root
-    function menu(action: string, path: string): string {
-      return Menu.command(action, path)
-    }
-
-    function menuStatus(): string {
-      return Menu.statusJson()
-    }
-
     // the launcher (`nagi launcher …`, shell/launcher): "" on success, else an error
     // action: open | close | toggle; key: "" (the root), "ext" or "ext/cmd"
     function launcher(action: string, key: string): string {
@@ -146,15 +131,6 @@ ShellRoot {
 
     function launcherStatus(): string {
       return Launcher.statusJson()
-    }
-
-    // op: add | remove
-    function menuFavorite(op: string, id: string): string {
-      return Menu.favorite(op, id)
-    }
-
-    function menuCopy(id: string): string {
-      return Menu.copy(id)
     }
 
     // `nagi capture ui` (and `capture|record region` without --geometry): the selection

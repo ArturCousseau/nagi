@@ -1,11 +1,11 @@
-// shell/menu/js/command.js and favorites.js
+// shell/launcher/extensions/nagi/js/command.js and favorites.js
 import "../env-guard.mjs"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { plain, load } from "./fixture.mjs"
 
-const C = load("menu/js/command.js")
-const F = load("menu/js/favorites.js")
+const C = load("launcher/extensions/nagi/js/command.js")
+const F = load("launcher/js/favorites.js")
 
 test("split reads words and quotes", () => {
   assert.deepEqual(plain(C.split("  nagi  record --audio ")), ["nagi", "record", "--audio"])
@@ -32,4 +32,15 @@ test("favorites: add, remove, order, a broken file", () => {
   assert.deepEqual(plain(F.parse("{", m => err = m)), [])
   assert.notEqual(err, "")
   assert.deepEqual(plain(F.parse("")), [])
+})
+
+test("favorites: move up and down swap with the neighbour, the ends stay", () => {
+  const l = ["a", "b", "c"]
+  assert.deepEqual(plain(F.apply(l, "up", "b").list), ["b", "a", "c"])
+  assert.deepEqual(plain(F.apply(l, "down", "b").list), ["a", "c", "b"])
+  assert.equal(F.apply(l, "up", "a").changed, false)
+  assert.equal(F.apply(l, "down", "c").changed, false)
+  assert.equal(F.apply(l, "up", "zz").changed, false)
+  const items = [{ key: "a" }, { key: "c" }, { key: "x" }]
+  assert.deepEqual(plain(F.present(["x", "gone", "a"], items).map(i => i.key)), ["x", "a"])
 })

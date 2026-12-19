@@ -23,17 +23,8 @@
 #                                                 the shell's dialogs ask first)
 #   nagi power menu                               open the power menu in the running shell
 #   nagi power confirm poweroff|reboot|logout     open that confirmation dialog
-#   nagi menu [open|close|toggle] [path]          the Nagi menu (default: toggle); path: a
-#                                                 category ("capture", "configure/display")
-#   nagi menu favorite add|remove <id>            a menu item in the root's Favorites
-#                                                 (an app: app:<desktop-id>)
-#   nagi menu favorite list                       the favorites
-#   nagi menu copy <id>                           its command, to the clipboard (wl-copy)
-#   nagi menu extension list [--json]             the menu's extensions (repo, then
-#                                                 ~/.local/share/nagi/menu/extensions, then
-#                                                 ~/.config/nagi/menu/extensions) and their state
-#   nagi menu extension new <id>                  a skeleton in ~/.config/nagi/menu/extensions
-#   nagi menu status [--json]                     open, level, search, items, favorites
+#   nagi menu [open|close|toggle] [capture|toggle]  the Nagi menu, the launcher's `nagi` extension
+#                                                 (the same as: nagi launcher open nagi)
 #   nagi launcher [open|close|toggle] [ext[/cmd]] the new launcher (default: toggle); right in
 #                                                 an extension's command ("apps", "apps/apps")
 #   nagi launcher status [--json]                 open, level, search, items, extensions
@@ -49,6 +40,8 @@
 #                                                 watch / store are what nagi-clipboard.service runs
 #   nagi launcher submap hold [seconds]           (the Configure page) an empty Hyprland submap while
 #                                                 a hotkey is recorded, left when stopped or the shell dies
+#   nagi launcher favorite add|remove|up|down <key>  the root's Favorites (a key: command:ext/cmd,
+#                                                 apps/apps/<desktop id>); `favorite list [--json]`
 #   nagi launcher config pref <ext> <id> <json>   an extension's preference (launcher.json)
 #   nagi launcher config alias <cmd> <alias|none> a command's alias (used by the search from 45f)
 #   nagi capture region|window|screen             screenshot (grim): saved in $NAGI_CAPTURES_DIR,
@@ -141,7 +134,7 @@
 #                                                 shell runs the entry (DesktopEntry.execute)
 #   nagi app path <desktop-id>                    its .desktop file
 #   nagi app paths [--json]                       every desktop id and its file
-#   nagi pkg remove <desktop-id>                  not implemented yet (the menu's "Uninstall")
+#   nagi pkg remove <desktop-id>                  not implemented yet
 #   nagi dock list [--json]                       the dock's apps: pinned, then open (windows,
 #                                                 mark, badge), then minimized windows
 #   nagi dock pin <app-id> [n]                    pin an app (its desktop entry) at position n
@@ -314,9 +307,7 @@
 #                                                 About page of the settings)
 #   nagi launch terminal|browser|files|editor     the default app of that role (terminal, none
 #                                                 chosen: the first found)
-#   nagi launch apps                              the app launcher: Vicinae when installed
-#                                                 ($NAGI_VICINAE; empty: never), else the Nagi
-#                                                 menu on Apps (nested: always the menu)
+#   nagi launch apps                              the launcher's root (HYPR + SPACE)
 #   nagi shell status                             is the shell running, as nagi-shell.service or
 #                                                 outside systemd (exit 3: not running)
 #   nagi shell restart | stop                     the nagi-shell.service (it ends with TERM)
@@ -1354,8 +1345,8 @@ cmd_power() {
   esac
 }
 
-# ------------------------------------------------------------------ menu
-# The menu lives in the shell (shell/menu).
+# ------------------------------------------------------------------ shell IPC
+# The shell's own commands (the launcher, settings…) are called through `qs ipc`.
 
 menu_ipc() {
   local qs out
@@ -1365,149 +1356,22 @@ menu_ipc() {
   printf '%s' "$out"
 }
 
-MENU_EXTENSIONS_REPO="$NAGI_PATH/default/nagi/menu/extensions"
-MENU_EXTENSIONS_DATA="${XDG_DATA_HOME:-$HOME/.local/share}/nagi/menu/extensions"
-MENU_EXTENSIONS_USER="$CONFIG_DIR/menu/extensions"
-
-# one extension folder as JSON: { id, source, dir, manifest, missing, error }
-extension_entry() {
-  local source=$1 dir=${2%/} id manifest=null error="" backend req missing=()
-  id=${dir##*/}
-  if manifest=$(jq -ce 'objects' "$dir/manifest.json" 2>/dev/null); then
-    while read -r req; do
-      [[ -z $req ]] || command -v "$req" >/dev/null || missing+=("$req")
-    done < <(jq -r '.requires // [] | arrays | .[] | strings' <<<"$manifest")
-    backend=$(jq -r '.backend // "backend.sh" | strings' <<<"$manifest")
-    [[ $backend == /* ]] || backend="$dir/$backend"
-    [[ -f $backend && -x $backend ]] || error="the backend is missing or not executable: $backend"
-  else
-    manifest=null
-    error="manifest.json is missing or not a JSON object"
-  fi
-  jq -cn --arg id "$id" --arg source "$source" --arg dir "$dir" --argjson manifest "$manifest" \
-    --arg error "$error" \
-    '{id: $id, source: $source, dir: $dir, manifest: $manifest, missing: $ARGS.positional, error: $error}' \
-    --args "${missing[@]}"
-}
-
-# every extension, the later folder winning by id
-extension_list() {
-  local pair source root d
-  declare -A found=()
-  for pair in "repo:$MENU_EXTENSIONS_REPO" "data:$MENU_EXTENSIONS_DATA" "user:$MENU_EXTENSIONS_USER"; do
-    source=${pair%%:*} root=${pair#*:}
-    for d in "$root"/*/; do
-      [[ -d $d ]] || continue
-      d=${d%/}
-      found[${d##*/}]="$source:$d"
-    done
-  done
-  for d in "${!found[@]}"; do
-    extension_entry "${found[$d]%%:*}" "${found[$d]#*:}"
-  done | jq -s -c 'sort_by(.id)'
-}
-
-extension_new() {
-  local id=${1:-} dest title
-  need jq
-  [[ -n $id ]] || die "usage: nagi menu extension new <id>"
-  valid_id "$id" || die "id: lowercase letters, digits and -, starting with a letter or digit"
-  [[ $id != apps ]] || die "'apps' is the menu's own source"
-  dest="$MENU_EXTENSIONS_USER/$id"
-  [[ ! -e $dest ]] || die "$dest already exists"
-  mkdir -p "$dest"
-  title=${id//-/ }
-  title=${title^}
-  jq -n --arg id "$id" --arg title "$title" '{
-    id: $id, title: $title, icon: "apps", requires: ["jq"], backend: "backend.sh",
-    rootSearch: false, minQuery: 2, timeoutMs: 2000
-  }' >"$dest/manifest.json"
-  cat >"$dest/backend.sh" <<'BACKEND'
-#!/usr/bin/env bash
-# Menu extension backend. Contract: docs/agents/menu.md in the Nagi repo.
-# $1: {"query": "…", "context": "root" | "list", "limit": 50}
-# stdout: {"items": [...]}; a non-zero exit: stderr's first line goes to the shell log.
-set -euo pipefail
-
-query=$(jq -r '.query // ""' <<<"${1:-}")
-
-jq -n -c --arg query "$query" '{
-  items: [
-    { id: "hello", title: "Hello", subtitle: "an example item", icon: "info",
-      actions: [
-        { title: "Copy Greeting", type: "copy", text: "hello", key: "ctrl c" },
-        { title: "Say Hello", type: "run", argv: ["notify-send", "Menu", "Hello"], key: "ctrl e" }
-      ] }
-  ] | map(select(.title | ascii_downcase | contains($query | ascii_downcase)))
-}'
-BACKEND
-  chmod +x "$dest/backend.sh"
-  echo "nagi: created $dest"
-  echo "      edit backend.sh; the menu reads it the next time it opens"
-}
-
-cmd_extension() {
-  case ${1:-} in
-    list)
-      need jq
-      local json
-      json=$(extension_list)
-      if [[ ${2:-} == --json ]]; then
-        printf '%s\n' "$json"
-        return
-      fi
-      printf '%-16s %-6s %-10s %s\n' ID SOURCE STATUS DIR
-      jq -r '.[] | [.id, .source, (if .error != "" then "invalid" elif .missing != [] then "requires" else "ok" end),
-                    .dir + (if .error != "" then "  (" + .error + ")" elif .missing != [] then "  (missing: " + (.missing | join(" ")) + ")" else "" end)] | @tsv' <<<"$json" |
-        while IFS=$'\t' read -r a b c d; do printf '%-16s %-6s %-10s %s\n' "$a" "$b" "$c" "$d"; done ;;
-    new) extension_new "${2:-}" ;;
-    *) die "usage: nagi menu extension list [--json] | new <id>" ;;
-  esac
-}
-
+# `nagi menu [open|close|toggle] [path]`: the Nagi menu is the launcher's `nagi` extension since
+# 45d. Kept as a short way in (the applets and old keybinds): a path "capture" or "toggle"
+# goes to that command, any other to the menu's root. Favorites and extensions are the
+# launcher's now (`nagi launcher favorite`, `nagi launcher ext`).
 cmd_menu() {
-  local action=${1:-toggle} out json
-  local usage="usage: nagi menu [open|close|toggle] [path] | favorite add|remove <id> | favorite list | copy <id> | status [--json] | extension list|new"
+  local action=${1:-toggle} path=${2:-} key=nagi
+  local usage="usage: nagi menu [open|close|toggle] [capture|toggle]   (the menu is: nagi launcher open nagi)"
   case $action in
-    extension) cmd_extension "${2:-}" "${3:-}" ;;
-    open | close | toggle)
-      (($# <= 2)) || die "$usage"
-      out=$(menu_ipc menu "$action" "${2:-}")
-      [[ -z $out ]] || die "menu: $out" ;;
-    favorite)
-      case ${2:-} in
-        add | remove)
-          [[ -n ${3:-} ]] || die "$usage"
-          out=$(menu_ipc menuFavorite "$2" "$3")
-          [[ -z $out ]] || die "menu: $out"
-          echo "nagi: menu favorite $2 $3" ;;
-        list)
-          need jq
-          json=$(menu_ipc menuStatus)
-          jq -r '.favorites[]' <<<"$json" ;;
-        *) die "$usage" ;;
-      esac ;;
-    copy)
-      [[ -n ${2:-} ]] || die "$usage"
-      need wl-copy
-      out=$(menu_ipc menuCopy "$2")
-      [[ -z $out ]] || die "menu: $out" ;;
-    status)
-      need jq
-      json=$(menu_ipc menuStatus)
-      if [[ ${2:-} == --json ]]; then
-        printf '%s\n' "$json"
-        return
-      fi
-      jq -r '
-        "menu:      " + (if .open then "open" + (if .focused then ", has the keyboard" else "" end) else "closed" end),
-        "path:      " + (["Nagi"] + .path | join(" › ")),
-        "search:    " + .query,
-        "selected:  " + (.selected // "-"),
-        "favorites: " + (if .favorites == [] then "-" else .favorites | join(" ") end),
-        "apps:      " + (.apps | tostring)' <<<"$json" ;;
+    open | close | toggle) ;;
     *) die "$usage" ;;
   esac
+  (($# <= 2)) || die "$usage"
+  case $path in
+    capture | toggle) key=nagi/$path ;;
+  esac
+  cmd_launcher "$action" "$key"
 }
 
 # ------------------------------------------------------------------ launcher
@@ -1565,9 +1429,9 @@ cmd_clipboard() {
 
 cmd_launcher() {
   local action=${1:-toggle} out json
-  local usage="usage: nagi launcher [open|close|toggle] [ext[/cmd]] | status [--json] | ext list|new|secret | shortcuts [list|apply|check|set] | config pref|alias"
+  local usage="usage: nagi launcher [open|close|toggle] [ext[/cmd]] | status [--json] | ext list|new|secret | shortcuts [list|apply|check|set] | config pref|alias | favorite add|remove|up|down|list"
   case $action in
-    ext | shortcuts | caps | config) launcher_js "$@" ;;
+    ext | shortcuts | caps | config | favorite) launcher_js "$@" ;;
     submap) launcher_submap "${2:-}" "${3:-}" ;;
     open | close | toggle)
       (($# <= 2)) || die "$usage"
@@ -2836,12 +2700,12 @@ cap_file() {
   realpath -m -- "$path"
 }
 
-# the menu (and the selection layer) run a command while still closing: wait until they are
+# the launcher (and the selection layer) run a command while still closing: wait until they are
 # off the screen
 cap_wait_layers() {
   local i
   for ((i = 0; i < 20; i++)); do
-    hyprctl -j layers 2>/dev/null | grep -qE '"nagi-(menu|capture|capture-countdown)"' || return 0
+    hyprctl -j layers 2>/dev/null | grep -qE '"nagi-(launcher|capture|capture-countdown)"' || return 0
     sleep 0.05
   done
 }
@@ -3589,24 +3453,14 @@ launch_die() {
   die "launch: $1"
 }
 
-# Vicinae's window, else the Nagi menu on Apps. In nested never Vicinae: its server is
-# reached through XDG_RUNTIME_DIR, so it would open in the outer session.
+# The launcher's root (HYPR + SPACE), since 45d. The Vicinae it replaced is still installed and
+# is opened by hand (`vicinae toggle`, after `vicinae server`).
 launch_apps() {
-  local vicinae=${NAGI_VICINAE-vicinae}
-  [[ ${NAGI_NESTED:-} == 1 && -z ${NAGI_VICINAE+set} ]] && vicinae=""
-  if [[ -n $vicinae ]] && command -v "$vicinae" >/dev/null; then
-    if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then
-      echo "would run: $vicinae toggle"
-      return
-    fi
-    # fails when its server isn't running: the menu then
-    "$vicinae" toggle >/dev/null 2>&1 && return
-  fi
   if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then
-    echo "would run: nagi menu toggle apps"
+    echo "would run: nagi launcher toggle"
     return
   fi
-  cmd_menu toggle apps
+  cmd_launcher toggle
 }
 
 # the default app of a role (settings, Default apps); no terminal chosen: the first found

@@ -22,15 +22,15 @@ function rowsOf(groups) {
 }
 
 // the root. searching: hits of the commands and the root items, ranked ("Results"), then a
-// section per backend-searched root command ({ label, hits }). Else: the commands, then
-// the root items (Apps), each by name
-function root(searching, ranked, extra, commands, apps) {
+// section per backend-searched root command ({ label, hits }). Else: the favorites (hits, in the
+// user's order), the commands, then the root items (Apps), each by name
+function root(searching, ranked, extra, commands, apps, favorites) {
   if (searching) {
     // a section marked `top` (Math's answer) comes before the results
     const top = (extra || []).filter(g => g.top)
     return rowsOf(top.concat([{ label: "Results", hits: ranked }], (extra || []).filter(g => !g.top)))
   }
-  return rowsOf([{ label: "Commands", hits: commands }, { label: "Applications", hits: apps }])
+  return rowsOf([{ label: "Favorites", hits: favorites || [] }, { label: "Commands", hits: commands }, { label: "Applications", hits: apps }])
 }
 
 // a command's list: its items' own sections, in the order they first come

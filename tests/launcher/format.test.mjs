@@ -158,7 +158,7 @@ test("commands and apps as items", () => {
   const { ext } = ok({ name: "Clip", commands: [{ id: "history", name: "Clipboard History" }, { id: "clear", name: "Clear", mode: "action" }] })
   const h = I.fromCommand(ext, ext.commands[0], ["HYPR", "V"])
   assert.equal(h.subtitle, "Clip")
-  assert.deepEqual(plain(h.accessories[0]), { text: "Command", mono: false, keys: ["HYPR", "V"] })
+  assert.deepEqual(plain(h.accessories[0]), { text: "Command", mono: false, keys: ["HYPR", "V"], icon: "" })
   assert.deepEqual(plain(h.actions.map(a => [a.type, a.command || a.id])), [["command", "demo/history"], ["copy", "copy"]])
   assert.equal(I.fromCommand(ext, ext.commands[1], []).actions[0].type, "backend")
   const app = I.fromApp({ id: "foot", name: "Foot", genericName: "Terminal", keywords: ["shell"], icon: "foot" }, "/usr/share/applications/foot.desktop")
