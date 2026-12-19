@@ -187,6 +187,14 @@ Singleton {
     readonly property color selection: root._color("selection")
     // the greeter's password field's border with the focus in layout.greeter akane (44f)
     readonly property color fieldLine: root._color("fieldLine")
+    // the launcher (shell/launcher): its action panel; layout.launcher akane: an icon's
+    // tile and a key cap (vertical gradients, top → bottom) and their light top edge
+    readonly property color raised: root._color("raised")
+    readonly property color tileTop: root._color("tileTop")
+    readonly property color tileBottom: root._color("tileBottom")
+    readonly property color keyTop: root._color("keyTop")
+    readonly property color keyBottom: root._color("keyBottom")
+    readonly property color sheen: root._color("sheen")
     readonly property color warning: root._color("warning")
     readonly property color charging: root._color("charging")
     // behind system dialogs and the power menu, at dialog.scrimOpacity
@@ -358,6 +366,7 @@ Singleton {
     readonly property string dock: root._layout("dock", ["plain", "akane"], ["plain", "akane"])
     readonly property string capture: root._layout("capture", ["plain", "akane"], ["plain", "akane"])
     readonly property string greeter: root._layout("greeter", ["plain", "akane"], ["plain", "akane"])
+    readonly property string launcher: root._layout("launcher", ["plain", "akane"], ["plain", "akane"])
   }
 
   property var _layoutWarned: ({})
@@ -467,6 +476,7 @@ Singleton {
     // the menu: an extension runs this long after the last keystroke; "Copied" stays this long
     readonly property int menuDebounce: root._num("motion", "menuDebounce")
     readonly property int menuCopied: root._num("motion", "menuCopied")
+    readonly property int launcherCopied: root._num("motion", "launcherCopied")
     readonly property int captureHide: root._num("motion", "captureHide")
     readonly property int captureSettle: root._num("motion", "captureSettle")
   }
@@ -716,6 +726,78 @@ Singleton {
     readonly property real dimOpacity: root._num("menu", "dimOpacity")
   }
 
+  // the launcher (shell/launcher, docs/agents/launcher-extensions.md): one window, the same
+  // size in every theme; layout.launcher says how its pieces look
+  readonly property QtObject launcher: QtObject {
+    readonly property int width: root._num("launcher", "width")
+    readonly property int height: root._num("launcher", "height")
+    readonly property real topFraction: root._num("launcher", "topFraction")
+    readonly property int border: root._num("launcher", "border")
+    readonly property int searchHeight: root._num("launcher", "searchHeight")
+    readonly property int paddingX: root._num("launcher", "paddingX")
+    readonly property int searchGap: root._num("launcher", "searchGap")
+    readonly property int searchSize: root._num("launcher", "searchSize")
+    readonly property int markSize: root._num("launcher", "markSize")
+    readonly property int markGlyph: root._num("launcher", "markGlyph")
+    readonly property int backSize: root._num("launcher", "backSize")
+    readonly property int filterHeight: root._num("launcher", "filterHeight")
+    readonly property int filterPaddingX: root._num("launcher", "filterPaddingX")
+    readonly property int sectionTop: root._num("launcher", "sectionTop")
+    readonly property int sectionBottom: root._num("launcher", "sectionBottom")
+    readonly property int sectionSize: root._num("launcher", "sectionSize")
+    readonly property int rowHeight: root._num("launcher", "rowHeight")
+    readonly property int tileSize: root._num("launcher", "tileSize")
+    readonly property int tileRadius: root._num("launcher", "tileRadius")
+    readonly property int glyphSize: root._num("launcher", "glyphSize")
+    readonly property int appIconSize: root._num("launcher", "appIconSize")
+    readonly property int iconGap: root._num("launcher", "iconGap")
+    readonly property int titleSize: root._num("launcher", "titleSize")
+    readonly property int subtitleSize: root._num("launcher", "subtitleSize")
+    readonly property int titleGap: root._num("launcher", "titleGap")
+    readonly property int accessorySize: root._num("launcher", "accessorySize")
+    readonly property int accessoryGap: root._num("launcher", "accessoryGap")
+    readonly property int matchHeight: root._num("launcher", "matchHeight")
+    readonly property int matchGap: root._num("launcher", "matchGap")
+    readonly property int cursorWidth: root._num("launcher", "cursorWidth")
+    readonly property int cursorHeight: root._num("launcher", "cursorHeight")
+    readonly property int footerHeight: root._num("launcher", "footerHeight")
+    readonly property int footerPaddingLeft: root._num("launcher", "footerPaddingLeft")
+    readonly property int footerPaddingRight: root._num("launcher", "footerPaddingRight")
+    readonly property int footerGap: root._num("launcher", "footerGap")
+    readonly property int footerTextSize: root._num("launcher", "footerTextSize")
+    readonly property int footerTile: root._num("launcher", "footerTile")
+    readonly property int footerTileRadius: root._num("launcher", "footerTileRadius")
+    readonly property int footerIconGap: root._num("launcher", "footerIconGap")
+    readonly property int footerKeyGap: root._num("launcher", "footerKeyGap")
+    readonly property int dividerHeight: root._num("launcher", "dividerHeight")
+    readonly property int keyHeight: root._num("launcher", "keyHeight")
+    readonly property int keyPaddingX: root._num("launcher", "keyPaddingX")
+    readonly property int keySize: root._num("launcher", "keySize")
+    readonly property int keySpacing: root._num("launcher", "keySpacing")
+    readonly property int panelWidth: root._num("launcher", "panelWidth")
+    readonly property int panelRight: root._num("launcher", "panelRight")
+    readonly property int panelBottom: root._num("launcher", "panelBottom")
+    readonly property int panelHeaderTop: root._num("launcher", "panelHeaderTop")
+    readonly property int panelHeaderBottom: root._num("launcher", "panelHeaderBottom")
+    readonly property int panelPaddingX: root._num("launcher", "panelPaddingX")
+    readonly property int panelRowHeight: root._num("launcher", "panelRowHeight")
+    readonly property int panelTextSize: root._num("launcher", "panelTextSize")
+    readonly property int panelSearchHeight: root._num("launcher", "panelSearchHeight")
+    readonly property int panelSearchGap: root._num("launcher", "panelSearchGap")
+    readonly property int panelListHeight: root._num("launcher", "panelListHeight")
+    readonly property real dimOpacity: root._num("launcher", "dimOpacity")
+    readonly property int gridColumns: root._num("launcher", "gridColumns")
+    readonly property int gridGap: root._num("launcher", "gridGap")
+    readonly property int gridLabelHeight: root._num("launcher", "gridLabelHeight")
+    readonly property int gridTileHeight: root._num("launcher", "gridTileHeight")
+    readonly property int detailListWidth: root._num("launcher", "detailListWidth")
+    readonly property int detailPaddingX: root._num("launcher", "detailPaddingX")
+    readonly property int detailRowHeight: root._num("launcher", "detailRowHeight")
+    readonly property int detailTextSize: root._num("launcher", "detailTextSize")
+    readonly property int detailPreviewHeight: root._num("launcher", "detailPreviewHeight")
+    readonly property int noticeSize: root._num("launcher", "noticeSize")
+  }
+
   // alt-tab (shell/windows/AltTabWindow, task 24b): one row of cells (a thumbnail over the
   // app's icon, name and the window's title) in a card at the screen's centre, key hints
   // under it, the screen behind dimmed. Cells shrink to cellMinWidth, then the row scrolls.
@@ -902,6 +984,7 @@ Singleton {
       property var lock
       property var idle
       property var menu
+      property var launcher
       property var alttab
       property var overview
       property var capture

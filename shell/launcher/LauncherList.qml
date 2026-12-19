@@ -1,0 +1,67 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import qs
+import qs.components
+import "js/view.js" as View
+
+// The launcher's list: section labels and rows (LauncherRow), on its whole width.
+ListView {
+  id: list
+
+  clip: true
+  boundsBehavior: Flickable.StopAtBounds
+  model: Launcher.rows
+  currentIndex: -1
+
+  function reveal() {
+    list.forceLayout()
+    const row = View.rowOfItem(Launcher.rows, Launcher.selected)
+    if (Launcher.selected === 0 || row < 0) {
+      list.positionViewAtBeginning()
+      return
+    }
+    if (row > 0 && Launcher.rows[row - 1].type === "section") list.positionViewAtIndex(row - 1, ListView.Contain)
+    list.positionViewAtIndex(row, ListView.Contain)
+    if (Launcher.selected === Launcher.items.length - 1) list.positionViewAtEnd()
+  }
+
+  delegate: Item {
+    id: line
+    required property var modelData
+    readonly property bool isSection: modelData.type === "section"
+
+    width: list.width
+    height: isSection ? Theme.launcher.sectionTop + section.implicitHeight + Theme.launcher.sectionBottom
+                      : Theme.launcher.rowHeight
+
+    Label {
+      id: section
+      visible: line.isSection
+      x: Theme.launcher.paddingX
+      y: Theme.launcher.sectionTop
+      text: line.isSection ? line.modelData.label : ""
+      textFormat: Text.PlainText
+      font.pixelSize: Theme.launcher.sectionSize
+      color: Theme.color.off
+    }
+
+    Loader {
+      width: parent.width
+      active: !line.isSection
+      sourceComponent: LauncherRow {
+        width: line.width
+        entry: line.modelData
+        selected: line.modelData.at === Launcher.selected
+        onHovered: if (!Launcher.panelOpen) Launcher.select(line.modelData.at)
+        onClicked: {
+          if (Launcher.panelOpen) {
+            Launcher.closePanel()
+            return
+          }
+          Launcher.select(line.modelData.at)
+          Launcher.activate()
+        }
+      }
+    }
+  }
+}

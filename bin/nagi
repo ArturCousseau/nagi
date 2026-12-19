@@ -34,6 +34,15 @@
 #                                                 ~/.config/nagi/menu/extensions) and their state
 #   nagi menu extension new <id>                  a skeleton in ~/.config/nagi/menu/extensions
 #   nagi menu status [--json]                     open, level, search, items, favorites
+#   nagi launcher [open|close|toggle] [ext[/cmd]] the new launcher (default: toggle); right in
+#                                                 an extension's command ("apps", "apps/apps")
+#   nagi launcher status [--json]                 open, level, search, items, extensions
+#   nagi launcher ext list [--json]               its extensions (the shell's, the extras', then
+#                                                 ~/.config/nagi/launcher/extensions) and state
+#   nagi launcher ext new <name>                  a working skeleton in the user's folder
+#   nagi launcher ext secret set|clear|status <ext> <id>   an extension's secret (Secret Service)
+#   nagi launcher shortcuts [list] [--json]       launcher.json's shortcuts and their conflicts
+#   nagi launcher shortcuts apply | check [--json]  write <config>/hypr/launcher.lua / check it
 #   nagi capture region|window|screen             screenshot (grim): saved in $NAGI_CAPTURES_DIR,
 #                                                 else the configured folder (<Pictures>/
 #                                                 Screenshots), and copied (nagi capture config)
@@ -1492,6 +1501,42 @@ cmd_menu() {
   esac
 }
 
+# ------------------------------------------------------------------ launcher
+# The launcher lives in the shell (shell/launcher); its extensions and shortcuts in
+# bin/nagi-launcher.mjs (docs/agents/launcher-extensions.md).
+
+launcher_js() {
+  command -v node >/dev/null || die "needs 'node' (not in PATH; package: nodejs)"
+  env NAGI_PATH="$NAGI_PATH" NAGI_CONFIG_DIR="$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-launcher.mjs" "$@"
+}
+
+cmd_launcher() {
+  local action=${1:-toggle} out json
+  local usage="usage: nagi launcher [open|close|toggle] [ext[/cmd]] | status [--json] | ext list|new|secret | shortcuts [list|apply|check]"
+  case $action in
+    ext | shortcuts | caps) launcher_js "$@" ;;
+    open | close | toggle)
+      (($# <= 2)) || die "$usage"
+      out=$(menu_ipc launcher "$action" "${2:-}")
+      [[ -z $out ]] || die "launcher: $out" ;;
+    status)
+      need jq
+      json=$(menu_ipc launcherStatus)
+      if [[ ${2:-} == --json ]]; then
+        printf '%s\n' "$json"
+        return
+      fi
+      jq -r '
+        "launcher:   " + (if .open then "open" + (if .focused then ", has the keyboard" else "" end) else "closed" end),
+        "level:      " + (.level // "root"),
+        "search:     " + .query,
+        "selected:   " + (.selected // "-"),
+        "items:      " + (.items | length | tostring),
+        "extensions: " + (.extensions | join(" "))' <<<"$json" ;;
+    *) die "$usage" ;;
+  esac
+}
+
 # ------------------------------------------------------------------ hyprland
 # Hyprland with a Lua config: dispatchers are Lua calls (hl.dsp.*). hyprctl exits 0 even
 # when the call fails, so anything other than "ok" is an error.
@@ -1755,8 +1800,19 @@ app_paths() {
 }
 
 cmd_app() {
-  local action=${1:-} id=${2:-} qs out
+  local action=${1:-} id=${2:-} qs out json
   case $action in
+    index)
+      # the launcher's Apps: { paths, hidden: [ids whose entry says Hidden=true] }
+      need jq
+      json=$(app_paths)
+      local -a hidden=()
+      while IFS=$'\t' read -r id out; do
+        # the main group's own Hidden key (another group's is not the entry's)
+        awk '/^\[/{main=($0=="[Desktop Entry]")} main && /^Hidden[ \t]*=[ \t]*true[ \t]*$/{found=1} END{exit !found}' "$out" 2>/dev/null && hidden+=("$id")
+      done < <(jq -r 'to_entries[] | [.key, .value] | @tsv' <<<"$json")
+      jq -nc --argjson paths "$json" '{paths: $paths, hidden: $ARGS.positional}' --args "${hidden[@]}"
+      return ;;
     paths)
       need jq
       if [[ $id == --json ]]; then app_paths; else app_paths | jq -r 'to_entries | sort_by(.key) | .[] | [.key, .value] | @tsv'; fi
@@ -1769,7 +1825,7 @@ cmd_app() {
       printf '%s\n' "$out"
       return ;;
   esac
-  [[ $action == launch && -n $id ]] || die "usage: nagi app launch <desktop-id> | path <desktop-id> | paths [--json]"
+  [[ $action == launch && -n $id ]] || die "usage: nagi app launch <desktop-id> | path <desktop-id> | paths [--json] | index"
   id=${id%.desktop}
   [[ $id != -* && $id != */* && $id != *[[:cntrl:]]* ]] || die "bad desktop id '$id'"
   # an id with spaces or other characters (web apps: "Google Maps") isn't a valid unit
@@ -3731,6 +3787,7 @@ main() {
       cmd_planned update "${1:-}" "system nagi firmware" "${@:2}" ;;
     snapshot) shift; cmd_snapshot "$@" ;;
     menu) shift; cmd_menu "$@" ;;
+    launcher) shift; cmd_launcher "$@" ;;
     workspace | workspaces) shift; cmd_workspace "$@" ;;
     keyboard) shift; cmd_keyboard "$@" ;;
     window) shift; cmd_window "$@" ;;

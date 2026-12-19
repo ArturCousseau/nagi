@@ -14,6 +14,7 @@ import qs.lock
 import qs.idle
 import qs.dock
 import qs.menu
+import qs.launcher
 import qs.components // registers the module for applets outside shell/ (they import qs.components)
 import qs.services
 import qs.windows
@@ -48,6 +49,7 @@ ShellRoot {
   ConfirmDialog {}
   PowerMenu {}
   MenuWindow {}
+  LauncherWindow {}
   AltTabWindow {}
   OverviewWindow {}
   // the capture selection layer (shell/capture), one per monitor while open
@@ -134,6 +136,16 @@ ShellRoot {
 
     function menuStatus(): string {
       return Menu.statusJson()
+    }
+
+    // the launcher (`nagi launcher …`, shell/launcher): "" on success, else an error
+    // action: open | close | toggle; key: "" (the root), "ext" or "ext/cmd"
+    function launcher(action: string, key: string): string {
+      return Launcher.commandLine(action, key)
+    }
+
+    function launcherStatus(): string {
+      return Launcher.statusJson()
     }
 
     // op: add | remove

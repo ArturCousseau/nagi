@@ -1,0 +1,160 @@
+// Everything the launcher lists is an item with actions:
+//   { key, id, kind: command | app | item, title, subtitle, icon: { kind: glyph | theme |
+//     path, name }, section, keywords, accessories: [{ text, mono, keys }], actions,
+//     drag: null | { kind: file | text | image, path, text }, detail: null | {...},
+//     image (a grid tile's picture, a path) }
+// From a backend's JSON (fromRaw), from the extensions' commands (fromCommand) and from the
+// desktop entries (fromApp). Plain JS, no Qt globals, no imports.
+
+function isObject(v) {
+  return v !== null && typeof v === "object" && !Array.isArray(v)
+}
+
+function str(v) {
+  return typeof v === "string" ? v : ""
+}
+
+function strings(v) {
+  return Array.isArray(v) ? v.filter(s => typeof s === "string" && s !== "") : []
+}
+
+// "name" (shell/icons/icons.json), "theme:firefox" (the icon theme, the dock's resolver),
+// "/abs/file.png" → { kind, name }
+function icon(spec, fallback) {
+  const s = str(spec)
+  if (s.charAt(0) === "/") return { kind: "path", name: s }
+  if (s.indexOf("theme:") === 0 && s.length > 6) return { kind: "theme", name: s.slice(6) }
+  if (s !== "" && /^[a-z0-9-]+$/.test(s)) return { kind: "glyph", name: s }
+  return { kind: "glyph", name: fallback || "apps" }
+}
+
+function accessories(raw) {
+  const out = []
+  for (const a of Array.isArray(raw) ? raw : []) {
+    if (typeof a === "string" && a !== "") out.push({ text: a, mono: false, keys: [] })
+    else if (isObject(a) && (str(a.text) !== "" || Array.isArray(a.keys)))
+      out.push({ text: str(a.text), mono: a.mono === true, keys: strings(a.keys) })
+  }
+  return out.slice(0, 3)
+}
+
+// what an item can be dragged out as: { file: "/abs" } | { text: "…" } | { image: "/abs.png" }
+function drag(raw) {
+  if (!isObject(raw)) return null
+  if (str(raw.file).charAt(0) === "/") return { kind: "file", path: raw.file, text: "" }
+  if (str(raw.image).charAt(0) === "/") return { kind: "image", path: raw.image, text: "" }
+  if (typeof raw.text === "string" && raw.text !== "") return { kind: "text", path: "", text: raw.text }
+  return null
+}
+
+// the side panel / a detail view: { text, mono, image, metadata: [{ label, value }] }
+function detail(raw) {
+  if (!isObject(raw)) return null
+  const metadata = []
+  for (const m of Array.isArray(raw.metadata) ? raw.metadata : [])
+    if (isObject(m) && str(m.label) !== "") metadata.push({ label: m.label, value: str(m.value) })
+  const d = { text: str(raw.text), mono: raw.mono === true, image: str(raw.image).charAt(0) === "/" ? raw.image : "",
+              metadata: metadata }
+  return d.text === "" && d.image === "" && metadata.length === 0 ? null : d
+}
+
+// a file path as an URI (text/uri-list), each byte outside the safe set escaped
+function fileUri(path) {
+  return "file://" + String(path).split("/").map(encodeURIComponent).join("/")
+}
+
+// one item of a backend's answer → an item, or null. normalizeList: actions.js list()
+function fromRaw(cmdKey, raw, normalizeList, warn) {
+  const say = warn || (() => {})
+  if (!isObject(raw) || str(raw.id) === "" || str(raw.title) === "") {
+    say("an item without id and title (left out)")
+    return null
+  }
+  const actions = normalizeList(raw.actions, m => say("'" + raw.id + "': " + m))
+  if (actions.length === 0) {
+    say("'" + raw.id + "' has no usable action (left out)")
+    return null
+  }
+  return {
+    key: cmdKey + "/" + raw.id, id: raw.id, kind: "item", title: raw.title,
+    subtitle: str(raw.subtitle), icon: icon(raw.icon), section: str(raw.section),
+    keywords: strings(raw.keywords), accessories: accessories(raw.accessories),
+    actions: actions, drag: drag(raw.drag), detail: detail(raw.detail),
+    image: str(raw.image).charAt(0) === "/" ? raw.image : ""
+  }
+}
+
+// a backend's list, ids unique
+function fromRaws(cmdKey, raws, normalizeList, warn) {
+  const out = []
+  const seen = {}
+  for (const r of Array.isArray(raws) ? raws : []) {
+    const it = fromRaw(cmdKey, r, normalizeList, warn)
+    if (!it || Object.prototype.hasOwnProperty.call(seen, it.key)) continue
+    seen[it.key] = true
+    out.push(it)
+  }
+  return out
+}
+
+function action(id, title, type, extra) {
+  return Object.assign({ id: id, title: title, type: type, key: "", confirm: null }, extra)
+}
+
+// an extension's command, as the root lists it. keys: its shortcut's caps ([] none)
+function fromCommand(ext, cmd, keys) {
+  const open = cmd.mode === "action"
+    ? action("run", "Run Command", "backend", { id: "run" })
+    : action("open", "Open Command", "command", { command: cmd.key })
+  return {
+    key: "command:" + cmd.key, id: cmd.key, kind: "command", title: cmd.name,
+    subtitle: cmd.subtitle !== cmd.name ? cmd.subtitle : "",
+    icon: icon(cmd.icon), section: "", keywords: cmd.keywords.concat([ext.name]),
+    accessories: [{ text: "Command", mono: false, keys: keys || [] }],
+    actions: [open, action("copy", "Copy Command", "copy", { text: "nagi launcher open " + cmd.key, key: "ctrl shift c" })],
+    drag: null, detail: null, image: "", ext: ext.id, cmd: cmd.id
+  }
+}
+
+// a desktop entry { id, name, genericName, keywords, icon } → the Apps item; path: its
+// .desktop file ("" unknown)
+function fromApp(app, path) {
+  const actions = [
+    action("open", "Open Application", "run", { argv: ["nagi", "app", "launch", app.id] })
+  ]
+  if (path !== "") actions.push(action("folder", "Show in Folder", "run", { argv: ["nagi", "open", "--folder", path], key: "ctrl return" }))
+  actions.push(action("pin", "Pin to Dock", "run", { argv: ["nagi", "dock", "pin", app.id], key: "ctrl p" }))
+  if (path !== "") actions.push(action("copy-path", "Copy Desktop File Path", "copy", { text: path, key: "ctrl shift c" }))
+  return {
+    key: "apps/apps/" + app.id, id: app.id, kind: "app", title: str(app.name) || app.id,
+    subtitle: "", icon: { kind: "theme", name: str(app.icon) || app.id }, section: "",
+    keywords: [str(app.genericName)].concat(strings(app.keywords)).filter(k => k !== ""),
+    accessories: [{ text: "Application", mono: false, keys: [] }],
+    actions: actions, drag: path !== "" ? { kind: "file", path: path, text: "" } : null,
+    detail: null, image: ""
+  }
+}
+
+// which desktop entries the Apps extension lists: not NoDisplay, not Hidden, one per id
+// (the first: the user's folder comes before the system's)
+function visibleApps(entries) {
+  const out = []
+  const seen = {}
+  for (const e of Array.isArray(entries) ? entries : []) {
+    if (!isObject(e) || str(e.id) === "" || seen[e.id]) continue
+    seen[e.id] = true
+    if (e.noDisplay === true || e.hidden === true) continue
+    out.push(e)
+  }
+  return out
+}
+
+// the mime data of a drag (QML Drag.mimeData). image: the picture's bytes (an ArrayBuffer),
+// null while they aren't read: the file's URI alone then
+function mime(d, image) {
+  if (!d) return {}
+  if (d.kind === "text") return { "text/plain": d.text }
+  const uri = fileUri(d.path)
+  if (d.kind === "image" && image) return { "image/png": image, "text/uri-list": uri + "\r\n" }
+  return { "text/uri-list": uri + "\r\n", "text/plain": d.path }
+}

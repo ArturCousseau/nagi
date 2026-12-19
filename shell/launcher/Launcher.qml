@@ -1,0 +1,504 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs
+import qs.dialogs
+import qs.lock
+import "js/items.js" as Items
+import "js/actions.js" as Actions
+import "js/search.js" as Search
+import "js/nav.js" as Nav
+import "js/view.js" as View
+
+// State of the launcher (`nagi launcher`); LauncherWindow draws it. Everything listed is an
+// item with actions (js/items.js): the extensions' commands, the items of the commands that
+// offer themselves to the root (Apps) and, inside a command, its backend's items. Where the
+// launcher is lives in `nav` (js/nav.js). Running an action closes the launcher first (focus
+// goes back to the window behind), except copy, push and command; its output goes to the
+// shell log. Docs: docs/agents/launcher-extensions.md.
+Singleton {
+  id: root
+
+  readonly property string nagi: Quickshell.shellDir + "/../bin/nagi"
+
+  // ------------------------------------------------------------ Apps (builtin)
+  // DesktopEntries scans the application folders in the background on first use
+  readonly property var appEntries: Items.visibleApps(DesktopEntries.applications.values.map(d => ({
+    id: d.id, name: d.name, genericName: d.genericName, keywords: Array.from(d.keywords || []),
+    icon: d.icon, noDisplay: d.noDisplay, hidden: root.hiddenApps[d.id] === true
+  })))
+  readonly property var appItems: appEntries.map(a => Items.fromApp(a, root.appPaths[a.id] || ""))
+
+  // desktop id → its .desktop file; ids whose entry says Hidden (`nagi app index`)
+  property var appPaths: ({})
+  property var hiddenApps: ({})
+
+  function _findPaths() {
+    if (!paths.running) paths.running = true
+  }
+
+  Process {
+    id: paths
+    command: [root.nagi, "app", "index"]
+    stdout: StdioCollector { id: pathsOut }
+    onExited: code => {
+      if (code !== 0) return
+      try {
+        const v = JSON.parse(pathsOut.text)
+        root.appPaths = v.paths || {}
+        const hidden = {}
+        for (const id of v.hidden || []) hidden[id] = true
+        root.hiddenApps = hidden
+      } catch (e) {
+        console.warn("launcher: can't read the desktop file paths: " + e.message)
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ state
+  property bool open: false
+  property var nav: Nav.start("")
+  property bool focused: false
+  property string notice: ""
+  // an item is being dragged out: the window lets go of the keyboard and its focus grab
+  property bool dragging: false
+
+  readonly property var top: Nav.top(nav)
+  readonly property int depth: Nav.depth(nav)
+  readonly property string query: top.query
+  readonly property bool searching: query.trim() !== ""
+  readonly property var found: top.kind === "command" ? LauncherExtensions.find(top.key) : null
+  readonly property var command: found ? found.cmd : null
+  readonly property string mode: top.kind === "command" && command ? command.mode : "list"
+  readonly property var filters: command ? command.filters : []
+  readonly property string filter: top.filter || (filters.length > 0 ? filters[0].id : "")
+  readonly property string filterTitle: {
+    const f = filters.find(x => x.id === root.filter)
+    return f ? f.title : ""
+  }
+  readonly property bool showDetail: command !== null && command.detail
+  readonly property string placeholder: top.kind === "list" ? "Search " + top.list.title + "…"
+    : command ? command.placeholder : "Search apps and commands…"
+  // the footer's left: where the launcher is
+  readonly property string where: top.kind === "list" ? top.list.title
+    : command ? command.name + (command.subtitle !== command.name ? ", " + command.subtitle : "") : "Nagi"
+  readonly property var whereIcon: top.kind === "command" && command ? Items.icon(command.icon) : null
+
+  // the root: every command, with its shortcut's caps
+  readonly property var commandItems: {
+    const out = []
+    for (const e of LauncherExtensions.list)
+      for (const c of e.commands) out.push(Items.fromCommand(e, c, LauncherExtensions.caps[c.key] || []))
+    return out
+  }
+
+  // the commands that offer their items to the root
+  readonly property var rootCommands: {
+    const out = []
+    for (const e of LauncherExtensions.list)
+      for (const c of e.commands) if (c.root) out.push({ ext: e, cmd: c })
+    return out
+  }
+
+  function _itemsOf(f) {
+    if (f.ext.builtin === "apps") return root.appItems
+    const c = LauncherExtensions.cache[f.cmd.key]
+    return c ? c.items : []
+  }
+
+  // local root items: searched here, from the command's whole list
+  readonly property var rootItems: {
+    let out = []
+    for (const f of rootCommands) if (f.cmd.search === "local") out = out.concat(root._itemsOf(f))
+    return out
+  }
+
+  // what the backends should be running now
+  function _sync() {
+    if (!root.open) return LauncherExtensions.want([])
+    const q = root.query.trim()
+    const wanted = []
+    if (root.top.kind === "root") {
+      for (const f of root.rootCommands) {
+        if (f.ext.builtin !== "") continue
+        if (f.cmd.search === "local") wanted.push({ key: f.cmd.key, query: "", filter: "", context: "root" })
+        else if (q.length >= Math.max(1, f.cmd.minQuery)) wanted.push({ key: f.cmd.key, query: q, filter: "", context: "root" })
+      }
+    } else if (root.top.kind === "command" && root.found && root.found.ext.builtin === "" && root.mode !== "action") {
+      const backend = root.command.search === "backend"
+      if (!backend || q.length >= root.command.minQuery)
+        wanted.push({ key: root.command.key, query: backend ? q : "", filter: root.filter, context: "command" })
+    }
+    LauncherExtensions.want(wanted)
+  }
+
+  onNavChanged: Qt.callLater(root._sync)
+  onOpenChanged: Qt.callLater(root._sync)
+  Connections {
+    target: LauncherExtensions
+    function onListChanged() { Qt.callLater(root._sync) }
+  }
+
+  readonly property var cacheEntry: command ? LauncherExtensions.cache[command.key] || null : null
+  // the command's backend failed: its error is shown where the items would be
+  readonly property string error: top.kind === "command" && cacheEntry ? cacheEntry.error : ""
+  readonly property string errorKind: top.kind === "command" && cacheEntry ? cacheEntry.kind : ""
+  readonly property var detailView: mode === "detail" && cacheEntry ? cacheEntry.detail : null
+
+  // waiting for a backend: don't call the list empty yet
+  readonly property bool pending: {
+    if (!open || top.kind !== "command" || !found || found.ext.builtin !== "") return false
+    const q = query.trim()
+    if (command.search === "backend" && q.length < command.minQuery) return false
+    const c = LauncherExtensions.cache[command.key]
+    return !c || c.filter !== filter || (command.search === "backend" && c.query !== q)
+  }
+
+  readonly property var rows: {
+    if (!open) return []
+    if (top.kind === "list") return View.list(Search.filter(top.list.items, query, true))
+    if (top.kind === "command") {
+      if (!found || mode === "detail" || mode === "action") return []
+      const all = found.ext.builtin === "apps" ? appItems : cacheEntry ? cacheEntry.items : []
+      return View.list(Search.filter(all, query, command.search === "local"))
+    }
+    if (!searching) return View.root(false, [], [], Search.alphabetical(commandItems), Search.alphabetical(rootItems))
+    const extra = []
+    for (const f of rootCommands) {
+      if (f.cmd.search !== "backend") continue
+      const c = LauncherExtensions.cache[f.cmd.key]
+      if (c && c.query === query.trim()) extra.push({ label: f.cmd.name, hits: Search.filter(c.items, query, false) })
+    }
+    return View.root(true, Search.rank(commandItems.concat(rootItems), query), extra, [], [])
+  }
+  readonly property var items: View.items(rows)
+  readonly property int selected: Math.max(0, Math.min(top.selected, items.length - 1))
+  readonly property var current: items.length > 0 ? items[selected].item : null
+  readonly property string primaryLabel: View.primaryLabel(current)
+
+  signal reveal()
+
+  // ------------------------------------------------------------ open, close
+  // "" on success, else an error. key: "" (the root), "ext" or "ext/cmd"
+  function openAt(key) {
+    if (Lock.locked) return "the session is locked"
+    if (Dialogs.action !== "") return "a dialog is open"
+    if (key !== "" && !LauncherExtensions.find(key)) {
+      LauncherExtensions.scan()  // one just made is there on the next try
+      return "no launcher command '" + key + "'"
+    }
+    const f = key !== "" ? LauncherExtensions.find(key) : null
+    if (f && f.cmd.mode === "action") {
+      root.close("action command")
+      root._runBackend(f.cmd.key, "run", "")
+      return ""
+    }
+    Dialogs.closeMenu()
+    root.closePanel()
+    if (!root.open) {
+      root.notice = ""
+      root._pointer = null
+      LauncherExtensions.reset()
+      LauncherExtensions.scan()
+      root._findPaths()
+    }
+    root.nav = Nav.start(f ? f.cmd.key : "")
+    if (!root.open) console.info("launcher: open " + (f ? f.cmd.key : "root"))
+    root.dragging = false
+    root.open = true
+    root.reveal()
+    return ""
+  }
+
+  function close(why) {
+    if (!root.open) return
+    console.info("launcher: close (" + why + ")")
+    root.closePanel()
+    root.open = false
+    root.focused = false
+    root.dragging = false
+    LauncherExtensions.reset()
+  }
+
+  function toggle(key) {
+    if (!root.open) return root.openAt(key)
+    // open on another command: go there instead of closing
+    const f = key !== "" ? LauncherExtensions.find(key) : null
+    if (f && !(root.top.kind === "command" && root.top.key === f.cmd.key)) return root.openAt(key)
+    root.close("toggle")
+    return ""
+  }
+
+  // `nagi launcher open|close|toggle [key]`
+  function commandLine(action, key) {
+    if (action === "open") return root.openAt(key)
+    if (action === "toggle") return root.toggle(key)
+    if (action === "close") {
+      root.close("command")
+      return ""
+    }
+    return "unknown action '" + action + "' (open, close, toggle)"
+  }
+
+  property var _pointer: null
+  function pointerMoved(p) {
+    const old = root._pointer
+    root._pointer = p
+    return old !== null && (Math.abs(old.x - p.x) >= 1 || Math.abs(old.y - p.y) >= 1)
+  }
+
+  // ------------------------------------------------------------ moving
+  function type(text) {
+    root.nav = Nav.setQuery(root.nav, text)
+    root.reveal()
+  }
+
+  function move(delta) {
+    root.nav = Nav.select(root.nav, Nav.step(root.selected, delta, root.items.length))
+    root.reveal()
+  }
+
+  // a grid: ← → one tile, ↑ ↓ a row
+  function gridMove(delta) {
+    root.nav = Nav.select(root.nav, Nav.gridStep(root.selected, delta, root.items.length))
+    root.reveal()
+  }
+
+  function select(index) {
+    if (index >= 0 && index < root.items.length) root.nav = Nav.select(root.nav, index)
+  }
+
+  // the next filter (Tab), the one before (shift Tab)
+  function cycleFilter(delta) {
+    if (root.filters.length < 2) return
+    const i = root.filters.findIndex(f => f.id === root.filter)
+    root.nav = Nav.setFilter(root.nav, root.filters[Nav.step(Math.max(0, i), delta, root.filters.length)].id)
+  }
+
+  function openCommand(key) {
+    const f = LauncherExtensions.find(key)
+    if (!f) {
+      console.warn("launcher: no command '" + key + "'")
+      return
+    }
+    if (f.cmd.mode === "action") {
+      root.close("run " + f.cmd.key)
+      root._runBackend(f.cmd.key, "run", "")
+      return
+    }
+    root.nav = Nav.pushCommand(root.nav, f.cmd.key)
+    root.reveal()
+  }
+
+  function enterList(title, raws) {
+    const key = root.top.kind === "command" ? root.top.key : "list"
+    const list = Items.fromRaws(key, raws, Actions.list, m => console.warn("launcher: " + title + ": " + m))
+    root.nav = Nav.pushList(root.nav, title, list)
+    root.reveal()
+  }
+
+  function back() {
+    if (root.depth === 0) return
+    root.closePanel()
+    root.nav = Nav.back(root.nav)
+    root.reveal()
+  }
+
+  function pressEscape() {
+    const r = Nav.escape(root.nav)
+    if (r.close) {
+      root.close("Esc")
+      return
+    }
+    root.nav = r.state
+    root.reveal()
+  }
+
+  function activate() {
+    root.act(0)
+  }
+
+  // the command an item belongs to ("" none): "ext/cmd/id" → "ext/cmd"
+  function _commandOf(item) {
+    if (item.kind === "command") return item.id
+    const parts = item.key.split("/")
+    return parts.length >= 3 ? parts[0] + "/" + parts[1] : ""
+  }
+
+  function act(index) {
+    const item = root.current
+    const action = item ? item.actions[index] : null
+    if (!action) return
+    root.closePanel()
+    const ask = Actions.confirmSpec(action, item.title)
+    if (!ask) {
+      root._execute(item, action)
+      return
+    }
+    root.close("confirm " + action.id)
+    Qt.callLater(() => {
+      const refused = Dialogs.ask(ask, () => root._execute(item, action))
+      if (refused !== "") console.warn("launcher: " + refused)
+    })
+  }
+
+  function _execute(item, action) {
+    const p = Actions.plan(action, root.nagi)
+    if (p.type === "run") {
+      root.close("run " + item.key)
+      Qt.callLater(() => root._run(p.line, p.argv))
+    } else if (p.type === "copy") {
+      root._copy(p.text)
+      root._say("Copied")
+    } else if (p.type === "push") {
+      root.enterList(p.title, p.items)
+    } else if (p.type === "command") {
+      root.openCommand(p.command)
+    } else {
+      const key = root._commandOf(item)
+      if (key === "") return console.warn("launcher: '" + item.key + "' belongs to no command")
+      root._runBackend(key, p.id, item.kind === "command" ? "" : item.id)
+    }
+  }
+
+  // a backend action: it says what happened ({ notice, close }); the launcher closes unless
+  // it answers close: false
+  function _runBackend(key, actionId, itemId) {
+    console.info("launcher: action " + key + " " + actionId + (itemId ? " " + itemId : ""))
+    LauncherExtensions.runAction(key, actionId, itemId, (error, value) => {
+      if (error !== "") {
+        if (root.open) root._say(error)
+        return
+      }
+      if (typeof value.notice === "string" && value.notice !== "") {
+        if (root.open && value.close === false) root._say(value.notice)
+        else console.info("launcher: " + value.notice)
+      }
+      if (value.close !== false) root.close("action done")
+    })
+    // an action that keeps the launcher open says so; others close at once
+  }
+
+  function _say(text) {
+    if (!root.open) return
+    root.notice = text
+    noticeTimer.restart()
+  }
+
+  Timer {
+    id: noticeTimer
+    interval: Theme.motion.launcherCopied
+    onTriggered: root.notice = ""
+  }
+
+  Component {
+    id: runner
+    LauncherProcess {}
+  }
+
+  function _run(line, argv) {
+    console.info("launcher: run " + line)
+    runner.createObject(root, { line: line, command: argv }).running = true
+  }
+
+  function _copy(text) {
+    Quickshell.execDetached(["wl-copy", "--", text])
+    console.info("launcher: copied " + text.length + " characters")
+  }
+
+  // ------------------------------------------------------------ dragging out
+  function dragStarted(item) {
+    console.info("launcher: drag " + item.key + " (" + item.drag.kind + ")")
+    root.closePanel()
+    root.dragging = true
+  }
+
+  // the drag is over the launcher's own window (its DropArea says so)
+  property bool dragInside: false
+
+  // let go: over another window, the launcher has done its part and closes (Qt reports the
+  // drop action unreliably here, so where it ended decides); back over itself, it stays
+  function dragFinished(item, dropAction) {
+    const outside = !root.dragInside
+    console.info("launcher: drag " + item.key + (outside ? " ended outside" : " came back"))
+    root.dragging = false
+    root.dragInside = false
+    if (outside) root.close("dragged out")
+  }
+
+  // ------------------------------------------------------------ action panel (ctrl K)
+  property bool panelOpen: false
+  property string panelQuery: ""
+  property int panelSelected: 0
+  readonly property var panelActions: panelOpen ? View.panel(current, panelQuery) : []
+
+  function openPanel() {
+    if (!root.current) return
+    root.panelQuery = ""
+    root.panelSelected = 0
+    root.panelOpen = true
+  }
+
+  function closePanel() {
+    root.panelOpen = false
+    root.panelQuery = ""
+    root.panelSelected = 0
+  }
+
+  function togglePanel() {
+    if (root.panelOpen) root.closePanel()
+    else root.openPanel()
+  }
+
+  function panelType(text) {
+    if (text === root.panelQuery) return
+    root.panelQuery = text
+    root.panelSelected = 0
+  }
+
+  function panelMove(delta) {
+    root.panelSelected = Nav.step(root.panelSelected, delta, root.panelActions.length)
+  }
+
+  // ------------------------------------------------------------ others
+  Connections {
+    target: Dialogs
+    function onActionChanged() { if (Dialogs.action !== "") root.close("a dialog") }
+    function onMenuOpenChanged() { if (Dialogs.menuOpen) root.close("power menu") }
+  }
+
+  Connections {
+    target: Lock
+    function onLockedChanged() { if (Lock.locked) root.close("lock") }
+  }
+
+  // `nagi launcher status --json` (tests)
+  function statusJson() {
+    return JSON.stringify({
+      open: root.open,
+      focused: root.focused,
+      dragging: root.dragging,
+      level: root.top.kind === "root" ? null : root.top.key,
+      kind: root.top.kind,
+      mode: root.mode,
+      depth: root.depth,
+      query: root.query,
+      filter: root.filter,
+      selected: root.current ? root.current.key : null,
+      items: root.items.map(i => i.item.key),
+      titles: root.items.map(i => i.item.title),
+      sections: root.rows.filter(r => r.type === "section").map(r => r.label),
+      actions: root.current ? root.current.actions.map(a => a.id) : [],
+      drag: root.current && root.current.drag ? root.current.drag.kind : null,
+      pending: root.pending,
+      error: root.error,
+      errorKind: root.errorKind,
+      detail: root.detailView !== null,
+      notice: root.notice,
+      panel: root.panelOpen ? root.panelActions.map(a => a.id) : null,
+      extensions: LauncherExtensions.ids(),
+      apps: root.appItems.length
+    })
+  }
+}

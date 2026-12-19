@@ -1,0 +1,12 @@
+{
+  "id": "apps",
+  "name": "Applications",
+  "icon": "apps",
+  "version": "1.0.0",
+  "description": "The installed apps (desktop entries), with the icon theme's icons",
+  "backend": "builtin:apps",
+  "commands": [
+    { "id": "apps", "name": "Applications", "mode": "list", "search": "local", "root": true,
+      "keywords": ["apps", "programs"], "placeholder": "Search applications…" }
+  ]
+}

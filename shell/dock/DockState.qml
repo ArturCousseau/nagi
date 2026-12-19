@@ -645,12 +645,9 @@ Singleton {
                                                                     : "Adwaita/scalable/places/folder.svg")
   }
 
-  // an icon name, path or url → an url; a name the theme lacks → the generic app icon
+  // an icon name, path or url → an url (the shared resolver: the launcher uses it too)
   function _iconUrl(name) {
-    if (!name) return Quickshell.iconPath("application-x-executable", true)
-    if (name.startsWith("/")) return "file://" + name
-    if (name.indexOf("://") >= 0) return name
-    return Quickshell.iconPath(name, "application-x-executable")
+    return AppIcons.url(name)
   }
 
   // Hyprland addresses as "0x…" (the form the address: selector takes)

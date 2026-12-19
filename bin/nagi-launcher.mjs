@@ -1,0 +1,404 @@
+#!/usr/bin/env node
+// ╔══════════════════════════════════════════════════════════════════════╗
+// ║                            NAGI LAUNCHER                             ║
+// ╠══════════════════════════════════════════════════════════════════════╣
+// ║  The launcher's commands that need no shell (bin/nagi calls this):   ║
+// ║    ext list [--json]          the extensions and their state         ║
+// ║    ext new <name>             a working skeleton (user folder)       ║
+// ║    ext secret set|clear|status <ext> <id>   the Secret Service       ║
+// ║    shortcuts [list] [--json]  launcher.json's shortcuts, conflicts   ║
+// ║    shortcuts apply            writes <config>/hypr/launcher.lua      ║
+// ║    shortcuts check [--json]   exit 1 on conflicts / a stale file     ║
+// ║  Format: docs/agents/launcher-extensions.md.                         ║
+// ╚══════════════════════════════════════════════════════════════════════╝
+// Env (tests): NAGI_PATH, NAGI_CONFIG_DIR, XDG_CONFIG_HOME, XDG_DATA_HOME,
+// NAGI_LAUNCHER_BINDS (a file with `hyprctl binds -j`'s answer, instead of asking Hyprland)
+
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync, chmodSync, renameSync, accessSync, constants } from "node:fs"
+import { spawnSync } from "node:child_process"
+import { join, dirname, delimiter } from "node:path"
+import { fileURLToPath } from "node:url"
+import { homedir } from "node:os"
+import vm from "node:vm"
+
+const REPO = process.env.NAGI_PATH || join(dirname(fileURLToPath(import.meta.url)), "..")
+const HOME = process.env.HOME || homedir()
+const CONFIG = process.env.NAGI_CONFIG_DIR || join(process.env.XDG_CONFIG_HOME || join(HOME, ".config"), "nagi")
+const DATA = process.env.XDG_DATA_HOME || join(HOME, ".local/share")
+const NATIVE = join(REPO, "shell/launcher/extensions")
+const USER = join(CONFIG, "launcher/extensions")
+const HYPR_FILE = join(CONFIG, "hypr/launcher.lua")
+const BIND_TAG = "Launcher: "
+
+function die(msg, code = 1) {
+  process.stderr.write("nagi: " + msg + "\n")
+  process.exit(code)
+}
+
+// the shell's own plain JS (the manifest's rules live in one place)
+function pure(rel) {
+  const ctx = vm.createContext({ console })
+  vm.runInContext(readFileSync(join(REPO, "shell", rel), "utf8"), ctx, { filename: rel })
+  return ctx
+}
+const Manifest = pure("launcher/js/manifest.js")
+
+function readJson(file) {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"))
+  } catch {
+    return undefined
+  }
+}
+
+function isObject(v) {
+  return v !== null && typeof v === "object" && !Array.isArray(v)
+}
+
+function onPath(tool) {
+  for (const d of (process.env.PATH || "").split(delimiter)) {
+    if (!d) continue
+    try {
+      accessSync(join(d, tool), constants.X_OK)
+      return true
+    } catch {}
+  }
+  return false
+}
+
+function subdirs(root) {
+  try {
+    return readdirSync(root).filter(n => { try { return statSync(join(root, n)).isDirectory() } catch { return false } }).sort()
+  } catch {
+    return []
+  }
+}
+
+// ------------------------------------------------------------------ extensions
+
+// where they are, in order (a later one with the same id wins): the shell's own, each
+// extra's launcher/extensions (the repo's extras, then ~/.local/share/nagi/extras: folders,
+// never an extra by name), the user's
+function roots() {
+  const out = [{ source: "native", dir: NATIVE }]
+  for (const base of [join(REPO, "extras"), join(DATA, "nagi/extras")])
+    for (const d of subdirs(base))
+      if (existsSync(join(base, d, "extra.json"))) out.push({ source: "extra", dir: join(base, d, "launcher/extensions") })
+  out.push({ source: "user", dir: USER })
+  return out
+}
+
+function entry(source, dir) {
+  const id = dir.split("/").pop()
+  const e = { id, source, dir, manifest: null, missing: [], error: "", overrides: "" }
+  const m = readJson(join(dir, "manifest.json"))
+  if (!isObject(m)) {
+    e.error = "manifest.json is missing or not a JSON object"
+    return e
+  }
+  e.manifest = m
+  e.missing = (Array.isArray(m.requires) ? m.requires : []).filter(t => typeof t === "string" && t && !onPath(t))
+  const backend = typeof m.backend === "string" && m.backend ? m.backend : "backend.sh"
+  if (!backend.startsWith("builtin:")) {
+    const path = backend.startsWith("/") ? backend : join(dir, backend)
+    try {
+      accessSync(path, constants.X_OK)
+    } catch {
+      e.error = "the backend is missing or not executable: " + path
+    }
+  }
+  return e
+}
+
+function scan() {
+  const found = new Map()
+  for (const r of roots()) {
+    for (const d of subdirs(r.dir)) {
+      const e = entry(r.source, join(r.dir, d))
+      const old = found.get(e.id)
+      if (old) e.overrides = old.source
+      found.set(e.id, e)
+    }
+  }
+  return [...found.values()].sort((a, b) => a.id.localeCompare(b.id)).map(e => {
+    const p = Manifest.parse(e)
+    return Object.assign(e, {
+      status: p.ext ? "ok" : e.missing.length ? "requires" : "invalid",
+      problem: p.error || "",
+      warnings: p.ext ? [...p.warnings] : [],
+      commands: p.ext ? p.ext.commands.map(c => c.key) : []
+    })
+  })
+}
+
+function parsed() {
+  return scan().map(e => Manifest.parse(e).ext).filter(Boolean)
+}
+
+function extList(json) {
+  const list = scan()
+  if (json) {
+    process.stdout.write(JSON.stringify(list) + "\n")
+    return
+  }
+  const rows = [["ID", "SOURCE", "STATUS", "COMMANDS", "DIR"]]
+  const notes = []
+  for (const e of list) {
+    rows.push([e.id, e.source, e.status, e.commands.map(k => k.split("/")[1]).join(",") || "-", e.dir])
+    if (e.overrides) notes.push(`${e.id}: overrides the ${e.overrides} one (same id)`)
+    if (e.problem) notes.push(`${e.id}: ${e.problem}`)
+    for (const w of e.warnings) notes.push(`${e.id}: ${w}`)
+  }
+  const widths = rows[0].map((_, i) => Math.max(...rows.map(r => r[i].length)))
+  for (const r of rows) process.stdout.write(r.map((c, i) => i === r.length - 1 ? c : c.padEnd(widths[i])).join("  ") + "\n")
+  for (const n of notes) process.stdout.write("warning: " + n + "\n")
+}
+
+const SKELETON = `#!/usr/bin/env bash
+# A Nagi launcher extension's backend. Contract: docs/agents/launcher-extensions.md
+# $1: {"command": "…", "context": "root" | "command" | "action", "query": "…",
+#      "filter": "…", "limit": 200, "preferences": {…}, "action"?: "…", "item"?: "…"}
+# stdout: {"items": [...]} (a list or grid), {"detail": {...}} (a detail command) or
+#         {"notice": "…"} (an action). A non-zero exit: stderr's first line is shown.
+# Try it: ./backend.sh '{"command":"items","query":""}' | jq
+set -euo pipefail
+
+req=\${1:-'{}'}
+command=$(jq -r '.command // ""' <<<"$req")
+context=$(jq -r '.context // ""' <<<"$req")
+greeting=$(jq -r '.preferences.greeting // "Hello"' <<<"$req")
+
+if [[ $context == action ]]; then
+  # a "backend" action: .action and .item say which
+  jq -nc --arg item "$(jq -r '.item' <<<"$req")" '{notice: ("Did something with " + $item), close: false}'
+  exit 0
+fi
+
+case $command in
+  items)
+    jq -nc --arg g "$greeting" '{items: [
+      { id: "hello", title: ($g + ", world"), subtitle: "an example item", icon: "info",
+        section: "Examples", keywords: ["greeting"],
+        accessories: [{text: "Text"}],
+        drag: {text: ($g + ", world")},
+        detail: {text: ($g + ", world"), metadata: [{label: "Kind", value: "text"}]},
+        actions: [
+          {title: "Copy Text", type: "copy", text: ($g + ", world")},
+          {title: "Do Something", type: "backend", id: "something", key: "ctrl e"}
+        ] },
+      { id: "home", title: "Home Folder", subtitle: env.HOME, icon: "folder", section: "Examples",
+        drag: {file: env.HOME},
+        actions: [{title: "Open", type: "open", target: env.HOME}] }
+    ]}' ;;
+  *) echo "unknown command: $command" >&2; exit 1 ;;
+esac
+`
+
+function extNew(name) {
+  if (!name || !name.trim()) die("usage: nagi launcher ext new <name>", 2)
+  const id = name.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+  if (!id) die("the name needs a letter or a digit")
+  if (!onPath("jq")) die("the skeleton's backend needs jq")
+  const dest = join(USER, id)
+  if (existsSync(dest)) die(dest + " already exists")
+  const native = subdirs(NATIVE).includes(id)
+  mkdirSync(dest, { recursive: true })
+  const title = name.trim()
+  const manifest = {
+    id, name: title, icon: "apps", version: "0.1.0", description: "An extension made with nagi launcher ext new",
+    requires: ["jq"], backend: "backend.sh",
+    commands: [{ id: "items", name: title, mode: "list", search: "local", detail: true, keywords: [id] }],
+    preferences: [{ id: "greeting", title: "Greeting", type: "text", default: "Hello" }],
+    secrets: []
+  }
+  writeFileSync(join(dest, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n")
+  writeFileSync(join(dest, "backend.sh"), SKELETON)
+  chmodSync(join(dest, "backend.sh"), 0o755)
+  process.stdout.write(`nagi: created ${dest}\n`)
+  if (native) process.stdout.write(`warning: it overrides the native '${id}' extension (same id)\n`)
+  process.stdout.write(`      open it: nagi launcher open ${id}; the launcher reads it the next time it opens\n`)
+}
+
+function extSecret(op, extId, id) {
+  if (!["set", "clear", "status"].includes(op) || !extId || !id)
+    die("usage: nagi launcher ext secret set|clear|status <ext> <id>", 2)
+  const ext = parsed().find(e => e.id === extId)
+  if (!ext) die(`no extension '${extId}'`)
+  const s = ext.secrets.find(x => x.id === id)
+  if (!s) die(`'${extId}' declares no secret '${id}'`)
+  if (!onPath("secret-tool")) die("no Secret Service: secret-tool is missing (package libsecret)")
+  const attrs = ["nagi-launcher", extId, "secret", id]
+  if (op === "set") {
+    // secret-tool reads the value itself (a prompt on a terminal, else stdin): it never passes here
+    const r = spawnSync("secret-tool", ["store", "--label=Nagi launcher: " + ext.name + ", " + s.title, ...attrs], { stdio: "inherit" })
+    if (r.status !== 0) die("secret-tool store failed")
+    process.stdout.write(`nagi: secret ${extId}/${id} stored\n`)
+  } else if (op === "clear") {
+    spawnSync("secret-tool", ["clear", ...attrs], { stdio: ["ignore", "ignore", "inherit"] })
+    process.stdout.write(`nagi: secret ${extId}/${id} cleared\n`)
+  } else {
+    const r = spawnSync("secret-tool", ["lookup", ...attrs], { stdio: ["ignore", "ignore", "pipe"] })
+    const state = r.status === 0 ? "set" : String(r.stderr || "").trim() ? "no Secret Service" : "not set"
+    process.stdout.write(`${extId}/${id}: ${state}\n`)
+    process.exitCode = r.status === 0 ? 0 : 1
+  }
+}
+
+// ------------------------------------------------------------------ shortcuts
+
+// Hyprland's modifier bits (hyprctl binds' modmask)
+const MODS = { SHIFT: 1, CAPS: 2, CTRL: 4, CONTROL: 4, ALT: 8, MOD2: 16, MOD3: 32, SUPER: 64, WIN: 64, LOGO: 64, MOD4: 64, MOD5: 128 }
+
+// "HYPR + A" → { mods, key, combo: "CTRL + ALT + SUPER + A" } or null (HYPR: CTRL + ALT + SUPER)
+function parseCombo(spec) {
+  if (typeof spec !== "string") return null
+  const parts = spec.split("+").map(s => s.trim()).filter(Boolean)
+  const key = parts.pop()
+  if (!key || MODS[key.toUpperCase()] !== undefined || key.toUpperCase() === "HYPR") return null
+  let mods = 0
+  for (const p of parts) {
+    const u = p.toUpperCase()
+    if (u === "HYPR") mods |= MODS.CTRL | MODS.ALT | MODS.SUPER
+    else if (MODS[u] !== undefined) mods |= MODS[u]
+    else return null
+  }
+  const names = [[MODS.SHIFT, "SHIFT"], [MODS.CTRL, "CTRL"], [MODS.ALT, "ALT"], [MODS.SUPER, "SUPER"], [MODS.CAPS, "CAPS"], [MODS.MOD2, "MOD2"], [MODS.MOD3, "MOD3"], [MODS.MOD5, "MOD5"]]
+  const order = ["CTRL", "ALT", "SUPER", "SHIFT", "CAPS", "MOD2", "MOD3", "MOD5"]
+  const held = names.filter(([b]) => mods & b).map(([, n]) => n).sort((a, b) => order.indexOf(a) - order.indexOf(b))
+  return { mods, key: key.toUpperCase(), combo: held.concat([key.length === 1 ? key.toUpperCase() : key]).join(" + ") }
+}
+
+// the key caps the launcher shows: ["HYPR", "A"]
+function caps(spec) {
+  const c = parseCombo(spec)
+  if (!c) return []
+  const hypr = MODS.CTRL | MODS.ALT | MODS.SUPER
+  const out = (c.mods & hypr) === hypr ? ["HYPR"] : []
+  const rest = (c.mods & hypr) === hypr ? c.mods & ~hypr : c.mods
+  for (const [b, n] of [[MODS.CTRL, "Ctrl"], [MODS.ALT, "Alt"], [MODS.SUPER, "Super"], [MODS.SHIFT, "Shift"]]) if (rest & b) out.push(n)
+  out.push(c.key === "ESCAPE" ? "Esc" : c.key === "RETURN" ? "↵" : c.key === "SPACE" ? "Space" : c.key)
+  return out
+}
+
+// launcher.json: the repo's defaults, then the user's (same keys win; "" or null: none)
+function config() {
+  const base = readJson(join(REPO, "default/nagi/launcher.json")) || {}
+  const user = readJson(join(CONFIG, "launcher.json"))
+  const shortcuts = Object.assign({}, isObject(base.shortcuts) ? base.shortcuts : {}, isObject(user) && isObject(user.shortcuts) ? user.shortcuts : {})
+  return { shortcuts, userValid: user === undefined || isObject(user) }
+}
+
+// the binds Hyprland has now, other than the launcher's own
+function liveBinds() {
+  let list
+  if (process.env.NAGI_LAUNCHER_BINDS) list = readJson(process.env.NAGI_LAUNCHER_BINDS)
+  else {
+    const r = spawnSync("hyprctl", ["binds", "-j"], { encoding: "utf8" })
+    try { list = r.status === 0 ? JSON.parse(r.stdout) : null } catch { list = null }
+  }
+  if (!Array.isArray(list)) return null
+  return list.filter(b => !String(b.description || "").startsWith(BIND_TAG) && !b.mouse && (b.submap || "") === "")
+}
+
+// every shortcut with its state: ok | conflict | unknown | invalid
+function shortcuts() {
+  const { shortcuts: map } = config()
+  const exts = parsed()
+  const binds = liveBinds()
+  const out = []
+  for (const [key, spec] of Object.entries(map)) {
+    if (spec === null || spec === "") continue
+    const c = parseCombo(spec)
+    const target = Manifest.find(exts, key)
+    const s = { command: key, key: target ? target.cmd.key : key, shortcut: String(spec), combo: c ? c.combo : "", caps: caps(spec), name: target ? target.cmd.name : "", state: "ok", reason: "" }
+    if (!c) Object.assign(s, { state: "invalid", reason: "not a key combination: " + spec })
+    else if (!target) Object.assign(s, { state: "unknown", reason: "no launcher command '" + key + "'" })
+    else {
+      const twin = out.find(o => o.state === "ok" && o.combo === c.combo)
+      const taken = binds && binds.find(b => b.modmask === c.mods && String(b.key).toUpperCase() === c.key)
+      if (twin) Object.assign(s, { state: "conflict", reason: "the same keys as " + twin.command })
+      else if (taken) Object.assign(s, { state: "conflict", reason: "Hyprland binds it already" + (taken.description ? " (" + taken.description + ")" : "") })
+    }
+    out.push(s)
+  }
+  return { list: out, checked: binds !== null }
+}
+
+function lua(list) {
+  const lines = [
+    "-- Written by `nagi launcher shortcuts apply` from launcher.json (default/nagi/launcher.json,",
+    "-- then " + join(CONFIG, "launcher.json") + "). Don't edit: change launcher.json and apply again.",
+    "local nagi = \"'\" .. (nagi_path or os.getenv(\"NAGI_PATH\")) .. \"/bin/nagi' \"",
+    ""
+  ]
+  for (const s of list) {
+    if (s.state !== "ok") {
+      lines.push(`-- left out: ${s.command} (${s.shortcut}): ${s.reason}`)
+      continue
+    }
+    lines.push(`hl.bind(${JSON.stringify(s.combo)}, hl.dsp.exec_cmd(nagi .. ${JSON.stringify("launcher toggle " + s.command)}), { description = ${JSON.stringify(BIND_TAG + s.name)} })`)
+  }
+  return lines.join("\n") + "\n"
+}
+
+function shortcutsList(json) {
+  const r = shortcuts()
+  if (json) {
+    process.stdout.write(JSON.stringify(r) + "\n")
+    return
+  }
+  for (const s of r.list) process.stdout.write(`${s.command.padEnd(24)} ${(s.combo || s.shortcut).padEnd(26)} ${s.state}${s.reason ? "  (" + s.reason + ")" : ""}\n`)
+  if (!r.checked) process.stdout.write("warning: Hyprland's binds could not be read: conflicts not checked\n")
+}
+
+function shortcutsApply() {
+  const r = shortcuts()
+  const text = lua(r.list)
+  mkdirSync(dirname(HYPR_FILE), { recursive: true })
+  writeFileSync(HYPR_FILE + ".tmp", text)
+  renameSync(HYPR_FILE + ".tmp", HYPR_FILE)
+  for (const s of r.list.filter(x => x.state !== "ok")) process.stderr.write(`warning: ${s.command} (${s.shortcut}) left out: ${s.reason}\n`)
+  process.stdout.write(`nagi: wrote ${HYPR_FILE} (${r.list.filter(x => x.state === "ok").length} shortcuts)\n`)
+  // reload only a Hyprland that loads the file: Nagi's base config, or nested
+  if (process.env.NAGI_HYPR === "1" || process.env.NAGI_NESTED === "1") spawnSync("hyprctl", ["reload"], { stdio: "ignore" })
+}
+
+// doctor: problems as { state: ok | warn, text, fix }
+function shortcutsCheck(json) {
+  const r = shortcuts()
+  const problems = r.list.filter(s => s.state !== "ok").map(s => `${s.command} (${s.shortcut}): ${s.reason}`)
+  let current = ""
+  try { current = readFileSync(HYPR_FILE, "utf8") } catch {}
+  // the file as apply would write it now (conflicts are judged without its own binds)
+  const stale = current !== lua(r.list)
+  if (stale) problems.push(current === "" ? HYPR_FILE + " is missing" : HYPR_FILE + " is out of date")
+  const result = { ok: problems.length === 0, problems, checked: r.checked, fix: stale ? "nagi launcher shortcuts apply" : "change the keys in " + join(CONFIG, "launcher.json") }
+  if (json) process.stdout.write(JSON.stringify(result) + "\n")
+  else if (result.ok) process.stdout.write("nagi: launcher shortcuts ok\n")
+  else for (const p of problems) process.stdout.write("warning: " + p + "\n")
+  process.exitCode = result.ok ? 0 : 1
+}
+
+// ------------------------------------------------------------------ main
+
+const [group, sub, ...rest] = process.argv.slice(2)
+const json = rest.includes("--json") || sub === "--json"
+if (group === "ext") {
+  if (sub === "list") extList(json)
+  else if (sub === "new") extNew(rest.join(" "))
+  else if (sub === "secret") extSecret(rest[0], rest[1], rest[2])
+  else die("usage: nagi launcher ext list [--json] | new <name> | secret set|clear|status <ext> <id>", 2)
+} else if (group === "shortcuts") {
+  if (!sub || sub === "list" || sub === "--json") shortcutsList(json)
+  else if (sub === "apply") shortcutsApply()
+  else if (sub === "check") shortcutsCheck(json)
+  else die("usage: nagi launcher shortcuts [list] [--json] | apply | check [--json]", 2)
+} else if (group === "caps") {
+  // the shell: the key caps of every working shortcut, by command
+  const out = {}
+  for (const s of shortcuts().list) if (s.state === "ok") out[s.key] = s.caps
+  process.stdout.write(JSON.stringify(out) + "\n")
+} else {
+  die("usage: nagi launcher ext … | shortcuts …", 2)
+}
