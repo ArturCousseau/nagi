@@ -19,10 +19,11 @@ function strings(v) {
 }
 
 // "name" (shell/icons/icons.json), "theme:firefox" (the icon theme, the dock's resolver),
-// "/abs/file.png" → { kind, name }
+// "mark:凪" (45d2: the kanji itself, in the theme's display font: the Nagi menu's), "/abs/file.png" → { kind, name }
 function icon(spec, fallback) {
   const s = str(spec)
   if (s.charAt(0) === "/") return { kind: "path", name: s }
+  if (s.indexOf("mark:") === 0 && s.length === 6) return { kind: "mark", name: s.slice(5) }
   if (s.indexOf("theme:") === 0 && s.length > 6) return { kind: "theme", name: s.slice(6) }
   if (s !== "" && /^[a-z0-9-]+$/.test(s)) return { kind: "glyph", name: s }
   return { kind: "glyph", name: fallback || "apps" }
