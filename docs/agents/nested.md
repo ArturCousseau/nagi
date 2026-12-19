@@ -30,6 +30,14 @@ systemd user manager are the real ones.
 - `NAGI_FIXED_TIME=2026-12-16T19:37:00 nested shell-restart …` (44d): the bar's, the calendar's and the lock
   screen's clocks show that time (only with `NAGI_NESTED=1`); `tests/visual/shots.sh` does it, so
   `compare.sh` needs no clock masks.
+- **The nested shell's audio is the REAL PipeWire** (44e): Quickshell Pipewire connects to the
+  user's PipeWire socket, so the bar's volume, the audio panel and the OSD show (and a scroll on
+  them would change) the real volume; the fake system fakes only the CLI tools (`wpctl`, `pactl`).
+  `shots.sh` starts a PipeWire of its own (one null sink, "Test Speakers") and restarts the shell
+  with `PIPEWIRE_REMOTE` on it (`nested shell-restart` accepts that variable). Before 44e two runs
+  differed in the bar's volume text and an OSD popping up whenever the real volume moved.
+- `tests/visual/compare.sh --switch <dir>` (44e): a run started in Shizuka against one started in
+  Akane that switches live (`nagi theme set`, twice, with a toast and an OSD open) back to Shizuka.
 - `dev/bin/nagi-dev nested start [--base] [--idle] [--fake-system] | stop | status [--json] | log [shell|hypr]`
 - `NAGI_LID_FILE=<file> NAGI_INTERNAL=<port> nested start …` (41b): the main display's lid
   (`default/hypr/displays.lua`): a file saying open / closed, and a port that counts as the

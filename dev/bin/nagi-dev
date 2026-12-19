@@ -41,7 +41,7 @@ Usage: nagi-dev <command>
                         real motion, clicks and drags inside; refused anywhere else
   nested shell-restart [NAGI_X=value…]   restart only the Nagi shell inside (the
                         variables go into its environment: NAGI_CONFIG_DIR=<dir> for a test
-                        settings.json, HOME / XDG_*_HOME too; dropped by the next restart)
+                        settings.json, HOME / XDG_*_HOME and PIPEWIRE_REMOTE too; dropped by the next restart)
   nested greeter [stop] [--window] [NAGI_GREETER_X=value…]
                         the greeter in demo mode (a pretend greetd) over the nested desktop,
                         fixture users; log in nested/greeter.log; again: restarts it
@@ -993,7 +993,7 @@ nested_shell_restart() {
 nested_shell_restart_cmd() {
   local a
   for a in "$@"; do
-    [[ $a =~ ^(NAGI_[A-Z_]+|HOME|XDG_(CONFIG|DATA|CACHE)_HOME)=.*$ ]] || die "usage: nagi-dev nested shell-restart [NAGI_X=value…]"
+    [[ $a =~ ^(NAGI_[A-Z_]+|HOME|XDG_(CONFIG|DATA|CACHE)_HOME|PIPEWIRE_REMOTE)=.*$ ]] || die "usage: nagi-dev nested shell-restart [NAGI_X=value…]"
   done
   nested_shell_restart "$@"
 }
