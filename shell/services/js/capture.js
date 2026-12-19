@@ -668,6 +668,19 @@ function logicalRect(m) {
 
 function windowAt(list, x, y) { return (list || []).find(w => contains(w, x, y)) || null }
 
+// 44e (layout.capture akane): where the big "W × H" goes, in one monitor's local px. label: its
+// { w, h }; sel: the selection (local); screen { w, h }; gap: between the two. Over the top left
+// corner; no room above: under the bottom left corner; neither (a selection the screen's height):
+// inside, at the top left. x stays on the screen (a selection at the right edge: the label's right
+// on the screen's). { x, y, where: "above" | "below" | "inside" }
+function sizeLabelPlace(sel, label, screen, gap) {
+  const where = sel.y >= label.h + gap ? "above"
+    : sel.y + sel.h + gap + label.h <= screen.h ? "below" : "inside"
+  const x0 = where === "inside" ? sel.x + gap : sel.x
+  const y = where === "above" ? sel.y - gap - label.h : where === "below" ? sel.y + sel.h + gap : sel.y + gap
+  return { x: Math.max(0, Math.min(screen.w - label.w, x0)), y: Math.max(0, Math.min(screen.h - label.h, y)), where: where }
+}
+
 // where the mode bar goes, in one monitor's local px: centred, `margin` (+ `inset`, an
 // autohide dock) above the bottom edge. block: the bar with its hints { w, h }. When the
 // selection (local, or null) comes within `gap` of it, the bar goes over the selection

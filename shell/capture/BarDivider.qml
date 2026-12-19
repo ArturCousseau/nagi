@@ -6,5 +6,5 @@ Rectangle {
   y: Math.round((Theme.capture.chipHeight - height) / 2)
   width: Theme.size.dividerWidth
   height: Theme.capture.dividerHeight
-  color: Theme.color.border
+  color: Theme.layout.capture === "akane" ? Theme.color.line : Theme.color.border
 }

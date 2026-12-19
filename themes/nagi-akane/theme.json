@@ -28,7 +28,8 @@
     "scrim": "#000000",
     "activeText": "#ff8a84",
     "valueBigTop": "#ffffff",
-    "valueBigBottom": "#a9b1d6"
+    "valueBigBottom": "#a9b1d6",
+    "selection": "#eef1ff"
   },
   "ansi": {
     "blue": "#7aa2f7",
@@ -497,26 +498,30 @@
     "dragTilt": -3
   },
   "capture": {
-    "dimOpacity": 0.55,
+    "dimOpacity": 0.66,
     "border": 1,
     "handleSize": 8,
     "handleHit": 18,
-    "sizeSize": 18,
+    "sizeSize": 32,
     "sizeHeight": 30,
     "sizePaddingX": 8,
-    "sizeGap": 8,
-    "barPadding": 8,
-    "barGap": 5,
-    "chipHeight": 34,
-    "chipPaddingX": 12,
-    "chipGap": 8,
-    "dividerHeight": 20,
+    "sizeGap": 12,
+    "barPadding": 0,
+    "barGap": 0,
+    "chipHeight": 48,
+    "chipPaddingX": 14,
+    "chipGap": 10,
+    "dividerHeight": 48,
     "markSize": 8,
     "markBorder": 1,
-    "hintsGap": 13,
-    "hintGap": 32,
+    "hintsGap": 18,
+    "hintGap": 26,
     "barMargin": 24,
-    "barAvoidGap": 16
+    "barAvoidGap": 16,
+    "barInsetX": 8,
+    "labelSize": 14,
+    "hintSize": 13,
+    "keySize": 11
   },
   "recording": {
     "chipPaddingX": 6,

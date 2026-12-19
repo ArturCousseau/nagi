@@ -37,6 +37,7 @@ PanelWindow {
   function px(v) { return Math.round(v * dpr) / dpr }
 
   readonly property bool isHome: Capture.home === win.modelData.name
+  readonly property bool akane: Theme.layout.capture === "akane"
   // the target in this window's coordinates, and the part of it on this monitor
   readonly property var local: Capture.target
     ? { x: Capture.target.x - win.modelData.x, y: Capture.target.y - win.modelData.y, w: Capture.target.w, h: Capture.target.h }
@@ -188,7 +189,7 @@ PanelWindow {
       height: win.local ? win.local.h : 0
       color: "transparent"
       border.width: Theme.capture.border
-      border.color: Theme.color.active
+      border.color: Theme.color.selection
     }
 
     Repeater {
@@ -200,15 +201,15 @@ PanelWindow {
         height: Theme.capture.handleSize
         x: win.local ? win.px((modelData.charAt(1) === "w" ? win.local.x : win.local.x + win.local.w) - width / 2) : 0
         y: win.local ? win.px((modelData.charAt(0) === "n" ? win.local.y : win.local.y + win.local.h) - height / 2) : 0
-        color: Theme.color.active
+        color: Theme.color.selection
       }
     }
 
-    // "W × H", over the top left corner; no room there: inside it
+    // "W × H", over the top left corner; no room there: inside it (Shizuka)
     Rectangle {
       id: sizeTag
       readonly property bool above: !!win.local && win.local.y >= height + Theme.capture.sizeGap
-      visible: win.shows
+      visible: win.shows && !win.akane
       width: Math.ceil(sizeText.implicitWidth) + 2 * Theme.capture.sizePaddingX
       height: Theme.capture.sizeHeight
       x: win.local ? win.px(Math.max(0, Math.min(win.width - width, win.local.x + (above ? 0 : Theme.capture.sizeGap)))) : 0
@@ -224,6 +225,21 @@ PanelWindow {
         font.weight: Theme.font.displayWeight
         font.pixelSize: Theme.capture.sizeSize
       }
+    }
+
+    // layout.capture akane (44e, the canvas's Capture): "W × H" big (ValueText, capture.sizeSize),
+    // no backing, outside the selection: over its top left corner, else under its bottom left,
+    // else inside (js/capture.js sizeLabelPlace)
+    ValueText {
+      id: bigSize
+      readonly property var place: win.local
+        ? C.sizeLabelPlace(win.local, { w: width, h: height }, { w: win.width, h: win.height }, Theme.capture.sizeGap)
+        : null
+      visible: win.shows && win.akane
+      pixelSize: Theme.capture.sizeSize
+      text: win.local ? win.local.w + " × " + win.local.h : ""
+      x: place ? win.px(place.x) : 0
+      y: place ? win.px(place.y) : 0
     }
 
     // ------------------------------------------------------------ bar

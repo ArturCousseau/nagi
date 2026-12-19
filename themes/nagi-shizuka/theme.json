@@ -28,7 +28,8 @@
     "scrim": "#000000",
     "activeText": "#db4b4b",
     "valueBigTop": "#c0caf5",
-    "valueBigBottom": "#c0caf5"
+    "valueBigBottom": "#c0caf5",
+    "selection": "#db4b4b"
   },
   "ansi": {
     "blue": "#7aa2f7",
@@ -516,7 +517,11 @@
     "hintsGap": 13,
     "hintGap": 32,
     "barMargin": 24,
-    "barAvoidGap": 16
+    "barAvoidGap": 16,
+    "barInsetX": 0,
+    "labelSize": 13,
+    "hintSize": 12,
+    "keySize": 12
   },
   "recording": {
     "chipPaddingX": 6,

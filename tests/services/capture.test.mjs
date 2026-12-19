@@ -404,3 +404,14 @@ test("log line (43a): where the layer opened, when the image was taken, when the
   assert.match(C.logLine({ ...e, settled: String(at(990)) }, mon), /switch over 19:00:53\.990 \(AFTER the image\)/)
   assert.ok(!/opened|image|switch/.test(C.logLine({ time: "T", kind: "shot", mode: "screen", output: "A", source: "fresh" }, mon)))
 })
+
+test("sizeLabelPlace (44e, Akane): above the selection, else below, else inside; on the screen", () => {
+  const scr = { w: 1280, h: 720 }, lab = { w: 160, h: 38 }
+  assert.deepEqual(plain(C.sizeLabelPlace({ x: 210, y: 150, w: 520, h: 300 }, lab, scr, 12)), { x: 210, y: 100, where: "above" })
+  // touching the top edge: under the bottom left corner
+  assert.deepEqual(plain(C.sizeLabelPlace({ x: 210, y: 0, w: 520, h: 300 }, lab, scr, 12)), { x: 210, y: 312, where: "below" })
+  // the whole height: inside
+  assert.deepEqual(plain(C.sizeLabelPlace({ x: 0, y: 0, w: 1280, h: 720 }, lab, scr, 12)), { x: 12, y: 12, where: "inside" })
+  // at the right edge: the label's right on the screen's
+  assert.deepEqual(plain(C.sizeLabelPlace({ x: 1200, y: 300, w: 80, h: 100 }, lab, scr, 12)), { x: 1120, y: 250, where: "above" })
+})

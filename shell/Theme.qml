@@ -171,6 +171,8 @@ Singleton {
     // the big time on the lock screen (valueBigTop up to lock.timeStop of its width, then bottom)
     readonly property color valueBigTop: root._color("valueBigTop")
     readonly property color valueBigBottom: root._color("valueBigBottom")
+    // the capture selection's frame and corner handles (44e: Shizuka stamp red, Akane white)
+    readonly property color selection: root._color("selection")
     readonly property color warning: root._color("warning")
     readonly property color charging: root._color("charging")
     // behind system dialogs and the power menu, at dialog.scrimOpacity
@@ -962,6 +964,11 @@ Singleton {
     readonly property int markBorder: root._num("capture", "markBorder")
     readonly property int hintsGap: root._num("capture", "hintsGap")
     readonly property int hintGap: root._num("capture", "hintGap")
+    // 44e: the bar's extra side padding; the chips' text; the hints' text and their keys' text
+    readonly property int barInsetX: root._num("capture", "barInsetX")
+    readonly property int labelSize: root._num("capture", "labelSize")
+    readonly property int hintSize: root._num("capture", "hintSize")
+    readonly property int keySize: root._num("capture", "keySize")
   }
 
   // the recording chip on the bar and its panel (applets/recording, services/Recording)

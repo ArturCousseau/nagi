@@ -4,8 +4,10 @@ import qs.components
 
 // The selection layer's bar: region / window / screen · capture / record · audio and camera (record
 // only) · freeze · delay. Each chip is a click; its key is in CaptureWindow.
+// layout.capture akane (44e): no fill on the chosen chips, the stamp after their name, dividers the
+// bar's height in color.line (ModeChip, BarDivider); capture.barInsetX more at the sides.
 Rectangle {
-  width: row.width + 2 * Theme.capture.barPadding
+  width: row.width + 2 * (Theme.capture.barPadding + Theme.capture.barInsetX)
   height: Theme.capture.chipHeight + 2 * Theme.capture.barPadding
   color: Theme.color.bgAlt
   radius: Theme.radius.panel
@@ -17,7 +19,7 @@ Rectangle {
 
   Row {
     id: row
-    x: Theme.capture.barPadding
+    x: Theme.capture.barPadding + Theme.capture.barInsetX
     y: Theme.capture.barPadding
     height: Theme.capture.chipHeight
     spacing: Theme.capture.barGap
