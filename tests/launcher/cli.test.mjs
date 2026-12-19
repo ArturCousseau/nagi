@@ -161,7 +161,7 @@ test("shortcuts: defaults, conflicts, bad keys, the generated binds", () => {
   nagi(c, ["shortcuts", "apply"])
   assert.equal(nagi(c, ["shortcuts", "check"]).status, 0)
   const caps = JSON.parse(nagi(c, ["caps"]).stdout)
-  assert.deepEqual(caps, { "apps/apps": ["HYPR", "A"], "downloads/downloads": ["HYPR", "Shift", "D"], "screenshots/screenshots": ["HYPR", "Shift", "S"] })
+  assert.deepEqual(caps, { "apps/apps": ["HYPR", "A"], "downloads/downloads": ["HYPR", "Shift", "D"], "screenshots/screenshots": ["HYPR", "Shift", "S"], "clipboard/clipboard": ["HYPR", "Shift", "V"] })
 })
 
 test("nagi app index: paths and the entries that say Hidden", () => {

@@ -236,7 +236,7 @@ test("the defaults: Downloads HYPR+SHIFT+D, Screenshots HYPR+SHIFT+S; a taken on
   const w = world()
   const nagi = (args) => spawnSync(join(repo, "bin/nagi"), ["launcher", ...args], { env: env(w), encoding: "utf8" })
   writeFileSync(join(w, "binds.json"), "[]")
-  assert.deepEqual(JSON.parse(nagi(["caps"]).stdout), { "apps/apps": ["HYPR", "A"], "downloads/downloads": ["HYPR", "Shift", "D"], "screenshots/screenshots": ["HYPR", "Shift", "S"] })
+  assert.deepEqual(JSON.parse(nagi(["caps"]).stdout), { "apps/apps": ["HYPR", "A"], "downloads/downloads": ["HYPR", "Shift", "D"], "screenshots/screenshots": ["HYPR", "Shift", "S"], "clipboard/clipboard": ["HYPR", "Shift", "V"] })
   writeFileSync(join(w, "binds.json"), JSON.stringify([{ modmask: 76, key: "S", description: "Taken", mouse: false, submap: "" }].map(b => Object.assign(b, { modmask: 76 | 1 }))))
   const check = JSON.parse(nagi(["shortcuts", "check", "--json"]).stdout)
   assert.equal(check.ok, false)

@@ -1,0 +1,32 @@
+{
+  "id": "clipboard",
+  "name": "Clipboard",
+  "icon": "clipboard",
+  "version": "1.0.0",
+  "description": "What you copied: text, links, pictures and files, newest first (cliphist)",
+  "requires": ["node"],
+  "backend": "backend.mjs",
+  "commands": [
+    { "id": "clipboard", "name": "Clipboard History", "subtitle": "Clipboard", "mode": "list", "search": "backend",
+      "minQuery": 0, "debounceMs": 120, "timeoutMs": 10000, "detail": true,
+      "keywords": ["clipboard", "paste", "copied", "history", "cliphist"], "placeholder": "Type to filter entries…",
+      "filters": [
+        { "id": "all", "title": "All types" },
+        { "id": "text", "title": "Text" },
+        { "id": "links", "title": "Links" },
+        { "id": "images", "title": "Images" },
+        { "id": "files", "title": "Files" }
+      ] }
+  ],
+  "preferences": [
+    { "id": "keep", "title": "Keep entries", "description": "How many entries the history holds; the oldest go first",
+      "type": "number", "default": 500 },
+    { "id": "images", "title": "Save images", "description": "Off: copied pictures are not kept (the ones already kept stay)",
+      "type": "toggle", "default": true },
+    { "id": "close-on-paste", "title": "Close after pasting", "description": "Off: the launcher stays open after ↵ pastes",
+      "type": "toggle", "default": true },
+    { "id": "clear", "title": "Clear history", "description": "Deletes every entry, pictures too",
+      "type": "button", "label": "Clear", "action": "wipe",
+      "confirm": { "title": "Clear the clipboard history?", "detail": "Every entry is deleted. This can't be undone.", "button": "Clear" } }
+  ]
+}
