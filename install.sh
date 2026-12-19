@@ -29,7 +29,7 @@ LOOK_FILES=(gtk-3.0/settings.ini gtk-4.0/settings.ini qt6ct/qt6ct.conf)
 # key and dark default of org.gnome.desktop.interface
 LOOK_KEYS=(color-scheme=prefer-dark gtk-theme=adw-gtk3-dark icon-theme=Gruvbox-Plus-Dark)
 SYSTEM_SERVICES=(NetworkManager.service bluetooth.service)
-USER_SERVICES=(nagi-shell.service hyprmoncfgd.service hyprpolkitagent.service gnome-keyring-daemon.socket)
+USER_SERVICES=(nagi-shell.service nagi-clipboard.service hyprmoncfgd.service hyprpolkitagent.service gnome-keyring-daemon.socket)
 # the line of a main config that is Nagi's, wherever the clone is
 STUB_RE='^[[:space:]]*dofile\(.*/default/hypr/hyprland\.lua'
 
@@ -276,7 +276,10 @@ if [[ -f $unit_dst && ! -L $unit_dst ]] && ! cmp -s "$unit_src" "$unit_dst"; the
 else
   copy_file "$unit_src" "$unit_dst"
 fi
-if ((COPIED)); then act systemctl --user daemon-reload || warn "systemctl --user daemon-reload failed"; fi
+SHELL_UNIT_COPIED=$COPIED
+# the clipboard history's unit (the launcher's Clipboard; cliphist in packages.txt)
+copy_file "$REPO/default/systemd/nagi-clipboard.service" "$UNIT_DIR/nagi-clipboard.service"
+if ((COPIED || SHELL_UNIT_COPIED)); then act systemctl --user daemon-reload || warn "systemctl --user daemon-reload failed"; fi
 for s in "${USER_SERVICES[@]}"; do
   if ((!DRY)) && systemctl --user is-enabled --quiet "$s" 2>/dev/null; then
     say "$s: already enabled"

@@ -52,7 +52,9 @@ bluez-utils               # bluetoothctl (nagi bluetooth)
 grim                      # screenshots (nagi capture)
 slurp                     # region selection without the shell
 satty                     # annotate a screenshot (nagi capture --edit)
-wl-clipboard              # wl-copy (capture, menu)
+wl-clipboard              # wl-copy (capture, menu); wl-paste --watch feeds the clipboard history
+cliphist                  # the clipboard history (nagi-clipboard.service, the launcher's Clipboard)
+libqalculate              # qalc: the launcher's Math (units and currencies)
 gpu-screen-recorder       # screen recording (nagi record)
 wf-recorder               # recording fallback
 ffmpeg                    # the recording's thumbnail

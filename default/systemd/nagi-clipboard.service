@@ -1,0 +1,26 @@
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║                        NAGI CLIPBOARD SERVICE                        ║
+# ╠══════════════════════════════════════════════════════════════════════╣
+# ║  Copied to ~/.config/systemd/user and enabled by install.sh. Feeds   ║
+# ║  cliphist with what is copied (never a password); the launcher's     ║
+# ║  Clipboard reads it. `nagi clipboard status`. docs/agents/           ║
+# ║  clipboard.md.                                                       ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+
+[Unit]
+Description=Nagi clipboard history (wl-paste → cliphist)
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+ConditionEnvironment=XDG_CURRENT_DESKTOP=Hyprland
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/nagi clipboard watch
+Restart=on-failure
+RestartSec=2
+KillSignal=SIGTERM
+Slice=session.slice
+
+[Install]
+WantedBy=graphical-session.target

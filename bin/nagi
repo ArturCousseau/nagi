@@ -45,6 +45,10 @@
 #   nagi launcher shortcuts apply | check [--json]  write <config>/hypr/launcher.lua / check it
 #   nagi launcher shortcuts set <cmd> <keys|none> one command's key: checked (a taken key is
 #                                                 refused), saved in launcher.json, applied
+#   nagi clipboard status [--json] | wipe        the clipboard history (cliphist): the service, its entries;
+#                                                 watch / store are what nagi-clipboard.service runs
+#   nagi launcher submap hold [seconds]           (the Configure page) an empty Hyprland submap while
+#                                                 a hotkey is recorded, left when stopped or the shell dies
 #   nagi launcher config pref <ext> <id> <json>   an extension's preference (launcher.json)
 #   nagi launcher config alias <cmd> <alias|none> a command's alias (used by the search from 45f)
 #   nagi capture region|window|screen             screenshot (grim): saved in $NAGI_CAPTURES_DIR,
@@ -1515,11 +1519,56 @@ launcher_js() {
   env NAGI_PATH="$NAGI_PATH" NAGI_CONFIG_DIR="$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-launcher.mjs" "$@"
 }
 
+# `nagi launcher submap hold [seconds]`: while the Configure page records a hotkey, Hyprland
+# sits in an empty submap, so a key it binds reaches the launcher instead of its own action
+# (the conflict check then says why). It leaves the submap when it is stopped (the launcher
+# stops it on Esc, a key, closing), when its parent (the shell) is gone, or after the
+# seconds (default 60): a crashed launcher cannot leave the keyboard without its binds.
+launcher_submap() {
+  [[ $1 == hold ]] || die "usage: nagi launcher submap hold [seconds]"
+  local secs=${2:-60} parent=$PPID i
+  [[ $secs =~ ^[0-9]+$ ]] || die "launcher submap: seconds is a number"
+  hyprctl dispatch 'hl.dsp.submap("nagi-record")' >/dev/null 2>&1 || die "launcher submap: hyprctl failed"
+  trap 'hyprctl dispatch '"'"'hl.dsp.submap("reset")'"'"' >/dev/null 2>&1; exit 0' TERM INT HUP EXIT
+  for ((i = 0; i < secs * 5; i++)); do
+    kill -0 "$parent" 2>/dev/null || break
+    sleep 0.2
+  done
+}
+
+# ------------------------------------------------------------------ clipboard history
+# cliphist keeps it; nagi-clipboard.service runs `nagi clipboard watch`; the launcher's
+# Clipboard reads it (docs/agents/clipboard.md).
+cmd_clipboard() {
+  local action=${1:-status}
+  case $action in
+    watch)
+      # one watcher for text (and file lists), one for pictures: wl-paste follows one type each.
+      # They stop together with this process.
+      command -v wl-paste >/dev/null || die "clipboard: needs wl-paste (package: wl-clipboard)"
+      command -v cliphist >/dev/null || die "clipboard: needs cliphist (sudo pacman -S cliphist)"
+      local self="$NAGI_PATH/bin/nagi"
+      wl-paste --type text --watch "$self" clipboard store &
+      local text=$!
+      wl-paste --type image --watch "$self" clipboard store &
+      local image=$!
+      trap 'kill "$text" "$image" 2>/dev/null; exit 0' TERM INT HUP
+      wait -n "$text" "$image"
+      kill "$text" "$image" 2>/dev/null
+      exit 1 ;;
+    store | status | wipe)
+      command -v node >/dev/null || die "needs 'node' (not in PATH; package: nodejs)"
+      exec env NAGI_PATH="$NAGI_PATH" NAGI_CONFIG_DIR="$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-clipboard.mjs" "$@" ;;
+    *) die "usage: nagi clipboard watch | store | status [--json] | wipe" ;;
+  esac
+}
+
 cmd_launcher() {
   local action=${1:-toggle} out json
   local usage="usage: nagi launcher [open|close|toggle] [ext[/cmd]] | status [--json] | ext list|new|secret | shortcuts [list|apply|check|set] | config pref|alias"
   case $action in
     ext | shortcuts | caps | config) launcher_js "$@" ;;
+    submap) launcher_submap "${2:-}" "${3:-}" ;;
     open | close | toggle)
       (($# <= 2)) || die "$usage"
       out=$(menu_ipc launcher "$action" "${2:-}")
@@ -3799,6 +3848,7 @@ main() {
     snapshot) shift; cmd_snapshot "$@" ;;
     menu) shift; cmd_menu "$@" ;;
     launcher) shift; cmd_launcher "$@" ;;
+    clipboard) shift; cmd_clipboard "$@" ;;
     workspace | workspaces) shift; cmd_workspace "$@" ;;
     keyboard) shift; cmd_keyboard "$@" ;;
     window) shift; cmd_window "$@" ;;

@@ -63,6 +63,7 @@ leaves a file alone when it has `pam_gnome_keyring` written some other way.
 
 ## The shell as a service
 
+`default/systemd/nagi-clipboard.service` (45c) runs `nagi clipboard watch`: the clipboard history (`clipboard.md`); `nagi doctor`'s `clipboard` check warns when cliphist or the service is missing. `cliphist` and `libqalculate` (qalc) are in `packages.txt`.
 `default/systemd/nagi-shell.service` runs `nagi shell run`, only in a Hyprland session
 (`ConditionEnvironment=XDG_CURRENT_DESKTOP=Hyprland`). `Restart=on-failure`, stopped
 with SIGTERM (never `quickshell kill`), `KillMode=process` so apps and recordings the

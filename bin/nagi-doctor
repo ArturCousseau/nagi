@@ -228,6 +228,18 @@ check_launcher_shortcuts() {
   check launcher-shortcuts warn "launcher shortcuts: $problems" "$fix"
 }
 
+# the clipboard history (45c): the service that feeds cliphist; it works without it (the
+# launcher's Clipboard says how to install it): cliphist itself is a package, packages.txt
+# reports it; here, the service that feeds it
+check_clipboard() {
+  command -v cliphist >/dev/null || return 0
+  if systemctl --user is-active --quiet nagi-clipboard.service 2>/dev/null; then
+    check clipboard ok "clipboard history: nagi-clipboard.service is running"
+  else
+    check clipboard warn "clipboard history: nagi-clipboard.service is not running" "./install.sh, then: systemctl --user enable --now nagi-clipboard.service"
+  fi
+}
+
 # the icon theme of GTK (gsettings, settings.ini), qt6ct and the shell: `nagi theme icons`
 # writes them all; one set by hand (gsettings alone, qt6ct) leaves them apart. The shell
 # takes it at start (QS_ICON_THEME from <config>/theme.json, else qt6ct), so the running
@@ -574,6 +586,7 @@ check_icon_overlay
 check_theme_apps
 check_wallpaper
 check_launcher_shortcuts
+check_clipboard
 check_user_service hyprmoncfgd.service
 check_portals
 check_polkit
