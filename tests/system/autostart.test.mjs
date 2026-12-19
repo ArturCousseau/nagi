@@ -45,7 +45,7 @@ test("a session: environment first, then the polkit agent, then the shell's unit
   assert.ok(at("systemctl --user restart nagi-shell.service") > at("systemctl --user start --no-block hyprpolkitagent.service"))
   assert.ok(!c.some(l => l.startsWith("quickshell")))
   assert.ok(s.commands.some(x => x.includes("wl-clip-persist --clipboard regular")))
-  assert.ok(s.commands.some(x => x.includes("vicinae server")))
+  assert.ok(!s.commands.some(x => x.includes("vicinae")), "nothing starts Vicinae (45d)")
 })
 
 test("nested: its private bus only, no systemd, no Vicinae server", { skip: !lua }, t => {
