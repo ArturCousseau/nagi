@@ -2,7 +2,7 @@
 //   { key, id, kind: command | app | item, title, subtitle, icon: { kind: glyph | theme |
 //     path, name }, section, keywords, accessories: [{ text, mono, keys }], actions,
 //     drag: null | { kind: file | text | image, path, text }, detail: null | {...},
-//     image (a grid tile's picture, a path) }
+//     image (a grid tile's picture, a path), glyph (a grid tile's text, drawn big: an emoji) }
 // From a backend's JSON (fromRaw), from the extensions' commands (fromCommand) and from the
 // desktop entries (fromApp). Plain JS, no Qt globals, no imports.
 
@@ -96,7 +96,7 @@ function fromRaw(cmdKey, raw, normalizeList, warn) {
     subtitle: str(raw.subtitle), icon: icon(raw.icon), section: str(raw.section),
     keywords: strings(raw.keywords), accessories: accessories(raw.accessories),
     actions: actions, drag: drag(raw.drag), detail: detail(raw.detail), hero: hero(raw.hero),
-    image: str(raw.image).charAt(0) === "/" ? raw.image : ""
+    image: str(raw.image).charAt(0) === "/" ? raw.image : "", glyph: str(raw.glyph)
   }
 }
 

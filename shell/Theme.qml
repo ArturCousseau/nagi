@@ -793,6 +793,7 @@ Singleton {
     readonly property int gridGap: root._num("launcher", "gridGap")
     readonly property int gridLabelHeight: root._num("launcher", "gridLabelHeight")
     readonly property int gridTileHeight: root._num("launcher", "gridTileHeight")
+    readonly property int emojiSize: root._num("launcher", "emojiSize")
     readonly property int detailListWidth: root._num("launcher", "detailListWidth")
     readonly property int detailPaddingX: root._num("launcher", "detailPaddingX")
     readonly property int detailRowHeight: root._num("launcher", "detailRowHeight")

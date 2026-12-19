@@ -94,3 +94,17 @@ The app-id spellings in `tests/dock/badges.test.mjs` and some default dock timin
 The icons are Nagi's own drawings. They came out of the project's design canvas, were
 redrawn in a 24 px box and not traced, and were compared against Lucide: no path is the same.
 They are under the repo's license.
+
+## Emoji data (`shell/launcher/extensions/emoji/data.json`)
+
+The launcher's Emoji extension (45d) embeds names, groups, skin-tone variants and keywords built by
+`dev/emoji/build.mjs` from two Unicode files (not kept in the repo; the generator takes them as arguments).
+
+| Data | Source | Version | License |
+|---|---|---|---|
+| Emoji names, groups, sequences | [`emoji-test.txt`](https://www.unicode.org/Public/emoji/latest/emoji-test.txt) (Unicode Emoji Keyboard/Display Test Data, UTS #51), sha256 `8f3735cda1f92a779d78af67cf86066bb1f07143dc22f2ac29394d9bc57ab21a` | Emoji 18.0, file dated 2026-04-30 | Unicode License v3 (© 2026 Unicode, Inc.) |
+| Keywords (English annotations) | [unicode-org/cldr](https://github.com/unicode-org/cldr) tag `release-49`, `common/annotations/en.xml`, sha256 `14d0e9bb5003c085250df4ac7bd7ba1e26d92e74174d7a3a2f42dc16e07fb155` | CLDR 49 | Unicode License v3 (SPDX `Unicode-3.0`, © 1991–2026 Unicode, Inc.) |
+
+The license text is in `shell/launcher/extensions/emoji/LICENSE-unicode.txt`. Downloaded on 2026-12-19.
+The data is reshaped (a compact JSON; skin-tone variants kept with their base emoji), the words are unchanged.
+The emoji *pictures* are the system's font (Noto Color Emoji on this setup); none is bundled.

@@ -533,6 +533,7 @@
     "gridGap": 14,
     "gridLabelHeight": 30,
     "gridTileHeight": 106,
+    "emojiSize": 48,
     "detailListWidth": 330,
     "detailPaddingX": 20,
     "detailRowHeight": 37,

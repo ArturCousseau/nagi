@@ -240,6 +240,17 @@ check_clipboard() {
   fi
 }
 
+# the launcher's Emoji (45d) draws with the system's emoji font: one with the grinning face
+# (U+1F600) in it. Missing: the tiles are empty boxes, and Arch's package says what to install
+check_emoji_font() {
+  command -v fc-list >/dev/null || return 0
+  if [[ -n $(fc-list ':charset=1f600:color=true' family 2>/dev/null | head -1) ]]; then
+    check emoji-font ok "emoji font: $(fc-list ':charset=1f600:color=true' family 2>/dev/null | head -1 | cut -d, -f1)"
+  else
+    check emoji-font warn "no emoji font: the launcher's Emoji shows empty boxes" "sudo pacman -S --needed noto-fonts-emoji"
+  fi
+}
+
 # the icon theme of GTK (gsettings, settings.ini), qt6ct and the shell: `nagi theme icons`
 # writes them all; one set by hand (gsettings alone, qt6ct) leaves them apart. The shell
 # takes it at start (QS_ICON_THEME from <config>/theme.json, else qt6ct), so the running
@@ -587,6 +598,7 @@ check_theme_apps
 check_wallpaper
 check_launcher_shortcuts
 check_clipboard
+check_emoji_font
 check_user_service hyprmoncfgd.service
 check_portals
 check_polkit

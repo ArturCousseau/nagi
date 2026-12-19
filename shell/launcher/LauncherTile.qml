@@ -34,9 +34,18 @@ Item {
       sourceSize.height: height
     }
 
+    // a text tile (Emoji): the glyph in the system's emoji font, which the text falls back to
+    Label {
+      anchors.centerIn: parent
+      visible: root.node !== null && root.node.image === "" && !!root.node.glyph
+      text: root.node && root.node.glyph ? root.node.glyph : ""
+      textFormat: Text.PlainText
+      font.pixelSize: Theme.launcher.emojiSize
+    }
+
     LauncherIcon {
       anchors.centerIn: parent
-      visible: root.node !== null && root.node.image === ""
+      visible: root.node !== null && root.node.image === "" && !root.node.glyph
       icon: root.node ? root.node.icon : null
     }
   }

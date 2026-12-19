@@ -1,0 +1,40 @@
+{
+  "id": "emoji",
+  "name": "Emoji",
+  "icon": "smile",
+  "version": "1.0.0",
+  "description": "Emoji by name or keyword, recent ones first; ↵ pastes into the window you were in (Unicode Emoji 18.0, CLDR 49)",
+  "requires": ["node"],
+  "backend": "backend.mjs",
+  "commands": [
+    { "id": "emoji", "name": "Emoji", "subtitle": "Emoji & Symbols", "mode": "grid", "search": "backend",
+      "minQuery": 0, "debounceMs": 60, "timeoutMs": 5000,
+      "keywords": ["emoji", "emoticon", "smiley", "symbols", "unicode"], "placeholder": "Search emoji…",
+      "filters": [
+        { "id": "all", "title": "All" },
+        { "id": "smileys", "title": "Smileys & Emotion" },
+        { "id": "people", "title": "People & Body" },
+        { "id": "animals", "title": "Animals & Nature" },
+        { "id": "food", "title": "Food & Drink" },
+        { "id": "travel", "title": "Travel & Places" },
+        { "id": "activities", "title": "Activities" },
+        { "id": "objects", "title": "Objects" },
+        { "id": "symbols", "title": "Symbols" },
+        { "id": "flags", "title": "Flags" }
+      ] }
+  ],
+  "preferences": [
+    { "id": "skin-tone", "title": "Skin tone", "description": "Used by every emoji that has tones (hands, people); the yellow default otherwise",
+      "type": "select", "default": "none",
+      "options": [
+        { "value": "none", "title": "Default (yellow)" },
+        { "value": "light", "title": "Light" },
+        { "value": "medium-light", "title": "Medium-light" },
+        { "value": "medium", "title": "Medium" },
+        { "value": "medium-dark", "title": "Medium-dark" },
+        { "value": "dark", "title": "Dark" }
+      ] },
+    { "id": "recents", "title": "Recent emoji", "description": "How many used emoji come first, with an empty search (a row of the grid is 4)",
+      "type": "number", "default": 4 }
+  ]
+}
