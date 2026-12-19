@@ -250,12 +250,15 @@ function extSecret(op, extId, id) {
 // Hyprland's modifier bits (hyprctl binds' modmask)
 const MODS = { SHIFT: 1, CAPS: 2, CTRL: 4, CONTROL: 4, ALT: 8, MOD2: 16, MOD3: 32, SUPER: 64, WIN: 64, LOGO: 64, MOD4: 64, MOD5: 128 }
 
+// a key Hyprland knows by name: a letter or digit, F1–F24, XF86…, or one of these
+const KEY = /^([A-Za-z0-9]|F([1-9]|1[0-9]|2[0-4])|XF86[A-Za-z0-9]+|SPACE|RETURN|ESCAPE|TAB|BACKSPACE|DELETE|INSERT|HOME|END|PRIOR|NEXT|UP|DOWN|LEFT|RIGHT|PRINT|comma|period|slash|semicolon|apostrophe|bracketleft|bracketright|minus|equal|grave|backslash)$/i
+
 // "HYPR + A" → { mods, key, combo: "CTRL + ALT + SUPER + A" } or null (HYPR: CTRL + ALT + SUPER)
 function parseCombo(spec) {
   if (typeof spec !== "string") return null
   const parts = spec.split("+").map(s => s.trim()).filter(Boolean)
   const key = parts.pop()
-  if (!key || MODS[key.toUpperCase()] !== undefined || key.toUpperCase() === "HYPR") return null
+  if (!key || !KEY.test(key)) return null
   let mods = 0
   for (const p of parts) {
     const u = p.toUpperCase()
@@ -315,9 +318,11 @@ function shortcuts() {
     if (!c) Object.assign(s, { state: "invalid", reason: "not a key combination: " + spec })
     else if (!target) Object.assign(s, { state: "unknown", reason: "no launcher command '" + key + "'" })
     else {
+      const same = out.find(o => o.state === "ok" && o.key === target.cmd.key)
       const twin = out.find(o => o.state === "ok" && o.combo === c.combo)
       const taken = binds && binds.find(b => b.modmask === c.mods && String(b.key).toUpperCase() === c.key)
-      if (twin) Object.assign(s, { state: "conflict", reason: "the same keys as " + twin.command })
+      if (same) Object.assign(s, { state: "conflict", reason: "the same command as " + same.command })
+      else if (twin) Object.assign(s, { state: "conflict", reason: "the same keys as " + twin.command })
       else if (taken) Object.assign(s, { state: "conflict", reason: "Hyprland binds it already" + (taken.description ? " (" + taken.description + ")" : "") })
     }
     out.push(s)
@@ -373,7 +378,9 @@ function shortcutsCheck(json) {
   // the file as apply would write it now (conflicts are judged without its own binds)
   const stale = current !== lua(r.list)
   if (stale) problems.push(current === "" ? HYPR_FILE + " is missing" : HYPR_FILE + " is out of date")
-  const result = { ok: problems.length === 0, problems, checked: r.checked, fix: stale ? "nagi launcher shortcuts apply" : "change the keys in " + join(CONFIG, "launcher.json") }
+  const result = { ok: problems.length === 0, problems, checked: r.checked, fix: problems.length > (stale ? 1 : 0)
+    ? "change the keys in " + join(CONFIG, "launcher.json") + (stale ? ", then: nagi launcher shortcuts apply" : "")
+    : "nagi launcher shortcuts apply" }
   if (json) process.stdout.write(JSON.stringify(result) + "\n")
   else if (result.ok) process.stdout.write("nagi: launcher shortcuts ok\n")
   else for (const p of problems) process.stdout.write("warning: " + p + "\n")
