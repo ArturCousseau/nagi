@@ -191,7 +191,8 @@ Singleton {
     for (const f of rootCommands) {
       if (f.cmd.search !== "backend") continue
       const c = LauncherExtensions.cache[f.cmd.key]
-      if (c && c.query === query.trim()) extra.push({ label: f.cmd.name, hits: Search.filter(c.items, query, false) })
+      if (c && c.query === query.trim() && c.items.length > 0)
+        extra.push({ label: c.items[0].section || f.cmd.name, top: f.cmd.rootTop, hits: Search.filter(c.items, query, false) })
     }
     return View.root(true, Search.rank(commandItems.concat(rootItems), query), extra, [], [])
   }
@@ -393,6 +394,33 @@ Singleton {
     })
   }
 
+  // recording a hotkey: Hyprland in an empty submap, so a key it binds reaches this window
+  // (nagi launcher submap hold leaves it when stopped, when the shell dies, after 60 s)
+  Process {
+    id: recordHold
+    command: [root.nagi, "launcher", "submap", "hold", "60"]
+    running: root.recording && root.open
+  }
+
+  // a button row of the Configure page (Clipboard: Clear history): the backend's action, after
+  // the dialog when the row asks for one
+  function _configButton(row) {
+    const key = root.configFound ? root.configFound.cmd.key : ""
+    if (key === "") return
+    const action = { id: row.action, title: row.title, type: "backend", key: "", confirm: row.confirm }
+    const ask = Actions.confirmSpec(action, row.title)
+    const go = () => root._runBackend(key, row.action, "")
+    if (!ask) {
+      go()
+      return
+    }
+    root.close("confirm " + row.action)
+    Qt.callLater(() => {
+      const refused = Dialogs.ask(ask, go)
+      if (refused !== "") console.warn("launcher: " + refused)
+    })
+  }
+
   function configActivate() {
     const row = root.currentConfig
     if (!row) return
@@ -403,6 +431,8 @@ Singleton {
     } else if (row.kind === "alias" || row.kind === "text" || row.kind === "number") {
       root.editText = row.value === undefined ? "" : String(row.value)
       root.editing = row.id
+    } else if (row.kind === "button") {
+      root._configButton(row)
     } else if (row.kind === "toggle") {
       root._prefSet(row, !row.value)
     } else if (row.kind === "select") {

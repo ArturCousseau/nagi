@@ -543,7 +543,12 @@
     "controlHeight": 28,
     "groupGap": 8,
     "selectGap": 9,
-    "inputWidth": 220
+    "inputWidth": 220,
+    "heroHeight": 150,
+    "heroSize": 40,
+    "heroLabelSize": 13,
+    "heroNoteSize": 12,
+    "heroArrowSize": 14
   },
   "alttab": {
     "cellWidth": 236,

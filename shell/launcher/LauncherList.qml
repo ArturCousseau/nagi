@@ -33,8 +33,9 @@ ListView {
     readonly property bool isSection: modelData.type === "section"
 
     width: list.width
+    readonly property bool isHero: !isSection && modelData.item.hero !== null
     height: isSection ? Theme.launcher.sectionTop + section.implicitHeight + Theme.launcher.sectionBottom
-                      : Theme.launcher.rowHeight
+                      : isHero ? hero.height : Theme.launcher.rowHeight
 
     Label {
       id: section
@@ -47,9 +48,31 @@ ListView {
       color: Theme.color.off
     }
 
+    // an answer (an item with `hero`): selected by the pointer and by ↵ like a row, drawn big
+    LauncherHero {
+      id: hero
+      visible: line.isHero
+      width: line.width
+      hero: line.isHero ? line.modelData.item.hero : null
+
+      MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        onPositionChanged: if (!Launcher.panelOpen) Launcher.select(line.modelData.at)
+        onClicked: {
+          if (Launcher.panelOpen) {
+            Launcher.closePanel()
+            return
+          }
+          Launcher.select(line.modelData.at)
+          Launcher.activate()
+        }
+      }
+    }
+
     Loader {
       width: parent.width
-      active: !line.isSection
+      active: !line.isSection && !line.isHero
       sourceComponent: LauncherRow {
         width: line.width
         entry: line.modelData

@@ -58,6 +58,22 @@ function detail(raw) {
   return d.text === "" && d.image === "" && metadata.length === 0 ? null : d
 }
 
+// a hero row (Math's answer): two big values with a small label under each, an arrow
+// between, a note under them. { from: side, to: side, note } with side = { value, unit,
+// label }. A bad one is null (the item is a plain row).
+function heroSide(raw) {
+  if (!isObject(raw) || str(raw.value) === "") return null
+  return { value: raw.value, unit: str(raw.unit), unitFirst: raw.unitFirst === true, label: str(raw.label) }
+}
+
+function hero(raw) {
+  if (!isObject(raw)) return null
+  const from = heroSide(raw.from)
+  const to = heroSide(raw.to)
+  if (!to) return null
+  return { from: from, to: to, note: str(raw.note) }
+}
+
 // a file path as an URI (text/uri-list), each byte outside the safe set escaped
 function fileUri(path) {
   return "file://" + String(path).split("/").map(encodeURIComponent).join("/")
@@ -79,7 +95,7 @@ function fromRaw(cmdKey, raw, normalizeList, warn) {
     key: cmdKey + "/" + raw.id, id: raw.id, kind: "item", title: raw.title,
     subtitle: str(raw.subtitle), icon: icon(raw.icon), section: str(raw.section),
     keywords: strings(raw.keywords), accessories: accessories(raw.accessories),
-    actions: actions, drag: drag(raw.drag), detail: detail(raw.detail),
+    actions: actions, drag: drag(raw.drag), detail: detail(raw.detail), hero: hero(raw.hero),
     image: str(raw.image).charAt(0) === "/" ? raw.image : ""
   }
 }
@@ -112,7 +128,7 @@ function fromCommand(ext, cmd, keys) {
     icon: icon(cmd.icon), section: "", keywords: cmd.keywords.concat([ext.name]),
     accessories: [{ text: "Command", mono: false, keys: keys || [] }],
     actions: [open, action("copy", "Copy Command", "copy", { text: "nagi launcher open " + cmd.key, key: "ctrl shift c" })],
-    drag: null, detail: null, image: "", ext: ext.id, cmd: cmd.id
+    drag: null, detail: null, hero: null, image: "", ext: ext.id, cmd: cmd.id
   }
 }
 
@@ -131,7 +147,7 @@ function fromApp(app, path) {
     keywords: [str(app.genericName)].concat(strings(app.keywords)).filter(k => k !== ""),
     accessories: [{ text: "Application", mono: false, keys: [] }],
     actions: actions, drag: path !== "" ? { kind: "file", path: path, text: "" } : null,
-    detail: null, image: ""
+    detail: null, hero: null, image: ""
   }
 }
 
@@ -155,6 +171,10 @@ function mime(d, image) {
   if (!d) return {}
   if (d.kind === "text") return { "text/plain": d.text }
   const uri = fileUri(d.path)
-  if (d.kind === "image" && image) return { "image/png": image, "text/uri-list": uri + "\r\n" }
-  return { "text/uri-list": uri + "\r\n", "text/plain": d.path }
+  if (d.kind === "image" && image) return { "image/png": image, "text/uri-list": uri + "\r\n",
+                                            "x-special/gnome-copied-files": "copy\n" + uri }
+  // a file: text/uri-list for Dolphin and Thunar; Nautilus, Thunar and Strata (a Rust + GTK 4
+  // file manager) also read GNOME's list, whose first line says copy; KDE's "not a cut"
+  return { "text/uri-list": uri + "\r\n", "x-special/gnome-copied-files": "copy\n" + uri,
+           "application/x-kde-cutselection": "0", "text/plain": d.path }
 }

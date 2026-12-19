@@ -148,10 +148,10 @@ test("items from a backend: icon, accessories, drag, detail", () => {
   assert.deepEqual(plain(items[0].detail.metadata), [{ label: "L", value: "v" }])
   assert.equal(items[2].icon.name, "apps")
   assert.equal(warn.length, 2)
-  assert.deepEqual(plain(I.mime(items[0].drag, null)), { "text/uri-list": "file:///tmp/a%20b.txt\r\n", "text/plain": "/tmp/a b.txt" })
+  assert.deepEqual(plain(I.mime(items[0].drag, null)), { "text/uri-list": "file:///tmp/a%20b.txt\r\n", "x-special/gnome-copied-files": "copy\nfile:///tmp/a%20b.txt", "application/x-kde-cutselection": "0", "text/plain": "/tmp/a b.txt" })
   assert.deepEqual(plain(I.mime(items[2].drag, null)), { "text/plain": "hi" })
-  assert.deepEqual(Object.keys(I.mime(items[1].drag, new ArrayBuffer(4))), ["image/png", "text/uri-list"])
-  assert.deepEqual(Object.keys(I.mime(items[1].drag, null)), ["text/uri-list", "text/plain"])
+  assert.deepEqual(Object.keys(I.mime(items[1].drag, new ArrayBuffer(4))), ["image/png", "text/uri-list", "x-special/gnome-copied-files"])
+  assert.deepEqual(Object.keys(I.mime(items[1].drag, null)), ["text/uri-list", "x-special/gnome-copied-files", "application/x-kde-cutselection", "text/plain"])
 })
 
 test("commands and apps as items", () => {

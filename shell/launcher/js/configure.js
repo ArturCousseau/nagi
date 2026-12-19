@@ -20,7 +20,8 @@ function rows(ext, cmd, prefs, alias, caps, state, query) {
   for (const p of ext.preferences) {
     list.push({ id: "pref:" + p.id, kind: p.type, group: ext.name, title: p.title, description: p.description,
       value: prefs && prefs[p.id] !== undefined ? prefs[p.id] : p.default, keys: [], options: p.options || [], pref: p.id,
-      hint: p.type === "text" ? "Default" : "" })
+      hint: p.type === "text" ? "Default" : p.type === "button" ? p.label : "",
+      action: p.action || "", confirm: p.confirm || null })
   }
   const out = []
   let group = ""
@@ -54,7 +55,7 @@ function valueText(row) {
 // the footer's main label for the selected row
 function primary(row) {
   if (!row) return ""
-  return { hotkey: "Record", alias: "Edit", text: "Edit", number: "Edit", toggle: "Toggle", select: "Next" }[row.kind] || ""
+  return { hotkey: "Record", alias: "Edit", text: "Edit", number: "Edit", toggle: "Toggle", select: "Next", button: "Run" }[row.kind] || ""
 }
 
 // the next option of a select (round the end)

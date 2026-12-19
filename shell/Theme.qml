@@ -806,6 +806,11 @@ Singleton {
     readonly property int groupGap: root._num("launcher", "groupGap")
     readonly property int selectGap: root._num("launcher", "selectGap")
     readonly property int inputWidth: root._num("launcher", "inputWidth")
+    readonly property int heroHeight: root._num("launcher", "heroHeight")
+    readonly property int heroSize: root._num("launcher", "heroSize")
+    readonly property int heroLabelSize: root._num("launcher", "heroLabelSize")
+    readonly property int heroNoteSize: root._num("launcher", "heroNoteSize")
+    readonly property int heroArrowSize: root._num("launcher", "heroArrowSize")
   }
 
   // alt-tab (shell/windows/AltTabWindow, task 24b): one row of cells (a thumbnail over the

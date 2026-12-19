@@ -6,7 +6,7 @@
 var ID = /^[a-z0-9][a-z0-9-]*$/
 var MODES = ["list", "grid", "detail", "action"]
 var SEARCH = ["local", "backend"]
-var PREF_TYPES = ["text", "number", "toggle", "select"]
+var PREF_TYPES = ["text", "number", "toggle", "select", "button"]
 var BUILTINS = ["apps"]
 var LIMIT = 200
 // the most items one run may be asked for (more come as the list is scrolled)
@@ -73,7 +73,8 @@ function command(raw, ext, warn) {
     detail: raw.detail === true && mode === "list",
     placeholder: str(raw.placeholder) || "Search " + raw.name + "…",
     filters: filters,
-    root: raw.root === true && mode !== "action" && mode !== "detail"
+    root: raw.root === true && mode !== "action" && mode !== "detail",
+    rootTop: raw.rootTop === true
   }
 }
 
@@ -91,9 +92,17 @@ function preference(raw, warn) {
       return null
     }
   }
-  const fallback = { text: "", number: 0, toggle: false, select: p.options.length ? p.options[0].value : "" }[raw.type]
+  // a button holds no value: ↵ runs the backend's action (asking first when it says confirm)
+  if (raw.type === "button") {
+    p.action = str(raw.action) || raw.id
+    p.label = str(raw.label) || "Run"
+    p.confirm = raw.confirm === true || isObject(raw.confirm)
+      ? { title: str(raw.confirm.title), detail: str(raw.confirm.detail), button: str(raw.confirm.button) } : null
+  }
+  const fallback = { text: "", number: 0, toggle: false, select: p.options.length ? p.options[0].value : "", button: "" }[raw.type]
   const ok = { text: v => typeof v === "string", number: v => typeof v === "number" && isFinite(v),
-               toggle: v => typeof v === "boolean", select: v => p.options.some(o => o.value === v) }[raw.type]
+               toggle: v => typeof v === "boolean", select: v => p.options.some(o => o.value === v),
+               button: () => false }[raw.type]
   p.default = ok(raw.default) ? raw.default : fallback
   p.valid = ok
   return p
@@ -211,6 +220,8 @@ function interpret(cmd, code, stdout, stderr, limit) {
     return { error: "invalid JSON (" + e.message + ")", kind: "invalid" }
   }
   if (!isObject(v)) return { error: "the answer is not a JSON object", kind: "invalid" }
+  // a backend that can't answer says why: { "error": "…" } (shown where the items would be)
+  if (typeof v.error === "string" && v.error !== "") return { error: v.error, kind: "backend" }
   if (v.items !== undefined && !Array.isArray(v.items)) return { error: "items is not a list", kind: "invalid" }
   if (Array.isArray(v.items)) v.items = v.items.slice(0, int(limit, LIMIT, 1, MAX_LIMIT))
   return { value: v }
