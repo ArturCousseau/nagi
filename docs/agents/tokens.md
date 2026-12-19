@@ -273,6 +273,9 @@ top-level `name` (shown), `wallpaper` and `layout`. Every theme has the same tok
 | `layout.feedback` | `plain` \| `akane` (44d: the toasts and the OSD. Toast: app icon, name and time (display font) side by side, title `fgStrong`, underlined actions never red, a time bar with no track, a critical card with a red ring and glow. OSD: one grid (44d2, below): a square frame the card's height inside the margin, the label and the number (same size) on one row and the meter the column's width under it, a state's label big with its status under it; the workspace OSD has the workspace's label in the frame) | `notifications/Toast`, `Toasts`, `osd/OsdAkane` (in `OsdWindow`) |
 | `layout.dialog` | `plain` \| `akane` (44d: `PanelBody` with `dialog.*`'s padding, gaps and title; the countdown's number big on its baseline (`components/CountLine`); buttons `dialog.button*`) | `PanelBody`, `PanelHeader`, `dialogs/ConfirmDialog`, `polkit/PolkitWindow`, `settings/KeepCard` |
 | `layout.lock` | `plain` \| `akane` (44d: the picture behind (`Settings.lockWallpaper`), the time in `ValueText`, the user's name above the field, "Enter to unlock" inside it, `LockStatus` at the bottom left, 凪 at the top right) | `lock/LockView`, `PasswordField`, `SecretField`, `LockStatus` |
+| `layout.switcher` | `plain` \| `akane` (44e: alt-tab and the overview. The selected thumbnail's red border glows (`alttab.glow`), the others framed in `color.line` (`alttab.frame`), the kanji at the top left, the stamp (`StampMark`) after the selected one's name, names `fgStrong` / `item`; alt-tab's card has `SurfaceBorder`; the overview's current workspace frame glows too. Order, keys and behaviour as before) | `windows/AltTabCell`, `AltTabWindow`, `overview/OverviewWorkspace` |
+| `layout.dock` | `plain` \| `akane` (44e: the card's border and the popups' in `color.line`; the dividers the card's whole height in `color.line`; with `dock.radius` / `popupRadius` 0 the card and popups are square; the focus line glows, `dock.focusGlow`. Icons, order, marks' meaning and magnify unchanged) | `dock/DockRow`, `DockIndicator`, `DockTooltip`, `DockMenu`, `DockOverflow`, `FolderPopover` |
+| `layout.capture` | `plain` \| `akane` (44e: the frame and handles in `color.selection`; "W × H" big in `ValueText` (`capture.sizeSize`), no backing, over the selection's top left, else under its bottom left, else inside (`capture.js sizeLabelPlace`); chosen chips not filled, `fgStrong` with the stamp after the name; an option's red square glows; dividers the bar's height in `color.line`; filled key hints; the chips' and hints' words drawn with a capital (the text is the same)) | `capture/CaptureWindow`, `ModeBar`, `ModeChip`, `BarDivider`, `CaptureHint` |
 
 A piece reads the token as a `readonly property` (see those files); to draw a new value,
 branch on it there and add the value to the `drawn` list in `Theme._layout`.
@@ -315,6 +318,19 @@ Shizuka keeps its plain card.
 | `lock.userSize` / `hintSize` / `fieldFill` / `timeStop` / `timeSpacing` | 12 / 12 / 0 / 0.25 / 0 → Akane 14 / 13 / 0.86 / 0.35 / -3.5 | the name above the field, the hint in it, how much of `bgAlt` fills it, the time's gradient start, its letter spacing |
 | `lock.statusSize` / `statusGap` / `statusIcon` / `statusBottom` / `markTop` / `markRight` | Akane 15 / 22 / 16 / 48 / 40 / 48 | the status line (`LockStatus`) and the 凪 at the top right (`markSize` 26) |
 | `lock.wallpaper` | `""` / `nagi-sun-akane` | a name in `default/wallpapers/lock/`: the lock screen's picture; `Settings.lockWallpaper` is the user's own wallpaper when they chose one (as on the desktop), else this; Shizuka's lock is flat |
+
+### 44e: tokens of alt-tab, the overview, the dock and the capture
+
+| Token | Shizuka / Akane | Use |
+|---|---|---|
+| `color.selection` | `#db4b4b` / `#eef1ff` | the capture selection's frame and corner handles |
+| `alttab.labelSize` / `frame` / `glow` / `glowOpacity` | 13 / 0 / 0 / 0 → Akane 14 / 1 / 14 / 0.9 | the name and title; the others' frame; the selected border's glow (alt-tab and the overview's current workspace). Akane also: `padding` 26, `cellInset` 5, `labelGap` 14, `labelHeight` 20, `labelSpacing` 10, `iconSize` 20. The strip is clipped `glow` wider on every side, so the glow shows |
+| `dock.focusGlow` / `focusGlowOpacity` | 0 / 0 → Akane 14 / 0.9 | the focus line's glow. Akane `radius` / `popupRadius` 0 |
+| `capture.barInsetX` / `labelSize` / `hintSize` / `keySize` | 0 / 13 / 12 / 12 → Akane 8 / 14 / 13 / 11 | the bar's extra side padding, the chips' text, the hints' words, their keys. Akane also: `dimOpacity` 0.66, `sizeSize` 32, `sizeGap` 12, `barPadding` 0, `barGap` 0, `chipHeight` 48, `chipPaddingX` 14, `chipGap` 10, `dividerHeight` 48, `hintsGap` 18, `hintGap` 26 |
+| `recording.timeSize` | 44 / 36 | Akane (`layout.headline` stacked): the panel's time in `ValueText` like the applets' main number, the size at the right on its baseline |
+
+The Akane capture notice (`layout.feedback` akane with a picture): the picture edge to edge on top, a
+`color.line` under it, the time at the header's right. Its text stays `doneNotice`'s.
 
 Panels' borders (44d): `SurfaceBorder`'s width is `border.surface` × scale rounded to whole physical
 pixels (1.5 → 2 px, 1.25 → 1 px), and an applet panel's x is a multiple of the smallest step whose

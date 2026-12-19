@@ -54,6 +54,10 @@ PIPEWIRE_RUNTIME_DIR=$pw pw-metadata -n default 0 default.audio.sink '{"name":"n
 # NAGI_FIXED_TIME: the bar's and the lock screen's clock show this time (44d), so no shot depends on the width of the time
 "$nd" nested shell-restart NAGI_CONFIG_DIR="$cfg" NAGI_STATE_DIR="$state" PIPEWIRE_REMOTE="$pw/pipewire-0" NAGI_FIXED_TIME=2026-12-16T19:37:00 >/dev/null
 sleep 4
+# one shell only: a `nested start` just before leaves its own shell starting after this restart
+# (44e: two bars and two docks in every shot). Start shots.sh once the nested session has settled.
+bars=$("$nd" nested run hyprctl -j layers | jq '[.. | .namespace? // empty | select(. == "nagi-bar")] | length')
+[[ $bars == 1 ]] || { echo "shots.sh: $bars bars in the nested session (two shells?); wait after nested start and run again" >&2; exit 1; }
 
 run() { "$nd" nested run "$@"; }
 shot() { sleep "${SETTLE:-2}"; "$nd" nested shot "$out/$1.png"; }

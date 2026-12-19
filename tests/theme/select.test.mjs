@@ -63,8 +63,8 @@ test("set: an unknown id or a broken settings.json changes nothing", t => {
 
 test("the themes carry the layout tokens; Shizuka draws today's arrangement", () => {
   const read = id => JSON.parse(readFileSync(join(repo, "themes", id, "theme.json"), "utf8"))
-  assert.deepEqual(read("nagi-shizuka").layout, { headline: "inline", meter: "fixed", divider: "space", connection: "row", focus: "marker", feedback: "plain", dialog: "plain", lock: "plain" })
-  assert.deepEqual(read("nagi-akane").layout, { headline: "stacked", meter: "full", divider: "line", connection: "headline", focus: "square", feedback: "akane", dialog: "akane", lock: "akane" })
+  assert.deepEqual(read("nagi-shizuka").layout, { headline: "inline", meter: "fixed", divider: "space", connection: "row", focus: "marker", feedback: "plain", dialog: "plain", lock: "plain", switcher: "plain", dock: "plain", capture: "plain" })
+  assert.deepEqual(read("nagi-akane").layout, { headline: "stacked", meter: "full", divider: "line", connection: "headline", focus: "square", feedback: "akane", dialog: "akane", lock: "akane", switcher: "akane", dock: "akane", capture: "akane" })
   assert.equal(read("nagi-shizuka").name, "Nagi Shizuka")
   // every theme has the same tokens (Theme.qml warns on a missing one), each its own values
   const shape = v => v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shape(x)])) : typeof v
@@ -83,6 +83,13 @@ test("the themes carry the layout tokens; Shizuka draws today's arrangement", ()
   assert.equal(s.dialog.titleSize, s.size.text)
   assert.equal(s.notification.halo, 0)
   assert.equal(s.color.activeText, s.color.active)
+  // 44e: alt-tab, the dock and the capture layer keep their look in Shizuka
+  assert.equal(s.color.selection, s.color.active)
+  assert.equal(s.alttab.glow + s.alttab.frame + s.dock.focusGlow + s.capture.barInsetX, 0)
+  assert.equal(s.alttab.labelSize, s.size.text)
+  assert.equal(s.capture.labelSize, s.size.text)
+  assert.equal(s.capture.hintSize, s.size.textSmall)
+  assert.equal(s.capture.keySize, s.size.textSmall)
   // each theme's own wallpaper, one of Nagi's
   for (const id of ["nagi-shizuka", "nagi-akane"])
     assert.ok(existsSync(join(repo, "default/wallpapers", read(id).wallpaper, "1920x1080.png")), id + ": its wallpaper is rendered")

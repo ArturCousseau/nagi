@@ -26,7 +26,8 @@
     "scrim": "black",
     "activeText": "black",
     "valueBigTop": "black",
-    "valueBigBottom": "black"
+    "valueBigBottom": "black",
+    "selection": "black"
   },
   "ansi": {
     "blue": "black",
@@ -194,6 +195,8 @@
     "indicatorGap": 6,
     "focusWidth": 16,
     "focusHeight": 2,
+    "focusGlow": 0,
+    "focusGlowOpacity": 0,
     "dashWidth": 4,
     "dashHeight": 2,
     "dashGap": 2,
@@ -465,7 +468,11 @@
     "keyPaddingX": 7,
     "keyBorder": 1,
     "scrimOpacity": 0.5,
-    "minimizedOpacity": 0.45
+    "minimizedOpacity": 0.45,
+    "labelSize": 13,
+    "frame": 0,
+    "glow": 0,
+    "glowOpacity": 0
   },
   "overview": {
     "marginX": 150,
@@ -508,7 +515,11 @@
     "hintsGap": 13,
     "hintGap": 32,
     "barMargin": 24,
-    "barAvoidGap": 16
+    "barAvoidGap": 16,
+    "barInsetX": 0,
+    "labelSize": 13,
+    "hintSize": 12,
+    "keySize": 12
   },
   "recording": {
     "chipPaddingX": 6,
