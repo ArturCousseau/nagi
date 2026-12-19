@@ -74,9 +74,9 @@ test("capture and toggle are the same tree opened on that category", () => {
 })
 
 test("the user's menu.json still merges over it: hidden, after, a new node", () => {
-  const items = ask({}, { items: [{ id: "capture", hidden: true }, { id: "system", after: "apps" },
+  const items = ask({}, { items: [{ id: "capture", hidden: true }, { id: "system", after: "capture" },
     { id: "notes", label: "Notes", icon: "pencil", command: "nagi open ~/notes" }] })
-  assert.deepEqual(items.map(i => i.title).slice(0, 3), ["Apps", "System", "Toggle"])
+  assert.deepEqual(items.map(i => i.title).slice(0, 3), ["System", "Toggle", "Style"])
   assert.ok(!items.some(i => i.title === "Capture"))
   assert.equal(items[items.length - 1].title, "Notes")
   assert.equal(items[items.length - 1].actions[0].argv[0], "nagi")

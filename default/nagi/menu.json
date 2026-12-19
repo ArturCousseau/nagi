@@ -1,6 +1,5 @@
 {
   "items": [
-    { "id": "apps", "label": "Apps", "icon": "apps", "source": "apps", "hint": "applications" },
     {
       "id": "capture", "label": "Capture", "icon": "camera", "hint": "screenshot, record, region",
       "children": [

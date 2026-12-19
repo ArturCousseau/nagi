@@ -6,11 +6,11 @@ import { Tree, tree, plain, load } from "./fixture.mjs"
 
 const C = load("js/command.js")
 
-test("the shipped tree builds without warnings, with the nine categories", () => {
+test("the shipped tree builds without warnings, with the eight categories", () => {
   const { t, warnings } = tree()
   assert.deepEqual(warnings, [])
   assert.deepEqual(plain(t.root.children.map(c => c.label)),
-    ["Apps", "Capture", "Toggle", "Style", "Configure", "Install", "Remove", "Update", "System"])
+    ["Capture", "Toggle", "Style", "Configure", "Install", "Remove", "Update", "System"])
   assert.equal(t.byId.capture.children.length, 9)
   assert.equal(t.byId.toggle.children.length, 6)
   assert.equal(t.byId.configure.children.length, 9)
@@ -28,7 +28,8 @@ test("every shipped action is a nagi command with an icon that exists", async ()
 })
 
 test("apps: by name, under the apps node, quoted when the id needs it", () => {
-  const { byId } = tree()
+  // the shipped menu has no Apps node since 45d2 (the root searches apps); a user's menu.json may add one
+  const { byId } = tree(undefined, [{ id: "apps", label: "Apps", icon: "apps", source: "apps" }])
   assert.deepEqual(plain(byId.apps.children.map(a => a.label)), ["Foot", "Google Maps", "OBS Studio"])
   assert.equal(byId["app:foot"].command, "nagi app launch foot")
   assert.equal(byId["app:Google Maps"].command, "nagi app launch 'Google Maps'")
