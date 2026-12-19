@@ -23,7 +23,10 @@
     "activeFg": "magenta",
     "warning": "black",
     "charging": "black",
-    "scrim": "black"
+    "scrim": "black",
+    "activeText": "black",
+    "valueBigTop": "black",
+    "valueBigBottom": "black"
   },
   "ansi": {
     "blue": "black",
@@ -242,13 +245,38 @@
     "markSize": 7,
     "markBorder": 1,
     "timeout": 1500,
-    "capsPoll": 250
+    "capsPoll": 250,
+    "frameSize": 48,
+    "frameIcon": 22,
+    "textGap": 24,
+    "labelSize": 14,
+    "subSize": 13,
+    "titleSize": 24,
+    "meterSize": 22,
+    "rowGap": 7
   },
   "dialog": {
     "width": 410,
     "scrimOpacity": 0.5,
     "countdown": 10000,
-    "appIconSize": 16
+    "appIconSize": 16,
+    "paddingX": 20,
+    "paddingY": 20,
+    "zoneGap": 12,
+    "bodyGap": 12,
+    "buttonsTop": 0,
+    "titleSize": 13,
+    "kanjiSize": 9,
+    "bodySize": 13,
+    "countSize": 60,
+    "countGap": 12,
+    "meterSize": 33,
+    "buttonHeight": 22,
+    "buttonPaddingX": 10,
+    "buttonSize": 12,
+    "buttonGap": 6,
+    "appRadius": 0,
+    "itemHeight": 27
   },
   "idle": {
     "dimOpacity": 0.5
@@ -281,7 +309,16 @@
     "listIconGlyph": 12,
     "listBodyLines": 2,
     "listMaxHeight": 400,
-    "previewHeight": 150
+    "previewHeight": 150,
+    "iconRadius": 0,
+    "bodySize": 13,
+    "metaSize": 12,
+    "actionSize": 12,
+    "actionGap": 16,
+    "halo": 0,
+    "glow": 0,
+    "glowOpacity": 0,
+    "ringOpacity": 1
   },
   "polkit": {
     "cursorWait": 300,
@@ -348,7 +385,19 @@
     "cornerMargin": 40,
     "markSize": 20,
     "retryPoll": 1000,
-    "verifyTimeout": 15000
+    "verifyTimeout": 15000,
+    "userSize": 12,
+    "hintSize": 12,
+    "fieldFill": 0,
+    "timeStop": 0.25,
+    "timeSpacing": 0,
+    "statusSize": 15,
+    "statusGap": 22,
+    "statusIcon": 16,
+    "statusBottom": 40,
+    "markTop": 40,
+    "markRight": 40,
+    "wallpaper": ""
   },
   "menu": {
     "width": 760,

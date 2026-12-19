@@ -63,8 +63,8 @@ test("set: an unknown id or a broken settings.json changes nothing", t => {
 
 test("the themes carry the layout tokens; Shizuka draws today's arrangement", () => {
   const read = id => JSON.parse(readFileSync(join(repo, "themes", id, "theme.json"), "utf8"))
-  assert.deepEqual(read("nagi-shizuka").layout, { headline: "inline", meter: "fixed", divider: "space", connection: "row", focus: "marker" })
-  assert.deepEqual(read("nagi-akane").layout, { headline: "stacked", meter: "full", divider: "line", connection: "headline", focus: "square" })
+  assert.deepEqual(read("nagi-shizuka").layout, { headline: "inline", meter: "fixed", divider: "space", connection: "row", focus: "marker", feedback: "plain", dialog: "plain", lock: "plain" })
+  assert.deepEqual(read("nagi-akane").layout, { headline: "stacked", meter: "full", divider: "line", connection: "headline", focus: "square", feedback: "akane", dialog: "akane", lock: "akane" })
   assert.equal(read("nagi-shizuka").name, "Nagi Shizuka")
   // every theme has the same tokens (Theme.qml warns on a missing one), each its own values
   const shape = v => v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shape(x)])) : typeof v
@@ -73,6 +73,16 @@ test("the themes carry the layout tokens; Shizuka draws today's arrangement", ()
     const { wallpaper: _w, layout: _l, ...shizuka } = read("nagi-shizuka")
     assert.deepEqual(shape(rest), shape(shizuka), id + " has Shizuka's tokens")
   }
+  // 44d: Shizuka's lock screen has no picture; Akane's is its lock variant, which is rendered
+  assert.equal(read("nagi-shizuka").lock.wallpaper, "")
+  for (const size of ["1920x1080", "2560x1440", "3440x1440"])
+    assert.ok(existsSync(join(repo, "default/wallpapers/lock", read("nagi-akane").lock.wallpaper, size + ".png")), "lock wallpaper " + size)
+  // the dialogs' and the feedback cards' Shizuka values are what they were before the tokens existed
+  const s = read("nagi-shizuka")
+  assert.equal(s.dialog.buttonHeight, s.button.height)
+  assert.equal(s.dialog.titleSize, s.size.text)
+  assert.equal(s.notification.halo, 0)
+  assert.equal(s.color.activeText, s.color.active)
   // each theme's own wallpaper, one of Nagi's
   for (const id of ["nagi-shizuka", "nagi-akane"])
     assert.ok(existsSync(join(repo, "default/wallpapers", read(id).wallpaper, "1920x1080.png")), id + ": its wallpaper is rendered")

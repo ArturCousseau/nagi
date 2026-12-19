@@ -165,6 +165,12 @@ Singleton {
     readonly property color offDim: root._color("offDim")
     readonly property color active: root._color("active")
     readonly property color activeFg: root._color("activeFg")
+    // red text and outlines on a card (a critical notification's title, a destructive dialog
+    // button): Akane's is lighter than the stamp
+    readonly property color activeText: root._color("activeText")
+    // the big time on the lock screen (valueBigTop up to lock.timeStop of its width, then bottom)
+    readonly property color valueBigTop: root._color("valueBigTop")
+    readonly property color valueBigBottom: root._color("valueBigBottom")
     readonly property color warning: root._color("warning")
     readonly property color charging: root._color("charging")
     // behind system dialogs and the power menu, at dialog.scrimOpacity
@@ -328,6 +334,10 @@ Singleton {
     readonly property string divider: root._layout("divider", ["space", "line"], ["space", "line"])
     readonly property string connection: root._layout("connection", ["row", "headline"], ["row", "headline"])
     readonly property string focus: root._layout("focus", ["marker", "square"], ["marker", "square"])
+    // 44d: the toasts and the OSD, the dialogs, the lock screen
+    readonly property string feedback: root._layout("feedback", ["plain", "akane"], ["plain", "akane"])
+    readonly property string dialog: root._layout("dialog", ["plain", "akane"], ["plain", "akane"])
+    readonly property string lock: root._layout("lock", ["plain", "akane"], ["plain", "akane"])
   }
 
   property var _layoutWarned: ({})
@@ -365,6 +375,23 @@ Singleton {
     readonly property int countdown: root._num("dialog", "countdown")
     // Log out with apps open: the app icons in the list
     readonly property int appIconSize: root._num("dialog", "appIconSize")
+    readonly property int paddingX: root._num("dialog", "paddingX")
+    readonly property int paddingY: root._num("dialog", "paddingY")
+    readonly property int zoneGap: root._num("dialog", "zoneGap")
+    readonly property int bodyGap: root._num("dialog", "bodyGap")
+    readonly property int buttonsTop: root._num("dialog", "buttonsTop")
+    readonly property int titleSize: root._num("dialog", "titleSize")
+    readonly property int kanjiSize: root._num("dialog", "kanjiSize")
+    readonly property int bodySize: root._num("dialog", "bodySize")
+    readonly property int countSize: root._num("dialog", "countSize")
+    readonly property int countGap: root._num("dialog", "countGap")
+    readonly property int meterSize: root._num("dialog", "meterSize")
+    readonly property int buttonHeight: root._num("dialog", "buttonHeight")
+    readonly property int buttonPaddingX: root._num("dialog", "buttonPaddingX")
+    readonly property int buttonSize: root._num("dialog", "buttonSize")
+    readonly property int buttonGap: root._num("dialog", "buttonGap")
+    readonly property int appRadius: root._num("dialog", "appRadius")
+    readonly property int itemHeight: root._num("dialog", "itemHeight")
   }
 
   // power menu (`nagi power menu`): one row of tiles (icon over label)
@@ -523,6 +550,14 @@ Singleton {
     readonly property int markBorder: root._num("osd", "markBorder")
     readonly property int timeout: root._num("osd", "timeout")
     readonly property int capsPoll: root._num("osd", "capsPoll")
+    readonly property int frameSize: root._num("osd", "frameSize")
+    readonly property int frameIcon: root._num("osd", "frameIcon")
+    readonly property int textGap: root._num("osd", "textGap")
+    readonly property int labelSize: root._num("osd", "labelSize")
+    readonly property int subSize: root._num("osd", "subSize")
+    readonly property int titleSize: root._num("osd", "titleSize")
+    readonly property int meterSize: root._num("osd", "meterSize")
+    readonly property int rowGap: root._num("osd", "rowGap")
   }
 
   // notification toasts (shell/notifications): card width, gap under the bar / from the right
@@ -553,6 +588,15 @@ Singleton {
     readonly property int listIconGlyph: root._num("notification", "listIconGlyph")
     readonly property int listBodyLines: root._num("notification", "listBodyLines")
     readonly property int listMaxHeight: root._num("notification", "listMaxHeight")
+    readonly property int iconRadius: root._num("notification", "iconRadius")
+    readonly property int bodySize: root._num("notification", "bodySize")
+    readonly property int metaSize: root._num("notification", "metaSize")
+    readonly property int actionSize: root._num("notification", "actionSize")
+    readonly property int actionGap: root._num("notification", "actionGap")
+    readonly property int halo: root._num("notification", "halo")
+    readonly property int glow: root._num("notification", "glow")
+    readonly property real glowOpacity: root._num("notification", "glowOpacity")
+    readonly property real ringOpacity: root._num("notification", "ringOpacity")
   }
 
   // lock screen (shell/lock): the clock group's left inset and its centre's offset from the
@@ -563,6 +607,8 @@ Singleton {
   readonly property QtObject lock: QtObject {
     readonly property int marginX: root._num("lock", "marginX")
     readonly property int offsetY: root._num("lock", "offsetY")
+    // a name of Nagi's wallpapers (default/wallpapers/lock/<name>) drawn behind the lock screen; "": none
+    readonly property string wallpaper: root._str("lock", "wallpaper")
     readonly property int timeSize: root._num("lock", "timeSize")
     readonly property int dateSize: root._num("lock", "dateSize")
     readonly property int dateGap: root._num("lock", "dateGap")
@@ -584,6 +630,17 @@ Singleton {
     readonly property int retryPoll: root._num("lock", "retryPoll")
     // a PAM check that takes longer is cancelled ("Couldn't verify. Try again.")
     readonly property int verifyTimeout: root._num("lock", "verifyTimeout")
+    readonly property int userSize: root._num("lock", "userSize")
+    readonly property int hintSize: root._num("lock", "hintSize")
+    readonly property real fieldFill: root._num("lock", "fieldFill")
+    readonly property real timeStop: root._num("lock", "timeStop")
+    readonly property real timeSpacing: root._num("lock", "timeSpacing")
+    readonly property int statusSize: root._num("lock", "statusSize")
+    readonly property int statusGap: root._num("lock", "statusGap")
+    readonly property int statusIcon: root._num("lock", "statusIcon")
+    readonly property int statusBottom: root._num("lock", "statusBottom")
+    readonly property int markTop: root._num("lock", "markTop")
+    readonly property int markRight: root._num("lock", "markRight")
   }
 
   // the Nagi menu (shell/menu, task 22): the window (fixed size, its top at topFraction of

@@ -25,7 +25,10 @@
     "activeFg": "#0b0b11",
     "warning": "#e0af68",
     "charging": "#9ece6a",
-    "scrim": "#000000"
+    "scrim": "#000000",
+    "activeText": "#ff8a84",
+    "valueBigTop": "#ffffff",
+    "valueBigBottom": "#a9b1d6"
   },
   "ansi": {
     "blue": "#7aa2f7",
@@ -168,11 +171,11 @@
     "spin": 1200
   },
   "button": {
-    "height": 22,
+    "height": 28,
     "paddingX": 10,
     "border": 1,
     "gap": 6,
-    "focusGap": 2
+    "focusGap": 3
   },
   "workspace": {
     "labelMaxWidth": 96
@@ -236,21 +239,46 @@
     "surface": 1
   },
   "osd": {
-    "width": 240,
-    "height": 56,
+    "width": 360,
+    "height": 84,
     "marginBottom": 16,
-    "padding": 16,
-    "valueSize": 20,
+    "padding": 20,
+    "valueSize": 26,
     "markSize": 7,
     "markBorder": 1,
     "timeout": 1500,
-    "capsPoll": 250
+    "capsPoll": 250,
+    "frameSize": 48,
+    "frameIcon": 22,
+    "textGap": 24,
+    "labelSize": 14,
+    "subSize": 13,
+    "titleSize": 24,
+    "meterSize": 22,
+    "rowGap": 7
   },
   "dialog": {
     "width": 410,
     "scrimOpacity": 0.5,
     "countdown": 10000,
-    "appIconSize": 16
+    "appIconSize": 26,
+    "paddingX": 26,
+    "paddingY": 24,
+    "zoneGap": 16,
+    "bodyGap": 14,
+    "buttonsTop": 10,
+    "titleSize": 17,
+    "kanjiSize": 10,
+    "bodySize": 15,
+    "countSize": 60,
+    "countGap": 12,
+    "meterSize": 33,
+    "buttonHeight": 36,
+    "buttonPaddingX": 18,
+    "buttonSize": 14,
+    "buttonGap": 12,
+    "appRadius": 6,
+    "itemHeight": 40
   },
   "idle": {
     "dimOpacity": 0.5
@@ -265,11 +293,11 @@
   "notification": {
     "width": 360,
     "gap": 8,
-    "padding": 16,
-    "rowGap": 8,
-    "iconSize": 16,
-    "iconGap": 8,
-    "titleSize": 14,
+    "padding": 20,
+    "rowGap": 5,
+    "iconSize": 22,
+    "iconGap": 10,
+    "titleSize": 16,
     "bodyLines": 3,
     "closeSize": 10,
     "progressHeight": 2,
@@ -283,7 +311,16 @@
     "listIconGlyph": 12,
     "listBodyLines": 2,
     "listMaxHeight": 400,
-    "previewHeight": 150
+    "previewHeight": 150,
+    "iconRadius": 5,
+    "bodySize": 14,
+    "metaSize": 13,
+    "actionSize": 13,
+    "actionGap": 18,
+    "halo": 48,
+    "glow": 50,
+    "glowOpacity": 0.3,
+    "ringOpacity": 0.75
   },
   "polkit": {
     "cursorWait": 300,
@@ -329,28 +366,40 @@
     "demoNotice": 2500
   },
   "lock": {
-    "marginX": 160,
-    "offsetY": -77,
-    "timeSize": 132,
-    "dateSize": 15,
+    "marginX": 96,
+    "offsetY": -40,
+    "timeSize": 176,
+    "dateSize": 20,
     "dateGap": 14,
-    "userGap": 38,
-    "fieldGap": 13,
-    "fieldWidth": 340,
-    "fieldHeight": 40,
+    "userGap": 34,
+    "fieldGap": 10,
+    "fieldWidth": 400,
+    "fieldHeight": 52,
     "fieldBorder": 1,
-    "fieldPadding": 15,
-    "dotSize": 11,
-    "dotGap": 6,
+    "fieldPadding": 18,
+    "dotSize": 8,
+    "dotGap": 9,
     "cursorWidth": 1,
-    "cursorHeight": 16,
+    "cursorHeight": 20,
     "cursorGap": 10,
     "keySize": 20,
     "keyBorder": 1,
     "cornerMargin": 40,
     "markSize": 20,
     "retryPoll": 1000,
-    "verifyTimeout": 15000
+    "verifyTimeout": 15000,
+    "userSize": 14,
+    "hintSize": 13,
+    "fieldFill": 0.86,
+    "timeStop": 0.35,
+    "timeSpacing": -3.5,
+    "statusSize": 15,
+    "statusGap": 22,
+    "statusIcon": 16,
+    "statusBottom": 48,
+    "markTop": 40,
+    "markRight": 48,
+    "wallpaper": "nagi-sun-akane"
   },
   "menu": {
     "width": 760,
@@ -535,6 +584,9 @@
     "meter": "full",
     "divider": "line",
     "connection": "headline",
-    "focus": "square"
+    "focus": "square",
+    "feedback": "akane",
+    "dialog": "akane",
+    "lock": "akane"
   }
 }

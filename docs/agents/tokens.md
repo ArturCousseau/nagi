@@ -269,8 +269,42 @@ top-level `name` (shown), `wallpaper` and `layout`. Every theme has the same tok
 | `layout.connection` | `row` \| `headline` (44c: the connected Wi-Fi network / Bluetooth device on top: name big, state, Disconnect · Forget, a divider; out of the list. Bluetooth: one only, the one playing audio, else the last that connected; the others "also connected". Nothing connected: "Not connected", "No device in use". The height only grows while the panel is open) | `components/ConnectionHeadline`, the Wi-Fi and Bluetooth panels (`applets/*/js/rows.js`); Settings keeps the list |
 | `layout.focus` | `marker` (stamp after the chosen; hover: `surfaceAlt` band) \| `square` (the stamp only after the chosen one's name; it and the hovered / focused one in `fgStrong`, no band; the power menu: selected tile with the stamp, lines between the tiles) | `PanelItem`, `dialogs/PowerMenu` |
 
+| `layout.feedback` | `plain` \| `akane` (44d: the toasts and the OSD. Toast: app icon, name and time (display font) side by side, title `fgStrong`, underlined actions never red, a time bar with no track, a critical card with a red ring and glow. OSD: a framed icon at the left, the label with the number (`ValueText`) and the meter at its right, a state's label big with its status under it; the workspace OSD has the workspace's label in the frame) | `notifications/Toast`, `Toasts`, `osd/OsdAkane` (in `OsdWindow`) |
+| `layout.dialog` | `plain` \| `akane` (44d: `PanelBody` with `dialog.*`'s padding, gaps and title; the countdown's number big on its baseline (`components/CountLine`); buttons `dialog.button*`) | `PanelBody`, `PanelHeader`, `dialogs/ConfirmDialog`, `polkit/PolkitWindow`, `settings/KeepCard` |
+| `layout.lock` | `plain` \| `akane` (44d: the picture behind (`Settings.lockWallpaper`), the time in `ValueText`, the user's name above the field, "Enter to unlock" inside it, `LockStatus` at the bottom left, 凪 at the top right) | `lock/LockView`, `PasswordField`, `SecretField`, `LockStatus` |
+
 A piece reads the token as a `readonly property` (see those files); to draw a new value,
 branch on it there and add the value to the `drawn` list in `Theme._layout`.
+
+### 44d: tokens of the toasts, OSD, dialogs and lock screen
+
+Shizuka's values are what each thing was before the token existed (Shizuka does not change);
+only the arrangement above reads the ones marked "Akane".
+
+| Token | Shizuka / Akane | Use |
+|---|---|---|
+| `color.activeText` | `#db4b4b` / `#ff8a84` | red text on a card: a critical title, a destructive button's text (its border stays `active`) |
+| `color.valueBigTop` / `valueBigBottom` | `#c0caf5` both / `#ffffff` `#a9b1d6` | the lock screen's time gradient (`lock.timeStop` of its width, then the bottom colour) |
+| `notification.padding` / `rowGap` / `iconSize` / `iconGap` / `iconRadius` | 16 / 8 / 16 / 8 / 0 → Akane 20 / 5 / 22 / 10 / 5 | the card (the radius only shows behind a missing icon) |
+| `notification.titleSize` / `bodySize` / `metaSize` / `actionSize` / `actionGap` | 14 / 13 / 12 / 12 / 16 → Akane 16 / 14 / 13 / 13 / 18 | title, body, app name and time, action links |
+| `notification.halo` / `glow` / `glowOpacity` / `ringOpacity` | 0 / 0 / 0 / 1 → Akane 48 / 50 / 0.3 / 0.75 | room the toast window leaves round the stack for a critical card's red glow, its blur, opacity, and the red ring's opacity |
+| `osd.width` / `height` / `padding` / `valueSize` | Akane 360 / 84 / 20 / 26 | the card |
+| `osd.frameSize` / `frameIcon` / `textGap` / `labelSize` / `subSize` / `titleSize` / `meterSize` / `rowGap` | Akane 48 / 22 / 24 / 14 / 13 / 24 / 22 / 7 | OSD's frame (1 px, `osd.markBorder`), its icon, frame → text, label, status, state title, meter, gap between rows |
+| `dialog.paddingX` / `paddingY` / `zoneGap` / `bodyGap` / `buttonsTop` | 20 / 20 / 12 / 12 / 0 → Akane 26 / 24 / 16 / 14 / 10 | `PanelBody` as a dialog (`layout.dialog` akane); `buttonsTop`: extra space over the buttons |
+| `dialog.titleSize` / `kanjiSize` / `bodySize` / `countSize` / `countGap` / `meterSize` | 13 / 9 / 13 / 60 / 12 / 33 → Akane 17 / 10 / 15 | title, its kanji, text, the countdown's big number, its gap to the text, the meter |
+| `dialog.buttonHeight` / `buttonPaddingX` / `buttonSize` / `buttonGap` | 22 / 10 / 12 / 6 → Akane 36 / 18 / 14 / 12 | dialog buttons (the panels' own: `button.height`, Akane 28) |
+| `dialog.appIconSize` / `appRadius` / `itemHeight` | 16 / 0 / 27 → Akane 26 / 6 / 40 | Log out's list of open apps |
+| `lock.marginX` / `offsetY` / `timeSize` / `dateSize` / `userGap` / `fieldGap` | Akane 96 / -40 / 176 / 20 / 34 / 10 | the group (Shizuka's in the table above) |
+| `lock.fieldWidth` / `fieldHeight` / `fieldPadding` / `dotSize` / `dotGap` / `cursorHeight` | Akane 400 / 52 / 18 / 8 (squares) / 9 / 20 | the field |
+| `lock.userSize` / `hintSize` / `fieldFill` / `timeStop` / `timeSpacing` | 12 / 12 / 0 / 0.25 / 0 → Akane 14 / 13 / 0.86 / 0.35 / -3.5 | the name above the field, the hint in it, how much of `bgAlt` fills it, the time's gradient start, its letter spacing |
+| `lock.statusSize` / `statusGap` / `statusIcon` / `statusBottom` / `markTop` / `markRight` | Akane 15 / 22 / 16 / 48 / 40 / 48 | the status line (`LockStatus`) and the 凪 at the top right (`markSize` 26) |
+| `lock.wallpaper` | `""` / `nagi-sun-akane` | a name in `default/wallpapers/lock/`: the lock screen's picture; `Settings.lockWallpaper` is the user's own wallpaper when they chose one (as on the desktop), else this; Shizuka's lock is flat |
+
+Panels' borders (44d): `SurfaceBorder`'s width is `border.surface` × scale rounded to whole physical
+pixels (1.5 → 2 px, 1.25 → 1 px), and an applet panel's x is a multiple of the smallest step whose
+physical size is whole (1.5: 2, 1.25: 4): the same border at any place, run after run.
+Test only: `NAGI_FIXED_TIME=<ISO time>` (honoured only with `NAGI_NESTED=1`) freezes the bar's,
+the calendar's and the lock screen's clock; `tests/visual/shots.sh` sets it.
 
 ## UI rules
 
