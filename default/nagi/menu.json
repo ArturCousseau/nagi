@@ -10,17 +10,6 @@
         { "id": "capture.settings", "label": "Capture Settings", "icon": "gear", "command": "nagi settings open capture" }
       ]
     },
-    {
-      "id": "toggle", "label": "Toggle", "icon": "swap", "hint": "stay awake, mic, night light",
-      "children": [
-        { "id": "toggle.nightlight", "label": "Nightlight", "icon": "moon", "section": "Display", "command": "nagi toggle nightlight" },
-        { "id": "toggle.magnify", "label": "Dock magnification", "icon": "magnify", "section": "Display", "command": "nagi dock magnify toggle" },
-        { "id": "toggle.dnd", "label": "Do not disturb", "icon": "bell-off", "section": "Session", "command": "nagi notify dnd toggle" },
-        { "id": "toggle.stay-awake", "label": "Stay awake", "icon": "eye", "section": "Session", "command": "nagi idle inhibit toggle", "keywords": ["idle", "inhibit"] },
-        { "id": "toggle.mute", "label": "Mute output", "icon": "volume-muted", "section": "Audio", "command": "nagi audio mute" },
-        { "id": "toggle.mic-mute", "label": "Mute microphone", "icon": "mic-off", "section": "Audio", "command": "nagi audio mic-mute" }
-      ]
-    },
     { "id": "settings", "label": "Settings", "icon": "gear", "command": "nagi settings open", "keywords": ["preferences", "configure", "style", "appearance", "display", "dock", "bar"] },
     {
       "id": "install", "label": "Install", "icon": "plus", "hint": "packages, web apps",
@@ -47,6 +36,17 @@
         { "id": "update.system", "label": "System", "icon": "package", "command": "nagi update system", "keywords": ["upgrade", "packages"] },
         { "id": "update.nagi", "label": "Nagi", "icon": "refresh", "command": "nagi update nagi" },
         { "id": "update.firmware", "label": "Firmware", "icon": "monitor", "command": "nagi update firmware" }
+      ]
+    },
+    {
+      "id": "toggle", "label": "Toggles", "icon": "swap", "hint": "stay awake, mic, night light",
+      "children": [
+        { "id": "toggle.nightlight", "label": "Nightlight", "icon": "moon", "section": "Display", "command": "nagi toggle nightlight" },
+        { "id": "toggle.magnify", "label": "Dock magnification", "icon": "magnify", "section": "Display", "command": "nagi dock magnify toggle" },
+        { "id": "toggle.dnd", "label": "Do not disturb", "icon": "bell-off", "section": "Session", "command": "nagi notify dnd toggle" },
+        { "id": "toggle.stay-awake", "label": "Stay awake", "icon": "eye", "section": "Session", "command": "nagi idle inhibit toggle", "keywords": ["idle", "inhibit"] },
+        { "id": "toggle.mute", "label": "Mute output", "icon": "volume-muted", "section": "Audio", "command": "nagi audio mute" },
+        { "id": "toggle.mic-mute", "label": "Mute microphone", "icon": "mic-off", "section": "Audio", "command": "nagi audio mic-mute" }
       ]
     }
   ]
