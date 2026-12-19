@@ -3,7 +3,7 @@
   "name": "Nagi",
   "icon": "gear",
   "version": "1.0.0",
-  "description": "The Nagi menu: capture, toggles, style, settings, install, update, system (default/nagi/menu.json, and the user's menu.json over it)",
+  "description": "The Nagi menu: capture, settings, install, update, toggles; Switch Theme, Change Wallpaper and the power actions as root commands (default/nagi/menu.json, and the user's menu.json over it)",
   "requires": ["node"],
   "backend": "backend.mjs",
   "commands": [
@@ -14,6 +14,10 @@
     { "id": "capture", "name": "Capture", "subtitle": "Nagi", "mode": "list", "search": "backend", "hidden": true,
       "minQuery": 0, "debounceMs": 60, "timeoutMs": 4000, "placeholder": "Search capture…" },
     { "id": "toggle", "name": "Toggle", "subtitle": "Nagi", "mode": "list", "search": "backend", "hidden": true,
-      "minQuery": 0, "debounceMs": 60, "timeoutMs": 4000, "placeholder": "Search toggles…" }
+      "minQuery": 0, "debounceMs": 60, "timeoutMs": 4000, "placeholder": "Search toggles…" },
+    { "id": "theme", "name": "Switch Theme", "subtitle": "Nagi", "icon": "pencil", "mode": "list", "search": "local", "timeoutMs": 4000,
+      "keywords": ["theme", "style", "appearance", "akane", "shizuka", "colors"], "placeholder": "Search themes…" },
+    { "id": "wallpaper", "name": "Change Wallpaper", "subtitle": "Nagi", "icon": "image", "mode": "list", "search": "local", "timeoutMs": 4000,
+      "keywords": ["wallpaper", "background", "picture", "style"], "placeholder": "Search wallpapers…" }
   ]
 }

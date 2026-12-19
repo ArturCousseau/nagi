@@ -6,14 +6,17 @@ import { Tree, tree, plain, load } from "./fixture.mjs"
 
 const C = load("js/command.js")
 
-test("the shipped tree builds without warnings, with the eight categories", () => {
+test("the shipped tree builds without warnings, with its categories", () => {
   const { t, warnings } = tree()
   assert.deepEqual(warnings, [])
   assert.deepEqual(plain(t.root.children.map(c => c.label)),
-    ["Capture", "Toggle", "Style", "Configure", "Install", "Remove", "Update", "System"])
+    ["Capture", "Toggle", "Settings", "Install", "Remove", "Update", "System"])
   assert.equal(t.byId.capture.children.length, 5)
   assert.equal(t.byId.toggle.children.length, 6)
-  assert.equal(t.byId.configure.children.length, 9)
+  assert.equal(t.byId.settings.kind, "action")
+  assert.equal(t.byId.settings.command, "nagi settings open")
+  assert.equal(t.byId.style, undefined)
+  assert.equal(t.byId.configure, undefined)
 })
 
 test("every shipped action is a nagi command with an icon that exists", async () => {
@@ -54,7 +57,11 @@ test("broken nodes are left out with a warning", () => {
 })
 
 test("paths: chain, labels, and names from the command line", () => {
-  const { byId } = tree()
+  // a user's menu.json may nest (the shipped one is one level deep since 45d2)
+  const { byId } = tree([], [{ id: "configure", label: "Configure", children: [
+    { id: "configure.display", label: "Display", children: [{ id: "configure.display.monitors", label: "Monitors", command: "nagi settings open displays" }] },
+    { id: "configure.dock", label: "Dock", children: [{ id: "configure.dock.smart", label: "Smart", command: "nagi dock autohide smart" }] }] },
+    { id: "capture", label: "Capture", children: [{ id: "capture.bar", label: "Bar", command: "nagi capture ui" }] }])
   assert.deepEqual(plain(Tree.chain(byId, "configure.display")), ["configure", "configure.display"])
   assert.deepEqual(plain(Tree.chain(byId, "")), [])
   assert.deepEqual(plain(Tree.pathLabels(byId, "configure.display")), ["Configure", "Display"])

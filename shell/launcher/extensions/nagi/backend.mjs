@@ -12,7 +12,8 @@ import { homedir } from "node:os"
 import vm from "node:vm"
 import { fileURLToPath } from "node:url"
 import { dirname } from "node:path"
-import { request, say, REPO } from "../../lib/files.mjs"
+import { spawnSync } from "node:child_process"
+import { request, say, REPO, NAGI } from "../../lib/files.mjs"
 
 const here = dirname(fileURLToPath(import.meta.url))
 const req = request()
@@ -91,7 +92,66 @@ function search(root, q, byId) {
   return out.map(x => x.it)
 }
 
+// The root commands (45d2): not in the tree, they are searched from the root by name.
+// Power ones run what the power menu runs: Lock and Suspend at once, the rest through the shell's confirmation dialog.
+export const ACTIONS = {
+  lock: ["system", "lock"],
+  suspend: ["system", "suspend"],
+  restart: ["power", "confirm", "reboot"],
+  shutdown: ["power", "confirm", "poweroff"],
+  logout: ["power", "confirm", "logout"],
+  about: ["about"]
+}
+
+const CURRENT = { text: "■" }  // the square of what is in use
+
+function nagi(...args) {
+  const r = spawnSync(NAGI, args, { encoding: "utf8", timeout: 3000 })
+  return { ok: r.status === 0, out: String(r.stdout || ""), err: String(r.stderr || "").trim() }
+}
+
+function failure(r, what) {
+  return { error: what + ": " + (r.err || "nothing came back") }
+}
+
+// Switch Theme: `nagi theme list --json`; ↵ applies with `nagi theme set`
+export function themes() {
+  const r = nagi("theme", "list", "--json")
+  let list
+  try { list = JSON.parse(r.out) } catch { list = null }
+  if (!r.ok || !Array.isArray(list)) return failure(r, "nagi theme list")
+  return { items: list.map(t => ({
+    id: t.value, title: t.label || t.value, icon: "pencil", keywords: [t.value],
+    accessories: t.current ? [CURRENT] : [],
+    actions: [{ title: "Apply Theme", type: "run", argv: ["nagi", "theme", "set", t.value] }] })) }
+}
+
+// Change Wallpaper: Nagi's own pictures (and the ones the user added), and the theme's own
+export function wallpapers() {
+  const r = nagi("theme", "wallpaper", "--list", "--json")
+  let list
+  try { list = JSON.parse(r.out) } catch { list = null }
+  if (!r.ok || !Array.isArray(list)) return failure(r, "nagi theme wallpaper --list")
+  const shown = list.filter(w => w && w.origin !== "reference" && !w.missing)
+  const own = shown.find(w => w.default)
+  const out = [{ id: "default", title: "Use Theme Default", icon: "pencil", keywords: ["wallpaper", "reset", "theme"],
+    accessories: own && own.current ? [CURRENT] : [],
+    actions: [{ title: "Use Theme Default", type: "run", argv: ["nagi", "theme", "wallpaper", "default"] }] }]
+  for (const w of shown)
+    out.push({ id: w.path, title: w.name, icon: "image", subtitle: w.origin === "custom" ? "Yours" : "",
+      accessories: w.current ? [CURRENT] : [],
+      actions: [{ title: "Set Wallpaper", type: "run", argv: ["nagi", "theme", "wallpaper", w.path] }] })
+  return { items: out }
+}
+
+function runAction(command) {
+  const r = nagi(...ACTIONS[command])
+  return r.ok ? {} : { notice: (r.err || "failed").split("\n")[0], close: false }
+}
+
 function items() {
+  if (req.command === "theme") return themes()
+  if (req.command === "wallpaper") return wallpapers()
   const t = tree()
   const level = req.command === "nagi" || !t.byId[req.command] ? t.root : t.byId[req.command]
   const q = String(req.query || "").trim()
@@ -102,7 +162,7 @@ function items() {
 
 if (import.meta.url === "file://" + process.argv[1]) {
   try {
-    if (req.context === "action") say({ notice: "Nothing to do", close: false })
+    if (req.context === "action") say(Object.hasOwn(ACTIONS, req.command) ? runAction(req.command) : { notice: "Nothing to do", close: false })
     else say(plain(items()))
   } catch (err) {
     console.error(String(err && err.stack || err))

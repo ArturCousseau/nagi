@@ -21,43 +21,7 @@
         { "id": "toggle.mic-mute", "label": "Mute microphone", "icon": "mic-off", "section": "Audio", "command": "nagi audio mic-mute" }
       ]
     },
-    {
-      "id": "style", "label": "Style", "icon": "pencil", "hint": "theme, wallpaper, font",
-      "children": [
-        { "id": "style.theme", "label": "Theme", "icon": "pencil", "command": "nagi style theme" },
-        { "id": "style.wallpaper", "label": "Wallpaper", "icon": "image", "command": "nagi settings open appearance", "keywords": ["background"] },
-        { "id": "style.font", "label": "Font", "icon": "type", "command": "nagi style font" },
-        { "id": "style.workspace-labels", "label": "Workspace labels", "icon": "apps", "command": "nagi settings open workspaces", "keywords": ["kanji", "number"] }
-      ]
-    },
-    {
-      "id": "configure", "label": "Configure", "icon": "gear", "hint": "Wi-Fi, Bluetooth, displays…",
-      "children": [
-        { "id": "configure.settings", "label": "Settings", "icon": "gear", "section": "General", "command": "nagi settings open" },
-        {
-          "id": "configure.display", "label": "Display", "icon": "monitor", "section": "General",
-          "children": [
-            { "id": "configure.display.brightness-up", "label": "Brightness up", "icon": "brightness", "section": "Brightness", "command": "nagi brightness +10" },
-            { "id": "configure.display.brightness-down", "label": "Brightness down", "icon": "brightness", "section": "Brightness", "command": "nagi brightness -10" },
-            { "id": "configure.display.monitors", "label": "Monitors", "icon": "monitor", "section": "Monitors", "command": "nagi settings open displays", "keywords": ["resolution", "scale"] }
-          ]
-        },
-        {
-          "id": "configure.dock", "label": "Dock", "icon": "dock", "section": "General",
-          "children": [
-            { "id": "configure.dock.always-shown", "label": "Always show", "icon": "dock", "section": "Autohide", "command": "nagi dock autohide off", "keywords": ["autohide"] },
-            { "id": "configure.dock.smart", "label": "Hide when a window is over it", "icon": "dock", "section": "Autohide", "command": "nagi dock autohide smart", "keywords": ["autohide", "smart"] },
-            { "id": "configure.dock.always-hidden", "label": "Always hide", "icon": "dock", "section": "Autohide", "command": "nagi dock autohide always", "keywords": ["autohide"] }
-          ]
-        },
-        { "id": "configure.bar", "label": "Bar", "icon": "window", "section": "General", "command": "nagi settings open bar", "keywords": ["topbar", "applets"] },
-        { "id": "configure.audio", "label": "Audio", "icon": "volume", "section": "Panels", "command": "nagi panel open audio", "keywords": ["sound", "volume"] },
-        { "id": "configure.network", "label": "Network", "icon": "wifi", "section": "Panels", "command": "nagi panel open network", "keywords": ["wifi"] },
-        { "id": "configure.bluetooth", "label": "Bluetooth", "icon": "bluetooth", "section": "Panels", "command": "nagi panel open bluetooth" },
-        { "id": "configure.battery", "label": "Battery", "icon": "battery", "section": "Panels", "command": "nagi panel open battery", "keywords": ["power"] },
-        { "id": "configure.notifications", "label": "Notifications", "icon": "bell", "section": "Panels", "command": "nagi panel open notifications" }
-      ]
-    },
+    { "id": "settings", "label": "Settings", "icon": "gear", "command": "nagi settings open", "keywords": ["preferences", "configure", "style", "appearance", "display", "dock", "bar"] },
     {
       "id": "install", "label": "Install", "icon": "plus", "hint": "packages, web apps",
       "children": [
