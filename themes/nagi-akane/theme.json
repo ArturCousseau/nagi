@@ -528,7 +528,7 @@
     "chipGap": 7,
     "markSize": 7,
     "panelWidth": 360,
-    "timeSize": 44,
+    "timeSize": 36,
     "timeGap": 10,
     "poll": 1000
   },

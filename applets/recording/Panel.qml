@@ -45,7 +45,13 @@ AppletPanel {
   }
 
   // ------------------------------------------------------------ time
+  // layout.headline stacked (Akane, 44e): the time as the other applets' main number (ValueText,
+  // recording.timeSize 36, its gradient; paused: the muted one), the size at the right on its
+  // baseline. inline (Shizuka): the time and the size side by side, as before.
+  readonly property bool stacked: root.theme.layout.headline === "stacked"
+
   Row {
+    visible: !root.stacked
     spacing: root.theme.recording.timeGap
 
     Label {
@@ -66,6 +72,29 @@ AppletPanel {
     }
   }
 
+  Item {
+    visible: root.stacked
+    width: root.contentWidth
+    height: bigTime.height
+
+    ValueText {
+      id: bigTime
+      pixelSize: root.theme.recording.timeSize
+      text: Recording.elapsedText
+      topColor: Recording.paused ? root.theme.color.valueMutedTop : root.theme.color.valueTop
+      bottomColor: Recording.paused ? root.theme.color.valueMutedBottom : root.theme.color.valueBottom
+    }
+
+    Label {
+      anchors.right: parent.right
+      anchors.baseline: bigTime.baseline
+      visible: text !== ""
+      text: Recording.size
+      font.pixelSize: root.theme.size.textSmall
+      color: root.theme.color.fgSubtle
+    }
+  }
+
   Label {
     width: root.contentWidth
     elide: Text.ElideRight
@@ -75,6 +104,9 @@ AppletPanel {
   }
 
   // ------------------------------------------------------------ actions
+  // Akane: a little more room over the buttons, as the canvas
+  Item { visible: root.stacked; width: 1; height: root.theme.space.xs }
+
   Row {
     spacing: root.theme.space.sm
 

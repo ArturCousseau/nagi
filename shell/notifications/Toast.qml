@@ -44,7 +44,11 @@ Item {
   property real startFrom: 1
 
   width: Theme.notification.width
-  implicitHeight: content.implicitHeight + 2 * Theme.notification.padding
+  // Akane with a picture (44e, the canvas's "After a capture"): the picture edge to edge on top,
+  // a line under it, then the card's padding; the time at the header's right
+  readonly property bool bleed: akane && preview !== ""
+  readonly property real bleedHeight: bleed ? Theme.notification.previewHeight + Theme.size.dividerWidth : 0
+  implicitHeight: bleedHeight + content.implicitHeight + 2 * Theme.notification.padding
 
   function _time(t) {
     const s = Math.max(0, (root.now - t) / 1000)
@@ -116,16 +120,46 @@ Item {
     onClicked: Notifications.activate(root.nid)
   }
 
+  Rectangle {
+    visible: root.bleed
+    x: Theme.border.surface
+    y: Theme.border.surface
+    width: root.width - 2 * Theme.border.surface
+    height: Theme.notification.previewHeight - Theme.border.surface
+    color: Theme.color.bg
+    clip: true
+
+    Image {
+      anchors.fill: parent
+      source: root.bleed ? "file://" + root.preview : ""
+      fillMode: Image.PreserveAspectCrop
+      asynchronous: true
+      cache: false
+      smooth: true
+      mipmap: true
+      sourceSize.width: width * 2
+      sourceSize.height: height * 2
+    }
+
+    Rectangle {
+      anchors.bottom: parent.bottom
+      anchors.bottomMargin: -height
+      width: parent.width
+      height: Theme.size.dividerWidth
+      color: Theme.color.line
+    }
+  }
+
   Column {
     id: content
     x: Theme.notification.padding
-    y: Theme.notification.padding
+    y: root.bleedHeight + Theme.notification.padding
     width: root.width - 2 * Theme.notification.padding
     spacing: Theme.notification.rowGap
 
     // ------------------------------------------------------ preview
     Rectangle {
-      visible: root.preview !== ""
+      visible: root.preview !== "" && !root.bleed
       width: parent.width
       height: Theme.notification.previewHeight
       color: Theme.color.bg
@@ -176,9 +210,9 @@ Item {
 
       Label {
         id: time
-        anchors.left: root.akane ? appName.right : undefined
+        anchors.left: root.akane && !root.bleed ? appName.right : undefined
         anchors.leftMargin: Theme.notification.iconGap
-        anchors.right: root.akane ? undefined : close.left
+        anchors.right: root.akane && !root.bleed ? undefined : close.left
         anchors.rightMargin: Theme.notification.iconGap
         anchors.verticalCenter: parent.verticalCenter
         text: root.entry ? root._time(root.entry.time) : ""
