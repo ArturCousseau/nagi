@@ -221,6 +221,13 @@ else
   act install -Dm644 "$REPO/default/hypr/user-template.lua" "$USER_LUA"
 fi
 if [[ -d $NAGI_CONFIG ]]; then say "$NAGI_CONFIG: there"; else act mkdir -p "$NAGI_CONFIG"; fi
+# the launcher's shortcuts as binds (launcher.json → <config>/hypr/launcher.lua), once: later
+# changes are `nagi launcher shortcuts apply`'s
+if [[ -e $NAGI_CONFIG/hypr/launcher.lua ]]; then
+  say "$NAGI_CONFIG/hypr/launcher.lua: there"
+else
+  act env NAGI_CONFIG_DIR="$NAGI_CONFIG" "$REPO/bin/nagi" launcher shortcuts apply
+fi
 
 step "portals"
 # only when you have no choice of your own: a portals.conf too, which this one would hide

@@ -43,7 +43,7 @@ test("ext list: the native Apps, the user's, an override, an invalid one, an ext
   cpSync(join(fixtures, "t-detail"), join(h, "config/launcher/extensions/apps"), { recursive: true })
   writeFileSync(join(h, "config/launcher/extensions/apps/manifest.json"), JSON.stringify({ name: "My Apps", requires: ["jq"], commands: [{ id: "about", name: "Mine", mode: "detail" }] }))
   // an extra (a folder with extra.json) that ships an extension
-  const extra = join(h, "data/nagi/extras/demo")
+  const extra = join(h, "data", "nagi", "extras", "demo")  // a made-up extra, in the test HOME
   mkdirSync(join(extra, "launcher/extensions"), { recursive: true })
   writeFileSync(join(extra, "extra.json"), "{}")
   cpSync(join(fixtures, "t-grid"), join(extra, "launcher/extensions/t-grid"), { recursive: true })
