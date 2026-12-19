@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Hyprland
 import qs
@@ -95,6 +96,16 @@ Item {
       color: "transparent"
       border.width: Theme.overview.stripBorder
       border.color: root.current ? Theme.color.active : Theme.color.border
+
+      // Akane (44e): the current one's red frame glows, as alt-tab's selected thumbnail
+      layer.enabled: root.current && Theme.alttab.glow > 0
+      layer.effect: MultiEffect {
+        autoPaddingEnabled: true
+        shadowEnabled: true
+        shadowColor: Theme.color.active
+        shadowOpacity: Theme.alttab.glowOpacity
+        shadowBlur: Math.min(1, Theme.alttab.glow / 16)
+      }
     }
 
     DashedFrame {

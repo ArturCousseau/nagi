@@ -122,15 +122,17 @@ LazyLoader {
           // a click between cells isn't a click outside
           MouseArea { anchors.fill: parent }
 
+          // the strip, clipped; alttab.glow more on every side so the selected border's glow shows
           Item {
-            x: Theme.alttab.padding
-            y: Theme.alttab.padding
-            width: card.cells.view
-            height: card.height - 2 * Theme.alttab.padding
+            x: Theme.alttab.padding - Theme.alttab.glow
+            y: Theme.alttab.padding - Theme.alttab.glow
+            width: card.cells.view + 2 * Theme.alttab.glow
+            height: card.height - 2 * Theme.alttab.padding + 2 * Theme.alttab.glow
             clip: true
 
             Row {
-              x: -win.px(card.offset)
+              x: Theme.alttab.glow - win.px(card.offset)
+              y: Theme.alttab.glow
               spacing: Theme.alttab.cellGap
 
               Repeater {
@@ -159,6 +161,9 @@ LazyLoader {
               }
             }
           }
+
+          // Akane: the card has the theme's line (Shizuka: none, as before)
+          SurfaceBorder { visible: Theme.layout.switcher === "akane" }
         }
 
         Row {

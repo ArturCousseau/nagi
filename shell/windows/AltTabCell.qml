@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import qs
 import qs.components
@@ -11,6 +12,10 @@ import qs.services
 // frame kept when it was minimized, under one asked from where it is parked) and "minimized".
 // Captures only while `capturing`; live only while `live` (the caller's share of
 // thumbnails.maxLive: ThumbnailGate.liveAround), else one frame.
+// layout.switcher akane (44e): the selected one's red border glows (alttab.glow), the others have
+// a thin color.line frame (alttab.frame), the kanji sits at the top left, and the stamp square
+// (StampMark) follows the selected one's name. Sizes are alttab.* tokens; the dock's thumbnails
+// (MinimizedTile) share WindowThumbnail, not this.
 Item {
   id: root
 
@@ -24,6 +29,7 @@ Item {
   // the window's picture alone (for a drag ghost)
   readonly property Item picture: pic
 
+  readonly property bool akane: Theme.layout.switcher === "akane"
   readonly property var win: Windows.windows.find(w => w.address === root.address) || null
   readonly property bool minimized: win !== null && win.minimized
   readonly property var entry: win && win.appId ? DesktopEntries.heuristicLookup(win.appId) : null
@@ -67,19 +73,39 @@ Item {
       }
     }
 
+    // the others' frame round the picture (Akane: color.line; Shizuka: none)
+    Rectangle {
+      anchors.fill: pic
+      anchors.margins: -Theme.alttab.frame
+      visible: !root.selected && Theme.alttab.frame > 0
+      color: "transparent"
+      border.width: Theme.alttab.frame
+      border.color: Theme.color.line
+    }
+
     Rectangle {
       anchors.fill: parent
       visible: root.selected
       color: "transparent"
       border.width: Theme.alttab.border
       border.color: Theme.color.active
+
+      layer.enabled: visible && Theme.alttab.glow > 0
+      layer.effect: MultiEffect {
+        autoPaddingEnabled: true
+        shadowEnabled: true
+        shadowColor: Theme.color.active
+        shadowOpacity: Theme.alttab.glowOpacity
+        shadowBlur: Math.min(1, Theme.alttab.glow / 16)
+      }
     }
 
     // decoration only; on a backing, so it reads over any window
     Rectangle {
       visible: root.marked && root.mark !== ""
       anchors.top: parent.top
-      anchors.right: parent.right
+      anchors.left: root.akane ? parent.left : undefined
+      anchors.right: root.akane ? undefined : parent.right
       anchors.margins: Theme.alttab.kanjiInset
       width: Math.max(height, kanji.width + 2 * Theme.alttab.kanjiPadding)
       height: kanji.implicitHeight
@@ -143,11 +169,22 @@ Item {
       elide: Text.ElideRight
       text: root.appName
       textFormat: Text.PlainText
-      color: root.selected ? Theme.color.fg : Theme.color.fgSubtle
+      font.pixelSize: Theme.alttab.labelSize
+      color: root.akane ? (root.selected ? Theme.color.fgStrong : Theme.color.item)
+                        : (root.selected ? Theme.color.fg : Theme.color.fgSubtle)
+    }
+
+    // the selected one's stamp after its name (Akane)
+    StampMark {
+      id: mark
+      visible: root.akane && root.selected
+      anchors.left: name.right
+      anchors.leftMargin: Theme.alttab.labelSpacing
+      anchors.verticalCenter: parent.verticalCenter
     }
 
     Label {
-      anchors.left: name.right
+      anchors.left: mark.visible ? mark.right : name.right
       anchors.leftMargin: Theme.alttab.labelSpacing
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
@@ -155,6 +192,7 @@ Item {
       elide: Text.ElideRight
       text: root.win ? root.win.title : ""
       textFormat: Text.PlainText
+      font.pixelSize: Theme.alttab.labelSize
       color: Theme.color.off
     }
   }

@@ -451,14 +451,14 @@
     "cellHeight": 150,
     "cellMinWidth": 180,
     "cellGap": 18,
-    "cellInset": 6,
+    "cellInset": 5,
     "border": 2,
-    "padding": 22,
+    "padding": 26,
     "screenMargin": 24,
-    "labelGap": 11,
-    "labelHeight": 18,
-    "labelSpacing": 8,
-    "iconSize": 18,
+    "labelGap": 14,
+    "labelHeight": 20,
+    "labelSpacing": 10,
+    "iconSize": 20,
     "kanjiInset": 6,
     "kanjiPadding": 4,
     "hintsGap": 27,
@@ -467,7 +467,11 @@
     "keyPaddingX": 7,
     "keyBorder": 1,
     "scrimOpacity": 0.5,
-    "minimizedOpacity": 0.45
+    "minimizedOpacity": 0.45,
+    "labelSize": 14,
+    "frame": 1,
+    "glow": 14,
+    "glowOpacity": 0.9
   },
   "overview": {
     "marginX": 150,
@@ -587,6 +591,7 @@
     "focus": "square",
     "feedback": "akane",
     "dialog": "akane",
-    "lock": "akane"
+    "lock": "akane",
+    "switcher": "akane"
   }
 }

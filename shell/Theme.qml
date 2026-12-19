@@ -338,6 +338,7 @@ Singleton {
     readonly property string feedback: root._layout("feedback", ["plain", "akane"], ["plain", "akane"])
     readonly property string dialog: root._layout("dialog", ["plain", "akane"], ["plain", "akane"])
     readonly property string lock: root._layout("lock", ["plain", "akane"], ["plain", "akane"])
+    readonly property string switcher: root._layout("switcher", ["plain", "akane"], ["plain", "akane"])
   }
 
   property var _layoutWarned: ({})
@@ -718,6 +719,12 @@ Singleton {
     readonly property int keyBorder: root._num("alttab", "keyBorder")
     readonly property real scrimOpacity: root._num("alttab", "scrimOpacity")
     readonly property real minimizedOpacity: root._num("alttab", "minimizedOpacity")
+    // 44e: the name's and title's size; the line round the other thumbnails (0: none); the red
+    // glow round the selected one (and the overview's current workspace), its opacity
+    readonly property int labelSize: root._num("alttab", "labelSize")
+    readonly property int frame: root._num("alttab", "frame")
+    readonly property int glow: root._num("alttab", "glow")
+    readonly property real glowOpacity: root._num("alttab", "glowOpacity")
   }
 
   readonly property QtObject overview: QtObject {

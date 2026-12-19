@@ -467,7 +467,11 @@
     "keyPaddingX": 7,
     "keyBorder": 1,
     "scrimOpacity": 0.5,
-    "minimizedOpacity": 0.45
+    "minimizedOpacity": 0.45,
+    "labelSize": 13,
+    "frame": 0,
+    "glow": 0,
+    "glowOpacity": 0
   },
   "overview": {
     "marginX": 150,
@@ -587,6 +591,7 @@
     "focus": "marker",
     "feedback": "plain",
     "dialog": "plain",
-    "lock": "plain"
+    "lock": "plain",
+    "switcher": "plain"
   }
 }
