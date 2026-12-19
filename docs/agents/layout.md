@@ -25,7 +25,7 @@ shell/
   notifications/         # toasts (Toasts: the window and stack, Toast: one card)
   dialogs/               # system dialogs + power menu (Dialogs: state, ConfirmDialog, PowerMenu)
   services/              # singletons: Audio, Battery, Brightness, CapsLock, Notifications, Windows,
-                         #   WorkspaceLabels, ScreenInsets (room a floating dock takes at a screen's bottom; `rest`: the dock's resting height, which the OSD reads), Airplane (rfkill state + events)
+                         #   WorkspaceLabels, AppIcons (an app's icon from the icon theme: the dock and the launcher), ScreenInsets (room a floating dock takes at a screen's bottom; `rest`: the dock's resting height, which the OSD reads), Airplane (rfkill state + events)
     js/                  # audio.js: a device's most descriptive name; windows.js: minimize / restore logic; capture.js: screenshots and
                          #   recording (arguments, names, geometry, state). Pure (tested in Node)
   windows/               # alt-tab and overview state (AltTab + AltTabWindow, AltTabCell; Overview)
@@ -50,6 +50,9 @@ shell/
                          #   MenuMarked, MenuField, MenuKeycap, MenuActions: the views; MenuProcess)
     js/                  # tree, merge, items, actions, extension, search, view, nav, command,
                          #   favorites: pure (tests/menu/)
+  launcher/              # the new launcher (launcher-extensions.md): Launcher (state), LauncherExtensions
+                         #   (+ LauncherRun), LauncherWindow and its views; extensions/apps (builtin)
+    js/                  # manifest, actions, items, search, nav, view: pure (tests/launcher/)
   settings/              # the settings window (settings.md): SettingsState (singleton), SettingsWindow,
                          #   Sidebar, PageView, SettingsRow + one control file per row type, BarView,
                          #   DisplaysView (+ DisplaysArrangement, DisplayRow, KeepCard), NetworkView
@@ -66,10 +69,12 @@ bin/                     # nagi-* (the real product); nagi-logind: Idle's logind
                          #   nagi-extra-applets.mjs: the extra applets' commands (extra-applets.md)
                          #   nagi-theme*.mjs: `nagi theme icons|apps|wallpaper` (theme.md); default/wallpapers/
                          #   nagi-keys.mjs: `nagi keys` (services/js/keys.js)
+                         #   nagi-launcher.mjs: `nagi launcher ext|shortcuts`; nagi-launcher-run: an
+                         #   extension's secrets into its backend's env (launcher-extensions.md)
                          #   nagi-system.mjs: wifi, network, bluetooth, audio devices, power profile,
                          #   battery, timezone, locale, default-app (system.md)
 default/share/           # applications/nagi-settings.desktop: Nagi's own desktop entries
-dev/                     # dev tooling: bin/nagi-dev (nested), nested/, pam/, logind/
+dev/                     # dev tooling: bin/nagi-dev (nested), nested/ (drop-target/: a drop target), pam/, logind/
 install.sh               # the installer (install.md); packages.txt, packages-aur.txt
 install/                 # greeter.sh (root: the greeter under greetd), greeter-files.sh (what it copies), pam.sh (shared)
 default/greeter/         # system/: the greeter's Hyprland config and session scripts; demo/: fixture users
@@ -80,11 +85,11 @@ default/xdg-desktop-portal/  # hyprland-portals.conf (install.sh)
 default/systemd/         # nagi-shell.service (user unit); bin/nagi-doctor: `nagi doctor`
 default/hypr/            # the Hyprland base config (hypr.md): hyprland.lua loads the rest; fallback.lua, user-template.lua
 docs/                    # agents/ (per-area instructions), keys.md
-default/nagi/            # bar.json, settings.json, dock.json, menu.json: defaults (user copies in ~/.config/nagi);
+default/nagi/            # bar.json, settings.json, dock.json, menu.json, launcher.json: defaults (user copies in ~/.config/nagi);
                          #   settings-pages/<id>.json: the settings pages;
                          #   menu/extensions/<id>/: the shipped menu extensions (downloads)
 tests/                   # fake-bin/, fake-system.mjs, fake-apps/, fake-guard.mjs: the fake system (system.md).
-                         #   Node tests of the pure JS (`node --test tests/`; at run time Node is needed only by `nagi capture|record|settings`, the extra applets and the trash): dock/, menu/, monitors/, services/, settings/, system/, windows/, components/
+                         #   Node tests of the pure JS (`node --test tests/`; at run time Node is needed only by `nagi capture|record|settings`, the extra applets and the trash): dock/, menu/, launcher/, monitors/, services/, settings/, system/, windows/, components/
 THIRD_PARTY.md  LICENSE  # LICENSE: MIT (code); branding/ and wallpapers: CC BY-SA 4.0
 README.md  AGENTS.md (CLAUDE.md -> AGENTS.md)  CONTRIBUTING.md
                          # tests/repo/hygiene.test.mjs: fails on a real home path, MAC, e-mail or monitor serial in a versioned file (the exception lists are in it)

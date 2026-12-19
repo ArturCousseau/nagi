@@ -32,6 +32,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `font.monoSmall` | JetBrains Mono (bundled, `shell/fonts/jetbrains-mono/`) | small mono (the menu: commands, section labels, key caps), `size.monoSmall` |
 | `size.monoSmall` | 11 | its size |
 | `motion.menuDebounce` / `menuCopied` | 150 / 1500 | ms: extensions run this long after the last keystroke; "Copied" stays this long |
+| `motion.launcherCopied` / `launcherRegrab` | 1500 / 300 | ms: the launcher's footer notice ("Copied", an action's); after a drag that came back, its focus grab returns this late (`launcher-extensions.md`) |
 | `font.renderType` | `native` | `native` = `Text.NativeRendering` (greyscale, sharp at scale 1.5), `qt` = `Text.QtRendering`. Applied by `Label` |
 | `size.bar` / `text` / `chip` | 36 / 13 / 22 px | logical px |
 | `size.monoTarget` | 14 | logical px wanted; real size = nearest multiple of 11 *physical* px for that screen's scale (min 11), divided by the scale. Scale 1.5 → 14.67 |
@@ -238,6 +239,31 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `menu.panelListHeight` | 216 | the panel's actions scroll past this (6 rows) |
 | `menu.dimOpacity` | 0.45 | the list's opacity while the panel is open |
 
+**The launcher** (`shell/launcher`, 45a; `launcher-extensions.md`). Akane canvas measures, the same window in both themes; Shizuka first where they differ:
+
+| Token | Value | Where |
+|---|---|---|
+| `launcher.width` / `height` / `topFraction` / `border` | 760 / 480 / 0.25 / 1 | the window, centred, its top at this fraction of the screen; `bgAlt`, a `color.border` line round it (`appearance.surfaceBorders`), `color.line` between its parts |
+| `launcher.searchHeight` / `paddingX` / `searchGap` / `searchSize` | 60 / 18 / 12 / 18 (Akane 17) | the search row; the side inset of rows, labels and the footer's left; gaps 凪 → ‹ → field; the field's text (`fgStrong`, placeholder `off`) |
+| `launcher.markSize` / `markGlyph` / `backSize` / `cursorWidth` / `cursorHeight` | 26 / 15 / 26 / 1 / 22 | akane: 凪's red square and its glyph; ‹; the text cursor |
+| `launcher.filterHeight` / `filterPaddingX` | 32 / 12 | a command's filter chip (outline `border`, `filter` icon, title `fgStrong`) |
+| `launcher.sectionTop` / `sectionBottom` / `sectionSize` | 13 / 5 / 12 | a section label ("Results", "Today"), `off` |
+| `launcher.rowHeight` / `tileSize` / `tileRadius` / `glyphSize` / `appIconSize` / `iconGap` | 38 / 26 / 0 (Akane 6) / 16 (Akane 14) / 22 (Akane 26) / 12 | a row; its icon (`LauncherIcon`) and the gap to the title |
+| `launcher.titleSize` / `subtitleSize` / `titleGap` / `accessorySize` / `accessoryGap` | 14 (Akane 15) / 13 / 10 / 12 / 12 | title (`item`, focused `fgStrong`), subtitle `off`, the stamp's and subtitle's gap; accessories `off` |
+| `launcher.matchHeight` / `matchGap` | 1 / 2 | the underline of what matched (`active`) |
+| `launcher.footerHeight` / `footerPaddingLeft` / `footerPaddingRight` / `footerGap` / `footerTextSize` | 44 / 18 / 14 / 14 / 13 | the footer (its top line counts); place `fgSubtle` (a notice `fgStrong`), the action labels `fgMuted` |
+| `launcher.footerTile` / `footerTileRadius` / `footerIconGap` / `footerKeyGap` / `dividerHeight` | 20 / 5 / 9 / 8 / 16 | the place's icon; label → caps; the divider (`border`) |
+| `launcher.keyHeight` / `keyPaddingX` / `keySize` / `keySpacing` | 20 / 5 / 11 / 3 | a key cap (`LauncherKeycap`, text `item`) |
+| `launcher.panelWidth` / `panelRight` / `panelBottom` | 320 / 12 / 8 | the ctrl K panel (`color.raised`, a `border` line), from the window's right and above the footer |
+| `launcher.panelHeaderTop` / `panelHeaderBottom` / `panelPaddingX` / `panelRowHeight` / `panelTextSize` | 12 / 6 / 14 / 36 / 14 | its title (`sectionSize`, `off`) and rows |
+| `launcher.panelSearchHeight` / `panelSearchGap` / `panelListHeight` | 44 / 6 / 216 | its search (a `line` over it); the actions scroll past this |
+| `launcher.dimOpacity` | 0.45 (Akane 1) | the body while the panel is open |
+| `launcher.gridColumns` / `gridGap` / `gridLabelHeight` / `gridTileHeight` | 4 / 14 / 30 / 106 | a grid command: tiles (`bg`, a `line` frame, selected `active`) over their title |
+| `launcher.detailListWidth` / `detailPaddingX` / `detailRowHeight` / `detailTextSize` / `detailPreviewHeight` | 330 / 20 / 37 / 13 / 136 | the detail panel: the list's width beside it; the text or picture box (`bg`, `line`), "Information" and its rows (label `off`, value `fg`, a `line` under each) |
+| `launcher.noticeSize` | 13 | "Searching…", "No results", a command's error (`warning`) |
+| `color.raised` | `#24283b` / `#171823` | the launcher's ctrl K panel |
+| `color.tileTop` / `tileBottom` / `keyTop` / `keyBottom` / `sheen` | Akane `#2d2f42` / `#14141d` / `#2c2e40` / `#1a1b27` / `#38c0caf5` (Shizuka: not drawn) | layout.launcher akane: an icon's tile, a key cap (gradients top → bottom) and their light top edge |
+
 ## Themes and layout tokens
 
 Two themes: `themes/nagi-shizuka/` (the first; id `nagi-dark` until 44a, still accepted and
@@ -279,6 +305,7 @@ top-level `name` (shown), `wallpaper` and `layout`. Every theme has the same tok
 | `layout.switcher` | `plain` \| `akane` (44e: alt-tab and the overview. The selected thumbnail's red border glows (`alttab.glow`), the others framed in `color.line` (`alttab.frame`), the kanji at the top left, the stamp (`StampMark`) after the selected one's name, names `fgStrong` / `item`; alt-tab's card has `SurfaceBorder`; the overview's current workspace frame glows too. Order, keys and behaviour as before) | `windows/AltTabCell`, `AltTabWindow`, `overview/OverviewWorkspace` |
 | `layout.dock` | `plain` \| `akane` (44e: the card's border and the popups' in `color.line`; the dividers the card's whole height in `color.line`; with `dock.radius` / `popupRadius` 0 the card and popups are square; the focus line glows, `dock.focusGlow`. Icons, order, marks' meaning and magnify unchanged) | `dock/DockRow`, `DockIndicator`, `DockTooltip`, `DockMenu`, `DockOverflow`, `FolderPopover` |
 | `layout.greeter` | `plain` \| `akane` (44f: the picture `greeter.wallpaper` behind on every screen, no emblem; 凪 top left centred on the time; the time in `ValueText` (`greeter.timeSize`) and the date (`font.display`, `dateSize`, `fgStrong`) centred on top; the people centred above the field: the chosen one's name in `ValueText` (`userSize`) with `StampMark`, the others `font.display` `otherSize` `item`, no icon; the field `greeter.field*` centred on the screen, filled with `bgAlt` at `lock.fieldFill`, border `color.fieldLine` with the focus; "Session Hyprland ⌄" centred under it (`sessionSize`, `item` / `fgStrong`); "Keyboard BR" (the layout in capitals, `font.display` `fgStrong`); the buttons `greeter.button*` (Akane 28 high). Words drawn with a capital; the same people, order, keys and actions) | `greeter/GreeterScreen`, `GreeterView`, `GreeterUsers`, `GreeterField`, `GreeterSession`, `GreeterSessionList`, `GreeterButton` |
+| `layout.launcher` | `plain` \| `akane` (45a: 凪 in a stamp-red square in the search row and in a tile in the footer; a glyph icon in a tile (`tileTop` → `tileBottom`, `launcher.tileRadius`, a `sheen` top edge), an app's icon the tile's size; key caps filled (`keyTop` → `keyBottom`, `sheen`) instead of outlined. Plain: glyphs alone in `fgSubtle`, app icons `appIconSize`, outlined caps. The focus follows `layout.focus`. Same window, content, order, keys and actions) | `launcher/LauncherWindow`, `LauncherIcon`, `LauncherKeycap` |
 | `layout.capture` | `plain` \| `akane` (44e: the frame and handles in `color.selection`; "W × H" big in `ValueText` (`capture.sizeSize`), no backing, over the selection's top left, else under its bottom left, else inside (`capture.js sizeLabelPlace`); chosen chips not filled, `fgStrong` with the stamp after the name; an option's red square glows; dividers the bar's height in `color.line`; filled key hints; the chips' and hints' words drawn with a capital (the text is the same)) | `capture/CaptureWindow`, `ModeBar`, `ModeChip`, `BarDivider`, `CaptureHint` |
 
 A piece reads the token as a `readonly property` (see those files); to draw a new value,

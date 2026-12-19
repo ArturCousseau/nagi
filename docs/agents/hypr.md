@@ -19,9 +19,10 @@ Order:
 1. `env`, `monitors`, `displays`, `input`, `look`, `animations`, `windows`, `bindings`, `autostart`
 2. `~/.config/hypr/user.lua` (personal), if there: what the Settings pages don't cover
    (binds, rules)
-3. `<config>/hypr/settings.lua` (`nagi settings`), if there: **last, the pages always win**
+3. `<config>/hypr/launcher.lua` (`nagi launcher shortcuts apply`, launcher-extensions.md), if there
+4. `<config>/hypr/settings.lua` (`nagi settings`), if there: **last, the pages always win**
 
-2 and 3 run under `pcall`: an error prints a line, shows a Hyprland notification and stops
+2, 3 and 4 run under `pcall`: an error prints a line, shows a Hyprland notification and stops
 only the rest of that file. `<config>` is `$NAGI_CONFIG_DIR`, else `~/.config/nagi`.
 `$NAGI_HYPR_USER_DIR` replaces `~/.config/hypr` (for `user.lua` and
 `hyprmoncfg-monitors.lua`): tests only.

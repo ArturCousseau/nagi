@@ -2,6 +2,8 @@
 
 # The Nagi menu
 
+The new launcher (`launcher-extensions.md`, 45a) will replace it once it covers it all (45b–45d); until then both live, and this one stays as it is.
+
 Hierarchical menu in one column, Raycast layout, and the base for Raycast-like extensions. Looks follow the shell's rules: square corners, everything from
 `Theme`, text through `Label`.
 "Ask agent" is **not** part of it (deferred): no item, screen, `agents.json` or `nagi agent`.

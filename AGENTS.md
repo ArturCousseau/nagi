@@ -98,13 +98,13 @@ Full wording and reasons: `docs/agents/safety.md`.
 - Inline components in files a `Loader` loads: don't derive one from a file-based type
   (applet Loader: "X is not a type"), and don't name one like a component file; when in
   doubt, give it its own file.
-- Pure JS (`shell/js`, `shell/dock/js`, `shell/menu/js`, `shell/services/js`, `shell/settings/js`, `shell/wallpaper/js`, `shell/windows/js`, `shell/greeter/js`, `shell/polkit/js`, `applets/*/js`): no Qt globals, no imports.
+- Pure JS (`shell/js`, `shell/dock/js`, `shell/menu/js`, `shell/services/js`, `shell/settings/js`, `shell/wallpaper/js`, `shell/windows/js`, `shell/greeter/js`, `shell/polkit/js`, `shell/launcher/js`, `applets/*/js`): no Qt globals, no imports.
 
 ## Map
 
 ```
 shell/         the Quickshell shell: shell.qml, Theme.qml, bar/ components/ services/
-               dock/ menu/ lock/ idle/ osd/ notifications/ dialogs/ wallpaper/
+               dock/ menu/ launcher/ lock/ idle/ osd/ notifications/ dialogs/ wallpaper/
                polkit/ greeter.qml + greeter/ (the login screen, a shell of its own)
 branding/      the logos: symbol, emblem, wordmark (docs/agents/branding.md)
 applets/       bar applets (applets/README.md)
@@ -164,7 +164,8 @@ Never say a task is finished before:
 | `commands.md` | running / debugging the shell, `bin/nagi`, IPC, notifications, launching apps |
 | `dock.md` | the dock, `dock.json`, folders, trash |
 | `hypr.md` | the Hyprland base config (`default/hypr/`), keybinds, `nagi keys` |
-| `menu.md` | the Nagi menu (launcher), `menu.json`, favorites |
+| `menu.md` | the Nagi menu (the old launcher), `menu.json`, favorites |
+| `launcher-extensions.md` | the new launcher (`shell/launcher`), its extensions, `nagi launcher`, `launcher.json` shortcuts |
 | `windows.md` | minimize / restore, thumbnails, scale changes |
 | `monitors.md` | `nagi monitor`, hyprmoncfg, display profiles |
 | `system.md` | `nagi wifi`, `bluetooth`, `audio`, `volume`, `power profile`, `battery`, `timezone`, `locale`, `default-app`, `snapshot`, `nagi-update`; the fake system (`tests/fake-bin`) |
