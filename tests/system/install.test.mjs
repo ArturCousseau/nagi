@@ -11,6 +11,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
+// the doctor also checks the clipboard service when cliphist is installed on the machine that runs the suite
+const CLIP = spawnSync("sh", ["-c", "command -v cliphist"]).status === 0
+
 const repo = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "")
 const install = join(repo, "install.sh")
 const nagi = join(repo, "bin/nagi")
@@ -69,7 +72,7 @@ test("first run, then a second one that changes nothing", t => {
   // no input: no root step runs, so sudo is pacman and system services only
   assert.ok(c.filter(x => x.startsWith("sudo ")).every(x => /^sudo (pacman -S|systemctl enable --now) /.test(x)))
   assert.match(first.stdout, /HandlePowerKey=ignore/)
-  assert.match(first.stdout, /0 fail, 7 warn/)
+  assert.match(first.stdout, new RegExp("0 fail, " + (7 + (CLIP ? 1 : 0)) + " warn"))
   assert.ok(c.includes("systemctl --user enable hyprpolkitagent.service"))
   assert.ok(c.includes("systemctl --user enable gnome-keyring-daemon.socket"))
   const pac = c.find(x => x.startsWith("sudo pacman -S --needed "))
@@ -229,7 +232,7 @@ test("doctor: fails on an empty HOME; after the install and root's steps, all ok
   assert.equal(empty.of("service:nagi-shell"), "fail")
 
   assert.equal(s.run(install, []).status, 0)
-  assert.deepEqual(doctor().bad, ["pam warn", "keyring-pam warn", "power-key warn", "snapshots warn",
+  assert.deepEqual(doctor().bad, [...(CLIP ? ["clipboard warn"] : []), "pam warn", "keyring-pam warn", "power-key warn", "snapshots warn",
     "greeter-copy warn", "greeter-state warn", "tuigreet warn"])
   // inside the session, an enabled service that isn't running is worth a warning
   assert.equal(doctor({ NAGI_HYPR: "1" }).of("service:nagi-shell"), "warn")
@@ -257,7 +260,7 @@ test("doctor: fails on an empty HOME; after the install and root's steps, all ok
   writeFileSync(join(s.sys, "etc/pam.d/greetd"), "auth       optional     pam_gnome_keyring.so\n")
   assert.equal(s.run("systemctl", ["enable", "--now", "limine-snapper-sync.service"]).status, 0)
   // the greeter's side (tests/system/greeter-install.test.mjs)
-  assert.deepEqual(doctor().bad, ["greeter-copy warn", "greeter-state warn", "tuigreet warn"])
+  assert.deepEqual(doctor().bad, [...(CLIP ? ["clipboard warn"] : []), "greeter-copy warn", "greeter-state warn", "tuigreet warn"])
 
   writeFileSync(join(s.config, "hypr/user.lua"), "hl.config({\n")
   const luac = spawnSync("sh", ["-c", "command -v luac"]).status === 0
