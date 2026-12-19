@@ -73,11 +73,11 @@ test("extensions get a category at the end unless the tree names them; the user 
 
 test("the user's file over the shipped tree", () => {
   const r = M.mergeTree(items(), [
-    { id: "capture.region", hidden: true }, { id: "system", after: "capture" },
+    { id: "capture.bar", hidden: true }, { id: "system", after: "capture" },
     { id: "toggle.nightlight", label: "Night" }
   ])
   const { byId, t } = tree([], r)
-  assert.equal(byId["capture.region"], undefined)
+  assert.equal(byId["capture.bar"], undefined)
   assert.equal(t.root.children[1].id, "system")
   assert.equal(byId["toggle.nightlight"].label, "Night")
   assert.equal(byId["toggle.nightlight"].command, "nagi toggle nightlight")

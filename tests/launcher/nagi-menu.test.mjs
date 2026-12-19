@@ -69,7 +69,7 @@ test("a search finds nested commands by name, keyword and hint, saying where the
 test("capture and toggle are the same tree opened on that category", () => {
   const cap = ask({ command: "capture" })
   assert.equal(cap.length, tree.find(x => x.id === "capture").children.length)
-  assert.equal(cap[0].title, "Capture region")
+  assert.equal(cap[0].title, "Open Capture Bar")
   assert.deepEqual(ask({ command: "toggle" }).map(i => i.title), tree.find(x => x.id === "toggle").children.map(x => x.label))
 })
 
@@ -123,4 +123,15 @@ test("the Hyprland binds: HYPR+SPACE is the launcher, nothing starts or binds Vi
   const sc = JSON.parse(readFileSync(join(repo, "default/nagi/launcher.json"), "utf8")).shortcuts
   assert.equal(sc["downloads/downloads"], "HYPR + SHIFT + D")
   assert.equal(sc["apps/apps"], "HYPR + A")
+})
+
+test("Capture is lean (45d2): the bar, recording, Screenshots, the folder, its Settings page; no copy of the bar's own modes", () => {
+  const cap = ask({ command: "capture" })
+  assert.deepEqual(cap.map(i => [i.title, i.actions[0].argv.join(" ")]), [
+    ["Open Capture Bar", "nagi capture ui"],
+    ["Record…", "nagi capture ui --record"],
+    ["Screenshots", "nagi launcher open screenshots"],
+    ["Recordings Folder", "nagi record folder"],
+    ["Capture Settings", "nagi settings open capture"]
+  ])
 })

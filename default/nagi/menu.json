@@ -1,17 +1,13 @@
 {
   "items": [
     {
-      "id": "capture", "label": "Capture", "icon": "camera", "hint": "screenshot, record, region",
+      "id": "capture", "label": "Capture", "icon": "camera", "hint": "capture bar, record, screenshots",
       "children": [
-        { "id": "capture.region", "label": "Capture region", "icon": "region", "section": "Screenshot", "command": "nagi capture ui region", "keywords": ["screenshot"] },
-        { "id": "capture.window", "label": "Capture window", "icon": "window", "section": "Screenshot", "command": "nagi capture ui window", "keywords": ["screenshot"] },
-        { "id": "capture.screen", "label": "Capture screen", "icon": "monitor", "section": "Screenshot", "command": "nagi capture ui screen", "keywords": ["screenshot"] },
-        { "id": "capture.record-region", "label": "Record region", "icon": "record", "section": "Recording", "command": "nagi capture ui region --record" },
-        { "id": "capture.record-screen", "label": "Record screen", "icon": "record", "section": "Recording", "command": "nagi capture ui screen --record" },
-        { "id": "capture.record-audio", "label": "Record with audio", "icon": "mic", "section": "Recording", "command": "nagi capture ui screen --record --audio" },
-        { "id": "capture.record-stop", "label": "Stop recording", "icon": "stop", "section": "Recording", "command": "nagi record stop" },
-        { "id": "capture.recordings", "label": "Open recordings folder", "icon": "folder", "section": "Recording", "command": "nagi record folder" },
-        { "id": "capture.folder", "label": "Open captures folder", "icon": "folder", "section": "Recording", "command": "nagi capture folder", "detail": "~/Pictures/captures" }
+        { "id": "capture.bar", "label": "Open Capture Bar", "icon": "camera", "command": "nagi capture ui", "keywords": ["screenshot", "region", "window", "screen"] },
+        { "id": "capture.record", "label": "Record…", "icon": "record", "command": "nagi capture ui --record", "keywords": ["recording", "video", "screen"] },
+        { "id": "capture.screenshots", "label": "Screenshots", "icon": "image", "command": "nagi launcher open screenshots", "keywords": ["captures", "pictures"] },
+        { "id": "capture.recordings", "label": "Recordings Folder", "icon": "folder", "command": "nagi record folder", "keywords": ["videos"] },
+        { "id": "capture.settings", "label": "Capture Settings", "icon": "gear", "command": "nagi settings open capture" }
       ]
     },
     {

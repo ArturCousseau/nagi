@@ -11,7 +11,7 @@ test("the shipped tree builds without warnings, with the eight categories", () =
   assert.deepEqual(warnings, [])
   assert.deepEqual(plain(t.root.children.map(c => c.label)),
     ["Capture", "Toggle", "Style", "Configure", "Install", "Remove", "Update", "System"])
-  assert.equal(t.byId.capture.children.length, 9)
+  assert.equal(t.byId.capture.children.length, 5)
   assert.equal(t.byId.toggle.children.length, 6)
   assert.equal(t.byId.configure.children.length, 9)
 })
@@ -63,7 +63,7 @@ test("paths: chain, labels, and names from the command line", () => {
   assert.equal(Tree.resolve(byId, "configure/dock"), "configure.dock")
   assert.equal(Tree.resolve(byId, ""), "")
   assert.equal(Tree.resolve(byId, "root"), "")
-  assert.equal(Tree.resolve(byId, "capture.region"), null)
+  assert.equal(Tree.resolve(byId, "capture.bar"), null)
   assert.equal(Tree.resolve(byId, "nope"), null)
   assert.equal(Tree.resolve(byId, "constructor"), null)
 })
