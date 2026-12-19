@@ -12,7 +12,8 @@
 #   vkeyboard.py <display> <step>…
 #
 # A step: `+alt` (press), `-alt` (release), `tab` (press and release), `sleep:<ms>`.
-# Keys: alt (ALT_L), shift (SHIFT_L), ctrl, super, tab, grave (code:49), return, escape.
+# Keys: alt (ALT_L), shift (SHIFT_L), ctrl, super, tab, grave (code:49), return, escape, a
+# (a bind's letter: the launcher's HYPR + A).
 # No dependencies: the wire protocol is written by hand, as in vpointer.py.
 
 import os
@@ -25,7 +26,7 @@ import time
 
 # evdev codes (linux/input-event-codes.h)
 KEYS = {"alt": 56, "shift": 42, "ctrl": 29, "super": 125, "tab": 15, "grave": 41,
-        "return": 28, "escape": 1}
+        "return": 28, "escape": 1, "a": 30}
 # the modifier masks of the US keymap (xkb: Shift 1, Control 4, Mod1 8, Mod4 64)
 MODS = {"alt": 8, "shift": 1, "ctrl": 4, "super": 64}
 

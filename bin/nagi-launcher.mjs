@@ -28,7 +28,7 @@ const DATA = process.env.XDG_DATA_HOME || join(HOME, ".local/share")
 const NATIVE = join(REPO, "shell/launcher/extensions")
 const USER = join(CONFIG, "launcher/extensions")
 const HYPR_FILE = join(CONFIG, "hypr/launcher.lua")
-const BIND_TAG = "Launcher: "
+const BIND_TAG = "Nagi launcher: "
 
 function die(msg, code = 1) {
   process.stderr.write("nagi: " + msg + "\n")

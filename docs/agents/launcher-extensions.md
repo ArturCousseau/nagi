@@ -169,7 +169,7 @@ Applications, `HYPR + A`. Nothing on `HYPR + SPACE` (Vicinae's until 45d).
 
 `nagi launcher shortcuts apply` writes `<config>/hypr/launcher.lua` (loaded by
 `default/hypr/hyprland.lua` after `user.lua`, before `settings.lua`; never `~/dotfiles`):
-one `hl.bind(…, "launcher toggle <cmd>")` per shortcut, description `Launcher: <name>`.
+one `hl.bind(…, "launcher toggle <cmd>")` per shortcut, description `Nagi launcher: <name>` (the mark of its own binds: the base has a "Launcher: Vicinae…" one).
 Left out (a comment in the file, a warning): a key Hyprland binds already (`hyprctl binds`,
 the launcher's own binds aside), an unknown command, a bad key, a second name for the same
 command. It reloads Hyprland only under Nagi's config or nested. `shortcuts [list] [--json]`
