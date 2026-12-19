@@ -6,7 +6,7 @@ import qs
 import qs.dialogs
 import "js/nav.js" as Nav
 import "js/pages.js" as Pages
-import "../menu/js/command.js" as Command
+import "../js/command.js" as Command
 
 // The settings window's state (docs/agents/settings.md, "The window"). SettingsWindow draws
 // it. Everything goes through `bin/nagi`: the pages come from `nagi settings pages --json`,

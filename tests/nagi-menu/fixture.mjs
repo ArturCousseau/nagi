@@ -5,7 +5,7 @@ import { load, plain } from "../dock/load.mjs"
 export { load, plain }
 
 export const Tree = load("launcher/extensions/nagi/js/tree.js")
-export const Command = load("launcher/extensions/nagi/js/command.js")
+export const Command = load("js/command.js")
 
 export const items = () => JSON.parse(readFileSync(new URL("../../default/nagi/menu.json", import.meta.url), "utf8")).items
 export const apps = [

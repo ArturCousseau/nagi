@@ -21,7 +21,7 @@ function load(rel) {
 const Pages = load("settings/js/pages.js")
 const Values = load("settings/js/values.js")
 const Merge = load("js/merge.js")
-const Command = load("menu/js/command.js")
+const Command = load("js/command.js")
 const Monitors = load("js/monitors.js")
 
 const warn = m => console.error("nagi: settings: " + m)

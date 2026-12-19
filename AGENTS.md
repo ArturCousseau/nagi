@@ -98,7 +98,7 @@ Full wording and reasons: `docs/agents/safety.md`.
 - Inline components in files a `Loader` loads: don't derive one from a file-based type
   (applet Loader: "X is not a type"), and don't name one like a component file; when in
   doubt, give it its own file.
-- Pure JS (`shell/js`, `shell/dock/js`, `shell/menu/js`, `shell/services/js`, `shell/settings/js`, `shell/wallpaper/js`, `shell/windows/js`, `shell/greeter/js`, `shell/polkit/js`, `shell/launcher/js`, `applets/*/js`): no Qt globals, no imports.
+- Pure JS (`shell/js`, `shell/dock/js`, `shell/services/js`, `shell/settings/js`, `shell/wallpaper/js`, `shell/windows/js`, `shell/greeter/js`, `shell/polkit/js`, `shell/launcher/js`, `applets/*/js`): no Qt globals, no imports.
 
 ## Map
 
@@ -164,9 +164,8 @@ Never say a task is finished before:
 | `commands.md` | running / debugging the shell, `bin/nagi`, IPC, notifications, launching apps |
 | `dock.md` | the dock, `dock.json`, folders, trash |
 | `hypr.md` | the Hyprland base config (`default/hypr/`), keybinds, `nagi keys` |
-| `menu.md` | the Nagi menu (the old launcher), `menu.json`, favorites |
 | `clipboard.md` | the clipboard history (cliphist, `nagi clipboard`, `nagi-clipboard.service`), Clipboard and Math in the launcher |
-| `launcher-extensions.md` | the new launcher (`shell/launcher`), its extensions, `nagi launcher`, `launcher.json` shortcuts |
+| `launcher-extensions.md` | the launcher (`shell/launcher`), its extensions (Apps, Downloads, Screenshots, Clipboard, Math, Emoji, the Nagi menu), Favorites, `nagi launcher`, `launcher.json` shortcuts, `menu.json` |
 | `windows.md` | minimize / restore, thumbnails, scale changes |
 | `monitors.md` | `nagi monitor`, hyprmoncfg, display profiles |
 | `system.md` | `nagi wifi`, `bluetooth`, `audio`, `volume`, `power profile`, `battery`, `timezone`, `locale`, `default-app`, `snapshot`, `nagi-update`; the fake system (`tests/fake-bin`) |

@@ -31,7 +31,6 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `font.mono` | Departure Mono, `NativeRendering` | block bars, terminal. Pixel font: crisp only when the *physical* size is a multiple of 11 px (see `size.monoTarget`) |
 | `font.monoSmall` | JetBrains Mono (bundled, `shell/fonts/jetbrains-mono/`) | small mono (the menu: commands, section labels, key caps), `size.monoSmall` |
 | `size.monoSmall` | 11 | its size |
-| `motion.menuDebounce` / `menuCopied` | 150 / 1500 | ms: extensions run this long after the last keystroke; "Copied" stays this long |
 | `motion.launcherCopied` / `launcherRegrab` / `launcherUndo` | 1500 / 300 / 5000 | ms: the launcher's footer notice ("Copied", an action's); after a drag that came back, its focus grab returns this late; a notice with an Undo ("Moved to trash · Undo") stays this long (`launcher-extensions.md`) |
 | `font.renderType` | `native` | `native` = `Text.NativeRendering` (greyscale, sharp at scale 1.5), `qt` = `Text.QtRendering`. Applied by `Label` |
 | `size.bar` / `text` / `chip` | 36 / 13 / 22 px | logical px |
@@ -224,20 +223,6 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | keep card | — | "Keep these settings?" 保: the dialogs' card (`PanelBody`, `dialog.width`) over the dialogs' scrim, in the settings window; the time left as a `BlockMeter` (of 15 s); Revert outline, Keep `primary` |
 | `identify.size` / `numberSize` / `duration` | 220 / 120 / 2000 ms | `nagi monitor identify`: on each screen a square `bg` (no border) with the number (`font.display`, `fg`) and the port (`textSmall`, `off`), for `duration` |
 | countdown | — | the delay's countdown takes the OSD's sizes (`osd.*`): timer icon, "Capture in" `fg`, the seconds `font.display` `osd.valueSize`, an `esc` key hint (`CaptureHint`) |
-| `menu.width` / `height` / `topFraction` / `border` | 760 / 476 / 0.25 / 1 | the Nagi menu's window (`menu.md`): fixed size, centred, its top at this fraction of the screen's height; background `bgAlt`, square, a `color.border` line around it and between its parts |
-| `menu.searchHeight` / `searchPaddingX` / `searchSize` / `searchGap` | 60 / 18 / 18 / 10 | search row (the top border counts); side inset, also of the section labels; the field's text; gap back button → path tag → field |
-| `menu.cursorWidth` / `cursorHeight` | 1 / 20 | the search field's cursor (`fg`); placeholder `offMuted`; "N results" `textSmall` `off` |
-| `menu.backSize` / `tagHeight` / `tagPaddingX` | 26 / 24 / 8 | submenu: ← in a `border` square; the path in a tag (`surface`, `border`, text `fgMuted`) |
-| `menu.listPadding` / `sectionHeight` / `sectionSpacing` | 8 / 28 / 1 | list inset (all sides); section label rows: `font.monoSmall` uppercase `off`, this letter spacing |
-| `menu.rowHeight` / `rowPaddingX` / `trailingGap` | 40 / 12 / 16 | rows; inset inside the row's background (focused: `surfaceAlt`, no border); gaps at the right |
-| `menu.iconSize` / `appIconSize` / `iconGap` | 16 / 22 / 16 | row glyph (`fgSubtle`); an app's own icon, centred on the same column; icon → title |
-| `menu.titleSize` / `subtitleGap` | 14 / 12 | title `fg`; subtitle `size.text` `off`. Right: command `font.monoSmall` `offMuted` (focused `off`); count + ›, "Application" `off` |
-| `menu.matchHeight` / `matchGap` | 2 / 2 | the underline (`active`) under what the search matched; this far under the baseline |
-| `menu.footerHeight` / `footerPaddingX` / `footerGap` / `footerGroupGap` / `footerDividerHeight` / `markSize` | 44 / 16 / 8 / 16 / 18 / 14 | action bar (`bg`): 凪 (`markSize`) + path `fgSubtle`; primary action `fg` + key, divider, "Actions" + key |
-| `menu.keyHeight` / `keyPaddingX` | 20 / 6 | key caps: `border` box, `font.monoSmall` `fgSubtle` |
-| `menu.panelWidth` / `panelMargin` / `panelHeaderHeight` / `panelPadding` / `panelRowHeight` / `panelRowPaddingX` / `panelSearchHeight` | 330 / 8 / 30 / 6 / 36 / 10 / 40 | ctrl K panel (`surface`, `border`), `panelMargin` above the bar and from the right; selected row `surfaceAlt`; key caps filled `bgAlt` |
-| `menu.panelListHeight` | 216 | the panel's actions scroll past this (6 rows) |
-| `menu.dimOpacity` | 0.45 | the list's opacity while the panel is open |
 
 **The launcher** (`shell/launcher`, 45a; `launcher-extensions.md`). Akane canvas measures, the same window in both themes; Shizuka first where they differ:
 

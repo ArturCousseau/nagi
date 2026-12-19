@@ -43,7 +43,7 @@ only the rest of that file. `<config>` is `$NAGI_CONFIG_DIR`, else `~/.config/na
 | `animations.lua` | animations, `nagi-*` and `selection` layers without them, the minimize fade rule (`windows.md`); nested's default mode loads it too |
 | `windows.lua` | window rules (the settings window floats); nested's default mode loads it too |
 | `bindings.lua` | every bind, each with a `description`; each action Nagi has is a `nagi` command |
-| `autostart.lua` | the session's environment, the polkit agent, the shell, the clipboard, Vicinae's server, a check that `hyprmoncfgd` runs ("Session", below). Lock before sleep: `bin/nagi-logind`, a child of the shell |
+| `autostart.lua` | the session's environment, the polkit agent, the shell, the clipboard, a check that `hyprmoncfgd` runs ("Session", below). Lock before sleep: `bin/nagi-logind`, a child of the shell |
 | `fallback.lua` | emergency config for the TTY, depends on nothing else: terminal, close, leave, workspaces 1–4 |
 | `user-template.lua` | the commented model of `user.lua` |
 
@@ -58,14 +58,14 @@ Started once, by `autostart.lua`:
 | shell | `nagi-shell.service`, else directly (`install.md`) |
 | portals | D-Bus activated, no line here. The choice: `default/xdg-desktop-portal/hyprland-portals.conf` (Hyprland's: screen sharing, screenshots; GTK's: file chooser and the rest; secrets: gnome-keyring) |
 | keyring | `gnome-keyring-daemon.socket` (user unit, enabled by `install.sh`); PAM opens it at login (root step) |
-| clipboard | `wl-clip-persist --clipboard regular` keeps a copy after its app closes. History: Vicinae (optional), `vicinae server` when installed and none answers; never nested (it would replace the outer one) |
+| clipboard | `wl-clip-persist --clipboard regular` keeps a copy after its app closes. History: `nagi-clipboard.service` (`clipboard.md`); Vicinae is not started and none answers; never nested (it would replace the outer one) |
 | wallpaper | the shell's own background layer (`shell/wallpaper/`, `nagi theme wallpaper`, `theme.json`), only with `NAGI_HYPR=1` or `NAGI_NESTED=1` |
 
 ## Keys
 
 **HYPR = `CTRL + ALT + SUPER`** (a Caps Lock remapped with keyd). In `bindings.lua` it is
-`local HYPR`. `HYPR + SPACE`: `nagi launch apps` (Vicinae, else the menu on Apps);
-`HYPR + SHIFT + SPACE`: the Nagi menu; `SUPER + TAB`: overview; `ALT + TAB`: alt-tab.
+`local HYPR`. `HYPR + SPACE`: `nagi launcher toggle` (the launcher's root, 45d; Vicinae has no bind);
+`HYPR + SHIFT + SPACE`: the Nagi menu (`launcher toggle nagi`), `SUPER + CTRL + C` its Capture list; `SUPER + TAB`: overview; `ALT + TAB`: alt-tab.
 
 `docs/keys.md` is generated (its header says how): regenerate it after changing a
 description or a bind. `nagi keys [--json|--markdown]` reads `hyprctl binds -j`

@@ -4,7 +4,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { Tree, tree, plain, load } from "./fixture.mjs"
 
-const C = load("launcher/extensions/nagi/js/command.js")
+const C = load("js/command.js")
 
 test("the shipped tree builds without warnings, with the nine categories", () => {
   const { t, warnings } = tree()

@@ -45,9 +45,6 @@ shell/
                          #   the magnification's damped pointer and presence, not drawn)
     js/                  # model.js, pins.js, marks.js, badges.js, folders.js, autohide.js, magnify.js, presence.js: pure logic, no Qt
                          #   globals (tested in Node)
-  menu/                  # the Nagi menu (Menu: state; MenuConfig: menu.json; MenuFavorites; MenuExtensions
-                         #   + MenuExtensionRun: external sources; MenuWindow: the layer window; MenuRow,
-                         #   MenuMarked, MenuField, MenuKeycap, MenuActions: the views; MenuProcess)
     js/                  # tree, merge, items, actions, extension, search, view, nav, command,
                          #   favorites: pure (tests/menu/)
   launcher/              # the new launcher (launcher-extensions.md): Launcher (state), LauncherExtensions

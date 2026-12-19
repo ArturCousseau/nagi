@@ -7,7 +7,7 @@
   "requires": ["node"],
   "backend": "backend.mjs",
   "commands": [
-    { "id": "emoji", "name": "Emoji", "subtitle": "Emoji & Symbols", "mode": "grid", "search": "backend",
+    { "id": "emoji", "name": "Emoji", "mode": "grid", "search": "backend",
       "minQuery": 0, "debounceMs": 60, "timeoutMs": 5000,
       "keywords": ["emoji", "emoticon", "smiley", "symbols", "unicode"], "placeholder": "Search emoji…",
       "filters": [

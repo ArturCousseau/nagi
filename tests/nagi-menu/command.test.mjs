@@ -1,10 +1,10 @@
-// shell/launcher/extensions/nagi/js/command.js and favorites.js
+// shell/js/command.js and favorites.js
 import "../env-guard.mjs"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { plain, load } from "./fixture.mjs"
 
-const C = load("launcher/extensions/nagi/js/command.js")
+const C = load("js/command.js")
 const F = load("launcher/js/favorites.js")
 
 test("split reads words and quotes", () => {

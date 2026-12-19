@@ -17,14 +17,14 @@ import { request, say, REPO } from "../../lib/files.mjs"
 const here = dirname(fileURLToPath(import.meta.url))
 const req = request()
 
-function pure(rel) {
+function pure(rel, base = here) {
   const ctx = vm.createContext({ console })
-  vm.runInContext(readFileSync(join(here, rel), "utf8"), ctx, { filename: rel })
+  vm.runInContext(readFileSync(join(base, rel), "utf8"), ctx, { filename: rel })
   return ctx
 }
 const Merge = pure("js/merge.js")
 const Tree = pure("js/tree.js")
-const Command = pure("js/command.js")
+const Command = pure("js/command.js", join(REPO, "shell"))
 
 const HOME = process.env.HOME || homedir()
 const CONFIG = process.env.NAGI_CONFIG_DIR || join(process.env.XDG_CONFIG_HOME || join(HOME, ".config"), "nagi")

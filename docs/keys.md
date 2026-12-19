@@ -18,7 +18,7 @@ report back. "also locked": works on the lock screen too.
 | `SUPER + SHIFT + B` | Browser |  |
 | `SUPER + SHIFT + F` | File manager |  |
 | `SUPER + SHIFT + N` | Editor |  |
-| `SUPER + CTRL + ALT + SPACE` | Launcher: Vicinae, else the menu's Apps |  |
+| `SUPER + CTRL + ALT + SPACE` | Launcher (root) |  |
 | `SUPER + SHIFT + CTRL + ALT + SPACE` | Nagi menu |  |
 | `SUPER + CTRL + C` | Capture menu |  |
 | `SUPER + ESCAPE` | Power menu |  |

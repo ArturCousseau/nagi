@@ -10,7 +10,7 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
 - Log of the running instance: `qs log -p "$PWD/shell"`
 - IPC: `qs ipc -p "$PWD/shell" show` · `qs ipc -p "$PWD/shell" call nagi ping`
 - Lint: `qmllint shell/**/*.qml` (if installed)
-- Tests of the pure JS (`shell/js`, `shell/dock/js`, `shell/menu/js`, `shell/services/js`, `shell/windows/js`): `node --test tests/`. Those files are
+- Tests of the pure JS (`shell/js`, `shell/dock/js`, `shell/services/js`, `shell/windows/js`): `node --test tests/`. Those files are
   plain JS with no Qt globals and no imports, loaded in a `vm` context (`tests/dock/load.mjs`).
 - Screenshot: `grim -g "X,Y WxH" <name>.png` (geometry from `hyprctl monitors -j`)
 - `bin/nagi` is the product's CLI; every UI action is a command (`bin/nagi --help` lists them
@@ -50,9 +50,8 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
 - `nagi settings open [page]|close|status [--json]|pages|values|get|set|reset` (`settings.md`;
   `open`, `close`, `status` go to the shell over IPC: `settings`, `settingsStatus`).
   `nagi about [version|quickshell|os|kernel|hyprland]`.
-- The menu: `nagi menu [open|close|toggle] [path]`, `nagi menu favorite add|remove <id>|list`,
-  `nagi menu copy <id>`, `nagi menu status [--json]`, `nagi menu extension list|new <id>`
-  (`menu.md`). `nagi trash put <path>`, `nagi open --editor|--folder <path>`,
+- The menu is the launcher's `nagi` extension: `nagi launcher open nagi` (`nagi menu [open|close|toggle]
+  [capture|toggle]` is a short way in; `launcher-extensions.md`). `nagi trash put <path>`, `nagi open --editor|--folder <path>`,
   `nagi app path <id>|paths`. `nagi toggle|
   style|install|remove …` and `nagi update system|nagi|firmware` only print "not
   implemented yet: …" (the menu names them).

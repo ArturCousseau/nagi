@@ -4,11 +4,12 @@
 # The launcher and its extensions (45a, Shell V2)
 
 A launcher of Nagi's own in Quickshell (MIT). oma-cast and Vicinae were read for behaviour
-only; no code of theirs is in it. It will replace the Nagi menu (`menu.md`) and Vicinae on
-`HYPR + SPACE` (45d); until then the three live side by side, and nothing here touches them.
+only; no code of theirs is in it. Since 45d it is `HYPR + SPACE` and replaced the old Nagi menu;
+Vicinae stays installed if you want it, but nothing starts or binds it (by hand: `vicinae server &`,
+then `vicinae toggle`).
 
 Everything listed comes from an **extension**. The shell ships Apps, Downloads and Screenshots
-(45b), Clipboard and Math (45c, `clipboard.md`); Emoji, the 凪 menu and Favorites come in 45d with this same format.
+(45b), Clipboard and Math (45c, `clipboard.md`), Emoji and the Nagi menu (45d, below); Favorites are the engine's.
 The engine has no special case for any of them.
 The theme changes how the pieces look and where they sit, never content, order, actions or
 commands (`layout.launcher`, `tokens.md`).
@@ -54,6 +55,7 @@ timeoutMs, minQuery, detail, placeholder, filters, root }`.
 | `filters` | `[]` | `[{ id, title }]`: the chip at the search's right; Tab / shift Tab / a click change it; the backend gets `filter` (the first by default) |
 | `root` | `false` | its items are searched from the root too (Apps). `local`: in "Results" with the commands; `backend`: a section of its own (named by its first item's `section`, else the command), from `minQuery` (at least 1) on |
 | `rootTop` | `false` | with `root` and `search: backend`: that section comes before "Results" (Math's answer) |
+| `hidden` | `false` | not listed at the root (nor searched there); reached by `nagi launcher open ext/cmd` (the Nagi menu's `capture`, `toggle`) |
 | `subtitle` | the extension's name | beside the command's name in the root |
 | `placeholder` | `Search <name>…` | |
 
@@ -94,11 +96,12 @@ A backend that returns `total` > `limit` items is paged this way; sorting must b
 |---|---|
 | `id`, `title` | required; `id` unique within the answer |
 | `subtitle`, `icon`, `section`, `keywords` | `section` groups rows ("Today"), in the order they first come |
-| `accessories` | up to 3 at the right: `"text"` or `{ text, mono, keys: ["Ctrl", "V"] }` |
+| `accessories` | up to 3 at the right: `"text"` or `{ text, mono, keys: ["Ctrl", "V"], icon: "chevron-right" }` (`icon`: a glyph of `icons.json`, the chevron of a row that opens a list) |
 | `actions` | required, ≥ 1: the first is ↵, ctrl K lists all (below) |
 | `drag` | what it is dragged out as: `{ file: "/abs" }` (text/uri-list, + the path as text) \| `{ text: "…" }` \| `{ image: "/abs.png" }` (image/png + its URI) |
 | `detail` | `{ text, mono, image: "/abs", metadata: [{ label, value }] }` (the side panel, a detail view) |
 | `image` | a grid tile's picture (`/abs`) |
+| `glyph` | a grid tile's text, drawn big (`launcher.emojiSize`) in the system's emoji font: Emoji |
 | `hero` | the item as a big answer row instead of a line (45c, Math): `{ from?: side, to: side, note }`, `side = { value, unit, unitFirst, label }`: two values (display font) with an arrow and a line between, `to` alone is centred, the note under. Selected and run like any row. Tokens `launcher.hero*` |
 
 **Actions** (`js/actions.js`): `{ title, type, key?, confirm?, id? }`
@@ -185,13 +188,15 @@ it logs each drop).
 `launcher.json` (`default/nagi/launcher.json`, then `<config>/launcher.json`, same key wins,
 `""`/`null` removes): `{ "shortcuts": { "apps/apps": "HYPR + A" } }`, a command (`ext` or
 `ext/cmd`) → a Hyprland key combination (`HYPR` = `CTRL + ALT + SUPER`). Default: Applications
-`HYPR + A`, Downloads `HYPR + SHIFT + D`, Screenshots `HYPR + SHIFT + S`, Clipboard `HYPR + SHIFT + V`; one Hyprland already
-binds is left out and `nagi doctor` says so. Nothing on `HYPR + SPACE` (Vicinae's until 45d).
+`HYPR + A`, Downloads `HYPR + SHIFT + D`, Screenshots `HYPR + SHIFT + S`, Clipboard `HYPR + SHIFT + V`; Emoji and Math none; one Hyprland already
+binds is left out and `nagi doctor` says so. The root is not a command: `HYPR + SPACE` (`launcher toggle`), `HYPR + SHIFT + SPACE`
+(the Nagi menu, `launcher toggle nagi`) and `SUPER + CTRL + C` (its Capture list) are in `default/hypr/bindings.lua`.
+`HYPR + A` stays: it opens Applications alone.
 `aliases` and `extensions.<id>.preferences` live in the same file (Configure, above).
 
 `nagi launcher shortcuts apply` writes `<config>/hypr/launcher.lua` (loaded by
 `default/hypr/hyprland.lua` after `user.lua`, before `settings.lua`; never `~/dotfiles`):
-one `hl.bind(…, "launcher toggle <cmd>")` per shortcut, description `Nagi launcher: <name>` (the mark of its own binds: the base has a "Launcher: Vicinae…" one).
+one `hl.bind(…, "launcher toggle <cmd>")` per shortcut, description `Nagi launcher: <name>` (the mark of its own binds).
 Left out (a comment in the file, a warning): a key Hyprland binds already (`hyprctl binds`,
 the launcher's own binds aside), an unknown command, a bad key, a second name for the same
 command. It reloads Hyprland only under Nagi's config or nested. `shortcuts [list] [--json]`
@@ -248,13 +253,57 @@ icon theme, "3 h ago", the day label, thumbnails, the clipboard, the trash).
   there makes a key "taken" (Hyprland would take a bound key before the launcher sees it, so a
   real bind can't be recorded).
 
+## Emoji (45d, native, `backend.mjs`, Node)
+
+`emoji/emoji`: a **grid** (`glyph` tiles), a backend search (every keystroke, over the whole set: 1923 emoji of Unicode
+Emoji 18.0 in `data.json`, built by `dev/emoji/build.mjs` from `emoji-test.txt` and CLDR 49's English annotations;
+licence and versions in `THIRD_PARTY.md`, the licence text in the folder). Search: every word must match; a name's first
+word beats a later one, a word start beats the middle, the name beats a CLDR keyword, a shorter name first ("cat", "cat face"),
+the recent ones nudged up. Filters (Tab): All and the nine Unicode groups. Empty search: the recent ones first (the
+`recents` preference, default 4: one row of the grid), then the order of Unicode. Skin tone is a preference
+(Configure…): the tile, the paste and the copy use that tone for every emoji that has the five single-tone variants (two-tone
+ones are not in the set). Actions: Paste Emoji (↵), Copy Emoji (ctrl C), Copy Name (ctrl shift C); drag: the emoji as text.
+Paste is the Clipboard's way (`lib/clipboard.mjs` `pasteSoon`: wl-copy, then Ctrl+V a moment later) and follows the
+Clipboard's **Close after pasting**. Recent ones: `<state>/emoji/recent.json`. The pictures are the system's emoji font;
+`nagi doctor` (`emoji-font`) warns without one and names `noto-fonts-emoji`. No shortcut by default.
+
+## The Nagi menu (45d, native, `backend.mjs`, Node)
+
+`nagi/nagi` ("Nagi Menu", `nagi launcher open nagi`, HYPR+SHIFT+SPACE): the old menu's tree, `default/nagi/menu.json` with
+the user's `<config>/menu.json` merged over it by id (`hidden`, `after`, new nodes; `js/merge.js`, `js/tree.js` in the
+extension's folder, `shell/js/command.js` shared with Settings). A category opens a list (a `push` action), a command
+runs (`run`, the `nagi …` line as an argv, no shell; ctrl C copies it), the "Apps" node opens Applications. A new node
+key, `hint` (dim text after a category's name), is in `menu.json`. A search looks in the whole tree (name, keywords, hint,
+path) like the old one and says where each result lives ("Configure › Display"). `nagi/capture` and `nagi/toggle` are
+hidden commands: the same tree opened on that category (`SUPER + CTRL + C`, the Toggles applet's right click).
+`nagi menu [open|close|toggle] [capture|toggle]` still works and goes there.
+Not carried over from the old menu: menu extensions (the launcher's own format replaced them; the shipped example,
+Downloads, is a native extension), favorites of an item *inside* the menu (Favorites are for root items), and the
+app "Uninstall" action (it only logged "not implemented").
+
+## Favorites (45d, the engine's)
+
+ctrl K on any item of the root (a command or an app; not a backend's answer such as Math's) → **Add to Favorites** /
+**Remove from Favorites**; a favorite also has **Move Up** / **Move Down** (with an empty search). With an empty search
+the root shows "Favorites" on top, in that order, and not again below. Kept in `<state>/launcher.json`
+(`{ "version": 1, "favorites": [keys] }`, a key is `command:ext/cmd` or `apps/apps/<desktop id>`): `nagi launcher
+favorite add|remove|up|down <key>` and `favorite list [--json]`; a favorite whose app is gone is skipped and kept.
+`js/favorites.js` is the pure part (tests: `tests/nagi-menu/command.test.mjs`).
+
+## State and tests (45d)
+
+Every state or cache folder goes through `lib/paths.mjs` (`stateDir`, `cacheDir`; `NAGI_STATE_DIR` first, then
+`XDG_STATE_HOME`). `tests/env-guard.mjs` sets `NAGI_TEST_GUARD=1`; under it a folder that resolves inside the **real**
+home (the passwd entry) throws, so a test that forgot to redirect one fails (`tests/launcher/isolation.test.mjs`).
+Pass `NAGI_STATE_DIR`, `XDG_*`, `HOME` and `NAGI_QALC_DATA` temporary in a test that spawns a backend.
+
 ## Commands and code
 
 `nagi launcher [open|close|toggle] [ext[/cmd]]` (toggle on another command goes there) ·
 `status [--json]` (tests: open, focused, dragging, level, kind, mode, query, filter, selected,
 items, titles, sections, actions, drag, pending, error, errorKind, detail, notice, undo, total,
 configure, panel, extensions, apps) · `ext list [--json] | new <name> | secret set|clear|status <ext> <id>` ·
-`shortcuts [list|apply|check|set]` · `config pref <ext> <id> <json> | alias <cmd> <alias|none>` · `submap hold [seconds]` (the key recorder's). IPC: `launcher`, `launcherStatus`. `nagi app index`: the
+`shortcuts [list|apply|check|set]` · `favorite add|remove|up|down <key> | list [--json]` · `config pref <ext> <id> <json> | alias <cmd> <alias|none>` · `submap hold [seconds]` (the key recorder's). IPC: `launcher`, `launcherStatus`. `nagi app index`: the
 desktop files and the ids whose entry says `Hidden=true` (Quickshell's DesktopEntry has no
 such property).
 
@@ -262,7 +311,7 @@ such property).
   `LauncherRun`, `LauncherProcess`, `LauncherWindow`, `LauncherList`, `LauncherGrid`,
   `LauncherRow`, `LauncherTile`, `LauncherDetail`, `LauncherActions`, `LauncherIcon`,
   `LauncherKeycap(s)`, `LauncherField`, `LauncherMarked`, `LauncherDragSource`,
-  `LauncherConfigure`, `LauncherHero`; `js/` pure: manifest, actions, items, search, nav, view, configure
+  `LauncherConfigure`, `LauncherHero`; `js/` pure: manifest, actions, items, search, nav, view, configure, favorites
   (tests: `tests/launcher/`).
   `bin/nagi-launcher.mjs` loads `js/manifest.js` too (one set of rules).
 - `extensions/apps/`: Apps (builtin): DesktopEntries minus NoDisplay and Hidden, the first
