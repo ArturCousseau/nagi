@@ -104,3 +104,31 @@ test("the demo leaves by itself after greeter.demoTimeout without input", { skip
   assert.match(log, /greeter demo: leaving \(no input for 2 s\)/)
   assert.ok(Date.now() - started >= 1500)
 })
+
+// 44f: the theme the copy shows is its appearance.json's (install/greeter.sh copies appearance.theme)
+function themed(t, appearance, { dropAkane = false } = {}) {
+  const c = copy(t)
+  chmodSync(c, 0o755)
+  if (appearance !== null) writeFileSync(join(c, "appearance.json"), JSON.stringify(appearance), { mode: 0o644 })
+  if (dropAkane) rmSync(join(c, "themes/nagi-akane"), { recursive: true, force: true })
+  const log = join(c, "..", "greeter.log")
+  const r = spawnSync("bash", ["-c", '. "$1/install/greeter-files.sh"; greeter_check "$2" "$1"', "-", repo, c],
+    { encoding: "utf8", timeout: 60000, env: { ...process.env, NAGI_GREETER_CHECK_LOG: log } })
+  assert.equal(r.status, 0, "greeter_check:\n" + r.stdout + r.stderr)
+  const text = readFileSync(log, "utf8")
+  return { theme: (/greeter: theme (\S+)/.exec(text) || [])[1], text }
+}
+
+test("the copy starts in the theme of its appearance.json: Akane, Shizuka, the old id, none", { skip: !quickshell && "no quickshell" }, t => {
+  assert.equal(themed(t, { appearance: { theme: "nagi-akane" } }).theme, "nagi-akane")
+  assert.equal(themed(t, { appearance: { theme: "nagi-shizuka" } }).theme, "nagi-shizuka")
+  assert.equal(themed(t, { appearance: { theme: "nagi-dark" } }).theme, "nagi-shizuka")
+  assert.equal(themed(t, {}).theme, "nagi-shizuka")
+  assert.equal(themed(t, null).theme, "nagi-shizuka")
+})
+
+test("a theme the copy doesn't carry: the greeter falls back to Shizuka, with a warning", { skip: !quickshell && "no quickshell" }, t => {
+  const r = themed(t, { appearance: { theme: "nagi-akane" } }, { dropAkane: true })
+  assert.equal(r.theme, "nagi-shizuka")
+  assert.match(r.text, /asks for theme "nagi-akane", which is not installed/)
+})

@@ -986,7 +986,18 @@ nagi greeter demo: the login screen with a pretend greetd, $where.
   Password: nagitest   (nagifail: refused, nagilocked: locked out)
   To leave: Esc, or ${timeout} s without a key or the pointer.
 TEXT
-  exec env NAGI_GREETER_DEMO=1 NAGI_GREETER_WINDOWED=$windowed "$qs" -p "$SHELL_DIR/greeter.qml"
+  # the theme a reinstall would give it (44f): appearance.theme of your settings, in a file of
+  # the demo's, as install/greeter.sh writes the copy's (the greeter itself never reads ~/.config).
+  # NAGI_GREETER_APPEARANCE given: that file
+  local appearance=${NAGI_GREETER_APPEARANCE:-}
+  if [[ -z $appearance ]]; then
+    appearance=${XDG_RUNTIME_DIR:-/tmp}/nagi-greeter-demo/appearance.json
+    mkdir -p "${appearance%/*}"
+    jq '{ appearance: { theme: (.appearance.theme // "nagi-shizuka") } }' "$CONFIG_DIR/settings.json" >"$appearance" 2>/dev/null \
+      || echo '{}' >"$appearance"
+  fi
+  echo "  Theme: $(jq -r '.appearance.theme // "nagi-shizuka"' "$appearance" 2>/dev/null)"
+  exec env NAGI_GREETER_DEMO=1 NAGI_GREETER_WINDOWED=$windowed NAGI_GREETER_APPEARANCE="$appearance" "$qs" -p "$SHELL_DIR/greeter.qml"
 }
 
 # ------------------------------------------------------------------ polkit

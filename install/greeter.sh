@@ -157,9 +157,13 @@ option() {
   [[ $v == "[[EMPTY]]" ]] || printf '%s' "$v"
 }
 
+# the greeter's Hyprland background: color.bg of the theme the greeter shows (44f), Shizuka's
+# when that theme isn't in the repo
 background() {
-  local c
-  c=$(jq -r '.color.bg // empty' "$REPO/themes/nagi-shizuka/theme.json")
+  local c id
+  id=$(greeter_theme_id "$theme")
+  [[ $id =~ ^[A-Za-z0-9._-]+$ && $id != _* && -r $REPO/themes/$id/theme.json ]] || id=nagi-shizuka
+  c=$(jq -r '.color.bg // empty' "$REPO/themes/$id/theme.json")
   [[ $c =~ ^#[0-9a-fA-F]{6}$ ]] || return 1
   printf 'rgb(%s)' "${c#\#}"
 }
@@ -290,6 +294,9 @@ mkdir -p "$(dirname "$SHARE")"
 new=$(mktemp -d "$SHARE.new.XXXXXX")
 trap 'rm -rf "$new"' EXIT
 greeter_copy "$REPO" "$new" || die "could not copy the greeter"
+# the theme of whoever ran sudo (44f): appearance.theme, and only that, goes to the copy
+theme=$(greeter_theme "$(user_settings)")
+jq -n --arg t "$theme" 'if $t == "" then {} else { appearance: { theme: $t } } end' >"$new/appearance.json"
 machine=$(machine_lua)
 printf '%s\n' "$machine" >"$new/machine.lua"
 # the main display of whoever ran sudo (task 41b): the greeter shows its form there
@@ -312,6 +319,7 @@ trap - EXIT
 say "$SHARE: version $version"
 sed 's/^/  /' "$SHARE/machine.lua"
 [[ -n $primary ]] && say "main display: the one in your settings (displays.primary)" || say "main display: none (the form on the cursor's screen)"
+say "theme: $(greeter_theme_id "$theme") (appearance.theme of your settings; nagi theme set changes it here only on the next install)"
 
 # write_file <path> <text>: only when it differs
 write_file() {

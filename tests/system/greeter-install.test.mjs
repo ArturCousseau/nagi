@@ -333,13 +333,19 @@ test("the hash: a copied file counts, anything else doesn't", t => {
   const hash = () => execFileSync("bash", ["-c", '. "$1/install/greeter-files.sh"; greeter_hash "$2"', "-", repo, dir], { encoding: "utf8" })
   for (const p of ["shell/greeter.qml", "shell/greeter/a", "shell/Theme.qml", "shell/components/a", "shell/icons/a", "shell/fonts/a",
     "shell/js/a", "themes/a", "branding/a", "bin/nagi", "default/greeter/system/greeter-session", "default/greeter/system/greeter-run",
-    "default/greeter/system/nagi-session", "default/greeter/system/hyprland.lua"]) put(p, p)
+    "default/greeter/system/nagi-session", "default/greeter/system/hyprland.lua",
+    "shell/wallpaper/js/a", "default/wallpapers/greeter/a", "default/wallpapers/LICENSE"]) put(p, p)
   const first = hash()
   put("docs/x.md", "x")
   put("shell/bar/Bar.qml", "x")
+  put("shell/wallpaper/Wallpaper.qml", "x")
+  put("default/wallpapers/lock/a", "x")
   assert.equal(hash(), first)
   put("shell/greeter/a", "changed")
   assert.notEqual(hash(), first)
+  const second = hash()
+  put("default/wallpapers/greeter/a", "changed")
+  assert.notEqual(hash(), second)
 })
 
 test("every known monitor: the last installation, hyprmoncfg's profiles, the session", t => {
@@ -422,4 +428,66 @@ test("the main display: copied at install, the doctor says when yours changed si
   // an older install: no display.json
   rmSync(join(s.root, "usr/local/share/nagi-greeter/display.json"))
   assert.match(doctor().text, /no main display \(an older install\)/)
+})
+
+// 44f: the theme reaches the greeter the same way, through the copy's appearance.json
+// (appearance.theme and only that); the greeter's Hyprland background follows it
+test("the theme: copied at install, the doctor says when yours changed since", t => {
+  const s = setup(t)
+  const settings = join(s.home, ".config/nagi/settings.json")
+  const doctor = () => {
+    const r = spawnSync(join(repo, "bin/nagi"), ["doctor", "--json"], { encoding: "utf8",
+      env: { ...s.env, PATH: [fakeBin, process.env.PATH].join(":"), XDG_CONFIG_HOME: join(s.home, ".config"),
+        NAGI_SYSROOT: s.root, NAGI_GREETER_USER: userInfo().username } })
+    return JSON.parse(r.stdout).checks.find(c => c.id === "greeter-theme")
+  }
+  const share = "usr/local/share/nagi-greeter/"
+  const appearance = () => JSON.parse(s.read(share + "appearance.json"))
+  const setTheme = (theme, extra = {}) => {
+    mkdirSync(join(s.home, ".config/nagi"), { recursive: true })
+    writeFileSync(settings, JSON.stringify({ ...extra, appearance: { theme, surfaceBorders: false } }))
+  }
+  const akaneBg = JSON.parse(readFileSync(join(repo, "themes/nagi-akane/theme.json"), "utf8")).color.bg.slice(1)
+  const shizukaBg = JSON.parse(readFileSync(join(repo, "themes/nagi-shizuka/theme.json"), "utf8")).color.bg.slice(1)
+
+  // none chosen: none in the copy (the greeter shows Shizuka), the same as yours
+  let r = s.go()
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /theme: nagi-shizuka/)
+  assert.deepEqual(appearance(), {})
+  assert.match(s.read(share + "machine.lua"), new RegExp("background_color = \"rgb\\(" + shizukaBg + "\\)\""))
+  assert.deepEqual([doctor().status, doctor().text], ["ok", "the greeter has your theme (nagi-shizuka)"])
+
+  // you switch to Akane: the doctor warns and gives the command
+  setTheme("nagi-akane", { displays: { primary: "DP-9" } })
+  let check = doctor()
+  assert.equal(check.status, "warn")
+  assert.equal(check.text, "the greeter's theme (nagi-shizuka) differs from yours (nagi-akane)")
+  assert.match(check.fix, /nagi greeter install/)
+
+  // installed again: only appearance.theme went to the copy
+  r = s.go()
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /theme: nagi-akane/)
+  assert.deepEqual(appearance(), { appearance: { theme: "nagi-akane" } })
+  assert.match(s.read(share + "machine.lua"), new RegExp("background_color = \"rgb\\(" + akaneBg + "\\)\""))
+  assert.deepEqual([doctor().status, doctor().text], ["ok", "the greeter has your theme (nagi-akane)"])
+  // the copy carries Akane's picture and its license
+  for (const size of ["1920x1080", "2560x1440", "3440x1440"])
+    assert.ok(existsSync(join(s.root, share, "default/wallpapers/greeter/nagi-sun-akane", size + ".png")), size)
+  assert.ok(existsSync(join(s.root, share, "default/wallpapers/LICENSE")))
+  assert.ok(existsSync(join(s.root, share, "shell/wallpaper/js/source.js")))
+
+  // the old id: copied as written, the same theme as Shizuka for the doctor
+  setTheme("nagi-dark")
+  assert.deepEqual([doctor().status, doctor().text], ["warn", "the greeter's theme (nagi-akane) differs from yours (nagi-shizuka)"])
+  assert.equal(s.go().status, 0)
+  assert.deepEqual(appearance(), { appearance: { theme: "nagi-dark" } })
+  assert.deepEqual([doctor().status, doctor().text], ["ok", "the greeter has your theme (nagi-shizuka)"])
+
+  // an older install: no appearance.json
+  rmSync(join(s.root, share, "appearance.json"))
+  check = doctor()
+  assert.equal(check.status, "warn")
+  assert.match(check.text, /no theme \(an older install: it shows nagi-shizuka\)/)
 })

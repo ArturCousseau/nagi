@@ -4,7 +4,10 @@
 # installed copy), dev/bin/nagi-dev check and tests/greeter/start.test.mjs (check a copy
 # made here exactly as the installer makes it).
 
-GREETER_SHELL_PARTS=(greeter.qml greeter Theme.qml components icons fonts js)
+# a part may be a folder inside another (wallpaper/js: the size of a wallpaper for a screen)
+GREETER_SHELL_PARTS=(greeter.qml greeter Theme.qml components icons fonts js wallpaper/js)
+# the pictures a theme's greeter shows (greeter.wallpaper, 44f) and their license
+GREETER_WALLPAPERS=(default/wallpapers/greeter default/wallpapers/LICENSE)
 GREETER_BIN=(bin/nagi default/greeter/system/greeter-session default/greeter/system/greeter-run
   default/greeter/system/nagi-session)
 GREETER_HYPR=default/greeter/system/hyprland.lua
@@ -18,8 +21,24 @@ greeter_primary() {
   jq -r 'if (.displays.primary | type) == "string" then .displays.primary else "" end' "$1" 2>/dev/null || echo ""
 }
 
+# greeter_theme <settings.json>: the theme it names (appearance.theme, as written: the old id
+# nagi-dark too), "" for none or no readable file. Copied to the copy's appearance.json (44f),
+# like the main display; nagi doctor compares the two
+greeter_theme() {
+  [[ -r $1 ]] || { echo ""; return 0; }
+  jq -r 'if (.appearance.theme | type) == "string" then .appearance.theme else "" end' "$1" 2>/dev/null || echo ""
+}
+
+# greeter_theme_id <id>: the theme the greeter shows for it (Theme.qml's renames and default)
+greeter_theme_id() {
+  case $1 in
+    "" | nagi-dark) echo nagi-shizuka ;;
+    *) echo "$1" ;;
+  esac
+}
+
 # the copied files, as paths of the repo
-greeter_sources() { printf '%s\n' "${GREETER_SHELL_PARTS[@]/#/shell/}" themes branding "${GREETER_BIN[@]}" "$GREETER_HYPR"; }
+greeter_sources() { printf '%s\n' "${GREETER_SHELL_PARTS[@]/#/shell/}" themes branding "${GREETER_BIN[@]}" "$GREETER_HYPR" "${GREETER_WALLPAPERS[@]}"; }
 
 # greeter_hash <repo>: one hash of their names and contents
 greeter_hash() (
@@ -34,8 +53,13 @@ greeter_hash() (
 greeter_copy() {
   local repo=$1 dir=$2 p
   mkdir -p "$dir/shell" "$dir/bin" || return 1
-  for p in "${GREETER_SHELL_PARTS[@]}"; do cp -r "$repo/shell/$p" "$dir/shell/" || return 1; done
+  for p in "${GREETER_SHELL_PARTS[@]}"; do
+    mkdir -p "$dir/shell/$(dirname "$p")" && cp -r "$repo/shell/$p" "$dir/shell/$(dirname "$p")/" || return 1
+  done
   cp -r "$repo/themes" "$repo/branding" "$dir/" || return 1
+  for p in "${GREETER_WALLPAPERS[@]}"; do
+    mkdir -p "$dir/$(dirname "$p")" && cp -r "$repo/$p" "$dir/$(dirname "$p")/" || return 1
+  done
   for p in "${GREETER_BIN[@]}"; do cp "$repo/$p" "$dir/bin/" || return 1; done
   cp "$repo/$GREETER_HYPR" "$dir/"
 }
@@ -54,8 +78,8 @@ greeter_modes() {
 #   - the copy's greeter.qml started offscreen, as nobody's session (env -i: no Wayland, no
 #     Hyprland, no D-Bus of the session), with the pretend greetd and the repo's demo users,
 #     in its ordinary window (no layer shell offscreen: the layer window is only compiled)
-#     and the Restart confirmation open. It must say "Configuration Loaded", compile the
-#     layer window and reach the confirmation, with no type unavailable or not a type,
+#     and the Restart confirmation open, in the theme of the copy's appearance.json (44f).
+#     It must say "Configuration Loaded", compile the layer window and reach the confirmation, with no type unavailable or not a type,
 #     module not installed, unresolvable import, ReferenceError, TypeError or binding loop,
 #     and not leave by itself
 # Prints each problem; returns 1 when there is one. Reads the copy only.
@@ -83,12 +107,13 @@ greeter_check() (
     QT_QPA_PLATFORM=offscreen QS_DISABLE_CRASH_HANDLER=1 QS_NO_RELOAD_POPUP=1 \
     NAGI_GREETER_DEMO=1 NAGI_GREETER_WINDOWED=1 NAGI_GREETER_CONFIRM=reboot NAGI_GREETER_STATE="$tmp/state.json" \
     NAGI_GREETER_PASSWD="$repo/default/greeter/demo/passwd" NAGI_GREETER_SHELLS="$repo/default/greeter/demo/shells" \
+    NAGI_GREETER_APPEARANCE="$copy/appearance.json" \
     "$qs" -p "$copy/shell/greeter.qml" >"$log" 2>&1 </dev/null &
   pid=$!
   # the lines that say why, without the terminal's colours
   bad() {
     sed 's/\x1b\[[0-9;]*m//g' "$log" \
-      | grep -E 'unavailable|is not a type|is not installed|unresolvable import|Failed to load|doesn.t compile|ReferenceError|TypeError|[Bb]inding loop|Cannot assign|not loaded' \
+      | grep -E 'unavailable|is not a type|module .* is not installed|unresolvable import|Failed to load|doesn.t compile|ReferenceError|TypeError|[Bb]inding loop|Cannot assign|not loaded' \
       | sed 's/^ *//' | head -n 20
   }
   # up: loaded, the layer window compiled, the confirmation shown (the deepest part of the
@@ -112,6 +137,8 @@ greeter_check() (
   kill -TERM "$pid" 2>/dev/null
   wait "$pid" 2>/dev/null
   bad >"$tmp/bad"
+  # NAGI_GREETER_CHECK_LOG: a copy of the greeter's log there (tests: which theme it showed)
+  [[ -z ${NAGI_GREETER_CHECK_LOG:-} ]] || cp "$log" "$NAGI_GREETER_CHECK_LOG"
   while IFS= read -r line; do problem "$line"; done <"$tmp/bad"
   ((problems == 0))
 )

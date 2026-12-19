@@ -59,6 +59,8 @@ function main(args) {
     if (want !== now && (process.env.NAGI_HYPR === "1" || process.env.NAGI_NESTED === "1"))
       spawnSync("hyprctl", ["reload"], { stdio: "ignore" })
     print(json ? { value: want, label: t.label } : want)
+    // the login screen has its own copy of the theme (44f: install/greeter.sh copies appearance.theme)
+    if (!json && want !== now) print("The login screen keeps its theme until it is installed again: nagi greeter install")
   } else fail("usage: nagi theme list [--json] | get [--json] | set <id> [--json]")
 }
 

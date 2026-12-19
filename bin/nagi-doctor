@@ -492,6 +492,19 @@ check_greeter() {
     else
       check greeter-display warn "the greeter's main display differs from yours (nagi display primary)" "$install"
     fi
+    # the theme (44f): the greeter has the one of the last install, from appearance.json
+    local my_theme their_theme
+    my_theme=$(greeter_theme_id "$(greeter_theme "${NAGI_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/nagi}/settings.json")")
+    if [[ ! -f $share/appearance.json ]]; then
+      check greeter-theme warn "the greeter's copy has no theme (an older install: it shows nagi-shizuka); yours is $my_theme" "$install"
+    else
+      their_theme=$(greeter_theme_id "$(jq -r 'if (.appearance.theme | type) == "string" then .appearance.theme else "" end' "$share/appearance.json" 2>/dev/null)")
+      if [[ $my_theme == "$their_theme" ]]; then
+        check greeter-theme ok "the greeter has your theme ($my_theme)"
+      else
+        check greeter-theme warn "the greeter's theme ($their_theme) differs from yours ($my_theme)" "$install"
+      fi
+    fi
   fi
 
   if [[ ! -d $state ]]; then
