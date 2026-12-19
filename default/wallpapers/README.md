@@ -10,7 +10,12 @@ shown while the user has chosen none; `default/nagi/settings.json` has the last 
 - `<name>/<width>x<height>.png`: 1920x1080, 2560x1440, 3440x1440. Generated, never edited by hand:
   `dev/bin/nagi-dev wallpapers` (needs `rsvg-convert`; a few minutes, the `quiet` ones are slow).
 
-The PNGs are versioned (under 1 MB in all), so installing and updating render nothing.
+- `lock/<name>/<width>x<height>.png`: another picture of the same art (44d: Akane's lock screen, the
+  sun bigger and lower, as the canvas has it). The same script writes it (`variants` in
+  `src/nagi-sun-akane.mjs`), in the same sizes. Not offered as a wallpaper to choose: the lock
+  screen uses it only while the user has chosen no wallpaper of their own.
+
+The PNGs are versioned (under 5 MB in all, the lock variant 2.7 MB of it), so installing and updating render nothing.
 
 A new concept also needs its anchor in `dev/wallpapers.mjs` (where its pieces sit on a wider screen).
 

@@ -19,7 +19,7 @@ var SIZES = [[1920, 1080], [2560, 1440], [3440, 1440]]
 // For a screen of width x height pixels: one of Nagi's wallpapers in the size of the nearest
 // ratio, the smallest that covers the screen (else the largest). Any other path as it is.
 function sized(path, width, height) {
-  var m = /^(.*\/default\/wallpapers\/nagi-[^\/]+\/)\d+x\d+\.png$/.exec(path)
+  var m = /^(.*\/default\/wallpapers\/(?:lock\/)?nagi-[^\/]+\/)\d+x\d+\.png$/.exec(path)
   if (!m || !(width > 0) || !(height > 0)) return path
   var far = function(s) { return Math.abs(Math.log((s[0] / s[1]) / (width / height))) }
   var best = Math.min.apply(null, SIZES.map(far))

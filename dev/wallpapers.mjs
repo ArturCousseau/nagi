@@ -116,6 +116,12 @@ async function render(src, out, only) {
       if (r.status !== 0) throw new Error("wallpapers: rsvg-convert: " + (r.error?.message || r.stderr))
     }
     console.log(name)
+    // pictures of the same art (lock/<name>: the lock screen's)
+    for (const [variant, drawVariant] of Object.entries(code?.variants || {})) {
+      fs.mkdirSync(path.join(out, variant), { recursive: true })
+      for (const [w, h] of SIZES) fs.writeFileSync(path.join(out, variant, w + "x" + h + ".png"), png(drawVariant(w, h), w, h))
+      console.log(variant)
+    }
   }
 }
 

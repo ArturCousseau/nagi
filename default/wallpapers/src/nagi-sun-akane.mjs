@@ -8,10 +8,10 @@
 // stretched) and the sun keeps its fraction of the width, as the SVG wallpapers' anchors.
 //   draw(width, height) → Buffer of width × height × 3 bytes (RGB)
 
-const HORIZON = 0.615      // of the height
-const SUN_X = 0.665        // of the width
-const SUN_R = 330          // units
 const SEED = 44
+// the desktop's sun; the lock screen's (44d) is bigger, lower and further right, as the canvas has it
+const DESKTOP = { horizon: 0.615, sunX: 0.665, sunR: 330 }   // horizon of the height, sunX of the width, radius in units
+const LOCK = { horizon: 0.67, sunX: 0.736, sunR: 444 }
 
 // mulberry32: a small seeded PRNG, the same numbers on every machine
 function prng(seed) {
@@ -40,7 +40,8 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
 const mix = (c, d, t) => [c[0] + (d[0] - c[0]) * t, c[1] + (d[1] - c[1]) * t, c[2] + (d[2] - c[2]) * t]
 
-export function draw(width, height) {
+export function draw(width, height, scene = DESKTOP) {
+  const HORIZON = scene.horizon, SUN_X = scene.sunX, SUN_R = scene.sunR
   const out = Buffer.alloc(width * height * 3)
   const rand = prng(SEED)
   const k = 1080 / height                 // px → units
@@ -106,3 +107,7 @@ export function draw(width, height) {
   }
   return out
 }
+
+// other pictures of the same sun, written next to the wallpaper by `nagi-dev wallpapers`:
+// default/wallpapers/<path>/<width>x<height>.png (not offered as a wallpaper to choose)
+export const variants = { "lock/nagi-sun-akane": (width, height) => draw(width, height, LOCK) }

@@ -55,6 +55,14 @@ Singleton {
                                       : typeof root.defaultValues.wallpaper === "string" ? root.defaultValues.wallpaper : "",
                                       Quickshell.shellDir + "/../default/wallpapers")
   // theme.json's, or null when it has none (settings.json, the older place, then)
+  // the lock screen's picture (44d), when the theme draws one (theme.json lock.wallpaper): the
+  // user's own wallpaper if they chose one, as on the desktop, else the theme's lock variant
+  // (default/wallpapers/lock/<name>). "": none (Shizuka's lock is flat).
+  readonly property string lockWallpaper: Theme.lock.wallpaper === "" ? ""
+                                        : (root._themeWallpaper !== null || root._userWallpaper !== null)
+                                          ? root.wallpaper
+                                        : Quickshell.shellDir + "/../default/wallpapers/lock/" + Theme.lock.wallpaper + "/1920x1080.png"
+
   property var _themeWallpaper: null
   // the user's settings.json's, or null when it has none
   property var _userWallpaper: null
