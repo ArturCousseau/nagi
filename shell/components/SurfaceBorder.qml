@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs
 
 // The thin line round a surface (border.surface, color.line): the last child of the
@@ -6,11 +7,17 @@ import qs
 // appearance.surfaceBorders (Settings > Appearance > Surface borders). Never takes input.
 // The greeter's copy has no Settings (nothing there reads ~/.config): there it is on, the
 // default, without a ReferenceError (40a2).
+// The width is a whole number of physical pixels (border.surface × the screen's scale, rounded,
+// at least 1): at a fractional scale Qt drew a 1.5 px line as 1 or 2 px from one run to the
+// next, so the same panel had a thinner border sometimes (44a, fixed in 44d).
 Rectangle {
+  readonly property real dpr: QsWindow.window ? QsWindow.window.devicePixelRatio : (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
+  readonly property real line: Theme.border.surface <= 0 ? 0 : Math.max(1, Math.round(Theme.border.surface * dpr)) / dpr
+
   anchors.fill: parent
   radius: parent.radius
   color: "transparent"
-  border.width: (typeof Settings === "undefined" || Settings.surfaceBorders) ? Theme.border.surface : 0
+  border.width: (typeof Settings === "undefined" || Settings.surfaceBorders) ? line : 0
   border.color: Theme.color.line
   z: 1
   enabled: false

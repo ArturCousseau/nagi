@@ -48,7 +48,17 @@ PopupWindow {
       const margin = Theme.space.lg
       const maxX = win.width - host.implicitWidth - margin
       const x = host.centered ? (win.width - host.implicitWidth) / 2 : p.x
-      popupAnchor.rect.x = Math.round(Math.max(margin, Math.min(x, maxX)))
+      // On a whole physical pixel: the popup's x in logical px (an integer, the protocol's) is
+      // a multiple of the smallest `step` for which step × scale is whole (scale 1.5: 2, 1.25: 4),
+      // so the panel's 1 logical px border is drawn with the same physical pixels wherever
+      // the chip is (44d; before, a shift of the bar's clock by one px changed it from 1 to 2)
+      const dpr = win.devicePixelRatio > 0 ? win.devicePixelRatio : 1
+      let step = 1
+      while (step < 16 && Math.abs(step * dpr - Math.round(step * dpr)) > 0.001) step++
+      const left = Math.max(margin, Math.min(x, maxX))
+      let aligned = Math.round(left / step) * step
+      if (aligned > maxX && aligned - step >= margin) aligned -= step
+      popupAnchor.rect.x = Math.round(aligned)
       popupAnchor.rect.y = win.height + Theme.panel.gap
     }
   }
