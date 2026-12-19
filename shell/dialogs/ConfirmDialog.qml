@@ -103,21 +103,19 @@ LazyLoader {
       }
 
       // -------------------------------------------------------- countdown
-      Label {
+      CountLine {
         visible: Dialogs.counting
         width: card.contentWidth
-        wrapMode: Text.Wrap
-        textFormat: Text.StyledText
-        color: Theme.color.fgMuted
-        text: (Dialogs.spec ? Dialogs.spec.verb : "") + " by itself in <b><font color=\""
-              + Theme.color.fg.toString() + "\">" + win.seconds + "</font></b> "
-              + (win.seconds === 1 ? "second." : "seconds.")
+        before: (Dialogs.spec ? Dialogs.spec.verb : "") + " by itself in"
+        number: win.seconds
+        after: win.seconds === 1 ? "second." : "seconds."
       }
 
       BlockMeter {
         visible: Dialogs.counting
         value: Theme.dialog.countdown > 0 ? Dialogs.remaining / Theme.dialog.countdown : 0
         maxWidth: card.contentWidth
+        targetSize: card.dialogLook ? Theme.dialog.meterSize : 0
       }
 
       // -------------------------------------------------------- detail
@@ -125,6 +123,7 @@ LazyLoader {
         visible: Dialogs.detail !== ""
         width: card.contentWidth
         wrapMode: Text.Wrap
+        font.pixelSize: Theme.dialog.bodySize
         color: Theme.color.fgMuted
         text: Dialogs.detail
       }
@@ -134,6 +133,7 @@ LazyLoader {
         visible: !Dialogs.counting && Dialogs.action === "logout"
         width: card.contentWidth
         wrapMode: Text.Wrap
+        font.pixelSize: Theme.dialog.bodySize
         color: Theme.color.fgMuted
         text: {
           const n = Dialogs.apps.length
@@ -153,7 +153,7 @@ LazyLoader {
             id: app
             required property var modelData
             width: parent.width
-            height: Theme.panel.itemHeight
+            height: Theme.dialog.itemHeight
 
             Item {
               id: appIcon
@@ -173,7 +173,7 @@ LazyLoader {
                 anchors.fill: parent
                 visible: app.modelData.icon === ""
                 color: Theme.color.surfaceAlt
-                radius: Theme.radius.chip
+                radius: Theme.dialog.appRadius
               }
             }
 
@@ -183,6 +183,8 @@ LazyLoader {
               anchors.right: parent.right
               anchors.verticalCenter: parent.verticalCenter
               elide: Text.ElideRight
+              font.pixelSize: Theme.dialog.bodySize
+              color: Theme.color.fgStrong
               text: app.modelData.name
             }
           }
@@ -193,13 +195,14 @@ LazyLoader {
       Item {
         width: card.contentWidth
         // room for the focus ring around the buttons
-        height: Theme.button.height + 2 * (Theme.button.focusGap + Theme.button.border)
+        height: Theme.dialog.buttonHeight + Theme.dialog.buttonsTop + 2 * (Theme.button.focusGap + Theme.button.border)
 
         Row {
           anchors.right: parent.right
           anchors.rightMargin: Theme.button.focusGap + Theme.button.border
-          anchors.verticalCenter: parent.verticalCenter
-          spacing: Theme.button.gap + 2 * (Theme.button.focusGap + Theme.button.border)
+          anchors.bottom: parent.bottom
+          anchors.bottomMargin: Theme.button.focusGap + Theme.button.border
+          spacing: Theme.dialog.buttonGap + 2 * (Theme.button.focusGap + Theme.button.border)
 
           Repeater {
             model: win.buttons
@@ -208,6 +211,9 @@ LazyLoader {
               required property var modelData
               required property int index
               text: modelData.label
+              textSize: Theme.dialog.buttonSize
+              fixedHeight: Theme.dialog.buttonHeight
+              paddingX: Theme.dialog.buttonPaddingX
               variant: modelData.variant
               focused: win.focusIndex === index
               onClicked: modelData.act()

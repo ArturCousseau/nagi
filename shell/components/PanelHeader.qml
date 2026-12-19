@@ -9,6 +9,8 @@ Item {
   id: root
 
   property bool applet: false
+  // layout.dialog "akane" (PanelBody): dialog.titleSize / kanjiSize
+  property bool dialogLook: false
   property string title: ""
   property string kanji: ""
   property bool switchVisible: true
@@ -27,7 +29,7 @@ Item {
 
     Label {
       text: root.title
-      font.pixelSize: root.applet ? Theme.applet.titleSize : Theme.size.text
+      font.pixelSize: root.applet ? Theme.applet.titleSize : root.dialogLook ? Theme.dialog.titleSize : Theme.size.text
       font.weight: Theme.font.textMediumWeight
       color: root.dimmed ? Theme.color.off : Theme.color.fg
     }
@@ -39,7 +41,7 @@ Item {
       text: root.kanji
       font.family: Theme.font.display
       font.weight: Theme.font.displayWeight
-      font.pixelSize: root.applet ? Theme.applet.kanjiSize : Theme.panel.kanjiSize
+      font.pixelSize: root.applet ? Theme.applet.kanjiSize : root.dialogLook ? Theme.dialog.kanjiSize : Theme.panel.kanjiSize
       color: root.dimmed ? Theme.color.offMuted : Theme.color.fgSubtle
     }
   }

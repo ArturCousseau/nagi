@@ -190,6 +190,7 @@ LazyLoader {
             width: scroller.width
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
+            font.pixelSize: Theme.dialog.bodySize
             color: Theme.color.fgMuted
             text: win.auth.message
           }
@@ -314,12 +315,13 @@ LazyLoader {
         Item {
           width: card.contentWidth
           // room for the focus ring around the buttons
-          height: Theme.button.height + 2 * (Theme.button.focusGap + Theme.button.border)
+          height: Theme.dialog.buttonHeight + Theme.dialog.buttonsTop + 2 * (Theme.button.focusGap + Theme.button.border)
 
           // "Details ›", › turned down while open
           Item {
             anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Theme.button.focusGap + Theme.button.border + (Theme.dialog.buttonHeight - Theme.button.height) / 2
             width: toggle.implicitWidth
             height: Theme.button.height
 
@@ -361,17 +363,24 @@ LazyLoader {
           Row {
             anchors.right: parent.right
             anchors.rightMargin: Theme.button.focusGap + Theme.button.border
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.button.gap + 2 * (Theme.button.focusGap + Theme.button.border)
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Theme.button.focusGap + Theme.button.border
+            spacing: Theme.dialog.buttonGap + 2 * (Theme.button.focusGap + Theme.button.border)
 
             Button {
               text: "Cancel"
+              textSize: Theme.dialog.buttonSize
+              fixedHeight: Theme.dialog.buttonHeight
+              paddingX: Theme.dialog.buttonPaddingX
               focused: win.focusIndex === win.people + 2
               onClicked: Polkit.dismiss()
             }
 
             Button {
               text: "Authenticate"
+              textSize: Theme.dialog.buttonSize
+              fixedHeight: Theme.dialog.buttonHeight
+              paddingX: Theme.dialog.buttonPaddingX
               variant: "primary"
               enabled: Polkit.canSubmit && field.length > 0
               focused: win.focusIndex === win.people + 3

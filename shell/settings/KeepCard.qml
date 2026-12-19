@@ -44,31 +44,37 @@ FocusScope {
     switchVisible: false
     footerVisible: false
 
-    Label {
+    CountLine {
       width: card.contentWidth
-      wrapMode: Text.Wrap
-      textFormat: Text.StyledText
-      color: Theme.color.fgMuted
-      text: "Reverts to the previous settings in <font color=\"" + Theme.color.fg.toString() + "\">"
-            + root.secondsLeft + "</font> s."
+      before: "Reverts to the previous settings in"
+      number: root.secondsLeft
+      after: "s."
     }
 
     BlockMeter {
       value: root.secondsLeft / M.PREVIEW_SECONDS
+      targetSize: card.dialogLook ? Theme.dialog.meterSize : 0
     }
 
     Item {
       width: card.contentWidth
-      height: Theme.button.height
+      height: Theme.dialog.buttonHeight + Theme.dialog.buttonsTop
       Row {
         anchors.right: parent.right
-        spacing: Theme.space.md
+        anchors.bottom: parent.bottom
+        spacing: Theme.layout.dialog === "akane" ? Theme.dialog.buttonGap : Theme.space.md
         Button {
           text: "Revert"
+          textSize: Theme.dialog.buttonSize
+          fixedHeight: Theme.dialog.buttonHeight
+          paddingX: Theme.dialog.buttonPaddingX
           onClicked: root.revert()
         }
         Button {
           text: "Keep"
+          textSize: Theme.dialog.buttonSize
+          fixedHeight: Theme.dialog.buttonHeight
+          paddingX: Theme.dialog.buttonPaddingX
           variant: "primary"
           focused: root.activeFocus
           onClicked: root.keep()

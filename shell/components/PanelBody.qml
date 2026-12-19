@@ -47,9 +47,11 @@ Item {
   property alias footerContent: footer.content
   // applet.width / panel.width; dialogs pass dialog.width, Notifications its own
   property real bodyWidth: applet ? Theme.applet.width : Theme.panel.width
-  readonly property real padX: applet ? Theme.applet.paddingX : Theme.panel.padding
-  readonly property real padTop: applet ? Theme.applet.paddingTop : Theme.panel.padding
-  readonly property real padBottom: applet ? Theme.applet.paddingBottom : Theme.panel.padding
+  // layout.dialog "akane": the dialogs' own padding, gaps and title (dialog.*)
+  readonly property bool dialogLook: !applet && Theme.layout.dialog === "akane"
+  readonly property real padX: applet ? Theme.applet.paddingX : dialogLook ? Theme.dialog.paddingX : Theme.panel.padding
+  readonly property real padTop: applet ? Theme.applet.paddingTop : dialogLook ? Theme.dialog.paddingY : Theme.panel.padding
+  readonly property real padBottom: applet ? Theme.applet.paddingBottom : dialogLook ? Theme.dialog.paddingY : Theme.panel.padding
   readonly property real contentWidth: bodyWidth - 2 * padX
 
   implicitWidth: bodyWidth
@@ -68,12 +70,13 @@ Item {
     x: root.padX
     y: root.padTop
     width: root.contentWidth
-    spacing: root.applet ? Theme.applet.zoneGap : Theme.space.md
+    spacing: root.applet ? Theme.applet.zoneGap : root.dialogLook ? Theme.dialog.zoneGap : Theme.space.md
 
     PanelHeader {
       id: header
       width: parent.width
       applet: root.applet
+      dialogLook: root.dialogLook
       title: root.title
       kanji: root.kanji
       switchVisible: root.switchVisible
@@ -85,7 +88,7 @@ Item {
     Column {
       id: body
       width: parent.width
-      spacing: root.applet ? 0 : Theme.space.md
+      spacing: root.applet ? 0 : root.dialogLook ? Theme.dialog.bodyGap : Theme.space.md
     }
 
     PanelFooter {
