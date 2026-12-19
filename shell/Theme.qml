@@ -552,13 +552,11 @@ Singleton {
     readonly property int capsPoll: root._num("osd", "capsPoll")
     readonly property int groupDelay: root._num("osd", "groupDelay")
     readonly property int groupWindow: root._num("osd", "groupWindow")
-    readonly property int frameSize: root._num("osd", "frameSize")
     readonly property int frameIcon: root._num("osd", "frameIcon")
-    readonly property int textGap: root._num("osd", "textGap")
     readonly property int labelSize: root._num("osd", "labelSize")
     readonly property int subSize: root._num("osd", "subSize")
     readonly property int titleSize: root._num("osd", "titleSize")
-    readonly property int meterSize: root._num("osd", "meterSize")
+    readonly property int meterMin: root._num("osd", "meterMin")
     readonly property int rowGap: root._num("osd", "rowGap")
   }
 

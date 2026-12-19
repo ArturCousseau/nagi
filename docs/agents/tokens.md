@@ -270,7 +270,7 @@ top-level `name` (shown), `wallpaper` and `layout`. Every theme has the same tok
 | `layout.connection` | `row` \| `headline` (44c: the connected Wi-Fi network / Bluetooth device on top: name big, state, Disconnect · Forget, a divider; out of the list. Bluetooth: one only, the one playing audio, else the last that connected; the others "also connected". Nothing connected: "Not connected", "No device in use". The height only grows while the panel is open) | `components/ConnectionHeadline`, the Wi-Fi and Bluetooth panels (`applets/*/js/rows.js`); Settings keeps the list |
 | `layout.focus` | `marker` (stamp after the chosen; hover: `surfaceAlt` band) \| `square` (the stamp only after the chosen one's name; it and the hovered / focused one in `fgStrong`, no band; the power menu: selected tile with the stamp, lines between the tiles) | `PanelItem`, `dialogs/PowerMenu` |
 
-| `layout.feedback` | `plain` \| `akane` (44d: the toasts and the OSD. Toast: app icon, name and time (display font) side by side, title `fgStrong`, underlined actions never red, a time bar with no track, a critical card with a red ring and glow. OSD: a framed icon at the left, the label with the number (`ValueText`) and the meter at its right, a state's label big with its status under it; the workspace OSD has the workspace's label in the frame) | `notifications/Toast`, `Toasts`, `osd/OsdAkane` (in `OsdWindow`) |
+| `layout.feedback` | `plain` \| `akane` (44d: the toasts and the OSD. Toast: app icon, name and time (display font) side by side, title `fgStrong`, underlined actions never red, a time bar with no track, a critical card with a red ring and glow. OSD: one grid (44d2, below): a square frame the card's height inside the margin, the label and the number (same size) on one row and the meter the column's width under it, a state's label big with its status under it; the workspace OSD has the workspace's label in the frame) | `notifications/Toast`, `Toasts`, `osd/OsdAkane` (in `OsdWindow`) |
 | `layout.dialog` | `plain` \| `akane` (44d: `PanelBody` with `dialog.*`'s padding, gaps and title; the countdown's number big on its baseline (`components/CountLine`); buttons `dialog.button*`) | `PanelBody`, `PanelHeader`, `dialogs/ConfirmDialog`, `polkit/PolkitWindow`, `settings/KeepCard` |
 | `layout.lock` | `plain` \| `akane` (44d: the picture behind (`Settings.lockWallpaper`), the time in `ValueText`, the user's name above the field, "Enter to unlock" inside it, `LockStatus` at the bottom left, 凪 at the top right) | `lock/LockView`, `PasswordField`, `SecretField`, `LockStatus` |
 
@@ -289,8 +289,23 @@ only the arrangement above reads the ones marked "Akane".
 | `notification.padding` / `rowGap` / `iconSize` / `iconGap` / `iconRadius` | 16 / 8 / 16 / 8 / 0 → Akane 20 / 5 / 22 / 10 / 5 | the card (the radius only shows behind a missing icon) |
 | `notification.titleSize` / `bodySize` / `metaSize` / `actionSize` / `actionGap` | 14 / 13 / 12 / 12 / 16 → Akane 16 / 14 / 13 / 13 / 18 | title, body, app name and time, action links |
 | `notification.halo` / `glow` / `glowOpacity` / `ringOpacity` | 0 / 0 / 0 / 1 → Akane 48 / 50 / 0.3 / 0.75 | room the toast window leaves round the stack for a critical card's red glow, its blur, opacity, and the red ring's opacity |
-| `osd.width` / `height` / `padding` / `valueSize` | Akane 360 / 84 / 20 / 26 | the card |
-| `osd.frameSize` / `frameIcon` / `textGap` / `labelSize` / `subSize` / `titleSize` / `meterSize` / `rowGap` | Akane 48 / 22 / 24 / 14 / 13 / 24 / 22 / 7 | OSD's frame (1 px, `osd.markBorder`), its icon, frame → text, label, status, state title, meter, gap between rows |
+| `osd.width` / `height` / `padding` / `valueSize` | Akane 360 / 84 / 18 / 26 | the card; `padding` is the margin on all four sides (44d2); `valueSize` is only the capture countdown's in Akane |
+| `osd.frameIcon` / `labelSize` / `subSize` / `titleSize` / `rowGap` / `meterMin` | Akane 22 / 14 / 13 / 24 / 7 / 16 | the frame's icon, the label and number, a state's status, a state's title, the least gap between the top row's baseline and the meter, the meter's least height |
+
+**Akane OSD grid (44d2, Artur's sketch; `osd/OsdAkane`).** One margin `osd.padding` on the four
+sides. The frame: a square at the left, the whole height inside the margin (`osd.height − 2 ×
+padding`: 84 − 36 = 48), 1 px (`osd.markBorder`), stamp red when on, `border` when muted/off.
+The column: one margin right of the frame, to the right margin (x 84 → 342), exactly as tall as
+the frame. Value OSDs (volume, mute, mic, brightness): the label at the left and the number at the
+right, both `osd.labelSize` (number in `font.display` with the value gradient) on one baseline,
+the top of their ink on the frame's top; the meter the column's whole width, its bottom on the
+frame's bottom, the biggest crisp pixel-font size (physical px a multiple of 11) that fits under
+the row and `osd.rowGap`, never under `osd.meterMin` (1.5: 22 px, 28 tall); as many blocks as
+cover the width, the last cut at the number's end. Muted: the same, grey, number 0, meter empty.
+State and workspace OSDs: the same frame and margin, title and status centred on the frame's
+height. The card's border is `SurfaceBorder` with the window's scale (`windowScale`): inside the
+OSD `QsWindow.window` was null and `Screen` read 1, so the line was 1.5 px at 1.5, half blurred.
+Shizuka keeps its plain card.
 | `dialog.paddingX` / `paddingY` / `zoneGap` / `bodyGap` / `buttonsTop` | 20 / 20 / 12 / 12 / 0 → Akane 26 / 24 / 16 / 14 / 10 | `PanelBody` as a dialog (`layout.dialog` akane); `buttonsTop`: extra space over the buttons |
 | `dialog.titleSize` / `kanjiSize` / `bodySize` / `countSize` / `countGap` / `meterSize` | 13 / 9 / 13 / 60 / 12 / 33 → Akane 17 / 10 / 15 | title, its kanji, text, the countdown's big number, its gap to the text, the meter |
 | `dialog.buttonHeight` / `buttonPaddingX` / `buttonSize` / `buttonGap` | 22 / 10 / 12 / 6 → Akane 36 / 18 / 14 / 12 | dialog buttons (the panels' own: `button.height`, Akane 28) |

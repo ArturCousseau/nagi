@@ -11,7 +11,12 @@ import qs
 // at least 1): at a fractional scale Qt drew a 1.5 px line as 1 or 2 px from one run to the
 // next, so the same panel had a thinner border sometimes (44a, fixed in 44d).
 Rectangle {
-  readonly property real dpr: QsWindow.window ? QsWindow.window.devicePixelRatio : (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
+  // the window's scale, given by a surface where QsWindow.window isn't reachable: in the OSD it
+  // was null and Screen read 1, so the line came out 1.5 px at scale 1.5, half of it blurred
+  // (and lost at the bottom edge on the real screen, 44d2)
+  property real windowScale: 0
+  readonly property real dpr: windowScale > 0 ? windowScale
+                            : QsWindow.window ? QsWindow.window.devicePixelRatio : (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
   readonly property real line: Theme.border.surface <= 0 ? 0 : Math.max(1, Math.round(Theme.border.surface * dpr)) / dpr
 
   anchors.fill: parent

@@ -242,7 +242,7 @@
     "width": 360,
     "height": 84,
     "marginBottom": 16,
-    "padding": 20,
+    "padding": 18,
     "valueSize": 26,
     "markSize": 7,
     "markBorder": 1,
@@ -250,13 +250,11 @@
     "capsPoll": 250,
     "groupDelay": 400,
     "groupWindow": 2000,
-    "frameSize": 48,
     "frameIcon": 22,
-    "textGap": 24,
     "labelSize": 14,
     "subSize": 13,
     "titleSize": 24,
-    "meterSize": 22,
+    "meterMin": 16,
     "rowGap": 7
   },
   "dialog": {

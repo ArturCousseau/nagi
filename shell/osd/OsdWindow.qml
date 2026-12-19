@@ -58,7 +58,7 @@ PanelWindow {
     radius: Theme.radius.panel
     opacity: Osd.open ? 1 : 0
 
-    SurfaceBorder {}
+    SurfaceBorder { windowScale: win.dpr }
 
     Behavior on opacity {
       enabled: Theme.motion.enabled
@@ -84,6 +84,7 @@ PanelWindow {
 
     OsdAkane {
       id: akaneCard
+      dpr: win.dpr
       visible: card.akane
     }
 
