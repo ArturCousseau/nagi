@@ -143,6 +143,26 @@ test("Downloads: copy file, a vanished file, and the trash with Undo (a private 
   assert.equal(existsSync(real) ? readdirSync(real).length : 0, before, "the real trash was touched")
 })
 
+test("Undo across disks: a trash on /dev/shm is copied back, not renamed", { skip: !existsSync("/dev/shm") }, () => {
+  const w = world()
+  const shm = mkdtempSync("/dev/shm/nagi-files-test-")
+  try {
+    const p = file(w, "dl", "far.txt", "far away")
+    const more = { NAGI_TRASH_DIR: shm }
+    const run = (action) => backend(w, "downloads", { context: "action", action, item: p, preferences: { folder: "" } }, more)
+    assert.equal(run("trash").notice, "Moved to trash · Undo")
+    assert.equal(existsSync(p), false)
+    assert.equal(run("restore").notice, "Restored")
+    assert.equal(readFileSync(p, "utf8"), "far away")
+    assert.deepEqual(readdirSync(join(shm, "files")), [])
+    assert.deepEqual(readdirSync(join(shm, "info")), [])
+    // nothing to restore twice, and never over a file that is there
+    assert.equal(run("restore").notice, "it is not in the trash any more")
+  } finally {
+    rmSync(shm, { recursive: true, force: true })
+  }
+})
+
 test("Screenshots: the capture's own folder, newest first, thumbnails made once, drag as image", () => {
   const w = world()
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==", "base64")
