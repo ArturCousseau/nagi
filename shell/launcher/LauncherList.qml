@@ -12,6 +12,8 @@ ListView {
   boundsBehavior: Flickable.StopAtBounds
   model: Launcher.rows
   currentIndex: -1
+  // the end of the list: a long one asks its backend for more
+  onAtYEndChanged: if (atYEnd) Launcher.more()
 
   function reveal() {
     list.forceLayout()

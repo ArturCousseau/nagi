@@ -2,7 +2,7 @@
 // its own search, filter and selection. Every function returns a new state. Plain JS, no Qt
 // globals, no imports.
 
-// kind: root | command (key "ext/cmd") | list ({ title, items })
+// kind: root | command (key "ext/cmd") | list ({ title, items }) | configure (key "ext/cmd")
 function level(kind, key, list) {
   const l = { kind: kind, key: key || "", query: "", filter: "", selected: 0 }
   if (list) l.list = list
@@ -32,6 +32,11 @@ function replaceTop(s, change) {
 
 function pushCommand(s, key) {
   return { stack: s.stack.concat([level("command", key)]) }
+}
+
+// a command's Configure page (45b): "ext/cmd"
+function pushConfigure(s, key) {
+  return { stack: s.stack.concat([level("configure", key)]) }
 }
 
 function pushList(s, title, items) {

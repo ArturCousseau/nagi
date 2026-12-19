@@ -10,6 +10,7 @@ import "js/actions.js" as Actions
 import "js/search.js" as Search
 import "js/nav.js" as Nav
 import "js/view.js" as View
+import "js/configure.js" as Configure
 
 // State of the launcher (`nagi launcher`); LauncherWindow draws it. Everything listed is an
 // item with actions (js/items.js): the extensions' commands, the items of the commands that
@@ -63,6 +64,14 @@ Singleton {
   property string notice: ""
   // an item is being dragged out: the window lets go of the keyboard and its focus grab
   property bool dragging: false
+  // what the footer's "Undo" does while its notice shows: { key, id, item }
+  property var undo: null
+  // the Configure page (45b): recording a hotkey, editing a text or number row
+  property bool recording: false
+  property string editing: ""
+  property string editText: ""
+  property string hotkeyMessage: ""
+  property bool hotkeyWarn: false
 
   readonly property var top: Nav.top(nav)
   readonly property int depth: Nav.depth(nav)
@@ -78,12 +87,17 @@ Singleton {
     return f ? f.title : ""
   }
   readonly property bool showDetail: command !== null && command.detail
-  readonly property string placeholder: top.kind === "list" ? "Search " + top.list.title + "…"
+  readonly property bool configuring: top.kind === "configure"
+  readonly property var configFound: configuring ? LauncherExtensions.find(top.key) : null
+  readonly property string placeholder: configuring ? (editing !== "" ? "New value…" : "Search options…")
+    : top.kind === "list" ? "Search " + top.list.title + "…"
     : command ? command.placeholder : "Search apps and commands…"
   // the footer's left: where the launcher is
-  readonly property string where: top.kind === "list" ? top.list.title
+  readonly property string where: configuring ? (configFound ? configFound.cmd.name + ", Configure" : "Configure")
+    : top.kind === "list" ? top.list.title
     : command ? command.name + (command.subtitle !== command.name ? ", " + command.subtitle : "") : "Nagi"
-  readonly property var whereIcon: top.kind === "command" && command ? Items.icon(command.icon) : null
+  readonly property var whereIcon: top.kind === "command" && command ? Items.icon(command.icon)
+    : configFound ? Items.icon(configFound.cmd.icon) : null
 
   // the root: every command, with its shortcut's caps
   readonly property var commandItems: {
@@ -155,8 +169,17 @@ Singleton {
     return !c || c.filter !== filter || (command.search === "backend" && c.query !== q)
   }
 
+  // the Configure page: Hotkey, Alias, then the extension's own preferences
+  readonly property var configRows: configFound
+    ? Configure.rows(configFound.ext, configFound.cmd, LauncherExtensions.preferences(configFound.ext),
+                     LauncherExtensions.alias(configFound.cmd.key), LauncherExtensions.caps[configFound.cmd.key] || [],
+                     { recording: recording, message: hotkeyMessage, warn: hotkeyWarn }, query)
+    : []
+  readonly property var configItems: Configure.items(configRows)
+
   readonly property var rows: {
     if (!open) return []
+    if (configuring) return []
     if (top.kind === "list") return View.list(Search.filter(top.list.items, query, true))
     if (top.kind === "command") {
       if (!found || mode === "detail" || mode === "action") return []
@@ -172,10 +195,19 @@ Singleton {
     }
     return View.root(true, Search.rank(commandItems.concat(rootItems), query), extra, [], [])
   }
-  readonly property var items: View.items(rows)
+  readonly property var items: configuring ? configItems : View.items(rows)
   readonly property int selected: Math.max(0, Math.min(top.selected, items.length - 1))
-  readonly property var current: items.length > 0 ? items[selected].item : null
-  readonly property string primaryLabel: View.primaryLabel(current)
+  readonly property var current: !configuring && items.length > 0 ? items[selected].item : null
+  readonly property var currentConfig: configuring && items.length > 0 ? items[selected] : null
+  readonly property string primaryLabel: configuring ? (editing !== "" ? "Save" : Configure.primary(currentConfig)) : View.primaryLabel(current)
+  // how many a grid's heading says there are (the backend's `total`, else what is loaded)
+  readonly property int total: cacheEntry && cacheEntry.total >= 0 ? cacheEntry.total : items.length
+
+  // the end of a long list: the backend is asked for more
+  function more() {
+    if (top.kind === "command" && command) LauncherExtensions.more(command.key)
+  }
+  onSelectedChanged: if (open && items.length > 0 && selected >= items.length - 12) more()
 
   signal reveal()
 
@@ -198,6 +230,9 @@ Singleton {
     root.closePanel()
     if (!root.open) {
       root.notice = ""
+      root.undo = null
+      root.stopConfigInput()
+      root.hotkeyMessage = ""
       root._pointer = null
       LauncherExtensions.reset()
       LauncherExtensions.scan()
@@ -215,6 +250,7 @@ Singleton {
     if (!root.open) return
     console.info("launcher: close (" + why + ")")
     root.closePanel()
+    root.stopConfigInput()
     root.open = false
     root.focused = false
     root.dragging = false
@@ -250,6 +286,10 @@ Singleton {
 
   // ------------------------------------------------------------ moving
   function type(text) {
+    if (root.editing !== "") {
+      root.editText = text
+      return
+    }
     root.nav = Nav.setQuery(root.nav, text)
     root.reveal()
   }
@@ -300,12 +340,21 @@ Singleton {
 
   function back() {
     if (root.depth === 0) return
+    root.stopConfigInput()
     root.closePanel()
     root.nav = Nav.back(root.nav)
     root.reveal()
   }
 
   function pressEscape() {
+    if (root.recording) {
+      root.recording = false
+      return
+    }
+    if (root.editing !== "") {
+      root.cancelEdit()
+      return
+    }
     const r = Nav.escape(root.nav)
     if (r.close) {
       root.close("Esc")
@@ -316,7 +365,106 @@ Singleton {
   }
 
   function activate() {
+    if (root.configuring) {
+      if (root.editing !== "") root.commitEdit()
+      else root.configActivate()
+      return
+    }
     root.act(0)
+  }
+
+  // ------------------------------------------------------------ Configure
+  function openConfigure(key) {
+    if (key === "" || !LauncherExtensions.find(key)) return
+    root.stopConfigInput()
+    root.nav = Nav.pushConfigure(root.nav, key)
+    root.reveal()
+  }
+
+  function stopConfigInput() {
+    root.recording = false
+    root.editing = ""
+    root.editText = ""
+  }
+
+  function _prefSet(row, value) {
+    LauncherExtensions.setPref(root.configFound.ext.id, row.pref, value, err => {
+      if (err !== "") root._say(err)
+    })
+  }
+
+  function configActivate() {
+    const row = root.currentConfig
+    if (!row) return
+    if (row.kind === "hotkey") {
+      root.hotkeyMessage = ""
+      root.hotkeyWarn = false
+      root.recording = true
+    } else if (row.kind === "alias" || row.kind === "text" || row.kind === "number") {
+      root.editText = row.value === undefined ? "" : String(row.value)
+      root.editing = row.id
+    } else if (row.kind === "toggle") {
+      root._prefSet(row, !row.value)
+    } else if (row.kind === "select") {
+      root._prefSet(row, Configure.nextOption(row.options, row.value, 1))
+    }
+  }
+
+  // ← → on a select row
+  function configStep(delta) {
+    const row = root.currentConfig
+    if (row && row.kind === "select") root._prefSet(row, Configure.nextOption(row.options, row.value, delta))
+  }
+
+  function commitEdit() {
+    const row = root.currentConfig
+    const text = root.editText.trim()
+    root.editing = ""
+    root.editText = ""
+    if (!row) return
+    if (row.kind === "alias") {
+      LauncherExtensions.setAlias(root.configFound.cmd.key, text, err => { if (err !== "") root._say(err) })
+    } else if (row.kind === "number") {
+      const n = Number(text)
+      if (text === "" || !isFinite(n)) root._say("That is not a number")
+      else root._prefSet(row, n)
+    } else {
+      root._prefSet(row, text)
+    }
+  }
+
+  function cancelEdit() {
+    root.editing = ""
+    root.editText = ""
+  }
+
+  // a key while recording the hotkey (ctrl, alt, meta = super, shift, Qt's key code)
+  function recordKey(ctrl, alt, meta, shift, code) {
+    if (Configure.isModifier(code)) return
+    const key = root.configFound ? root.configFound.cmd.key : ""
+    if (code === Qt.Key_Escape && !ctrl && !alt && !meta) {
+      root.recording = false
+      return
+    }
+    if ((code === Qt.Key_Backspace || code === Qt.Key_Delete) && !ctrl && !alt && !meta) {
+      root.recording = false
+      LauncherExtensions.setHotkey(key, "", r => {
+        root.hotkeyMessage = r.ok ? "Hotkey removed" : r.reason
+        root.hotkeyWarn = !r.ok
+      })
+      return
+    }
+    const r = Configure.recorded(ctrl, alt, meta, shift, code)
+    if (r.error) {
+      root.hotkeyMessage = r.error
+      root.hotkeyWarn = true
+      return
+    }
+    root.recording = false
+    LauncherExtensions.setHotkey(key, r.combo, res => {
+      root.hotkeyMessage = res.ok ? "Saved: " + res.caps.join(" + ") : res.reason
+      root.hotkeyWarn = !res.ok
+    })
   }
 
   // the command an item belongs to ("" none): "ext/cmd/id" → "ext/cmd"
@@ -328,6 +476,12 @@ Singleton {
 
   function act(index) {
     const item = root.current
+    if (item && index >= item.actions.length) {
+      const b = root.builtins[index - item.actions.length]
+      root.closePanel()
+      if (b && b.id === "configure") root.openConfigure(root._commandOf(item))
+      return
+    }
     const action = item ? item.actions[index] : null
     if (!action) return
     root.closePanel()
@@ -372,7 +526,10 @@ Singleton {
         return
       }
       if (typeof value.notice === "string" && value.notice !== "") {
-        if (root.open && value.close === false) root._say(value.notice)
+        const u = value.undo
+        const offer = root.open && value.close === false && u && typeof u.id === "string" && u.id !== ""
+        if (offer) root.undo = { key: key, id: u.id, item: typeof u.item === "string" ? u.item : "" }
+        if (root.open && value.close === false) root._say(value.notice, offer ? Theme.motion.launcherUndo : 0)
         else console.info("launcher: " + value.notice)
       }
       if (value.close !== false) root.close("action done")
@@ -380,16 +537,31 @@ Singleton {
     // an action that keeps the launcher open says so; others close at once
   }
 
-  function _say(text) {
+  function _say(text, hold) {
     if (!root.open) return
     root.notice = text
+    if (!hold) root.undo = null
+    noticeTimer.interval = hold || Theme.motion.launcherCopied
     noticeTimer.restart()
+  }
+
+  // the footer's "Undo" (ctrl Z, or a click on the notice): the backend puts it back
+  function undoLast() {
+    const u = root.undo
+    if (!u) return
+    root.undo = null
+    LauncherExtensions.runAction(u.key, u.id, u.item, (error, value) => {
+      root._say(error !== "" ? error : typeof value.notice === "string" && value.notice !== "" ? value.notice : "Done")
+    })
   }
 
   Timer {
     id: noticeTimer
     interval: Theme.motion.launcherCopied
-    onTriggered: root.notice = ""
+    onTriggered: {
+      root.notice = ""
+      root.undo = null
+    }
   }
 
   Component {
@@ -433,7 +605,9 @@ Singleton {
   property bool panelOpen: false
   property string panelQuery: ""
   property int panelSelected: 0
-  readonly property var panelActions: panelOpen ? View.panel(current, panelQuery) : []
+  // the launcher's own actions on an item of a command (or a command): Configure…
+  readonly property var builtins: current && root._commandOf(current) !== "" ? [{ id: "configure", title: "Configure…", key: "" }] : []
+  readonly property var panelActions: panelOpen ? View.panel(current, panelQuery, builtins) : []
 
   function openPanel() {
     if (!root.current) return
@@ -488,8 +662,8 @@ Singleton {
       query: root.query,
       filter: root.filter,
       selected: root.current ? root.current.key : null,
-      items: root.items.map(i => i.item.key),
-      titles: root.items.map(i => i.item.title),
+      items: root.configuring ? [] : root.items.map(i => i.item.key),
+      titles: root.configuring ? [] : root.items.map(i => i.item.title),
       sections: root.rows.filter(r => r.type === "section").map(r => r.label),
       actions: root.current ? root.current.actions.map(a => a.id) : [],
       drag: root.current && root.current.drag ? root.current.drag.kind : null,
@@ -498,6 +672,11 @@ Singleton {
       errorKind: root.errorKind,
       detail: root.detailView !== null,
       notice: root.notice,
+      undo: root.undo ? root.undo.id : null,
+      total: root.total,
+      configure: root.configuring ? { rows: root.configItems.map(r => r.id), titles: root.configItems.map(r => r.title),
+        values: root.configItems.map(r => String(r.value)), keys: root.configItems.map(r => r.keys),
+        description: root.configItems.map(r => r.description), recording: root.recording, editing: root.editing } : null,
       panel: root.panelOpen ? root.panelActions.map(a => a.id) : null,
       extensions: LauncherExtensions.ids(),
       apps: root.appItems.length

@@ -61,7 +61,7 @@ Usage: nagi-dev <command>
                         real key presses and releases (dev/nested/vkeyboard.py), which fire
                         Hyprland's binds (wtype's don't): +alt / -alt hold and let go, tab
                         taps, sleep:<ms> waits. Keys: alt shift ctrl super tab grave return
-                        escape. The same check as nested key, once, before the first step
+                        escape backspace space and the letters a d s v x y z. The same check as nested key, once, before the first step
   nested pam-test <service>|off   restart it with a test PAM service from dev/pam (lock tests)
   nested logind-test on|off|emit <lock|unlock|sleep|resume>
                         a fake login1 on the nested bus, the shell restarted to read it
@@ -936,7 +936,7 @@ nested_press() {
   case $target in terminal | layer:?*) ;; *) die "$usage" ;; esac
   (($# > 0)) || die "$usage"
   for step in "$@"; do
-    [[ $step =~ ^([+-]?(alt|shift|ctrl|super|tab|grave|return|escape|a)|sleep:[0-9]{1,5})$ ]] || die "$usage"
+    [[ $step =~ ^([+-]?(alt|shift|ctrl|super|tab|grave|return|escape|backspace|space|[adsvxyz])|sleep:[0-9]{1,5})$ ]] || die "$usage"
   done
   command -v xkbcli >/dev/null || die "nested press: needs xkbcli (libxkbcommon)"
   local disp

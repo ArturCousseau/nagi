@@ -43,6 +43,10 @@
 #   nagi launcher ext secret set|clear|status <ext> <id>   an extension's secret (Secret Service)
 #   nagi launcher shortcuts [list] [--json]       launcher.json's shortcuts and their conflicts
 #   nagi launcher shortcuts apply | check [--json]  write <config>/hypr/launcher.lua / check it
+#   nagi launcher shortcuts set <cmd> <keys|none> one command's key: checked (a taken key is
+#                                                 refused), saved in launcher.json, applied
+#   nagi launcher config pref <ext> <id> <json>   an extension's preference (launcher.json)
+#   nagi launcher config alias <cmd> <alias|none> a command's alias (used by the search from 45f)
 #   nagi capture region|window|screen             screenshot (grim): saved in $NAGI_CAPTURES_DIR,
 #                                                 else the configured folder (<Pictures>/
 #                                                 Screenshots), and copied (nagi capture config)
@@ -67,6 +71,7 @@
 #                                                 with --camera opens it and closes it at the end
 #   nagi capture camera close                     close the window
 #   nagi capture folder                           open the captures folder
+#   nagi capture edit <picture>                   edit a saved picture (satty, saves …-edited.png)
 #   nagi capture cancel                           cancel the countdown of a delayed capture or
 #                                                 recording (as Esc on it)
 #   nagi record region|screen [--geometry "X,Y WxH"] [--output <monitor>] [--audio] [--mic]
@@ -1512,9 +1517,9 @@ launcher_js() {
 
 cmd_launcher() {
   local action=${1:-toggle} out json
-  local usage="usage: nagi launcher [open|close|toggle] [ext[/cmd]] | status [--json] | ext list|new|secret | shortcuts [list|apply|check]"
+  local usage="usage: nagi launcher [open|close|toggle] [ext[/cmd]] | status [--json] | ext list|new|secret | shortcuts [list|apply|check|set] | config pref|alias"
   case $action in
-    ext | shortcuts | caps) launcher_js "$@" ;;
+    ext | shortcuts | caps | config) launcher_js "$@" ;;
     open | close | toggle)
       (($# <= 2)) || die "$usage"
       out=$(menu_ipc launcher "$action" "${2:-}")
@@ -3118,6 +3123,12 @@ cmd_capture() {
     _freeze) cap_need_node; cap_freeze; return ;;
     config) shift; cap_need_node; cap_config "$@"; return ;;
     camera) shift; cap_need_node; cap_camera "$@"; return ;;
+    edit)
+      # the notification's "Edit": satty on a saved picture, saving to …-edited.png
+      [[ $# -eq 2 && -f $2 ]] || die "usage: nagi capture edit <picture>"
+      cap_need_node
+      cap_edit "$2" "$(cap_js editedName "$(json_args "$2")" | jq -r .)"
+      return ;;
     cancel)
       [[ $# -eq 1 ]] || die "usage: nagi capture cancel"
       shell_running || { echo "nagi: nothing to cancel (the shell is not running)"; return 0; }

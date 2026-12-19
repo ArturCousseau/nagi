@@ -479,6 +479,7 @@ Singleton {
     readonly property int launcherCopied: root._num("motion", "launcherCopied")
     // after a drag that came back: the launcher takes its focus grab again this much later
     readonly property int launcherRegrab: root._num("motion", "launcherRegrab")
+    readonly property int launcherUndo: root._num("motion", "launcherUndo")
     readonly property int captureHide: root._num("motion", "captureHide")
     readonly property int captureSettle: root._num("motion", "captureSettle")
   }
@@ -798,6 +799,13 @@ Singleton {
     readonly property int detailTextSize: root._num("launcher", "detailTextSize")
     readonly property int detailPreviewHeight: root._num("launcher", "detailPreviewHeight")
     readonly property int noticeSize: root._num("launcher", "noticeSize")
+    readonly property int configRowHeight: root._num("launcher", "configRowHeight")
+    readonly property int configGap: root._num("launcher", "configGap")
+    readonly property int configValueSize: root._num("launcher", "configValueSize")
+    readonly property int controlHeight: root._num("launcher", "controlHeight")
+    readonly property int groupGap: root._num("launcher", "groupGap")
+    readonly property int selectGap: root._num("launcher", "selectGap")
+    readonly property int inputWidth: root._num("launcher", "inputWidth")
   }
 
   // alt-tab (shell/windows/AltTabWindow, task 24b): one row of cells (a thumbnail over the

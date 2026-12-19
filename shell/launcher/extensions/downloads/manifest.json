@@ -1,0 +1,25 @@
+{
+  "id": "downloads",
+  "name": "Downloads",
+  "icon": "download",
+  "version": "1.0.0",
+  "description": "The files in your downloads folder, newest first",
+  "requires": ["node"],
+  "backend": "backend.mjs",
+  "commands": [
+    { "id": "downloads", "name": "Downloads", "subtitle": "Files", "mode": "list", "search": "backend",
+      "minQuery": 0, "debounceMs": 120, "timeoutMs": 8000, "detail": true,
+      "keywords": ["files", "download", "downloaded"], "placeholder": "Search downloads…",
+      "filters": [
+        { "id": "all", "title": "All" },
+        { "id": "images", "title": "Images" },
+        { "id": "documents", "title": "Documents" },
+        { "id": "archives", "title": "Archives" },
+        { "id": "media", "title": "Audio & Video" }
+      ] }
+  ],
+  "preferences": [
+    { "id": "folder", "title": "Folder", "description": "Empty: the system's Downloads folder",
+      "type": "text", "default": "" }
+  ]
+}

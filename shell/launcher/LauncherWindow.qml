@@ -74,6 +74,12 @@ LazyLoader {
       const ctrl = (event.modifiers & Qt.ControlModifier) !== 0
       const alt = (event.modifiers & Qt.AltModifier) !== 0
       const shift = (event.modifiers & Qt.ShiftModifier) !== 0
+      const meta = (event.modifiers & Qt.MetaModifier) !== 0
+      // recording a hotkey: every key is the answer (Esc cancels)
+      if (Launcher.recording) {
+        Launcher.recordKey(ctrl, alt, meta, shift, event.key)
+        return true
+      }
       const panel = Launcher.panelOpen
       const field = panel ? actions.field : input
       const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter
@@ -85,6 +91,11 @@ LazyLoader {
       const columns = Math.max(1, Theme.launcher.gridColumns)
       if (ctrl && !shift && event.key === Qt.Key_K) {
         Launcher.togglePanel()
+      } else if (ctrl && !shift && event.key === Qt.Key_Z && Launcher.undo !== null) {
+        Launcher.undoLast()
+      } else if (Launcher.configuring && !panel && input.text === "" && Launcher.editing === ""
+                 && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
+        Launcher.configStep(event.key === Qt.Key_Left ? -1 : 1)
       } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
         const d = event.key === Qt.Key_Up ? -1 : 1
         if (panel) Launcher.panelMove(d)
@@ -102,7 +113,7 @@ LazyLoader {
         else Launcher.pressEscape()
       } else if (panel) {
         return false
-      } else if (event.key === Qt.Key_Backspace && input.text === "" && Launcher.depth > 0) {
+      } else if (event.key === Qt.Key_Backspace && input.text === "" && Launcher.depth > 0 && Launcher.editing === "") {
         Launcher.back()
       } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
         Launcher.cycleFilter(event.key === Qt.Key_Backtab || shift ? -1 : 1)
@@ -124,7 +135,9 @@ LazyLoader {
     Connections {
       target: Launcher
       function onReveal() { Qt.callLater(win.reveal) }
-      function onQueryChanged() { if (input.text !== Launcher.query) input.text = Launcher.query }
+      function onQueryChanged() { if (Launcher.editing === "" && input.text !== Launcher.query) input.text = Launcher.query }
+      // the search field is the editor of a text row: its value in, then the search back
+      function onEditingChanged() { input.text = Launcher.editing !== "" ? Launcher.editText : Launcher.query }
       function onPanelOpenChanged() {
         if (Launcher.panelOpen) actions.field.text = ""
         Qt.callLater(win.focusField)
@@ -299,7 +312,8 @@ LazyLoader {
           active = false
           active = true
         }
-        sourceComponent: Launcher.mode === "grid" ? gridView
+        sourceComponent: Launcher.configuring ? configView
+                       : Launcher.mode === "grid" ? gridView
                        : Launcher.mode === "detail" ? detailView
                        : Launcher.showDetail ? splitView : listView
       }
@@ -307,6 +321,11 @@ LazyLoader {
       Component {
         id: listView
         LauncherList {}
+      }
+
+      Component {
+        id: configView
+        LauncherConfigure {}
       }
 
       Component {
@@ -357,6 +376,7 @@ LazyLoader {
         text: Launcher.error !== "" ? Launcher.error
             : Launcher.pending ? "Searching…"
             : Launcher.mode === "detail" ? (Launcher.detailView === null ? "Nothing to show" : "")
+            : Launcher.configuring ? (Launcher.items.length === 0 ? "No options" : "")
             : Launcher.items.length === 0 ? (Launcher.searching ? "No results" : "Nothing here") : ""
         textFormat: Text.PlainText
         font.pixelSize: Theme.launcher.noticeSize
@@ -426,11 +446,26 @@ LazyLoader {
           }
 
           Label {
+            id: noticeLabel
             anchors.verticalCenter: parent.verticalCenter
             text: Launcher.notice || Launcher.where
             textFormat: Text.PlainText
             font.pixelSize: Theme.launcher.footerTextSize
             color: Launcher.notice ? Theme.color.fgStrong : Theme.color.fgSubtle
+
+            // "Moved to trash · Undo": a click on the notice undoes it
+            MouseArea {
+              anchors.fill: parent
+              enabled: Launcher.undo !== null
+              cursorShape: Qt.PointingHandCursor
+              onClicked: Launcher.undoLast()
+            }
+          }
+
+          LauncherKeys {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Launcher.undo !== null
+            keys: ["Ctrl", "Z"]
           }
         }
 
@@ -438,7 +473,7 @@ LazyLoader {
           anchors.right: parent.right
           anchors.rightMargin: Theme.launcher.footerPaddingRight
           anchors.verticalCenter: parent.verticalCenter
-          visible: Launcher.current !== null
+          visible: Launcher.current !== null || (Launcher.currentConfig !== null && Launcher.primaryLabel !== "")
           spacing: Theme.launcher.footerGap
 
           Item {
@@ -474,6 +509,7 @@ LazyLoader {
           }
 
           Rectangle {
+            visible: !Launcher.configuring
             anchors.verticalCenter: parent.verticalCenter
             width: Theme.launcher.border
             height: Theme.launcher.dividerHeight
@@ -481,6 +517,7 @@ LazyLoader {
           }
 
           Item {
+            visible: !Launcher.configuring
             anchors.verticalCenter: parent.verticalCenter
             width: more.width
             height: more.height

@@ -52,7 +52,8 @@ shell/
                          #   favorites: pure (tests/menu/)
   launcher/              # the new launcher (launcher-extensions.md): Launcher (state), LauncherExtensions
                          #   (+ LauncherRun), LauncherWindow and its views; extensions/apps (builtin)
-    js/                  # manifest, actions, items, search, nav, view: pure (tests/launcher/)
+    js/                  # manifest, actions, items, search, nav, view, configure: pure (tests/launcher/)
+    lib/files.mjs        # what the Downloads and Screenshots backends share (extensions/downloads, screenshots: Node)
   settings/              # the settings window (settings.md): SettingsState (singleton), SettingsWindow,
                          #   Sidebar, PageView, SettingsRow + one control file per row type, BarView,
                          #   DisplaysView (+ DisplaysArrangement, DisplayRow, KeepCard), NetworkView
@@ -69,7 +70,7 @@ bin/                     # nagi-* (the real product); nagi-logind: Idle's logind
                          #   nagi-extra-applets.mjs: the extra applets' commands (extra-applets.md)
                          #   nagi-theme*.mjs: `nagi theme icons|apps|wallpaper` (theme.md); default/wallpapers/
                          #   nagi-keys.mjs: `nagi keys` (services/js/keys.js)
-                         #   nagi-launcher.mjs: `nagi launcher ext|shortcuts`; nagi-launcher-run: an
+                         #   nagi-launcher.mjs: `nagi launcher ext|shortcuts|config`; nagi-launcher-run: an
                          #   extension's secrets into its backend's env (launcher-extensions.md)
                          #   nagi-system.mjs: wifi, network, bluetooth, audio devices, power profile,
                          #   battery, timezone, locale, default-app (system.md)

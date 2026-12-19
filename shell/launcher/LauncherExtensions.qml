@@ -68,6 +68,8 @@ Singleton {
     path: root.configPath
     blockLoading: true
     printErrors: false
+    watchChanges: true
+    onFileChanged: reload()
     onLoaded: {
       try {
         const v = JSON.parse(text())
@@ -86,12 +88,103 @@ Singleton {
     return Manifest.preferences(e, mine)
   }
 
-  // ------------------------------------------------------------ runs
-  function _sig(w) {
-    return w.context + "\n" + w.query + "\n" + (w.filter || "")
+  // a command's alias ("" none): kept now, the search uses it from 45f
+  function alias(key) {
+    const a = root._user.aliases
+    return a && typeof a === "object" && typeof a[key] === "string" ? a[key] : ""
   }
 
-  function want(requests) {
+  // `nagi launcher …` for the Configure page: done(code, stdout, stderr)
+  function cli(args, done) {
+    const p = cliRun.createObject(root, { command: [root.nagi, "launcher"].concat(args) })
+    p.finished.connect((code, out, err) => {
+      p.destroy()
+      done(code, out, err)
+    })
+    p.running = true
+  }
+
+  function setPref(extId, id, value, done) {
+    root.cli(["config", "pref", extId, id, JSON.stringify(value)], (code, out, err) => {
+      if (code === 0) userConfig.reload()
+      done(code === 0 ? "" : err.trim().replace(/^nagi: /, "") || "failed")
+    })
+  }
+
+  function setAlias(key, alias, done) {
+    root.cli(["config", "alias", key, alias === "" ? "none" : alias], (code, out, err) => {
+      if (code === 0) userConfig.reload()
+      done(code === 0 ? "" : err.trim().replace(/^nagi: /, "") || "failed")
+    })
+  }
+
+  // done({ ok, combo, caps, reason }): the conflict check is the answer's
+  function setHotkey(key, keys, done) {
+    root.cli(["shortcuts", "set", key, keys === "" ? "none" : keys, "--json"], (code, out, err) => {
+      let r = { ok: false, reason: err.trim().replace(/^nagi: /, "") || "failed", caps: [] }
+      try {
+        r = JSON.parse(out)
+      } catch (e) {}
+      if (r.ok) {
+        userConfig.reload()
+        if (!capsReader.running) capsReader.running = true
+      }
+      done(r)
+    })
+  }
+
+  Component {
+    id: cliRun
+    Process {
+      id: p
+      signal finished(int code, string out, string err)
+      stdout: StdioCollector { id: o }
+      stderr: StdioCollector { id: e }
+      onExited: code => p.finished(code, o.text, e.text)
+    }
+  }
+
+  // ------------------------------------------------------------ runs
+  function _sig(w) {
+    return w.context + "\n" + w.query + "\n" + (w.filter || "") + "\n" + (w.limit || 0)
+  }
+
+  // how many items each command is asked for: Manifest.LIMIT, then more as the list is
+  // scrolled (more()); a new search or filter starts again at LIMIT
+  property var _limits: ({})
+  property var _rawWanted: []
+  property var _dirty: ({})
+
+  function _limitFor(r) {
+    let l = root._limits[r.key]
+    if (!l || l.query !== r.query || l.filter !== r.filter) {
+      l = { limit: Manifest.LIMIT, query: r.query, filter: r.filter }
+      root._limits[r.key] = l
+    }
+    return l.limit
+  }
+
+  // the list reached its end and the last answer was a full page: ask for another
+  function more(key) {
+    const l = root._limits[key]
+    const c = root.cache[key]
+    if (!l || !c || c.items.length < l.limit || l.limit >= Manifest.MAX_LIMIT) return
+    l.limit = Math.min(Manifest.MAX_LIMIT, l.limit + Manifest.LIMIT)
+    root._signature = ""
+    root.want(root._rawWanted)
+  }
+
+  // the folder a command shows changed: run it again at once (the old items stay until the
+  // new ones come, so nothing flickers)
+  function refresh(key) {
+    if (!root._wanted.some(w => w.key === key)) return
+    if (root._runs[key]) root._dirty[key] = true
+    else root._start(key)
+  }
+
+  function want(raw) {
+    root._rawWanted = raw
+    const requests = raw.map(r => Object.assign({}, r, { limit: r.context === "command" ? root._limitFor(r) : Manifest.LIMIT }))
     const signature = JSON.stringify(requests)
     if (signature === root._signature) return
     root._signature = signature
@@ -127,6 +220,50 @@ Singleton {
   function reset() {
     root.want([])
     root.cache = ({})
+    root._limits = ({})
+  }
+
+  // ------------------------------------------------------------ watching a folder
+  // an answer may say which folder it lists (`watch`): inotify tells when it changes, only
+  // while that command is on screen (no polling)
+  readonly property string watchPath: {
+    for (const w of root._wanted) {
+      const c = root.cache[w.key]
+      if (w.context === "command" && c && c.watch !== "") return c.watch
+    }
+    return ""
+  }
+
+  // the command is read when it starts: a new folder stops it and starts another
+  onWatchPathChanged: {
+    watcher.running = false
+    kick.restart()
+  }
+
+  Timer {
+    id: kick
+    interval: 150
+    onTriggered: watcher.running = root.watchPath !== ""
+  }
+
+  Process {
+    id: watcher
+    command: ["inotifywait", "-m", "-q", "-e", "create,delete,moved_to,moved_from,close_write",
+              "--format", "%e", root.watchPath]
+    stdout: SplitParser {
+      onRead: data => settle.restart()
+    }
+  }
+
+  Timer {
+    id: settle
+    interval: 250
+    onTriggered: {
+      for (const w of root._wanted) {
+        const c = root.cache[w.key]
+        if (c && c.watch !== "" && c.watch === root.watchPath) root.refresh(w.key)
+      }
+    }
   }
 
   function _start(key) {
@@ -135,7 +272,7 @@ Singleton {
     if (!w || !found || root._runs[key]) return
     const sig = root._sig(w)
     const req = Manifest.request(found.cmd, { context: w.context, query: w.query, filter: w.filter,
-                                             preferences: root.preferences(found.ext) })
+                                             limit: w.limit, preferences: root.preferences(found.ext) })
     const run = runner.createObject(root, { key: sig, command: Manifest.argv(found.ext, found.cmd, req, root.runner) })
     run.done.connect((code, out, err) => root._finished(found, w, sig, code, out, err))
     root._runs[key] = run
@@ -145,7 +282,7 @@ Singleton {
   function _finished(found, w, sig, code, out, err) {
     const key = found.cmd.key
     if (root._runs[key] && root._runs[key].key === sig) delete root._runs[key]
-    const r = Manifest.interpret(found.cmd, code, out, err)
+    const r = Manifest.interpret(found.cmd, code, out, err, w.limit)
     const warn = m => root._warnOnce("launcher: extension " + found.ext.id + ": " + m)
     if (r.error) warn(found.cmd.id + ": " + r.error)
     const value = r.value || {}
@@ -154,9 +291,16 @@ Singleton {
       sig: sig, query: w.query, filter: w.filter || "",
       items: r.error ? [] : Items.fromRaws(key, value.items, Actions.list, warn),
       detail: r.error ? null : Items.detail(value.detail),
+      total: typeof value.total === "number" ? value.total : -1,
+      watch: typeof value.watch === "string" && value.watch.charAt(0) === "/" ? value.watch : "",
       error: r.error || "", kind: r.kind || ""
     }
     root.cache = next
+    if (root._dirty[key]) {
+      delete root._dirty[key]
+      root._start(key)
+      return
+    }
     // a new answer may have come while one was waiting: start the next if it changed
     const now = root._wanted.find(x => x.key === key)
     if (now && root._sig(now) !== sig && root._timers[key] && !root._timers[key].running) root._start(key)

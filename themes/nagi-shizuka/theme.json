@@ -109,6 +109,7 @@
     "menuCopied": 1500,
     "launcherCopied": 1500,
     "launcherRegrab": 300,
+    "launcherUndo": 5000,
     "captureHide": 60,
     "captureSettle": 300
   },
@@ -537,7 +538,14 @@
     "detailRowHeight": 37,
     "detailTextSize": 13,
     "detailPreviewHeight": 136,
-    "noticeSize": 13
+    "noticeSize": 13,
+    "configRowHeight": 52,
+    "configGap": 20,
+    "configValueSize": 14,
+    "controlHeight": 28,
+    "groupGap": 8,
+    "selectGap": 9,
+    "inputWidth": 220
   },
   "alttab": {
     "cellWidth": 236,

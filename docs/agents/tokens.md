@@ -32,7 +32,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `font.monoSmall` | JetBrains Mono (bundled, `shell/fonts/jetbrains-mono/`) | small mono (the menu: commands, section labels, key caps), `size.monoSmall` |
 | `size.monoSmall` | 11 | its size |
 | `motion.menuDebounce` / `menuCopied` | 150 / 1500 | ms: extensions run this long after the last keystroke; "Copied" stays this long |
-| `motion.launcherCopied` / `launcherRegrab` | 1500 / 300 | ms: the launcher's footer notice ("Copied", an action's); after a drag that came back, its focus grab returns this late (`launcher-extensions.md`) |
+| `motion.launcherCopied` / `launcherRegrab` / `launcherUndo` | 1500 / 300 / 5000 | ms: the launcher's footer notice ("Copied", an action's); after a drag that came back, its focus grab returns this late; a notice with an Undo ("Moved to trash · Undo") stays this long (`launcher-extensions.md`) |
 | `font.renderType` | `native` | `native` = `Text.NativeRendering` (greyscale, sharp at scale 1.5), `qt` = `Text.QtRendering`. Applied by `Label` |
 | `size.bar` / `text` / `chip` | 36 / 13 / 22 px | logical px |
 | `size.monoTarget` | 14 | logical px wanted; real size = nearest multiple of 11 *physical* px for that screen's scale (min 11), divided by the scale. Scale 1.5 → 14.67 |
@@ -261,6 +261,8 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `launcher.gridColumns` / `gridGap` / `gridLabelHeight` / `gridTileHeight` | 4 / 14 / 30 / 106 | a grid command: tiles (`bg`, a `line` frame, selected `active`) over their title |
 | `launcher.detailListWidth` / `detailPaddingX` / `detailRowHeight` / `detailTextSize` / `detailPreviewHeight` | 330 / 20 / 37 / 13 / 136 | the detail panel: the list's width beside it; the text or picture box (`bg`, `line`), "Information" and its rows (label `off`, value `fg`, a `line` under each) |
 | `launcher.noticeSize` | 13 | "Searching…", "No results", a command's error (`warning`) |
+| `launcher.configRowHeight` / `configGap` / `configValueSize` / `groupGap` | 52 / 20 / 14 / 8 | the Configure page (45b): a row's height, the gap between its text and its control, the value's text (`item`), the space round a group's line |
+| `launcher.controlHeight` / `selectGap` / `inputWidth` | 28 / 9 / 220 | the control at a row's right: its height, a select's value → chevron gap, the widest a value gets; a toggle is the applets' `PixelSwitch` |
 | `color.raised` | `#24283b` / `#171823` | the launcher's ctrl K panel |
 | `color.tileTop` / `tileBottom` / `keyTop` / `keyBottom` / `sheen` | Akane `#2d2f42` / `#14141d` / `#2c2e40` / `#1a1b27` / `#38c0caf5` (Shizuka: not drawn) | layout.launcher akane: an icon's tile, a key cap (gradients top → bottom) and their light top edge |
 

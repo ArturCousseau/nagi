@@ -9,6 +9,8 @@ var SEARCH = ["local", "backend"]
 var PREF_TYPES = ["text", "number", "toggle", "select"]
 var BUILTINS = ["apps"]
 var LIMIT = 200
+// the most items one run may be asked for (more come as the list is scrolled)
+var MAX_LIMIT = 2000
 // the runner's own exit codes (bin/nagi-launcher-run)
 var EXIT_SECRET_MISSING = 3
 var EXIT_NO_SECRET_SERVICE = 4
@@ -172,7 +174,7 @@ function preferences(ext, user) {
 // the JSON argument of one run. context: "root" | "command" | "action"
 function request(cmd, o) {
   const r = { command: cmd.id, context: o.context, query: str(o.query), filter: str(o.filter),
-              limit: LIMIT, preferences: o.preferences || {} }
+              limit: int(o.limit, LIMIT, 1, MAX_LIMIT), preferences: o.preferences || {} }
   if (o.context === "action") {
     r.action = str(o.action)
     r.item = str(o.item)
@@ -191,7 +193,7 @@ function argv(ext, cmd, req, runner) {
 }
 
 // a finished run → { value } or { error, kind: timeout | failed | invalid | secret | no-secret-service }
-function interpret(cmd, code, stdout, stderr) {
+function interpret(cmd, code, stdout, stderr, limit) {
   const first = String(stderr || "").trim().split("\n")[0]
   if (code === 124 || code === 137) return { error: "timed out after " + cmd.timeoutMs + " ms", kind: "timeout" }
   // the runner's own failures say so on stderr (a backend may exit 3 or 4 too)
@@ -210,6 +212,6 @@ function interpret(cmd, code, stdout, stderr) {
   }
   if (!isObject(v)) return { error: "the answer is not a JSON object", kind: "invalid" }
   if (v.items !== undefined && !Array.isArray(v.items)) return { error: "items is not a list", kind: "invalid" }
-  if (Array.isArray(v.items)) v.items = v.items.slice(0, LIMIT)
+  if (Array.isArray(v.items)) v.items = v.items.slice(0, int(limit, LIMIT, 1, MAX_LIMIT))
   return { value: v }
 }

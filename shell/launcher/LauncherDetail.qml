@@ -56,6 +56,7 @@ Item {
           source: root.detail && root.detail.image !== "" ? "file://" + root.detail.image : ""
           fillMode: Image.PreserveAspectFit
           asynchronous: true
+          sourceSize.width: Math.round(width * 2)
         }
       }
 

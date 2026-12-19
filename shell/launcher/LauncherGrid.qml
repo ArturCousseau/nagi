@@ -16,7 +16,7 @@ Item {
     id: heading
     x: Theme.launcher.paddingX
     y: Theme.launcher.sectionTop
-    text: (Launcher.command ? Launcher.command.name : "") + (Launcher.items.length > 0 ? ", " + Launcher.items.length : "")
+    text: (Launcher.command ? Launcher.command.name : "") + (Launcher.items.length > 0 ? ", " + Launcher.total : "")
     textFormat: Text.PlainText
     font.pixelSize: Theme.launcher.sectionSize
     color: Theme.color.off
@@ -35,6 +35,7 @@ Item {
     cellHeight: Theme.launcher.gridTileHeight + Theme.launcher.gridLabelHeight + Theme.launcher.gridGap
     model: Launcher.items
     currentIndex: -1
+    onAtYEndChanged: if (atYEnd) Launcher.more()
 
     delegate: Item {
       id: cell

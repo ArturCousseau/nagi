@@ -26,7 +26,8 @@ import time
 
 # evdev codes (linux/input-event-codes.h)
 KEYS = {"alt": 56, "shift": 42, "ctrl": 29, "super": 125, "tab": 15, "grave": 41,
-        "return": 28, "escape": 1, "a": 30}
+        "return": 28, "escape": 1, "a": 30, "d": 32, "s": 31, "x": 45, "y": 21, "z": 44, "v": 47,
+        "backspace": 14, "space": 57}
 # the modifier masks of the US keymap (xkb: Shift 1, Control 4, Mod1 8, Mod4 64)
 MODS = {"alt": 8, "shift": 1, "ctrl": 4, "super": 64}
 

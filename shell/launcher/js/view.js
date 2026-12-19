@@ -56,13 +56,17 @@ function primaryLabel(item) {
   return item && item.actions.length > 0 ? item.actions[0].title : ""
 }
 
-// the ctrl K panel: the item's actions whose title matches, each with its index
-function panel(item, query) {
+// the ctrl K panel: the item's actions whose title matches, each with its index; then the
+// launcher's own ({ id, title, key }: "Configure…"), numbered after the item's
+function panel(item, query, builtins) {
   if (!item) return []
   const q = String(query || "").trim().toLowerCase()
   const out = []
   item.actions.forEach((a, i) => {
     if (q === "" || a.title.toLowerCase().indexOf(q) >= 0) out.push({ index: i, id: a.id, title: a.title, key: a.key })
+  })
+  ;(builtins || []).forEach((b, i) => {
+    if (q === "" || b.title.toLowerCase().indexOf(q) >= 0) out.push({ index: item.actions.length + i, id: b.id, title: b.title, key: b.key || "" })
   })
   return out
 }

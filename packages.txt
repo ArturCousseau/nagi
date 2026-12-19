@@ -56,6 +56,7 @@ wl-clipboard              # wl-copy (capture, menu)
 gpu-screen-recorder       # screen recording (nagi record)
 wf-recorder               # recording fallback
 ffmpeg                    # the recording's thumbnail
+libvips                   # vipsthumbnail: the launcher's Screenshots thumbnails (else ImageMagick, else the pictures themselves)
 mpv                       # the camera window of a recording (nagi capture camera)
 
 # looks: dark GTK and Qt, icons (default/gtk-*, default/qt6ct, install.sh)

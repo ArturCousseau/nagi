@@ -1,5 +1,7 @@
 {
   "shortcuts": {
-    "apps/apps": "HYPR + A"
+    "apps/apps": "HYPR + A",
+    "downloads/downloads": "HYPR + SHIFT + D",
+    "screenshots/screenshots": "HYPR + SHIFT + S"
   }
 }

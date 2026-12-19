@@ -7,8 +7,9 @@ A launcher of Nagi's own in Quickshell (MIT). oma-cast and Vicinae were read for
 only; no code of theirs is in it. It will replace the Nagi menu (`menu.md`) and Vicinae on
 `HYPR + SPACE` (45d); until then the three live side by side, and nothing here touches them.
 
-Everything listed comes from an **extension**. The shell ships Apps; Downloads, Screenshots,
-Clipboard, Math, Emoji, the 凪 menu and Favorites come in 45b–45d with this same format.
+Everything listed comes from an **extension**. The shell ships Apps, Downloads and Screenshots
+(45b); Clipboard, Math, Emoji, the 凪 menu and Favorites come in 45c–45d with this same format.
+The engine has no special case for any of them.
 The theme changes how the pieces look and where they sit, never content, order, actions or
 commands (`layout.launcher`, `tokens.md`).
 
@@ -37,7 +38,7 @@ Read at shell start and every time the launcher opens (`nagi launcher ext list -
 | `requires` | `[]` | commands; one missing → not loaded (INFO log, `ext list`: `requires`) |
 | `backend` | `backend.sh` | executable, relative to the folder. `builtin:apps`: the shell's own only |
 | `commands` | required, ≥ 1 | below |
-| `preferences` | `[]` | `{ id, title, description, type: text \| number \| toggle \| select, default, options: [{ value, title }] }`: for the Configure page (45b); the values come from `launcher.json` `extensions.<id>.preferences`, checked against the type, else the default |
+| `preferences` | `[]` | `{ id, title, description, type: text \| number \| toggle \| select, default, options: [{ value, title }] }`: the Configure page's rows (below); the values come from `launcher.json` `extensions.<id>.preferences`, checked against the type, else the default |
 | `secrets` | `[]` | `{ id, title, description }`: kept in the Secret Service, below |
 
 A **command**: `{ id, name, icon, mode, keywords, subtitle, search, debounceMs,
@@ -73,8 +74,20 @@ through `services/AppIcons`, the dock's resolver), or an absolute picture path.
 **Output** (stdout, one JSON object):
 - a list or grid: `{ "items": [item, …] }` (at most `limit`);
 - a detail command: `{ "detail": detail }`;
-- an action: `{ "notice": "…", "close": false }` (both optional; the launcher closes unless
-  `close` is `false`, then the footer shows the notice).
+- an action: `{ "notice": "…", "close": false, "undo": { "id", "item" } }` (all optional; the
+  launcher closes unless `close` is `false`, then the footer shows the notice). `undo`: the
+  notice stays `motion.launcherUndo` ms with "Ctrl Z" beside it; ctrl Z or a click on it runs the
+  backend action `undo.id` for `undo.item` ("Moved to trash · Undo").
+
+A list or grid answer may also carry **`total`** (how many there are before the limit: a grid's
+heading says it) and **`watch`** (an absolute folder it lists: while the command is on screen
+the shell runs `inotifywait` on it and, when it changes, asks again at once, keeping the old
+items until the new ones arrive; no polling).
+
+**`limit`** is 200 at first. A long list asks for more: when the selection gets within 12 of
+the end, or the view is scrolled to its end, and the last answer was a full page, the same
+request goes out with `limit` + 200 (up to 2000); a new search or filter starts at 200 again.
+A backend that returns `total` > `limit` items is paged this way; sorting must be stable.
 
 | Item field | |
 |---|---|
@@ -164,8 +177,10 @@ it logs each drop).
 
 `launcher.json` (`default/nagi/launcher.json`, then `<config>/launcher.json`, same key wins,
 `""`/`null` removes): `{ "shortcuts": { "apps/apps": "HYPR + A" } }`, a command (`ext` or
-`ext/cmd`) → a Hyprland key combination (`HYPR` = `CTRL + ALT + SUPER`). Default: only
-Applications, `HYPR + A`. Nothing on `HYPR + SPACE` (Vicinae's until 45d).
+`ext/cmd`) → a Hyprland key combination (`HYPR` = `CTRL + ALT + SUPER`). Default: Applications
+`HYPR + A`, Downloads `HYPR + SHIFT + D`, Screenshots `HYPR + SHIFT + S`; one Hyprland already
+binds is left out and `nagi doctor` says so. Nothing on `HYPR + SPACE` (Vicinae's until 45d).
+`aliases` and `extensions.<id>.preferences` live in the same file (Configure, above).
 
 `nagi launcher shortcuts apply` writes `<config>/hypr/launcher.lua` (loaded by
 `default/hypr/hyprland.lua` after `user.lua`, before `settings.lua`; never `~/dotfiles`):
@@ -173,25 +188,72 @@ one `hl.bind(…, "launcher toggle <cmd>")` per shortcut, description `Nagi laun
 Left out (a comment in the file, a warning): a key Hyprland binds already (`hyprctl binds`,
 the launcher's own binds aside), an unknown command, a bad key, a second name for the same
 command. It reloads Hyprland only under Nagi's config or nested. `shortcuts [list] [--json]`
-shows the states, `check` exits 1 on a problem or a file not written since; `nagi doctor`
+shows the states, `set <cmd> <keys|none>` (the Configure page's: judged first, then saved and
+applied; `--json`: `{ ok, caps, state, reason }`), `check` exits 1 on a problem or a file not written since; `nagi doctor`
 (`launcher-shortcuts`) warns. Tests: `NAGI_LAUNCHER_BINDS=<file>` instead of asking Hyprland.
 The root shows a command's caps (`nagi launcher caps`).
+
+## Configure (45b)
+
+Every command has a **Configure…** page: ctrl K on the command (at the root) or on any of its
+items → "Configure…" (an action the launcher adds; not an extension's). A whole page
+(`LauncherConfigure`, `js/configure.js`), made from the manifest:
+- **Command**: *Hotkey* (↵ records: the next key with HYPR / Ctrl / Alt / Super held is the
+  combination, Esc cancels, Backspace removes it; `nagi launcher shortcuts set <cmd> <keys>`
+  checks it first, as the shortcuts' doctor does, so a key Hyprland already binds, or another
+  command's, is refused on the spot with the reason in the row and the old key stays; else it is
+  saved in `launcher.json` and applied) and *Alias* (↵ edits it in the search field; saved now as
+  `aliases["ext/cmd"]` in `launcher.json`, one per command, `[a-z0-9_-]{1,16}`; the search uses it
+  from 45f).
+- The extension's **preferences**, a group named after it: text / number (↵ edits in the search
+  field, ↵ saves, Esc cancels), select (↵ or ← → goes to the next option), toggle (↵ or a click).
+  Written with `nagi launcher config pref <ext> <id> <json>` (checked against the type); the
+  next run of the backend gets it in `preferences`.
+The search filters the rows by title ("Search options…"). The shell watches `launcher.json`.
+
+## Downloads and Screenshots (45b, native, `backend.mjs`, Node)
+
+`shell/launcher/lib/files.mjs` is what they share (listing, mime type and its icon name in the
+icon theme, "3 h ago", the day label, thumbnails, the clipboard, the trash).
+- **Downloads** (`downloads/downloads`, HYPR+SHIFT+D): a list with the detail panel, a backend
+  search (every keystroke, over the whole folder), filters All / Images / Documents / Archives /
+  Audio & Video. The folder: `NAGI_DOWNLOADS_DIR` (tests, nested), else the `folder` preference,
+  else `xdg-user-dir DOWNLOAD`. Sections Today / This week / This month / Older, newest first;
+  hidden files and `.part` / `.crdownload` are left out. Actions: Open File (↵), Show in Folder
+  (ctrl ↵), Copy File (ctrl C: `text/uri-list` to wl-copy), Copy Path (ctrl shift C), Move to
+  Trash (ctrl X). Drag: the file.
+- **Screenshots** (`screenshots/screenshots`, HYPR+SHIFT+S): a grid, no detail; pictures (png,
+  jpg, webp) of the folder `nagi capture config get folder` says (`NAGI_CAPTURES_DIR` in tests).
+  Recordings are not listed. Filter by name or date ("yesterday", "12-18"). Actions: Copy to
+  Clipboard (↵, ctrl C), Open (ctrl O), Edit (ctrl E: `nagi capture edit`, the notification's
+  satty), Show in Folder (ctrl ↵), Move to Trash (ctrl X). Drag: as image (png) or file.
+  Thumbnails (320 px, vips, else magick) are made once into `$NAGI_THUMBNAIL_DIR` or
+  `~/.cache/nagi/launcher/thumbs`, keyed by path, size and mtime: opening again only lists.
+- **Trash**: `nagi trash put` (`gio trash`, `$NAGI_TRASH_DIR` in tests): never a delete, no
+  confirmation, "Moved to trash · Undo" for 5 s. Undo reads the `.trashinfo` of the home trash and
+  moves the file back (never over an existing one).
+- Tests: `tests/launcher/files.test.mjs` (the real backends against test folders, a fake
+  `wl-copy` first in PATH, a private trash). In nested: `NAGI_DOWNLOADS_DIR`, `NAGI_CAPTURES_DIR`,
+  `NAGI_THUMBNAIL_DIR` on `nested shell-restart`, files on any disk; `NAGI_LAUNCHER_BINDS=<file>`
+  there makes a key "taken" (Hyprland would take a bound key before the launcher sees it, so a
+  real bind can't be recorded).
 
 ## Commands and code
 
 `nagi launcher [open|close|toggle] [ext[/cmd]]` (toggle on another command goes there) ·
 `status [--json]` (tests: open, focused, dragging, level, kind, mode, query, filter, selected,
-items, titles, sections, actions, drag, pending, error, errorKind, detail, notice, panel,
-extensions, apps) · `ext list [--json] | new <name> | secret set|clear|status <ext> <id>` ·
-`shortcuts [list|apply|check]`. IPC: `launcher`, `launcherStatus`. `nagi app index`: the
+items, titles, sections, actions, drag, pending, error, errorKind, detail, notice, undo, total,
+configure, panel, extensions, apps) · `ext list [--json] | new <name> | secret set|clear|status <ext> <id>` ·
+`shortcuts [list|apply|check|set]` · `config pref <ext> <id> <json> | alias <cmd> <alias|none>`. IPC: `launcher`, `launcherStatus`. `nagi app index`: the
 desktop files and the ids whose entry says `Hidden=true` (Quickshell's DesktopEntry has no
 such property).
 
 - `shell/launcher/`: `Launcher` (state), `LauncherExtensions` (scan, preferences, runs),
   `LauncherRun`, `LauncherProcess`, `LauncherWindow`, `LauncherList`, `LauncherGrid`,
   `LauncherRow`, `LauncherTile`, `LauncherDetail`, `LauncherActions`, `LauncherIcon`,
-  `LauncherKeycap(s)`, `LauncherField`, `LauncherMarked`, `LauncherDragSource`;
-  `js/` pure: manifest, actions, items, search, nav, view (tests: `tests/launcher/`).
+  `LauncherKeycap(s)`, `LauncherField`, `LauncherMarked`, `LauncherDragSource`,
+  `LauncherConfigure`; `js/` pure: manifest, actions, items, search, nav, view, configure
+  (tests: `tests/launcher/`).
   `bin/nagi-launcher.mjs` loads `js/manifest.js` too (one set of rules).
 - `extensions/apps/`: Apps (builtin): DesktopEntries minus NoDisplay and Hidden, the first
   of each id (the user's folder first), icons through `AppIcons`, opened with `nagi app

@@ -118,6 +118,8 @@ panel, the countdown, the preview toast and the OSD (task 26c).
   (`selection`) has `no_anim` in `default/hypr/animations.lua`, else its border is in the shot.
 - `window`: the active one or `--address`; only a window that is on screen. grim takes the
   rectangle, so whatever covers it is in the shot.
+- `nagi capture edit <picture>`: satty on a saved picture, saving `…-edited.png` (the notification's
+  Edit; the launcher's Screenshots uses it).
 - Folder: `$NAGI_CAPTURES_DIR` (tests), else `capture.folder`, else `<xdg PICTURES>/Screenshots`
   (`~/Pictures` when xdg answers `$HOME`). Name: `capture-YYYY-MM-DD_HH-MM-SS.png` (`-2`, `-3`… when taken).
 - Default: saved and copied (`capture.copy`; `--copy` / `--no-copy` over it). `--edit`: satty, saving to `…-edited.png`. `--no-save`: the file
