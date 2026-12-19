@@ -48,17 +48,6 @@
         { "id": "update.nagi", "label": "Nagi", "icon": "refresh", "command": "nagi update nagi" },
         { "id": "update.firmware", "label": "Firmware", "icon": "monitor", "command": "nagi update firmware" }
       ]
-    },
-    {
-      "id": "system", "label": "System", "icon": "power", "hint": "lock, suspend, restart, shut down",
-      "children": [
-        { "id": "system.lock", "label": "Lock", "icon": "lock", "section": "Session", "command": "nagi system lock" },
-        { "id": "system.suspend", "label": "Suspend", "icon": "moon", "section": "Session", "command": "nagi system suspend", "keywords": ["sleep"] },
-        { "id": "system.logout", "label": "Log out", "icon": "logout", "section": "Session", "command": "nagi power confirm logout" },
-        { "id": "system.restart", "label": "Restart", "icon": "refresh", "section": "Power", "command": "nagi power confirm reboot", "keywords": ["reboot"] },
-        { "id": "system.shutdown", "label": "Shut down", "icon": "power", "section": "Power", "command": "nagi power confirm poweroff", "keywords": ["poweroff"] },
-        { "id": "system.about", "label": "About Nagi", "icon": "info", "section": "Nagi", "command": "nagi about", "keywords": ["version"] }
-      ]
     }
   ]
 }

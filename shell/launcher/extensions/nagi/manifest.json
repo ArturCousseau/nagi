@@ -18,6 +18,18 @@
     { "id": "theme", "name": "Switch Theme", "subtitle": "Nagi", "icon": "pencil", "mode": "list", "search": "local", "timeoutMs": 4000,
       "keywords": ["theme", "style", "appearance", "akane", "shizuka", "colors"], "placeholder": "Search themes…" },
     { "id": "wallpaper", "name": "Change Wallpaper", "subtitle": "Nagi", "icon": "image", "mode": "list", "search": "local", "timeoutMs": 4000,
-      "keywords": ["wallpaper", "background", "picture", "style"], "placeholder": "Search wallpapers…" }
+      "keywords": ["wallpaper", "background", "picture", "style"], "placeholder": "Search wallpapers…" },
+    { "id": "lock", "name": "Lock", "subtitle": "Nagi", "icon": "lock", "mode": "action", "timeoutMs": 4000,
+      "keywords": ["screen", "session", "power"] },
+    { "id": "suspend", "name": "Suspend", "subtitle": "Nagi", "icon": "moon", "mode": "action", "timeoutMs": 4000,
+      "keywords": ["sleep", "power"] },
+    { "id": "restart", "name": "Restart", "subtitle": "Nagi", "icon": "refresh", "mode": "action", "timeoutMs": 4000,
+      "keywords": ["reboot", "power"] },
+    { "id": "shutdown", "name": "Shut Down", "subtitle": "Nagi", "icon": "power", "mode": "action", "timeoutMs": 4000,
+      "keywords": ["poweroff", "power", "turn off"] },
+    { "id": "logout", "name": "Log Out", "subtitle": "Nagi", "icon": "logout", "mode": "action", "timeoutMs": 4000,
+      "keywords": ["sign out", "session", "power"] },
+    { "id": "about", "name": "About Nagi", "subtitle": "Nagi", "icon": "info", "mode": "action", "timeoutMs": 4000,
+      "keywords": ["version", "nagi"] }
   ]
 }

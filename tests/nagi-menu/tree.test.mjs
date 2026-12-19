@@ -10,7 +10,7 @@ test("the shipped tree builds without warnings, with its categories", () => {
   const { t, warnings } = tree()
   assert.deepEqual(warnings, [])
   assert.deepEqual(plain(t.root.children.map(c => c.label)),
-    ["Capture", "Toggle", "Settings", "Install", "Remove", "Update", "System"])
+    ["Capture", "Toggle", "Settings", "Install", "Remove", "Update"])
   assert.equal(t.byId.capture.children.length, 5)
   assert.equal(t.byId.toggle.children.length, 6)
   assert.equal(t.byId.settings.kind, "action")

@@ -74,9 +74,9 @@ test("capture and toggle are the same tree opened on that category", () => {
 })
 
 test("the user's menu.json still merges over it: hidden, after, a new node", () => {
-  const items = ask({}, { items: [{ id: "capture", hidden: true }, { id: "system", after: "capture" },
+  const items = ask({}, { items: [{ id: "capture", hidden: true }, { id: "update", after: "capture" },
     { id: "notes", label: "Notes", icon: "pencil", command: "nagi open ~/notes" }] })
-  assert.deepEqual(items.map(i => i.title).slice(0, 3), ["System", "Toggle", "Settings"])
+  assert.deepEqual(items.map(i => i.title).slice(0, 3), ["Update", "Toggle", "Settings"])
   assert.ok(!items.some(i => i.title === "Capture"))
   assert.equal(items[items.length - 1].title, "Notes")
   assert.equal(items[items.length - 1].actions[0].argv[0], "nagi")
@@ -98,7 +98,7 @@ test("manifest: Nagi Menu is a root command, capture and toggle are hidden ones"
   const r = Manifest.parse({ id: "nagi", dir, source: "native", manifest: JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")), missing: [] })
   assert.equal(r.error || "", "")
   assert.equal((r.warnings || []).length, 0)
-  assert.deepEqual([...r.ext.commands.map(c => c.id + ":" + c.hidden)], ["nagi:false", "capture:true", "toggle:true", "theme:false", "wallpaper:false"])
+  assert.deepEqual([...r.ext.commands.map(c => c.id + ":" + c.hidden)], ["nagi:false", "capture:true", "toggle:true", "theme:false", "wallpaper:false", "lock:false", "suspend:false", "restart:false", "shutdown:false", "logout:false", "about:false"])
 })
 
 test("the root shows Favorites first, in the chosen order, and not again below", () => {
