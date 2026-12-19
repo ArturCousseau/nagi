@@ -14,8 +14,11 @@ shown while the user has chosen none; `default/nagi/settings.json` has the last 
   sun bigger and lower, as the canvas has it). The same script writes it (`variants` in
   `src/nagi-sun-akane.mjs`), in the same sizes. Not offered as a wallpaper to choose: the lock
   screen uses it only while the user has chosen no wallpaper of their own.
+- `greeter/<name>/<width>x<height>.png`: a third picture (44f: Akane's login screen, the sun in the
+  middle with the form inside it). Same script, sizes and license. The greeter's installed copy
+  carries this folder and `LICENSE` (`install/greeter-files.sh`); it never shows the user's own.
 
-The PNGs are versioned (under 5 MB in all, the lock variant 2.7 MB of it), so installing and updating render nothing.
+The PNGs are versioned (about 8 MB in all: the lock variant 2.7 MB, the greeter's 3.2 MB), so installing and updating render nothing.
 
 A new concept also needs its anchor in `dev/wallpapers.mjs` (where its pieces sit on a wider screen).
 

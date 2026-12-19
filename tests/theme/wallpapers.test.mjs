@@ -98,21 +98,29 @@ test("a wallpaper drawn by code (src/<name>.mjs) is the same every time, at any 
   assert.equal(file.readUInt32BE(20), 108)
 })
 
-test("a wallpaper's variants (the lock screen's sun) are drawn from the same script, bigger and lower", async () => {
+test("a wallpaper's variants (the lock screen's and the greeter's sun) are drawn from the same script", async () => {
   const { draw, variants } = await import(join(dir, "src", "nagi-sun-akane.mjs"))
-  assert.deepEqual(Object.keys(variants), ["lock/nagi-sun-akane"])
-  const lock = variants["lock/nagi-sun-akane"](192, 108)
-  assert.equal(lock.length, 192 * 108 * 3)
-  assert.ok(lock.equals(variants["lock/nagi-sun-akane"](192, 108)), "deterministic")
-  assert.ok(!lock.equals(draw(192, 108)), "not the desktop's picture")
-  for (const [w, h] of SIZES) {
-    const png = readFileSync(join(dir, "lock/nagi-sun-akane", w + "x" + h + ".png"))
-    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [w, h])
+  assert.deepEqual(Object.keys(variants), ["lock/nagi-sun-akane", "greeter/nagi-sun-akane"])
+  const desktop = draw(192, 108)
+  const seen = []
+  for (const name of Object.keys(variants)) {
+    const pixels = variants[name](192, 108)
+    assert.equal(pixels.length, 192 * 108 * 3)
+    assert.ok(pixels.equals(variants[name](192, 108)), name + ": deterministic")
+    assert.ok(!pixels.equals(desktop), name + ": not the desktop's picture")
+    assert.ok(seen.every(p => !p.equals(pixels)), name + ": not another variant's")
+    seen.push(pixels)
+    for (const [w, h] of SIZES) {
+      const png = readFileSync(join(dir, name, w + "x" + h + ".png"))
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [w, h])
+    }
   }
 })
 
-test("the shell takes the lock variant's size for a screen like Nagi's other wallpapers", () => {
-  const at = size => "/x/default/wallpapers/lock/nagi-sun-akane/" + size + ".png"
-  assert.equal(sized(at("1920x1080"), 3440, 1440), at("3440x1440"))
-  assert.equal(sized(at("1920x1080"), 1280, 720), at("1920x1080"))
+test("the shell takes the lock and greeter variants' size for a screen like Nagi's other wallpapers", () => {
+  for (const variant of ["lock", "greeter"]) {
+    const at = size => "/x/default/wallpapers/" + variant + "/nagi-sun-akane/" + size + ".png"
+    assert.equal(sized(at("1920x1080"), 3440, 1440), at("3440x1440"))
+    assert.equal(sized(at("1920x1080"), 1280, 720), at("1920x1080"))
+  }
 })

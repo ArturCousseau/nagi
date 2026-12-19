@@ -9,9 +9,12 @@
 //   draw(width, height) → Buffer of width × height × 3 bytes (RGB)
 
 const SEED = 44
-// the desktop's sun; the lock screen's (44d) is bigger, lower and further right, as the canvas has it
+// the desktop's sun; the lock screen's (44d) is bigger, lower and further right; the greeter's
+// (44f) bigger still, centred; all as the canvas has them
 const DESKTOP = { horizon: 0.615, sunX: 0.665, sunR: 330 }   // horizon of the height, sunX of the width, radius in units
 const LOCK = { horizon: 0.67, sunX: 0.736, sunR: 444 }
+// the greeter's (44f): the sun in the middle, the login form inside it, as the canvas has it
+const GREETER = { horizon: 0.67, sunX: 0.5, sunR: 490 }
 
 // mulberry32: a small seeded PRNG, the same numbers on every machine
 function prng(seed) {
@@ -110,4 +113,7 @@ export function draw(width, height, scene = DESKTOP) {
 
 // other pictures of the same sun, written next to the wallpaper by `nagi-dev wallpapers`:
 // default/wallpapers/<path>/<width>x<height>.png (not offered as a wallpaper to choose)
-export const variants = { "lock/nagi-sun-akane": (width, height) => draw(width, height, LOCK) }
+export const variants = {
+  "lock/nagi-sun-akane": (width, height) => draw(width, height, LOCK),
+  "greeter/nagi-sun-akane": (width, height) => draw(width, height, GREETER),
+}
