@@ -1,0 +1,6 @@
+#!/bin/sh
+# fake hyprctl: activewindow -j says $FAKE_CLASS; a dispatch is appended to $FAKE_HYPR_LOG
+case "$1" in
+  activewindow) printf '{"class":"%s"}\n' "$FAKE_CLASS" ;;
+  dispatch) printf '%s\n' "$2" >> "$FAKE_HYPR_LOG" ;;
+esac

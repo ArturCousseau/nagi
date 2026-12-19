@@ -1,0 +1,6 @@
+#!/bin/sh
+# fake wl-paste: --list-types prints $FAKE_TYPES (one per line); -t x-kde-passwordManagerHint prints $FAKE_HINT
+case "$*" in
+  *--list-types*) printf '%s\n' $FAKE_TYPES ;;
+  *x-kde-passwordManagerHint*) printf '%s' "$FAKE_HINT" ;;
+esac

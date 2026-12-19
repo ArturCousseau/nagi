@@ -8,7 +8,7 @@ only; no code of theirs is in it. It will replace the Nagi menu (`menu.md`) and 
 `HYPR + SPACE` (45d); until then the three live side by side, and nothing here touches them.
 
 Everything listed comes from an **extension**. The shell ships Apps, Downloads and Screenshots
-(45b); Clipboard, Math, Emoji, the 凪 menu and Favorites come in 45c–45d with this same format.
+(45b), Clipboard and Math (45c, `clipboard.md`); Emoji, the 凪 menu and Favorites come in 45d with this same format.
 The engine has no special case for any of them.
 The theme changes how the pieces look and where they sit, never content, order, actions or
 commands (`layout.launcher`, `tokens.md`).
@@ -38,7 +38,7 @@ Read at shell start and every time the launcher opens (`nagi launcher ext list -
 | `requires` | `[]` | commands; one missing → not loaded (INFO log, `ext list`: `requires`) |
 | `backend` | `backend.sh` | executable, relative to the folder. `builtin:apps`: the shell's own only |
 | `commands` | required, ≥ 1 | below |
-| `preferences` | `[]` | `{ id, title, description, type: text \| number \| toggle \| select, default, options: [{ value, title }] }`: the Configure page's rows (below); the values come from `launcher.json` `extensions.<id>.preferences`, checked against the type, else the default |
+| `preferences` | `[]` | `{ id, title, description, type: text \| number \| toggle \| select \| button, default, options: [{ value, title }] }`: the Configure page's rows (below); the values come from `launcher.json` `extensions.<id>.preferences`, checked against the type, else the default |
 | `secrets` | `[]` | `{ id, title, description }`: kept in the Secret Service, below |
 
 A **command**: `{ id, name, icon, mode, keywords, subtitle, search, debounceMs,
@@ -52,7 +52,8 @@ timeoutMs, minQuery, detail, placeholder, filters, root }`.
 | `timeoutMs` | 3000 | 100–30000 |
 | `detail` | `false` | a list with the detail panel at its right (the item's `detail`). Never the default |
 | `filters` | `[]` | `[{ id, title }]`: the chip at the search's right; Tab / shift Tab / a click change it; the backend gets `filter` (the first by default) |
-| `root` | `false` | its items are searched from the root too (Apps). `local`: in "Results" with the commands; `backend`: a section of its own, from `minQuery` on |
+| `root` | `false` | its items are searched from the root too (Apps). `local`: in "Results" with the commands; `backend`: a section of its own (named by its first item's `section`, else the command), from `minQuery` (at least 1) on |
+| `rootTop` | `false` | with `root` and `search: backend`: that section comes before "Results" (Math's answer) |
 | `subtitle` | the extension's name | beside the command's name in the root |
 | `placeholder` | `Search <name>…` | |
 
@@ -71,7 +72,7 @@ through `services/AppIcons`, the dock's resolver), or an absolute picture path.
 `action` and `item` only with context `action` (a `backend` action, or an `action` command:
 `action: "run"`, `item: ""`).
 
-**Output** (stdout, one JSON object):
+**Output** (stdout, one JSON object; `{ "error": "…" }` shows that text where the items would be, `color.warning`):
 - a list or grid: `{ "items": [item, …] }` (at most `limit`);
 - a detail command: `{ "detail": detail }`;
 - an action: `{ "notice": "…", "close": false, "undo": { "id", "item" } }` (all optional; the
@@ -98,6 +99,7 @@ A backend that returns `total` > `limit` items is paged this way; sorting must b
 | `drag` | what it is dragged out as: `{ file: "/abs" }` (text/uri-list, + the path as text) \| `{ text: "…" }` \| `{ image: "/abs.png" }` (image/png + its URI) |
 | `detail` | `{ text, mono, image: "/abs", metadata: [{ label, value }] }` (the side panel, a detail view) |
 | `image` | a grid tile's picture (`/abs`) |
+| `hero` | the item as a big answer row instead of a line (45c, Math): `{ from?: side, to: side, note }`, `side = { value, unit, unitFirst, label }`: two values (display font) with an arrow and a line between, `to` alone is centred, the note under. Selected and run like any row. Tokens `launcher.hero*` |
 
 **Actions** (`js/actions.js`): `{ title, type, key?, confirm?, id? }`
 
@@ -109,6 +111,8 @@ A backend that returns `total` > `limit` items is paged this way; sorting must b
 | `push` | `items` (+ `listTitle`) | a list inside the launcher (same item shape) |
 | `command` | `command: "ext/cmd"` | opens that command |
 | `backend` | `id` (required) | the backend runs again with context `action`: what needs a secret stays in the backend |
+
+A **`button`** preference holds no value: `{ id, title, type: "button", label, action, confirm }`; on the Configure page ↵ asks (`confirm`, as an action's) and runs the backend's `action` (Clipboard: Clear history).
 
 `key`: ctrl and/or alt, optional shift, a letter, a digit or `return` (`"ctrl return"`);
 ctrl K is the launcher's. `confirm`: `true` or `{ title, detail, button }` (Nagi's dialog;
@@ -170,6 +174,9 @@ transfer is added by Qt). Meanwhile the window lets go of the keyboard and its f
 comes back stays (its `DropArea`; Qt reports the drop action as 0 here, so it can't be
 used), and the grab comes back `motion.launcherRegrab` later (made again at once, Hyprland
 clears it as a click outside). A picture's bytes are read while its item is selected.
+A file is offered as `text/uri-list`, `x-special/gnome-copied-files` (`copy\nfile://…`) and `application/x-kde-cutselection` (`0`), a picture
+as `image/png` + both lists: what Strata (a Rust + GTK 4 file manager) itself drags, and Dolphin, Thunar and Nautilus take. Copying a file to the
+clipboard offers `text/uri-list` only (wl-copy takes one type); Strata falls back to it (`clipboard.md`).
 Tested in nested with `dev/nested/drop-target` (`nested run qs -p dev/nested/drop-target`;
 it logs each drop).
 
@@ -178,7 +185,7 @@ it logs each drop).
 `launcher.json` (`default/nagi/launcher.json`, then `<config>/launcher.json`, same key wins,
 `""`/`null` removes): `{ "shortcuts": { "apps/apps": "HYPR + A" } }`, a command (`ext` or
 `ext/cmd`) → a Hyprland key combination (`HYPR` = `CTRL + ALT + SUPER`). Default: Applications
-`HYPR + A`, Downloads `HYPR + SHIFT + D`, Screenshots `HYPR + SHIFT + S`; one Hyprland already
+`HYPR + A`, Downloads `HYPR + SHIFT + D`, Screenshots `HYPR + SHIFT + S`, Clipboard `HYPR + SHIFT + V`; one Hyprland already
 binds is left out and `nagi doctor` says so. Nothing on `HYPR + SPACE` (Vicinae's until 45d).
 `aliases` and `extensions.<id>.preferences` live in the same file (Configure, above).
 
@@ -198,7 +205,10 @@ The root shows a command's caps (`nagi launcher caps`).
 Every command has a **Configure…** page: ctrl K on the command (at the root) or on any of its
 items → "Configure…" (an action the launcher adds; not an extension's). A whole page
 (`LauncherConfigure`, `js/configure.js`), made from the manifest:
-- **Command**: *Hotkey* (↵ records: the next key with HYPR / Ctrl / Alt / Super held is the
+- **Command**: *Hotkey* (↵ records: Hyprland is put in an empty submap meanwhile (`nagi-record`, defined in
+  `default/hypr/bindings.lua`; `nagi launcher submap hold`, a process the launcher runs only while it records:
+  it leaves the submap on a TERM, when the shell is gone, or after 60 s), so a key Hyprland binds reaches the
+  launcher and the check below names it; the next key with HYPR / Ctrl / Alt / Super held is the
   combination, Esc cancels, Backspace removes it; `nagi launcher shortcuts set <cmd> <keys>`
   checks it first, as the shortcuts' doctor does, so a key Hyprland already binds, or another
   command's, is refused on the spot with the reason in the row and the old key stays; else it is
@@ -244,7 +254,7 @@ icon theme, "3 h ago", the day label, thumbnails, the clipboard, the trash).
 `status [--json]` (tests: open, focused, dragging, level, kind, mode, query, filter, selected,
 items, titles, sections, actions, drag, pending, error, errorKind, detail, notice, undo, total,
 configure, panel, extensions, apps) · `ext list [--json] | new <name> | secret set|clear|status <ext> <id>` ·
-`shortcuts [list|apply|check|set]` · `config pref <ext> <id> <json> | alias <cmd> <alias|none>`. IPC: `launcher`, `launcherStatus`. `nagi app index`: the
+`shortcuts [list|apply|check|set]` · `config pref <ext> <id> <json> | alias <cmd> <alias|none>` · `submap hold [seconds]` (the key recorder's). IPC: `launcher`, `launcherStatus`. `nagi app index`: the
 desktop files and the ids whose entry says `Hidden=true` (Quickshell's DesktopEntry has no
 such property).
 
@@ -252,7 +262,7 @@ such property).
   `LauncherRun`, `LauncherProcess`, `LauncherWindow`, `LauncherList`, `LauncherGrid`,
   `LauncherRow`, `LauncherTile`, `LauncherDetail`, `LauncherActions`, `LauncherIcon`,
   `LauncherKeycap(s)`, `LauncherField`, `LauncherMarked`, `LauncherDragSource`,
-  `LauncherConfigure`; `js/` pure: manifest, actions, items, search, nav, view, configure
+  `LauncherConfigure`, `LauncherHero`; `js/` pure: manifest, actions, items, search, nav, view, configure
   (tests: `tests/launcher/`).
   `bin/nagi-launcher.mjs` loads `js/manifest.js` too (one set of rules).
 - `extensions/apps/`: Apps (builtin): DesktopEntries minus NoDisplay and Hidden, the first

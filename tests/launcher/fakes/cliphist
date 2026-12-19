@@ -1,0 +1,41 @@
+#!/usr/bin/env node
+// A stand-in for cliphist in the clipboard tests: the same commands and the same list lines,
+// over a JSON file (-db-path). Not the real thing: its store/dedupe rules are what cliphist's are.
+import { readFileSync, writeFileSync, existsSync } from "node:fs"
+const a = process.argv.slice(2)
+const opt = { "-db-path": "", "-max-items": "750", "-preview-width": "100", "-max-dedupe-search": "100" }
+while (a.length && a[0].startsWith("-")) { const k = a.shift(); opt[k] = a.shift() }
+const cmd = a.shift()
+const file = opt["-db-path"]
+const load = () => existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { next: 1, items: [] }
+const save = db => writeFileSync(file, JSON.stringify(db))
+const stdin = () => { try { return readFileSync(0) } catch { return Buffer.alloc(0) } }
+function preview(buf) {
+  if (buf.length > 24 && buf[0] === 0x89 && buf[1] === 0x50) {
+    return `[[ binary data ${Math.max(1, Math.round(buf.length / 1024))} KiB png ${buf.readUInt32BE(16)}x${buf.readUInt32BE(20)} ]]`
+  }
+  const t = buf.toString("utf8").split(/\s+/).filter(Boolean).join(" ")
+  return t.length > Number(opt["-preview-width"]) ? t.slice(0, Number(opt["-preview-width"])) + "…" : t
+}
+if (cmd === "version") console.log("0.0-test")
+else if (cmd === "store") {
+  const data = stdin()
+  const db = load()
+  db.items = db.items.filter(i => Buffer.from(i.b, "base64").compare(data) !== 0)
+  db.items.push({ id: db.next++, b: data.toString("base64") })
+  db.items = db.items.slice(-Number(opt["-max-items"]))
+  save(db)
+} else if (cmd === "list") {
+  for (const i of load().items.slice().reverse()) console.log(i.id + "\t" + preview(Buffer.from(i.b, "base64")))
+} else if (cmd === "decode") {
+  const id = a[0] || stdin().toString().split("\t")[0].trim()
+  const it = load().items.find(i => String(i.id) === String(id))
+  if (!it) { console.error("not found"); process.exit(1) }
+  process.stdout.write(Buffer.from(it.b, "base64"))
+} else if (cmd === "delete") {
+  const id = stdin().toString().split("\t")[0].trim()
+  const db = load()
+  db.items = db.items.filter(i => String(i.id) !== id)
+  save(db)
+} else if (cmd === "wipe") save({ next: load().next, items: [] })
+else process.exit(2)
