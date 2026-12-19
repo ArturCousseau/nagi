@@ -191,3 +191,15 @@ for _, m in ipairs({
 }) do
   hl.bind(m[1], run(m[2]), { description = m[3], locked = true, repeating = m[4] })
 end
+
+
+-- ════════════════════════════════════════════════════════════════════════
+-- SUBMAP OF THE LAUNCHER'S KEY RECORDER
+-- ════════════════════════════════════════════════════════════════════════
+-- Nothing to do on purpose (one bind on a key no keyboard has: Hyprland registers a submap
+-- only with a bind in it). While the launcher's Configure page records a hotkey, `nagi launcher
+-- submap hold` puts Hyprland here: no bind is active, so a key Hyprland already uses
+-- (SUPER + R, say) reaches the launcher and the conflict check can say why it is taken.
+hl.define_submap("nagi-record", function()
+  hl.bind("XF86Launch9", hl.dsp.exec_cmd("true"), { description = "Nagi key recorder (unused)" })
+end)

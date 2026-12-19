@@ -272,6 +272,11 @@ end)
 hl.bind("SUPER + R", hl.dsp.exec_cmd(nagi_dev .. " nested shell-restart"),
   { description = "Restart the Nagi shell" })
 
+-- the launcher's key recorder (--base gets it from default/hypr/bindings.lua, defined once)
+if not base then hl.define_submap("nagi-record", function()
+  hl.bind("XF86Launch9", hl.dsp.exec_cmd("true"), { description = "Nagi key recorder (unused)" })
+end) end
+
 -- with --base, the rest comes from default/hypr/bindings.lua
 if base then return end
 
