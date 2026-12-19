@@ -248,6 +248,8 @@
     "markBorder": 1,
     "timeout": 1500,
     "capsPoll": 250,
+    "groupDelay": 400,
+    "groupWindow": 2000,
     "frameSize": 48,
     "frameIcon": 22,
     "textGap": 24,

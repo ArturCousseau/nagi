@@ -7,11 +7,14 @@ import Quickshell.Io
 // `rfkill -J`; the change comes from `rfkill event` (the kernel's rfkill events, no polling):
 // each line re-reads the list once things settle (blocking all radios is several events).
 // `known` turns true after the first read, so the OSD never reports the state at startup.
+// `busy`: an rfkill event came and its read hasn't finished (the OSD waits for it before it
+// shows a Wi-Fi or Bluetooth change: it may be part of airplane mode, js/osdgroup.js).
 Singleton {
   id: root
 
   property bool on: false
   property bool known: false
+  property bool busy: false
 
   Timer {
     id: settle
@@ -33,6 +36,7 @@ Singleton {
         } catch (e) {
           console.warn("airplane: can't read rfkill: " + e.message)
         }
+        root.busy = false
       }
     }
   }
@@ -41,7 +45,10 @@ Singleton {
     running: true
     command: ["rfkill", "event"]
     stdout: SplitParser {
-      onRead: settle.restart()
+      onRead: {
+        root.busy = true
+        settle.restart()
+      }
     }
     onExited: console.info("airplane: rfkill event ended")
   }

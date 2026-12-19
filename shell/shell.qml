@@ -102,6 +102,11 @@ ShellRoot {
       return Osd.command(kind, value, labelText)
     }
 
+    // `nagi osd event <type> on|off` (nested only): a real change, grouped as the radios' are
+    function osdEvent(kind: string, value: string): string {
+      return Osd.event(kind, value)
+    }
+
     // `nagi polkit demo|status`: "" or "error: …"; JSON
     function polkitDemo(scenario: string): string {
       return Polkit.demo(scenario)

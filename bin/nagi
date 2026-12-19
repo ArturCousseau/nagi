@@ -256,6 +256,8 @@
 #                                                 ("demo" before the type is optional)
 #                                                 (no value: the current state; label: state
 #                                                 types only, replaces the label, for tests)
+#   nagi osd event <type> on|off                  nested only: a real change of wifi|bluetooth|airplane|volume,
+#                                                 grouped as the radios' are (one OSD per action)
 #   nagi notify list [--json]                     the history: notifications received and kept
 #                                                 (id, urgency, toast, read, time, app, title)
 #   nagi notify dismiss <id>|--all                dismiss one / every notification
@@ -2439,6 +2441,16 @@ cmd_brightness() {
 cmd_osd() {
   [[ ${1:-} == demo ]] && shift   # `nagi osd demo <type> …` is the same as `nagi osd <type> …`
   local type=${1:-} value=${2:-} label=${3:-} qs out
+  if [[ $type == event ]]; then
+    # nested only: a real change (wifi|bluetooth|airplane|volume on|off), grouped as the
+    # radios' changes are (one OSD per action), without touching the real radios
+    [[ ${NAGI_NESTED:-} == 1 ]] || die "osd event: nested session only"
+    qs=$(qs_bin)
+    [[ -n $qs ]] || die "needs qs or quickshell"
+    out=$(qs_ipc "$qs" call nagi osdEvent "${2:-}" "${3:-}" 2>&1) || die "shell not running? ($out)"
+    [[ -z $out ]] || die "$out"
+    return
+  fi
   [[ -n $type ]] || die "usage: nagi osd [demo] <volume|mute|mic|mic-mute|brightness|caps|wifi|bluetooth|dnd|airplane|keyboard|profile|workspace> [value] [label]"
   qs=$(qs_bin)
   [[ -n $qs ]] || die "needs qs or quickshell"

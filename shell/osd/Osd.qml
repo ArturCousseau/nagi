@@ -8,6 +8,7 @@ import Quickshell.Networking
 import Quickshell.Services.UPower
 import qs
 import qs.services
+import "../js/osdgroup.js" as Group
 
 // What the OSD shows, and when. OsdWindow draws it.
 // Two kinds of content:
@@ -30,7 +31,12 @@ import qs.services
 // Hyprland's activelayout, the power profile) and by
 // `nagi osd`. Do not disturb shows when `nagi notify dnd` changes it (Notifications
 // doesn't call the OSD: the panel's switch shows the state already).
-// Each show restarts the osd.timeout timer; the window fades out after it.
+// Each show restarts the osd.timeout timer; the window fades out after it. One OSD at a time,
+// in one place: a new one replaces what is on screen, whatever its type.
+// One action, one OSD (44d2, js/osdgroup.js): airplane mode turns Wi-Fi and Bluetooth off or
+// on too, and those changes come first; a real Wi-Fi or Bluetooth change waits osd.groupDelay
+// (longer while the rfkill read is pending, Airplane.busy), an airplane change drops it, and
+// radio changes for osd.groupWindow after an airplane change are part of it.
 // Quiet: the first moments after startup (services settle) and a moment after the
 // default device or adapter changes (its new volume isn't a change the user made).
 // Not shown either: audio changes made in the audio panel (Audio.fromPanel), and Caps
@@ -62,6 +68,8 @@ Singleton {
   readonly property var kinds: ["volume", "mute", "mic", "mic-mute", "brightness", "caps", "wifi", "bluetooth", "dnd", "airplane", "keyboard", "profile", "workspace"]
 
   function _show(next) {
+    Group.drop(root._group)
+    if (root._nested) console.info("osd: shown " + next.source)
     const snap = !root.onScreen || root.source !== next.source
     root.kind = next.kind
     root.source = next.source
@@ -235,6 +243,55 @@ Singleton {
 
   // ------------------------------------------------------------ events
 
+  readonly property bool _nested: Quickshell.env("NAGI_NESTED") === "1"
+
+  // a real change (not `nagi osd`): shown now, held, or dropped (js/osdgroup.js); `show`
+  // builds the OSD when it is shown, so a held change shows the state of that moment
+  property var _group: Group.initial()
+  property var _pending: null
+  function _real(source, show) {
+    const r = Group.onEvent(root._group, source, Date.now(),
+                            { delay: Theme.osd.groupDelay, window: Theme.osd.groupWindow })
+    if (r === Group.SHOW) show()
+    else if (r === Group.HOLD) {
+      root._pending = show
+      if (!groupTimer.running) {
+        groupTimer.waits = 0
+        groupTimer.start()
+      }
+    }
+  }
+  Timer {
+    id: groupTimer
+    property int waits: 0
+    interval: Theme.osd.groupDelay
+    onTriggered: {
+      // waits for the rfkill read a few times at most (a read that never ends)
+      const r = Group.onTimer(root._group, Airplane.busy && waits < 4)
+      if (r === Group.WAIT) {
+        waits++
+        restart()
+      } else if (r !== "" && root._pending) {
+        const show = root._pending
+        root._pending = null
+        show()
+      }
+    }
+  }
+
+  // nested only (`nagi osd event`): a real change as the radios would send it, to try the
+  // grouping without touching the real Wi-Fi or Bluetooth. Returns "" or an error.
+  function event(source, arg) {
+    if (!root._nested) return "osd event: nested session only"
+    const v = arg === "on" ? true : arg === "off" ? false : null
+    if (v === null) return "osd event: value must be on or off"
+    const builders = { wifi: () => root.wifi(v), bluetooth: () => root.bluetooth(v),
+                       airplane: () => root.airplane(v), volume: () => root.volume(v ? 0.6 : 0.3) }
+    if (!builders[source]) return "osd event: type must be " + Object.keys(builders).join(", ")
+    root._real(source, builders[source])
+    return ""
+  }
+
   property bool _armed: false
   Timer {
     running: true
@@ -297,17 +354,17 @@ Singleton {
   on_CapsChanged: if (_live()) caps()
   on_WifiOnChanged: {
     if (!_wifiOn) _wifiDropped = false
-    if (_live()) wifi()
+    if (_live()) _real("wifi", () => root.wifi())
   }
   on_SsidChanged: {
     _wifiDropped = _ssid === "" && _wifiOn
-    if (_live()) wifi()
+    if (_live()) _real("wifi", () => root.wifi())
   }
-  on_BtOnChanged: if (_live()) bluetooth()
+  on_BtOnChanged: if (_live()) _real("bluetooth", () => root.bluetooth())
 
   // airplane mode: rfkill events (services/Airplane); the first read is never shown
   readonly property bool _airplane: Airplane.on
-  on_AirplaneChanged: if (_live() && Airplane.known) airplane()
+  on_AirplaneChanged: if (_live() && Airplane.known) _real("airplane", () => root.airplane())
 
   // power profile: power-profiles-daemon over D-Bus (Battery.profile). The profile read
   // at startup is never shown (the 2 s arming), and a daemon coming and going isn't a change.

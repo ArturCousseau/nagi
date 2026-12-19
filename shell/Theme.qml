@@ -550,6 +550,8 @@ Singleton {
     readonly property int markBorder: root._num("osd", "markBorder")
     readonly property int timeout: root._num("osd", "timeout")
     readonly property int capsPoll: root._num("osd", "capsPoll")
+    readonly property int groupDelay: root._num("osd", "groupDelay")
+    readonly property int groupWindow: root._num("osd", "groupWindow")
     readonly property int frameSize: root._num("osd", "frameSize")
     readonly property int frameIcon: root._num("osd", "frameIcon")
     readonly property int textGap: root._num("osd", "textGap")

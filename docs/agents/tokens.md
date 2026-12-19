@@ -86,6 +86,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `osd.markSize` / `markBorder` | 7 / 1 | the on/off square: stamp red when on, an outline in `off` when off |
 | `osd.timeout` | 1500 ms | time the OSD stays after the last event |
 | `osd.capsPoll` | 250 ms | Caps Lock LED poll (no event exists for it), only when `osd.capsLock` is on in settings.json |
+| `osd.groupDelay` / `groupWindow` | 400 / 2000 ms | one OSD per action (44d2, `shell/js/osdgroup.js`): a real Wi-Fi or Bluetooth change waits `groupDelay` (longer while the rfkill read is pending) in case airplane mode is behind it; radio changes for `groupWindow` after an airplane change are part of it. Same in every theme |
 | `dock.iconSize` | 36 | dock icons: the apps' own (`AppIcon` with `backing: false`; no icon: a `surface` square); folders: the theme's icons. **Task 19: Artur's decision, not the canvas** (it was 52, measured on the crops): for the dock, these sizes and the rounded card replace the canvas. Every `dock.*` size below was scaled by 36/52 and rounded to an even number (whole physical px at 1.5) |
 | `dock.paddingX` / `paddingTop` / `paddingBottom` | 18 / 10 / 4 | dock card (`bgAlt`): sides; above the icons; under the marks. Card 10 + 36 + 6 + 2 + 4 = 58 |
 | `dock.radius` / `border` | 14 / 1 | the card's corners and its border, in `surfaceAlt` (a step lighter than the card) |
