@@ -129,10 +129,14 @@ test("the Wi-Fi password never reaches an argument or a file", t => {
 })
 
 test("airplane and network info", t => {
-  const { ok, calls, state, edit } = setup(t)
+  const { dir, ok, calls, state, edit } = setup(t)
   assert.equal(ok(["airplane"]), "off")
   ok(["airplane", "on"])
   assert.deepEqual(writes(calls()), [{ tool: "rfkill", args: ["block", "all"] }])
+  // 44e: the intent the OSD reads (airplane mode, not the last radio turned off by hand)
+  const intent = readFileSync(join(dir, "run/nagi/airplane-intent"), "utf8")
+  assert.match(intent, /^on [0-9]{13}\n$/)
+  assert.ok(Math.abs(Date.now() - Number(intent.split(" ")[1])) < 60000)
   assert.equal(ok(["airplane"]), "on")
   assert.equal(state().wifi.active, "")
   assert.equal(ok(["network", "info", "ssid"]), "Not connected")

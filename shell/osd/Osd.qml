@@ -286,7 +286,8 @@ Singleton {
     const v = arg === "on" ? true : arg === "off" ? false : null
     if (v === null) return "osd event: value must be on or off"
     const builders = { wifi: () => root.wifi(v), bluetooth: () => root.bluetooth(v),
-                       airplane: () => root.airplane(v), volume: () => root.volume(v ? 0.6 : 0.3) }
+                       airplane: () => root.airplane(v), "airplane-radio": () => root.airplane(v),
+                       volume: () => root.volume(v ? 0.6 : 0.3) }
     if (!builders[source]) return "osd event: type must be " + Object.keys(builders).join(", ")
     root._real(source, builders[source])
     return ""
@@ -364,7 +365,8 @@ Singleton {
 
   // airplane mode: rfkill events (services/Airplane); the first read is never shown
   readonly property bool _airplane: Airplane.on
-  on_AirplaneChanged: if (_live() && Airplane.known) _real("airplane", () => root.airplane())
+  // (44e: only airplane mode itself; the last radio turned off by hand shows that radio's OSD)
+  on_AirplaneChanged: if (_live() && Airplane.known) _real(Airplane.action ? "airplane" : "airplane-radio", () => root.airplane())
 
   // power profile: power-profiles-daemon over D-Bus (Battery.profile). The profile read
   // at startup is never shown (the 2 s arming), and a daemon coming and going isn't a change.

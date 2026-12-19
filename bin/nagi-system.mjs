@@ -262,8 +262,20 @@ function airplane(words) {
     return print(list.length > 0 && list.every(d => d.soft === "blocked") ? "on" : "off")
   }
   const on = onOff(words[0], "nagi airplane")
+  airplaneIntent(on)
   must("rfkill", [on ? "block" : "unblock", "all"], "airplane mode " + words[0])
   print("nagi: airplane mode " + words[0])
+}
+
+// the shell's OSD tells airplane mode from the last radio turned off by hand (both block every
+// radio) by this: what `nagi airplane` was asked, and when (shell/js/osdgroup.js airplaneAction)
+function airplaneIntent(on) {
+  const run = process.env.XDG_RUNTIME_DIR
+  if (!run) return
+  try {
+    fs.mkdirSync(run + "/nagi", { recursive: true })
+    fs.writeFileSync(run + "/nagi/airplane-intent", (on ? "on " : "off ") + Date.now() + "\n")
+  } catch (e) { /* the OSD falls back to the events */ }
 }
 
 // ── network info ────────────────────────────────────────────────────────

@@ -69,3 +69,30 @@ test("other types show at once", () => {
   for (const s of ["volume", "mute", "mic", "brightness", "caps", "profile", "keyboard"])
     assert.equal(G.onEvent(st, s, 0, o), G.SHOW)
 })
+
+// 44e: the last radio turned off by hand blocks every radio too; that is not airplane mode
+test("Bluetooth off by hand with Wi-Fi already off: the Bluetooth OSD, not airplane mode", () => {
+  assert.deepEqual(run([{ at: 0, source: "bluetooth" }, { at: 200, source: "airplane-radio" }], 200), ["bluetooth"])
+})
+
+test("Wi-Fi on by hand in airplane mode: the Wi-Fi OSD", () => {
+  assert.deepEqual(run([{ at: 0, source: "airplane-radio" }, { at: 150, source: "wifi" }]), ["wifi"])
+})
+
+test("airplaneAction: nagi airplane's intent, or two kinds of radio in the events", () => {
+  const now = 1_000_000
+  assert.equal(G.airplaneAction(true, 1, "on " + (now - 300), now, 2000), true)
+  assert.equal(G.airplaneAction(false, 1, "off " + (now - 300) + "\n", now, 2000), true)
+  assert.equal(G.airplaneAction(true, 1, "off " + (now - 300), now, 2000), false)   // asked the other state
+  assert.equal(G.airplaneAction(true, 1, "on " + (now - 5000), now, 2000), false)   // long ago
+  assert.equal(G.airplaneAction(true, 1, "", now, 2000), false)                       // a radio by hand
+  assert.equal(G.airplaneAction(true, 2, "", now, 2000), true)                        // rfkill block all
+  assert.equal(G.airplaneAction(true, 0, "garbage", now, 2000), false)
+})
+
+test("rfkillChange: the radio kind of a change line", () => {
+  assert.equal(G.rfkillChange("2026-12-18 10:00:00,123456-03:00: idx 1 type 2 op 2 soft 1 hard 0"), "2")
+  assert.equal(G.rfkillChange("2026-12-18 10:00:00,123456-03:00: idx 0 type 1 op 0 soft 0 hard 0"), "")  // the start's list
+  assert.equal(G.rfkillChange("idx 3 type 1 op 3 soft 1 hard 0"), "1")
+  assert.equal(G.rfkillChange("nonsense"), "")
+})
