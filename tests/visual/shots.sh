@@ -30,27 +30,12 @@ jq -n --arg f "$cfg/files" '{ pinned: ["foot", "com.mitchellh.ghostty"], folders
 # the capture layer opens with this region selected (logical px of the 1280x720 output)
 echo '{ "mode": "region", "record": false, "region": { "x": 210, "y": 150, "w": 520, "h": 300 } }' > "$state/capture.json"
 "$nd" nested run bash -c 'for a in $(hyprctl clients -j | jq -r ".[].address"); do hyprctl dispatch "hl.dsp.window.close({ window = \"address:$a\" })" >/dev/null; done'
-# A PipeWire of its own: the shell's audio service (Quickshell Pipewire) would read the REAL one,
-# whose volume changes while the shots are taken (and which a test must never change). This one
-# has a single null sink, "Test Speakers", the default; the shell reaches it by PIPEWIRE_REMOTE.
+# A PipeWire of its own (dev/nested/test-pipewire.sh): the shell's audio service would read the
+# REAL one, whose volume changes while the shots are taken (and which a test must never change)
+. "$repo/dev/nested/test-pipewire.sh"
 pw=$(mktemp -d)
-cat > "$pw/test.conf" <<'CONF'
-context.properties = { core.daemon = true core.name = pipewire-0 support.dbus = false log.level = 1 }
-context.spa-libs = { audio.convert.* = audioconvert/libspa-audioconvert support.* = support/libspa-support }
-context.modules = [
-  { name = libpipewire-module-protocol-native } { name = libpipewire-module-metadata }
-  { name = libpipewire-module-adapter } { name = libpipewire-module-client-node } { name = libpipewire-module-access }
-]
-context.objects = [
-  { factory = metadata args = { metadata.name = default } }
-  { factory = adapter args = { factory.name = support.null-audio-sink node.name = nagi-test-sink
-      node.description = "Test Speakers" media.class = Audio/Sink audio.position = [ FL FR ] } }
-]
-CONF
-PIPEWIRE_RUNTIME_DIR=$pw pipewire -c "$pw/test.conf" >/dev/null 2>&1 & pwpid=$!
-trap 'kill $pwpid 2>/dev/null; rm -rf "$cfg" "$state" "$pw"' EXIT
-for _ in $(seq 30); do [[ -S $pw/pipewire-0 ]] && break; sleep 0.1; done
-PIPEWIRE_RUNTIME_DIR=$pw pw-metadata -n default 0 default.audio.sink '{"name":"nagi-test-sink"}' >/dev/null
+test_pipewire_start "$pw" >/dev/null || exit 1
+trap 'test_pipewire_stop "$pw"; rm -rf "$cfg" "$state" "$pw"' EXIT
 # NAGI_FIXED_TIME: the bar's and the lock screen's clock show this time (44d), so no shot depends on the width of the time
 "$nd" nested shell-restart NAGI_CONFIG_DIR="$cfg" NAGI_STATE_DIR="$state" PIPEWIRE_REMOTE="$pw/pipewire-0" NAGI_FIXED_TIME=2026-12-16T19:37:00 >/dev/null
 sleep 4

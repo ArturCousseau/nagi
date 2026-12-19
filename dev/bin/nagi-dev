@@ -10,6 +10,8 @@ set -euo pipefail
 NAGI_DEV_PATH="${NAGI_DEV_PATH:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)}"
 export NAGI_PATH="$NAGI_DEV_PATH"
 RUNTIME="${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is not set}"
+# shellcheck source=../nested/test-pipewire.sh
+. "$NAGI_DEV_PATH/dev/nested/test-pipewire.sh"
 STATE_DIR="$RUNTIME/nagi-dev"
 
 usage() {
@@ -24,7 +26,8 @@ Usage: nagi-dev <command>
                         the dev's own on top, user files in the nested hypr-user/;
                         animations on (default/hypr/animations.lua), NAGI_NESTED_ANIMATIONS=0: off;
                         idle inhibited (stay awake, kept across shell restarts) unless --idle;
-                        --fake-system: nmcli, bluetoothctl, wpctl… are tests/fake-bin shims
+                        --fake-system: nmcli, bluetoothctl, wpctl… are tests/fake-bin shims,
+                        and the shell's audio is a test PipeWire ("Test Speakers"), never yours
   nested stop           close only the nested Hyprland; nothing is left behind
   nested status [--json]
   nested monitord start|stop|status|log
@@ -272,11 +275,15 @@ nested_fake_path() {
   [[ -f $NESTED_FAKE_FLAG ]] && printf '%s:' "$NAGI_DEV_PATH/tests/fake-bin"
   return 0
 }
+# 44f: also the test PipeWire (dev/nested/test-pipewire.sh): the shell's audio service would
+# otherwise read and write the real one (scrolling the volume in nested moved the real volume)
+NESTED_PIPEWIRE="$NESTED_DIR/pipewire"
 nested_fake_env() {
   [[ -f $NESTED_FAKE_FLAG ]] || return 0
   printf '%s\0' NAGI_FAKE_SYSTEM="$NESTED_DIR/fake-system" NAGI_APP_DIRS="$NAGI_DEV_PATH/tests/fake-apps" \
     NAGI_CLAUDE_DIR="$NESTED_DIR/fake-home/claude" NAGI_CODEX_DIR="$NESTED_DIR/fake-home/codex" \
     NAGI_LOCALSEND_DIR="$NESTED_DIR/fake-home/localsend" NAGI_PROC_DIR="$NESTED_DIR/fake-home/proc"
+  test_pipewire_env "$NESTED_PIPEWIRE"
 }
 
 # The document portal mounts $XDG_RUNTIME_DIR/doc: started by the nested session's private
@@ -321,6 +328,10 @@ nested_start() {
   if ((fake)); then
     : >"$NESTED_FAKE_FLAG"
     node "$NAGI_DEV_PATH/tests/fake-home.mjs" "$NESTED_DIR/fake-home"
+    test_pipewire_start "$NESTED_PIPEWIRE" >/dev/null || die "nested: the test PipeWire didn't start"
+    # it must be the test one: one sink, ours (never the user's devices)
+    [[ $(test_pipewire_sinks "$NESTED_PIPEWIRE") == nagi-test-sink ]] \
+      || { test_pipewire_stop "$NESTED_PIPEWIRE"; die "nested: the test PipeWire has other sinks than nagi-test-sink"; }
   fi
   local -a base_env=()
   if ((base)); then
@@ -497,6 +508,7 @@ nested_stop() {
   if ! session=$(nested_session_pid); then
     # gone on its own (logout inside, crash): clean what it left
     monitord_stop
+    test_pipewire_stop "$NESTED_PIPEWIRE"
     nested_render_rule off
     nested_clean "$sig"
     info "nested: not running"
@@ -1067,6 +1079,7 @@ nested_fake_pid() {
 nested_fake_stop() {
   local pid
   if pid=$(nested_fake_pid); then kill -TERM "$pid" 2>/dev/null || true; fi
+  test_pipewire_stop "$NESTED_PIPEWIRE"
 }
 
 nested_logind_test() {
@@ -1156,6 +1169,7 @@ nested() {
     type | key) nested_keys "$sub" "$@" ;;
     press) nested_press "$@" ;;
     _keys-verdict) nested_keys_verdict "$@" ;;
+    _fake-env) nested_fake_env | tr '\0' '\n' ;;
     pam-test) nested_pam_test "$@" ;;
     logind-test) nested_logind_test "$@" ;;
     monitord) nested_monitord "$@" ;;
