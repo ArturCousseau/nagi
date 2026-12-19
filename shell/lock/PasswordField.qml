@@ -22,6 +22,7 @@ Column {
   // the demo window: no PAM, Esc closes it
   property bool demo: false
 
+  readonly property bool akane: Theme.layout.lock === "akane"
   readonly property string phase: Lock.shownPhase
   readonly property bool editable: phase === "idle" || phase === "wrong"
   readonly property int dots: input.length > 0 ? input.length : (demo ? Lock.demoDots : 0)
@@ -30,6 +31,7 @@ Column {
                                 : phase === "wrong" ? Theme.color.active
                                 : phase === "lockedout" ? Theme.color.surfaceAlt
                                 : Lock.caps ? Theme.color.warning
+                                : akane ? Theme.color.border
                                 : Theme.color.fg
 
   spacing: Theme.space.md
@@ -56,6 +58,8 @@ Column {
     dotsShown: root.phase === "idle" || root.phase === "verifying"
     dotColor: root.phase === "verifying" ? Theme.color.off : Theme.color.fg
     cursorShown: root.cursorShown
+    // Akane: the key hint is a line inside the field, not the boxed ↵ under it
+    hint: root.akane && root.phase === "idle" && Lock.shownNotice === "" && !Lock.caps ? "Enter to unlock" : ""
     placeholderShown: root.dots === 0 && root.phase !== "verifying"
     placeholder: root.phase === "lockedout" ? "Wait to try again" : "Enter password"
     placeholderColor: root.phase === "lockedout" ? Theme.color.offDim : Theme.color.off
@@ -75,7 +79,7 @@ Column {
     readonly property bool notice: (root.phase === "idle" || root.phase === "verifying") && Lock.shownNotice !== ""
     width: Theme.lock.fieldWidth
     verifying: root.phase === "verifying"
-    hint: "unlock"
+    hint: root.akane ? "" : "unlock"
     text: notice ? Lock.shownNotice
         : root.phase === "verifying" ? ""
         : root.phase === "idle" ? (Lock.caps ? "Caps Lock on" : "")

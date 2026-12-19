@@ -4,7 +4,8 @@
 # exits 1 if any differs; a diff image goes to <dir-b>/diff-<name>.png.
 #   tests/visual/compare.sh <dir-a> <dir-b> [--mask <name|*>:<W>x<H>+<X>+<Y>]…
 # --mask blacks out a region in both before comparing (the clocks: they move with time).
-# Clock regions of the 1920x1080 shots: bar 170x30+935+10 (every shot), lock screen 600x220+200+230.
+# The clocks no longer need a mask: shots.sh freezes them (NAGI_FIXED_TIME). The old regions, for a
+# shot made without it: bar 170x30+935+10 (every shot), lock screen 600x220+200+230.
 set -uo pipefail
 a=${1:?usage: compare.sh <dir-a> <dir-b>}; b=${2:?usage: compare.sh <dir-a> <dir-b>}
 shift 2

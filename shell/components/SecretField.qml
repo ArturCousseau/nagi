@@ -20,6 +20,8 @@ FocusScope {
   property bool placeholderShown: dots === 0
   property string placeholder: "Enter password"
   property color placeholderColor: Theme.color.off
+  // a short line at the field's right end ("Enter to unlock", Akane's lock screen)
+  property string hint: ""
   readonly property int length: input.length
 
   signal submitted(string text)
@@ -36,7 +38,8 @@ FocusScope {
 
   Rectangle {
     anchors.fill: parent
-    color: "transparent"
+    // lock.fieldFill: how much of color.bgAlt shows behind the field (0: nothing)
+    color: Qt.alpha(Theme.color.bgAlt, Theme.lock.fieldFill)
     radius: Theme.radius.panel
     border.width: Theme.lock.fieldBorder
     border.color: root.accent
@@ -76,7 +79,8 @@ FocusScope {
       Rectangle {
         width: Theme.lock.dotSize
         height: width
-        radius: width / 2
+        // Akane: squares
+        radius: Theme.layout.lock === "akane" ? Theme.radius.chip : width / 2
         color: root.dotColor
       }
     }
@@ -109,5 +113,15 @@ FocusScope {
     visible: root.placeholderShown
     text: root.placeholder
     color: root.placeholderColor
+  }
+
+  Label {
+    anchors.right: parent.right
+    anchors.rightMargin: Theme.lock.fieldPadding
+    anchors.verticalCenter: parent.verticalCenter
+    visible: root.hint !== ""
+    text: root.hint
+    font.pixelSize: Theme.lock.hintSize
+    color: Theme.color.off
   }
 }

@@ -10,6 +10,10 @@ AppletWidget {
   id: root
 
   readonly property var locale: Qt.locale("en_US")
+  // test only (visual shots): NAGI_FIXED_TIME="2026-12-16T19:37:00" in the nested session
+  // freezes this clock, so a shot never depends on the width of the time
+  readonly property string _fixed: Quickshell.env("NAGI_NESTED") === "1" ? Quickshell.env("NAGI_FIXED_TIME") : ""
+  readonly property date shownDate: _fixed !== "" ? new Date(_fixed) : clock.date
 
   implicitWidth: date.implicitWidth
   implicitHeight: date.implicitHeight
@@ -20,7 +24,7 @@ AppletWidget {
     font.weight: root.theme.font.displayWeight
     font.pixelSize: root.theme.size.text
     color: root.theme.color.fg
-    text: clock.date.toLocaleString(root.locale, Settings.clock.hour12 ? "ddd d MMM  h:mm ap" : "ddd d MMM  HH:mm")
+    text: root.shownDate.toLocaleString(root.locale, Settings.clock.hour12 ? "ddd d MMM  h:mm ap" : "ddd d MMM  HH:mm")
   }
 
   SystemClock {

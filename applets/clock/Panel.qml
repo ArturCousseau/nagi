@@ -31,7 +31,11 @@ AppletPanel {
   // now: the system clock; `offsetMs` shifts it, for testing the day turning over
   // without touching the system date
   property real offsetMs: 0
-  readonly property date now: new Date(clock.date.getTime() + offsetMs)
+  // test only (visual shots): NAGI_FIXED_TIME="2026-12-16T19:37:00" in the nested session
+  // freezes this clock, so a shot never depends on the width of the time
+  readonly property string _fixed: Quickshell.env("NAGI_NESTED") === "1" ? Quickshell.env("NAGI_FIXED_TIME") : ""
+  readonly property date shownDate: _fixed !== "" ? new Date(_fixed) : clock.date
+  readonly property date now: new Date(shownDate.getTime() + offsetMs)
   readonly property int todayYear: now.getFullYear()
   readonly property int todayMonth: now.getMonth()
   readonly property int todayDay: now.getDate()

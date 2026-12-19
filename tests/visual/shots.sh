@@ -18,7 +18,8 @@ mkdir -p "$out"
 cfg=$(mktemp -d); trap 'rm -rf "$cfg"' EXIT
 echo '{ "wallpaper": "" }' > "$cfg/settings.json"
 "$nd" nested run bash -c 'for a in $(hyprctl clients -j | jq -r ".[].address"); do hyprctl dispatch "hl.dsp.window.close({ window = \"address:$a\" })" >/dev/null; done'
-"$nd" nested shell-restart NAGI_CONFIG_DIR="$cfg" >/dev/null
+# NAGI_FIXED_TIME: the bar's and the lock screen's clock show this time (44d), so no shot depends on the width of the time
+"$nd" nested shell-restart NAGI_CONFIG_DIR="$cfg" NAGI_FIXED_TIME=2026-12-16T19:37:00 >/dev/null
 sleep 4
 
 run() { "$nd" nested run "$@"; }
@@ -29,7 +30,7 @@ for p in audio network bluetooth battery notifications; do
   run nagi panel open "$p"; shot "panel-$p"; run nagi panel close "$p"; sleep 0.5
 done
 run nagi menu open; shot menu; run nagi menu close; sleep 0.5
-run nagi osd volume 60; sleep 0.3; "$nd" nested shot "$out/osd-volume.png"; sleep 2
+run nagi osd volume 60; sleep 0.9; "$nd" nested shot "$out/osd-volume.png"; sleep 2   # 0.9 s: the meter has finished its animation (blockMax 520 ms) and the card has not faded (1.5 s)
 run nagi power confirm poweroff; shot dialog-poweroff
 sleep 0.5
 run nagi lock demo empty; shot lock; run nagi lock demo off

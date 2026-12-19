@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs
 import qs.components
+import "../wallpaper/js/source.js" as Source
 
 // One screen of the lock screen (the canvas "Tela de bloqueio"):
 //   background  the wallpaper in blur once Nagi has one; for now color.bg
@@ -13,6 +14,11 @@ import qs.components
 //               centred lock.cornerMargin above the bottom edge
 // The clock group sits lock.marginX from the left, its centre lock.offsetY from the
 // screen's centre.
+// layout.lock "akane" (44d, the canvas's Lock): the picture behind (Settings.lockWallpaper:
+// the user's own wallpaper if they chose one, else the theme's lock variant), the time in
+// ValueText with its own gradient, the user's name above the field (no icon), the field
+// with its hint inside; at the bottom left the status (battery, Wi-Fi, "N new"), the 凪 top
+// right.
 Item {
   id: root
 
@@ -20,14 +26,35 @@ Item {
   property var screen: null
 
   readonly property var locale: Qt.locale("en_US")
+  // test only: NAGI_FIXED_TIME freezes the time in the nested session (visual shots)
+  readonly property string _fixed: Quickshell.env("NAGI_NESTED") === "1" ? Quickshell.env("NAGI_FIXED_TIME") : ""
+  readonly property date shownDate: _fixed !== "" ? new Date(_fixed) : clock.date
 
   function takeFocus() {
     field.takeFocus()
   }
 
+  readonly property bool akane: Theme.layout.lock === "akane"
+
   Rectangle {
     anchors.fill: parent
     color: Theme.color.bg
+  }
+
+  // pixels of the screen this is on: the wallpaper is decoded at that size
+  readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+  readonly property size pixels: Qt.size(Math.round((screen ? screen.width : width) * dpr),
+                                         Math.round((screen ? screen.height : height) * dpr))
+
+  Image {
+    anchors.fill: parent
+    visible: root.akane && status === Image.Ready
+    source: root.akane ? Source.url(Source.sized(Settings.lockWallpaper, root.pixels.width, root.pixels.height),
+                                    Quickshell.env("HOME")) : ""
+    fillMode: Image.PreserveAspectCrop
+    sourceSize: root.pixels
+    asynchronous: true
+    onStatusChanged: if (status === Image.Error) console.warn("lock: can't read " + Settings.lockWallpaper)
   }
 
   SystemClock {
@@ -40,25 +67,38 @@ Item {
     id: group
     x: Theme.lock.marginX
     y: Math.round((root.height - height) / 2 + Theme.lock.offsetY)
-    width: Math.max(time.width, field.width)
-    height: field.y + field.height - time.y
+    readonly property Item big: root.akane ? bigTime : time
+    width: Math.max(big.width, field.width)
+    height: field.y + field.height - big.y
+
+    ValueText {
+      id: bigTime
+      visible: root.akane
+      pixelSize: Theme.lock.timeSize
+      topColor: Theme.color.valueBigTop
+      bottomColor: Theme.color.valueBigBottom
+      fadeStart: Theme.lock.timeStop
+      letterSpacing: Theme.lock.timeSpacing
+      text: root.shownDate.toLocaleString(root.locale, "HH:mm")
+    }
 
     Label {
       id: time
+      visible: !root.akane
       font.family: Theme.font.display
       font.weight: Theme.font.displayWeight
       font.pixelSize: Theme.lock.timeSize
       color: Theme.color.fg
-      text: clock.date.toLocaleString(root.locale, "HH:mm")
+      text: root.shownDate.toLocaleString(root.locale, "HH:mm")
     }
 
     Label {
       id: date
-      anchors.top: time.baseline
+      anchors.top: group.big.baseline
       anchors.topMargin: Theme.lock.dateGap
       font.pixelSize: Theme.lock.dateSize
-      color: Theme.color.fgMuted
-      text: clock.date.toLocaleString(root.locale, "ddd d MMM")
+      color: root.akane ? Theme.color.fgStrong : Theme.color.fgMuted
+      text: root.shownDate.toLocaleString(root.locale, "ddd d MMM")
     }
 
     Row {
@@ -68,6 +108,7 @@ Item {
       spacing: Theme.space.xs
 
       Icon {
+        visible: !root.akane
         anchors.verticalCenter: parent.verticalCenter
         name: "user"
         color: Theme.color.fgSubtle
@@ -75,7 +116,7 @@ Item {
 
       Label {
         anchors.verticalCenter: parent.verticalCenter
-        font.pixelSize: Theme.size.textSmall
+        font.pixelSize: Theme.lock.userSize
         color: Theme.color.fgSubtle
         text: Lock.user
       }
@@ -99,17 +140,29 @@ Item {
   }
 
   Label {
-    anchors.left: parent.left
-    anchors.verticalCenter: cornerLine.top
+    anchors.left: root.akane ? undefined : parent.left
+    anchors.right: root.akane ? parent.right : undefined
+    anchors.verticalCenter: root.akane ? undefined : cornerLine.top
+    anchors.top: root.akane ? parent.top : undefined
     anchors.leftMargin: Theme.lock.cornerMargin
+    anchors.rightMargin: Theme.lock.markRight
+    anchors.topMargin: Theme.lock.markTop
     font.family: Theme.font.display
-    font.weight: Theme.font.displayWeight
+    font.weight: root.akane ? Theme.font.displayBoldWeight : Theme.font.displayWeight
     font.pixelSize: Theme.lock.markSize
-    color: Theme.color.fgSubtle
+    color: root.akane ? Theme.color.fg : Theme.color.fgSubtle
     text: "凪"
   }
 
+  LockStatus {
+    visible: root.akane
+    x: Theme.lock.marginX
+    y: root.height - Theme.lock.statusBottom - height
+    screen: root.screen
+  }
+
   Row {
+    visible: !root.akane
     anchors.right: parent.right
     anchors.verticalCenter: cornerLine.top
     anchors.rightMargin: Theme.lock.cornerMargin

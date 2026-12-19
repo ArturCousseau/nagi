@@ -27,6 +27,9 @@ systemd user manager are the real ones.
   `SUPER + R`, a terminal at start. `settings.lua` comes from the nested config folder,
   `user.lua` and `hyprmoncfg-monitors.lua` from `nested/hypr-user/` (never `~/.config/hypr`).
   The layout is the base's `us`, not the outer one. Without `--base`: as below.
+- `NAGI_FIXED_TIME=2026-12-16T19:37:00 nested shell-restart …` (44d): the bar's, the calendar's and the lock
+  screen's clocks show that time (only with `NAGI_NESTED=1`); `tests/visual/shots.sh` does it, so
+  `compare.sh` needs no clock masks.
 - `dev/bin/nagi-dev nested start [--base] [--idle] [--fake-system] | stop | status [--json] | log [shell|hypr]`
 - `NAGI_LID_FILE=<file> NAGI_INTERNAL=<port> nested start …` (41b): the main display's lid
   (`default/hypr/displays.lua`): a file saying open / closed, and a port that counts as the

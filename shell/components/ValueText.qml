@@ -15,6 +15,9 @@ Item {
   property int weight: Theme.font.displayBoldWeight
   // >= 0: the text is at most this wide and elides at the right
   property real maxWidth: -1
+  // where along the text the gradient starts to fade (0–1), and the glyphs' extra spacing
+  property real fadeStart: 0.25
+  property real letterSpacing: 0
   property color topColor: Theme.color.valueTop
   property color bottomColor: Theme.color.valueBottom
   readonly property bool graded: !Qt.colorEqual(topColor, bottomColor)
@@ -28,6 +31,7 @@ Item {
     font.family: Theme.font.display
     font.weight: root.weight
     font.pixelSize: root.pixelSize
+    font.letterSpacing: root.letterSpacing
     width: root.maxWidth >= 0 ? Math.min(implicitWidth, root.maxWidth) : implicitWidth
     elide: Text.ElideRight
     color: root.topColor
@@ -42,7 +46,7 @@ Item {
     layer.enabled: root.graded
     gradient: Gradient {
       orientation: Gradient.Horizontal
-      GradientStop { position: 0.25; color: root.topColor }
+      GradientStop { position: root.fadeStart; color: root.topColor }
       GradientStop { position: 1.0; color: root.bottomColor }
     }
   }
