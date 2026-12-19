@@ -32,6 +32,7 @@ Item {
   Label {
     id: label
     anchors.centerIn: parent
+    font.pixelSize: Theme.greeter.buttonSize
     text: root.text
   }
 

@@ -49,6 +49,9 @@ test("the old id nagi-dark: accepted by set and by settings.json, converted with
   assert.equal(r.status, 0, r.stderr)
   assert.equal(r.stderr, "")
   assert.equal(s.saved().appearance.theme, "nagi-shizuka")
+  // 44f: one line says the login screen changes only when installed again; not when nothing changed
+  assert.match(r.stdout, /^nagi-shizuka\nThe login screen keeps its theme until it is installed again: nagi greeter install\n$/)
+  assert.equal(s.nagi("set", "nagi-shizuka").stdout, "nagi-shizuka\n")
 })
 
 test("set: an unknown id or a broken settings.json changes nothing", t => {
@@ -63,8 +66,8 @@ test("set: an unknown id or a broken settings.json changes nothing", t => {
 
 test("the themes carry the layout tokens; Shizuka draws today's arrangement", () => {
   const read = id => JSON.parse(readFileSync(join(repo, "themes", id, "theme.json"), "utf8"))
-  assert.deepEqual(read("nagi-shizuka").layout, { headline: "inline", meter: "fixed", divider: "space", connection: "row", focus: "marker", feedback: "plain", dialog: "plain", lock: "plain", switcher: "plain", dock: "plain", capture: "plain" })
-  assert.deepEqual(read("nagi-akane").layout, { headline: "stacked", meter: "full", divider: "line", connection: "headline", focus: "square", feedback: "akane", dialog: "akane", lock: "akane", switcher: "akane", dock: "akane", capture: "akane" })
+  assert.deepEqual(read("nagi-shizuka").layout, { headline: "inline", meter: "fixed", divider: "space", connection: "row", focus: "marker", feedback: "plain", dialog: "plain", lock: "plain", switcher: "plain", dock: "plain", capture: "plain", greeter: "plain" })
+  assert.deepEqual(read("nagi-akane").layout, { headline: "stacked", meter: "full", divider: "line", connection: "headline", focus: "square", feedback: "akane", dialog: "akane", lock: "akane", switcher: "akane", dock: "akane", capture: "akane", greeter: "akane" })
   assert.equal(read("nagi-shizuka").name, "Nagi Shizuka")
   // every theme has the same tokens (Theme.qml warns on a missing one), each its own values
   const shape = v => v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shape(x)])) : typeof v
@@ -83,6 +86,15 @@ test("the themes carry the layout tokens; Shizuka draws today's arrangement", ()
   assert.equal(s.dialog.titleSize, s.size.text)
   assert.equal(s.notification.halo, 0)
   assert.equal(s.color.activeText, s.color.active)
+  // 44f: Shizuka's greeter has no picture (the emblem); Akane's is its greeter variant, rendered
+  assert.equal(s.greeter.wallpaper, "")
+  for (const size of ["1920x1080", "2560x1440", "3440x1440"])
+    assert.ok(existsSync(join(repo, "default/wallpapers/greeter", read("nagi-akane").greeter.wallpaper, size + ".png")), "greeter wallpaper " + size)
+  // its new sizes are the ones the plain greeter draws with
+  assert.deepEqual([s.greeter.fieldWidth, s.greeter.fieldHeight, s.greeter.fieldPadding, s.greeter.cursorHeight],
+    [s.lock.fieldWidth, s.lock.fieldHeight, s.lock.fieldPadding, s.lock.cursorHeight])
+  assert.equal(s.greeter.dateSize, s.size.textSmall)
+  assert.equal(s.color.fieldLine, s.color.fgMuted)
   // 44e: alt-tab, the dock and the capture layer keep their look in Shizuka
   assert.equal(s.color.selection, s.color.active)
   assert.equal(s.alttab.glow + s.alttab.frame + s.dock.focusGlow + s.capture.barInsetX, 0)

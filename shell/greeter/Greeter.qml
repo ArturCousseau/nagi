@@ -235,6 +235,7 @@ Singleton {
 
   Component.onCompleted: {
     console.info("greeter: " + (demo ? "demo" : "greetd"))
+    console.info("greeter: theme " + Theme.name)
     // NAGI_GREETER_CONFIRM=reboot|poweroff, demo only: the confirmation open at start
     // (greeter_check, install/greeter-files.sh: the whole screen must load)
     const ask = Quickshell.env("NAGI_GREETER_CONFIRM")

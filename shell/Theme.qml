@@ -47,6 +47,18 @@ Singleton {
     return (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/nagi"
   }
 
+  // The greeter (greeter.qml, task 44f) never reads ~/.config: its choice is appearance.json
+  // beside its shell ({ "appearance": { "theme": id } }, written by install/greeter.sh from the
+  // installing user's settings.json). The real greeter is NAGI_GREETER=1 (greeter-run); the
+  // demo reads NAGI_GREETER_APPEARANCE instead (none: Shizuka). Same renames, same fallback.
+  readonly property bool _greeter: Quickshell.env("NAGI_GREETER_DEMO") === "1" || Quickshell.env("NAGI_GREETER") === "1"
+
+  function _choicePath() {
+    if (!root._greeter) return root._configDir() + "/settings.json"
+    if (Quickshell.env("NAGI_GREETER_DEMO") === "1") return Quickshell.env("NAGI_GREETER_APPEARANCE") || ""
+    return Quickshell.shellDir + "/../appearance.json"
+  }
+
   // the id wanted by settings.json (renames applied); defaultName when it has none
   function _wanted() {
     void root._choiceBooted
@@ -58,7 +70,7 @@ Singleton {
   function _pick() {
     const id = root._wanted()
     if (id === root.defaultName || /^[A-Za-z0-9._-]+$/.test(id) && id[0] !== "_" && root._exists(id)) return id
-    console.warn("Theme: settings.json asks for theme \"" + id + "\", which is not installed; using " + root.defaultName)
+    console.warn("Theme: " + (root._greeter ? "appearance.json" : "settings.json") + " asks for theme \"" + id + "\", which is not installed; using " + root.defaultName)
     return root.defaultName
   }
 
@@ -173,6 +185,8 @@ Singleton {
     readonly property color valueBigBottom: root._color("valueBigBottom")
     // the capture selection's frame and corner handles (44e: Shizuka stamp red, Akane white)
     readonly property color selection: root._color("selection")
+    // the greeter's password field's border with the focus in layout.greeter akane (44f)
+    readonly property color fieldLine: root._color("fieldLine")
     readonly property color warning: root._color("warning")
     readonly property color charging: root._color("charging")
     // behind system dialogs and the power menu, at dialog.scrimOpacity
@@ -343,6 +357,7 @@ Singleton {
     readonly property string switcher: root._layout("switcher", ["plain", "akane"], ["plain", "akane"])
     readonly property string dock: root._layout("dock", ["plain", "akane"], ["plain", "akane"])
     readonly property string capture: root._layout("capture", ["plain", "akane"], ["plain", "akane"])
+    readonly property string greeter: root._layout("greeter", ["plain", "akane"], ["plain", "akane"])
   }
 
   property var _layoutWarned: ({})
@@ -795,6 +810,22 @@ Singleton {
     readonly property int demoBand: root._num("greeter", "demoBand")
     readonly property int demoTimeout: root._num("greeter", "demoTimeout")
     readonly property int demoNotice: root._num("greeter", "demoNotice")
+    // 44f, layout.greeter akane (Shizuka's values are its own sizes, unused by plain): the
+    // picture behind (default/wallpapers/greeter/<name>, the copy carries it; "": the emblem),
+    // the date, the other people, the session line, the keyboard and the buttons' text sizes;
+    // the field's box; the gap in the session line
+    readonly property string wallpaper: root._str("greeter", "wallpaper")
+    readonly property int dateSize: root._num("greeter", "dateSize")
+    readonly property int otherSize: root._num("greeter", "otherSize")
+    readonly property int sessionSize: root._num("greeter", "sessionSize")
+    readonly property int sessionGap: root._num("greeter", "sessionGap")
+    readonly property int keyboardSize: root._num("greeter", "keyboardSize")
+    readonly property int buttonSize: root._num("greeter", "buttonSize")
+    readonly property int fieldWidth: root._num("greeter", "fieldWidth")
+    readonly property int fieldHeight: root._num("greeter", "fieldHeight")
+    readonly property int fieldPadding: root._num("greeter", "fieldPadding")
+    readonly property int cursorHeight: root._num("greeter", "cursorHeight")
+    readonly property int hintSize: root._num("greeter", "hintSize")
   }
 
   // the polkit window (shell/polkit) borrows dialog.* and lock.field*; its own times:
@@ -889,10 +920,10 @@ Singleton {
     printErrors: false
   }
 
-  // settings.json: only appearance.theme matters here
+  // settings.json (the greeter: its appearance.json): only appearance.theme matters here
   FileView {
     id: choice
-    path: root._configDir() + "/settings.json"
+    path: root._choicePath()
     blockLoading: true
     watchChanges: true
     printErrors: false

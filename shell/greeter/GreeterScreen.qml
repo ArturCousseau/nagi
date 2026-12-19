@@ -3,6 +3,7 @@ import Quickshell
 import qs
 import qs.components
 import qs.greeter
+import "../wallpaper/js/source.js" as Source
 
 // What one screen of the greeter shows: the background and the emblem; those of
 // Greeter.forms (js/data.js formScreens: the main display, else the cursor's, the lid
@@ -36,7 +37,26 @@ Item {
     }
   }
 
+  // layout.greeter akane (44f): the theme's picture (greeter.wallpaper, the copy carries
+  // default/wallpapers/greeter) on every screen, in the size of the screen; plain: the emblem
+  readonly property bool akane: Theme.layout.greeter === "akane"
+  readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+  readonly property string picture: akane && Theme.greeter.wallpaper !== ""
+    ? Source.sized(Quickshell.shellDir + "/../default/wallpapers/greeter/" + Theme.greeter.wallpaper + "/1920x1080.png",
+                   Math.round(width * root.dpr), Math.round(height * root.dpr))
+    : ""
+
+  Image {
+    anchors.fill: parent
+    visible: root.picture !== ""
+    source: root.picture !== "" ? Source.url(root.picture, "") : ""
+    fillMode: Image.PreserveAspectCrop
+    asynchronous: true
+    smooth: true
+  }
+
   GreeterEmblem {
+    visible: !root.akane
     x: Math.round(parent.width - Theme.greeter.emblemInset - width / 2)
     y: Math.round((parent.height - height) / 2)
   }

@@ -29,7 +29,8 @@
     "activeText": "#ff8a84",
     "valueBigTop": "#ffffff",
     "valueBigBottom": "#a9b1d6",
-    "selection": "#eef1ff"
+    "selection": "#eef1ff",
+    "fieldLine": "#6b7299"
   },
   "ansi": {
     "blue": "#7aa2f7",
@@ -336,25 +337,25 @@
     "stampGap": 8
   },
   "greeter": {
-    "markSize": 22,
-    "timeSize": 17,
-    "headerBaseline": 58,
+    "markSize": 26,
+    "timeSize": 40,
+    "headerBaseline": 69,
     "itemGap": 14,
     "userOffset": 62,
-    "userHeight": 20,
-    "userSize": 15,
+    "userHeight": 41,
+    "userSize": 34,
     "userIconGap": 13,
-    "userGap": 28,
+    "userGap": 30,
     "usersWidth": 640,
     "stampSize": 8,
-    "stampGap": 12,
-    "sessionOffset": 60,
+    "stampGap": 11,
+    "sessionOffset": 51,
     "listBottom": 80,
-    "buttonHeight": 30,
-    "buttonPaddingX": 15,
+    "buttonHeight": 28,
+    "buttonPaddingX": 18,
     "buttonGap": 10,
     "actionsBottom": 32,
-    "keyboardBottom": 41,
+    "keyboardBottom": 46,
     "emblemWidth": 380,
     "emblemInset": 224,
     "emblemBlur": 36,
@@ -366,7 +367,19 @@
     "demoDelay": 300,
     "demoBand": 28,
     "demoTimeout": 120000,
-    "demoNotice": 2500
+    "demoNotice": 2500,
+    "wallpaper": "nagi-sun-akane",
+    "dateSize": 16,
+    "otherSize": 20,
+    "sessionSize": 14,
+    "sessionGap": 10,
+    "keyboardSize": 14,
+    "buttonSize": 14,
+    "fieldWidth": 360,
+    "fieldHeight": 46,
+    "fieldPadding": 14,
+    "cursorHeight": 19,
+    "hintSize": 15
   },
   "lock": {
     "marginX": 96,
@@ -601,6 +614,7 @@
     "lock": "akane",
     "switcher": "akane",
     "dock": "akane",
-    "capture": "akane"
+    "capture": "akane",
+    "greeter": "akane"
   }
 }

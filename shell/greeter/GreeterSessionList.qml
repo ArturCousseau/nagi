@@ -13,6 +13,8 @@ FocusScope {
   // where the card starts
   property real cardX: 0
   property real cardY: 0
+  // as wide as the field (layout.greeter akane: its own field, 44f)
+  readonly property real cardWidth: Theme.layout.greeter === "akane" ? Theme.greeter.fieldWidth : Theme.lock.fieldWidth
   property int at: 0
   onAtChanged: Greeter.touch()
   signal done()
@@ -49,7 +51,7 @@ FocusScope {
   Rectangle {
     x: root.cardX
     y: root.cardY
-    width: Theme.lock.fieldWidth
+    width: root.cardWidth
     height: list.height + 2 * Theme.space.xs
     color: Theme.color.bgAlt
     radius: Theme.radius.panel

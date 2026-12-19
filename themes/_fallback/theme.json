@@ -27,7 +27,8 @@
     "activeText": "black",
     "valueBigTop": "black",
     "valueBigBottom": "black",
-    "selection": "black"
+    "selection": "black",
+    "fieldLine": "black"
   },
   "ansi": {
     "blue": "black",
@@ -364,7 +365,19 @@
     "demoDelay": 300,
     "demoBand": 28,
     "demoTimeout": 120000,
-    "demoNotice": 2500
+    "demoNotice": 2500,
+    "wallpaper": "",
+    "dateSize": 12,
+    "otherSize": 15,
+    "sessionSize": 13,
+    "sessionGap": 14,
+    "keyboardSize": 12,
+    "buttonSize": 13,
+    "fieldWidth": 340,
+    "fieldHeight": 40,
+    "fieldPadding": 15,
+    "cursorHeight": 16,
+    "hintSize": 13
   },
   "lock": {
     "marginX": 160,

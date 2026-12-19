@@ -11,6 +11,8 @@ import qs.greeter
 //   locked      border surfaceAlt, "Account locked" in the field while it is empty
 //   Caps Lock   border and "Caps Lock on" in warning
 // The item is the box; the lines hang under it (`linesEnd`: where they end).
+// layout.greeter akane (44f): greeter.field* box filled with bgAlt (lock.fieldFill), the focused
+// border color.fieldLine, the hint greeter.hintSize.
 FocusScope {
   id: root
 
@@ -26,12 +28,14 @@ FocusScope {
   readonly property int dots: mirror ? Greeter.typedDots : busy ? sent : input.length
   readonly property bool hasText: !empty
   readonly property real linesEnd: lines.y + lines.height
+  readonly property bool akane: Theme.layout.greeter === "akane"
+  readonly property real padding: akane ? Theme.greeter.fieldPadding : Theme.lock.fieldPadding
 
   function takeFocus() { input.forceActiveFocus() }
   function clear() { input.text = "" }
 
-  width: Theme.lock.fieldWidth
-  height: Theme.lock.fieldHeight
+  width: akane ? Theme.greeter.fieldWidth : Theme.lock.fieldWidth
+  height: akane ? Theme.greeter.fieldHeight : Theme.lock.fieldHeight
 
   Connections {
     target: Greeter
@@ -48,14 +52,14 @@ FocusScope {
 
   Rectangle {
     anchors.fill: parent
-    color: "transparent"
+    color: root.akane ? Qt.alpha(Theme.color.bgAlt, Theme.lock.fieldFill) : "transparent"
     radius: Theme.radius.panel
     border.width: Theme.lock.fieldBorder
     border.color: root.busy ? Theme.color.border
                 : root.lockedOut ? Theme.color.surfaceAlt
                 : root.refused ? Theme.color.active
                 : Greeter.caps ? Theme.color.warning
-                : input.activeFocus ? Theme.color.fgMuted : Theme.color.border
+                : input.activeFocus ? (root.akane ? Theme.color.fieldLine : Theme.color.fgMuted) : Theme.color.border
   }
 
   TextInput {
@@ -84,7 +88,7 @@ FocusScope {
   // a secret is dots; a prompt PAM wants echoed is shown
   Row {
     id: dotRow
-    x: Theme.lock.fieldPadding
+    x: root.padding
     anchors.verticalCenter: parent.verticalCenter
     spacing: Theme.lock.dotGap
     visible: Greeter.auth.secret
@@ -103,7 +107,7 @@ FocusScope {
 
   Label {
     id: echoed
-    x: Theme.lock.fieldPadding
+    x: root.padding
     anchors.verticalCenter: parent.verticalCenter
     visible: !Greeter.auth.secret
     text: input.text
@@ -111,18 +115,19 @@ FocusScope {
 
   Rectangle {
     readonly property Item typed: Greeter.auth.secret ? dotRow : echoed
-    x: root.empty ? Theme.lock.fieldPadding : typed.x + typed.width + Theme.lock.cursorGap
+    x: root.empty ? root.padding : typed.x + typed.width + Theme.lock.cursorGap
     anchors.verticalCenter: parent.verticalCenter
     width: Theme.lock.cursorWidth
-    height: Theme.lock.cursorHeight
-    color: Theme.color.fg
+    height: root.akane ? Theme.greeter.cursorHeight : Theme.lock.cursorHeight
+    color: root.akane ? Theme.color.fgStrong : Theme.color.fg
     visible: input.activeFocus && Greeter.editable
   }
 
   Label {
-    x: Theme.lock.fieldPadding + Theme.lock.cursorWidth + Theme.space.xs
+    x: root.padding + Theme.lock.cursorWidth + (root.akane ? Theme.lock.cursorGap : Theme.space.xs)
     anchors.verticalCenter: parent.verticalCenter
     visible: root.empty && !root.busy
+    font.pixelSize: root.akane ? Theme.greeter.hintSize : Theme.size.text
     color: root.lockedOut ? Theme.color.offDim : Theme.color.fgSubtle
     text: root.lockedOut ? "Account locked" : Greeter.auth.promptText.replace(/:\s*$/, "") || "Password"
   }

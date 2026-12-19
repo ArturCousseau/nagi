@@ -29,7 +29,8 @@
     "activeText": "#db4b4b",
     "valueBigTop": "#c0caf5",
     "valueBigBottom": "#c0caf5",
-    "selection": "#db4b4b"
+    "selection": "#db4b4b",
+    "fieldLine": "#a9b1d6"
   },
   "ansi": {
     "blue": "#7aa2f7",
@@ -366,7 +367,19 @@
     "demoDelay": 300,
     "demoBand": 28,
     "demoTimeout": 120000,
-    "demoNotice": 2500
+    "demoNotice": 2500,
+    "wallpaper": "",
+    "dateSize": 12,
+    "otherSize": 15,
+    "sessionSize": 13,
+    "sessionGap": 14,
+    "keyboardSize": 12,
+    "buttonSize": 13,
+    "fieldWidth": 340,
+    "fieldHeight": 40,
+    "fieldPadding": 15,
+    "cursorHeight": 16,
+    "hintSize": 13
   },
   "lock": {
     "marginX": 160,
@@ -601,6 +614,7 @@
     "lock": "plain",
     "switcher": "plain",
     "dock": "plain",
-    "capture": "plain"
+    "capture": "plain",
+    "greeter": "plain"
   }
 }

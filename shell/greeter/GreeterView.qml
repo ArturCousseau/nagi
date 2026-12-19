@@ -4,7 +4,9 @@ import qs
 import qs.components
 import qs.greeter
 
-// The form, as the canvas has it:
+// The form, as the canvas has it (layout.greeter plain; akane, 44f: 凪 top left and the time
+// and date centred on top, the people, field and session centred on the screen, inside the
+// picture's sun; "Keyboard BR" and the buttons as before):
 //   top left      凪, the time, the date
 //   left          the people, the password field (centred on the screen's height), the
 //                 session; greeter.userOffset / sessionOffset from the field's centre
@@ -24,8 +26,12 @@ FocusScope {
   property bool mirror: false
   property bool listed: false
   readonly property bool covered: listed || Greeter.confirm !== ""
-  readonly property real fieldTop: px((height - Theme.lock.fieldHeight) / 2)
-  readonly property real fieldCentre: fieldTop + Theme.lock.fieldHeight / 2
+  readonly property bool akane: Theme.layout.greeter === "akane"
+  readonly property real fieldHeight: akane ? Theme.greeter.fieldHeight : Theme.lock.fieldHeight
+  readonly property real fieldTop: px((height - fieldHeight) / 2)
+  readonly property real fieldCentre: fieldTop + fieldHeight / 2
+  // the form's left edge (akane: the field centred; the people and the session centred too)
+  readonly property real formX: akane ? px((width - field.width) / 2) : Theme.lock.marginX
 
   focus: true
   Component.onCompleted: field.takeFocus()
@@ -57,7 +63,8 @@ FocusScope {
   Label {
     id: mark
     x: Theme.lock.cornerMargin
-    y: Theme.greeter.headerBaseline - baselineOffset
+    // akane: centred on the time's height
+    y: root.akane ? Math.round(bigTime.y + (bigTime.height - height) / 2) : Theme.greeter.headerBaseline - baselineOffset
     font.family: Theme.font.display
     font.weight: Theme.font.displayWeight
     font.pixelSize: Theme.greeter.markSize
@@ -66,6 +73,7 @@ FocusScope {
 
   Label {
     id: time
+    visible: !root.akane
     anchors.left: mark.right
     anchors.leftMargin: Theme.greeter.itemGap
     anchors.baseline: mark.baseline
@@ -77,12 +85,40 @@ FocusScope {
   }
 
   Label {
+    visible: !root.akane
     anchors.left: time.right
     anchors.leftMargin: Theme.greeter.itemGap
     anchors.baseline: mark.baseline
     font.pixelSize: Theme.size.textSmall
     color: Theme.color.fgSubtle
     text: clock.date.toLocaleString(root.locale, "ddd d MMM")
+  }
+
+  // akane: the time big (ValueText, the theme's gradient) and the date, centred on top
+  Item {
+    id: header
+    visible: root.akane
+    x: root.px((root.width - width) / 2)
+    width: bigTime.width + Theme.greeter.itemGap + bigDate.width
+    height: bigTime.height
+
+    ValueText {
+      id: bigTime
+      y: root.px(Theme.greeter.headerBaseline - baselineOffset)
+      pixelSize: Theme.greeter.timeSize
+      text: clock.date.toLocaleString(root.locale, "HH:mm")
+    }
+
+    Label {
+      id: bigDate
+      x: bigTime.width + Theme.greeter.itemGap
+      anchors.baseline: bigTime.baseline
+      font.family: Theme.font.display
+      font.weight: Theme.font.displayWeight
+      font.pixelSize: Theme.greeter.dateSize
+      color: Theme.color.fgStrong
+      text: clock.date.toLocaleString(root.locale, "ddd d MMM")
+    }
   }
 
   // ------------------------------------------------------------ the form
@@ -97,7 +133,7 @@ FocusScope {
     }
 
     GreeterUsers {
-      x: Theme.lock.marginX
+      x: root.akane ? root.px((root.width - width) / 2) : Theme.lock.marginX
       y: root.px(root.fieldCentre - Theme.greeter.userOffset - height / 2)
       gate: hoverGate
       onAccepted: field.takeFocus()
@@ -106,7 +142,7 @@ FocusScope {
 
     GreeterField {
       id: field
-      x: Theme.lock.marginX
+      x: root.formX
       y: root.fieldTop
       focus: true
       mirror: root.mirror
@@ -114,7 +150,7 @@ FocusScope {
 
     GreeterSession {
       id: session
-      x: Theme.lock.marginX
+      x: root.akane ? root.px((root.width - width) / 2) : Theme.lock.marginX
       // pushed down when PAM has a lot to say
       y: root.px(Math.max(root.fieldCentre + Theme.greeter.sessionOffset - height / 2,
                           field.y + field.linesEnd + Theme.space.md))
@@ -125,7 +161,7 @@ FocusScope {
 
     // the demo's stand-in for the session starting
     Column {
-      x: Theme.lock.marginX
+      x: root.formX
       y: session.y + session.height + Theme.space.xl
       spacing: Theme.space.md
       visible: Greeter.launched !== ""
@@ -147,21 +183,25 @@ FocusScope {
     }
 
     // -------------------------------------------------------- bottom
+    // akane: "Keyboard BR", the layout in the display font (the same words, drawn with capitals)
     Row {
       x: Theme.lock.cornerMargin
       y: root.px(root.height - Theme.greeter.keyboardBottom - height / 2)
-      spacing: Theme.space.xs
+      spacing: root.akane ? Theme.space.sm : Theme.space.xs
 
       Label {
-        font.pixelSize: Theme.size.textSmall
+        anchors.baseline: layoutName.baseline
+        font.pixelSize: root.akane ? Theme.greeter.keyboardSize : Theme.size.textSmall
         color: Theme.color.fgSubtle
-        text: "keyboard"
+        text: root.akane ? "Keyboard" : "keyboard"
       }
 
       Label {
-        font.pixelSize: Theme.size.textSmall
-        color: Theme.color.fgMuted
-        text: (Greeter.layout || "?").toLowerCase()
+        id: layoutName
+        font.family: root.akane ? Theme.font.display : Theme.font.text
+        font.pixelSize: root.akane ? Theme.greeter.keyboardSize : Theme.size.textSmall
+        color: root.akane ? Theme.color.fgStrong : Theme.color.fgMuted
+        text: root.akane ? (Greeter.layout || "?").toUpperCase() : (Greeter.layout || "?").toLowerCase()
       }
     }
 
@@ -194,7 +234,7 @@ FocusScope {
 
     sourceComponent: GreeterSessionList {
       gate: hoverGate
-      cardX: Theme.lock.marginX
+      cardX: root.akane ? root.px((root.width - cardWidth) / 2) : Theme.lock.marginX
       cardY: root.px(session.y + session.height + Theme.space.sm)
       onDone: {
         root.listed = false
