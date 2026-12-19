@@ -104,7 +104,7 @@ Full wording and reasons: `docs/agents/safety.md`.
 
 ```
 shell/         the Quickshell shell: shell.qml, Theme.qml, bar/ components/ services/
-               dock/ menu/ launcher/ lock/ idle/ osd/ notifications/ dialogs/ wallpaper/
+               dock/ launcher/ lock/ idle/ osd/ notifications/ dialogs/ wallpaper/
                polkit/ greeter.qml + greeter/ (the login screen, a shell of its own)
 branding/      the logos: symbol, emblem, wordmark (docs/agents/branding.md)
 applets/       bar applets (applets/README.md)
