@@ -54,14 +54,17 @@ LazyLoader {
     readonly property bool akane: Theme.layout.launcher === "akane"
     readonly property real edge: Settings.surfaceBorders ? Theme.launcher.border : 0
 
+    // the grab starts a moment after the window shows, and again after a drag that came
+    // back (made again at once, Hyprland clears it as a click outside)
     property bool grabbing: false
     Timer {
+      id: grabTimer
       running: win.visible
       interval: 50
       onTriggered: win.grabbing = true
     }
     HyprlandFocusGrab {
-      active: win.grabbing && !Launcher.dragging
+      active: win.grabbing
       windows: [win]
       onCleared: if (!Launcher.dragging) Launcher.close("click outside")
     }
@@ -126,7 +129,15 @@ LazyLoader {
         if (Launcher.panelOpen) actions.field.text = ""
         Qt.callLater(win.focusField)
       }
-      function onDraggingChanged() { if (!Launcher.dragging) Qt.callLater(win.focusField) }
+      function onDraggingChanged() {
+        if (Launcher.dragging) {
+          win.grabbing = false
+          return
+        }
+        grabTimer.interval = Theme.motion.launcherRegrab
+        grabTimer.restart()
+        Qt.callLater(win.focusField)
+      }
     }
 
     Component.onCompleted: {
@@ -152,7 +163,6 @@ LazyLoader {
       // where a drag out is: back over the launcher, it stays open
       DropArea {
         anchors.fill: parent
-        enabled: Launcher.dragging
         onEntered: drag => {
           Launcher.dragInside = true
           drag.accepted = true

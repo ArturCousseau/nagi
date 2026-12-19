@@ -1,0 +1,3 @@
+{ "name": "Test Slow", "icon": "magnify", "requires": ["jq"],
+  "commands": [{ "id": "search", "name": "Slow Search", "mode": "list", "search": "backend",
+                 "minQuery": 1, "debounceMs": 120, "timeoutMs": 4000, "root": true }] }

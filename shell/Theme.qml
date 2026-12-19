@@ -477,6 +477,8 @@ Singleton {
     readonly property int menuDebounce: root._num("motion", "menuDebounce")
     readonly property int menuCopied: root._num("motion", "menuCopied")
     readonly property int launcherCopied: root._num("motion", "launcherCopied")
+    // after a drag that came back: the launcher takes its focus grab again this much later
+    readonly property int launcherRegrab: root._num("motion", "launcherRegrab")
     readonly property int captureHide: root._num("motion", "captureHide")
     readonly property int captureSettle: root._num("motion", "captureSettle")
   }

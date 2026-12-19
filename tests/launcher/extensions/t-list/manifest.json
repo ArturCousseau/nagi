@@ -1,0 +1,7 @@
+{ "name": "Test List", "icon": "file", "version": "1.0.0", "requires": ["jq"],
+  "commands": [
+    { "id": "items", "name": "Test Items", "mode": "list", "detail": true, "keywords": ["fixture"],
+      "filters": [{ "id": "all", "title": "All" }, { "id": "text", "title": "Text" }] },
+    { "id": "ping", "name": "Test Ping", "mode": "action" }
+  ],
+  "preferences": [{ "id": "prefix", "title": "Prefix", "type": "text", "default": "Item" }] }

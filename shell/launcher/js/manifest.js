@@ -12,6 +12,7 @@ var LIMIT = 200
 // the runner's own exit codes (bin/nagi-launcher-run)
 var EXIT_SECRET_MISSING = 3
 var EXIT_NO_SECRET_SERVICE = 4
+var RUNNER = "nagi-launcher-run:"
 
 function isObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v)
@@ -193,8 +194,11 @@ function argv(ext, cmd, req, runner) {
 function interpret(cmd, code, stdout, stderr) {
   const first = String(stderr || "").trim().split("\n")[0]
   if (code === 124 || code === 137) return { error: "timed out after " + cmd.timeoutMs + " ms", kind: "timeout" }
-  if (code === EXIT_SECRET_MISSING) return { error: first || "a secret is not set", kind: "secret" }
-  if (code === EXIT_NO_SECRET_SERVICE) return { error: first || "no Secret Service", kind: "no-secret-service" }
+  // the runner's own failures say so on stderr (a backend may exit 3 or 4 too)
+  const own = first.indexOf(RUNNER) === 0
+  const said = own ? first.slice(RUNNER.length).trim() : first
+  if (own && code === EXIT_SECRET_MISSING) return { error: said, kind: "secret" }
+  if (own && code === EXIT_NO_SECRET_SERVICE) return { error: said, kind: "no-secret-service" }
   if (code !== 0) return { error: "exited with " + code + (first ? ": " + first : ""), kind: "failed" }
   const text = String(stdout || "").trim()
   if (text === "") return { value: {} }

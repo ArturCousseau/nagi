@@ -1,0 +1,2 @@
+{ "name": "Test Detail", "icon": "info", "requires": ["jq"],
+  "commands": [{ "id": "about", "name": "Test About", "mode": "detail" }] }

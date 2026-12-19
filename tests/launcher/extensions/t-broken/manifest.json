@@ -1,0 +1,3 @@
+{ "name": "Test Broken", "icon": "close",
+  "commands": [{ "id": "crash", "name": "Broken Crash" }, { "id": "garbage", "name": "Broken Garbage" },
+               { "id": "late", "name": "Broken Late", "timeoutMs": 300 }] }

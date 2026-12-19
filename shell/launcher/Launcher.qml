@@ -411,6 +411,8 @@ Singleton {
   function dragStarted(item) {
     console.info("launcher: drag " + item.key + " (" + item.drag.kind + ")")
     root.closePanel()
+    // it starts over the launcher; its DropArea says when it leaves and comes back
+    root.dragInside = true
     root.dragging = true
   }
 

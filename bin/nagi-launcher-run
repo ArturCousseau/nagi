@@ -7,7 +7,8 @@
 # ║  nagi-launcher=<ext> secret=<id>), puts it in NAGI_SECRET_<ID> and   ║
 # ║  execs the command: the secrets reach the backend's environment      ║
 # ║  only, never the shell, a JSON, a log or an argv.                    ║
-# ║  Exit 3: a secret is not set. Exit 4: no Secret Service.             ║
+# ║  Exit 3: a secret is not set. Exit 4: no Secret Service (stderr says ║
+# ║  "nagi-launcher-run: …", so a backend's own exit 3 or 4 is not it). ║
 # ╚══════════════════════════════════════════════════════════════════════╝
 set -uo pipefail
 
@@ -21,7 +22,7 @@ done
 [[ ${1:-} == -- && -n $ext ]] || { echo "usage: nagi-launcher-run <ext> <secret-id>… -- <command…>" >&2; exit 2; }
 shift
 
-command -v secret-tool >/dev/null || { echo "no Secret Service: secret-tool is missing (package libsecret)" >&2; exit 4; }
+command -v secret-tool >/dev/null || { echo "nagi-launcher-run: no Secret Service: secret-tool is missing (package libsecret)" >&2; exit 4; }
 
 err=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/nagi-launcher-run.XXXXXX") || exit 1
 trap 'rm -f "$err"' EXIT
@@ -33,10 +34,10 @@ for id in "${ids[@]}"; do
     continue
   fi
   if [[ -s $err ]]; then
-    echo "no Secret Service ($(head -n1 "$err"))" >&2
+    echo "nagi-launcher-run: no Secret Service ($(head -n1 "$err"))" >&2
     exit 4
   fi
-  echo "secret '$id' is not set: nagi launcher ext secret set $ext $id" >&2
+  echo "nagi-launcher-run: secret '$id' is not set: nagi launcher ext secret set $ext $id" >&2
   exit 3
 done
 unset value

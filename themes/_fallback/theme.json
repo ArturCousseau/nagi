@@ -106,6 +106,7 @@
     "menuDebounce": 150,
     "menuCopied": 1500,
     "launcherCopied": 1500,
+    "launcherRegrab": 300,
     "captureHide": 60,
     "captureSettle": 300
   },

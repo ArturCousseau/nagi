@@ -1,0 +1,2 @@
+{ "name": "Test Grid", "icon": "camera", "requires": ["jq"],
+  "commands": [{ "id": "shots", "name": "Test Shots", "mode": "grid" }] }
