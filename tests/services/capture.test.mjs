@@ -107,10 +107,11 @@ test("state: written, read back, status", () => {
 test("the menu's capture commands are ones the CLI accepts", () => {
   const menu = JSON.parse(readFileSync(new URL("../../default/nagi/menu.json", import.meta.url), "utf8"))
   const items = menu.items.find(i => i.id === "capture").children
-  assert.equal(items.length, 9)
+  assert.equal(items.length, 5)
   for (const item of items) {
     const [nagi, cmd, ...rest] = item.command.split(" ")
     assert.equal(nagi, "nagi")
+    if (cmd !== "capture" && cmd !== "record") continue  // launcher / settings: other tests
     const parsed = cmd === "capture" ? C.parseCapture(rest) : C.parseRecord(rest)
     assert.equal(parsed.error, undefined, item.command)
   }
