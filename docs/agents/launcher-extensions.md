@@ -59,7 +59,7 @@ timeoutMs, minQuery, detail, placeholder, filters, root }`.
 | `subtitle` | the extension's name | beside the command's name in the root |
 | `placeholder` | `Search <name>…` | |
 
-**Icons**: a name in `shell/icons/icons.json` (`folder`), `theme:<name>` (the icon theme,
+**Icons**: a name in `shell/icons/icons.json` (`folder`), `mark:<one character>` (the character itself, display font: `mark:凪`), `theme:<name>` (the icon theme,
 through `services/AppIcons`, the dock's resolver), or an absolute picture path.
 
 ## The backend
@@ -269,14 +269,22 @@ Clipboard's **Close after pasting**. Recent ones: `<state>/emoji/recent.json`. T
 
 ## The Nagi menu (45d, native, `backend.mjs`, Node)
 
-`nagi/nagi` ("Nagi Menu", `nagi launcher open nagi`, HYPR+SHIFT+SPACE): the old menu's tree, `default/nagi/menu.json` with
+`nagi/nagi` ("Nagi Menu", `nagi launcher open nagi`, HYPR+SHIFT+SPACE): the menu's tree, `default/nagi/menu.json` with
 the user's `<config>/menu.json` merged over it by id (`hidden`, `after`, new nodes; `js/merge.js`, `js/tree.js` in the
 extension's folder, `shell/js/command.js` shared with Settings). A category opens a list (a `push` action), a command
-runs (`run`, the `nagi …` line as an argv, no shell; ctrl C copies it), the "Apps" node opens Applications. A new node
-key, `hint` (dim text after a category's name), is in `menu.json`. A search looks in the whole tree (name, keywords, hint,
-path) like the old one and says where each result lives ("Configure › Display"). `nagi/capture` and `nagi/toggle` are
-hidden commands: the same tree opened on that category (`SUPER + CTRL + C`, the Toggles applet's right click).
-`nagi menu [open|close|toggle] [capture|toggle]` still works and goes there.
+runs (`run`, the `nagi …` line as an argv, no shell; ctrl C copies it). A node key, `hint` (dim text after a category's
+name), is in `menu.json`. A search looks in the whole tree (name, keywords, hint, path) and says where each result lives.
+`nagi/capture` and `nagi/toggle` are hidden commands: the same tree opened on that category (`SUPER + CTRL + C`, the
+Toggles applet's right click). `nagi menu [open|close|toggle] [capture|toggle]` still works and goes there.
+
+**The tree since 45d2** (nothing the rest of Nagi already offers is repeated): Capture (Open Capture Bar, Record…,
+Screenshots, Recordings Folder, Capture Settings: each one a command the capture already has), Settings (`nagi settings
+open`), Install, Remove, Update, Toggles. No Apps (the root searches apps), no Style / Configure (Settings), no System
+(power is HYPR+ESC). The same extension has **root commands** (not in the tree, searched by name): *Switch Theme*
+(`nagi theme list`, ↵ `nagi theme set`, the one in use has a ■), *Change Wallpaper* (Use Theme Default, then Nagi's
+pictures and the user's, `nagi theme wallpaper`), and the actions *Lock*, *Suspend*, *Restart*, *Shut Down*, *Log Out*
+(what the power menu runs, so the same confirmation dialogs; `ACTIONS` in `backend.mjs`) and *About Nagi*. The command's
+icon is the mark `mark:凪` (an icon spec: one character in the display font, in the glyph's tile).
 Not carried over from the old menu: menu extensions (the launcher's own format replaced them; the shipped example,
 Downloads, is a native extension), favorites of an item *inside* the menu (Favorites are for root items), and the
 app "Uninstall" action (it only logged "not implemented").
