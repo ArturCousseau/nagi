@@ -252,7 +252,8 @@
 #   nagi osd <type> [value] [label]               show the OSD: volume|mic|brightness [0-100],
 #                                                 mute|mic-mute|caps|wifi|bluetooth|dnd|airplane [on|off],
 #                                                 profile [saver|balanced|performance],
-#                                                 keyboard [code] [name] ("demo" before the type is optional)
+#                                                 keyboard [code] [name], workspace [number] [name]
+#                                                 ("demo" before the type is optional)
 #                                                 (no value: the current state; label: state
 #                                                 types only, replaces the label, for tests)
 #   nagi notify list [--json]                     the history: notifications received and kept
@@ -2438,7 +2439,7 @@ cmd_brightness() {
 cmd_osd() {
   [[ ${1:-} == demo ]] && shift   # `nagi osd demo <type> …` is the same as `nagi osd <type> …`
   local type=${1:-} value=${2:-} label=${3:-} qs out
-  [[ -n $type ]] || die "usage: nagi osd [demo] <volume|mute|mic|mic-mute|brightness|caps|wifi|bluetooth|dnd|airplane|keyboard|profile> [value] [label]"
+  [[ -n $type ]] || die "usage: nagi osd [demo] <volume|mute|mic|mic-mute|brightness|caps|wifi|bluetooth|dnd|airplane|keyboard|profile|workspace> [value] [label]"
   qs=$(qs_bin)
   [[ -n $qs ]] || die "needs qs or quickshell"
   out=$(qs_ipc "$qs" call nagi osd "$type" "$value" "$label" 2>&1) || die "shell not running? ($out)"

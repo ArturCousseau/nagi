@@ -25,6 +25,11 @@ Item {
   property bool focused: false
   property bool link: false
   property bool dim: false
+  // text size (default size.textSmall) and a height of its own (-1: button.height): the
+  // dialogs' and the notifications' buttons in Akane
+  property real textSize: Theme.size.textSmall
+  property real fixedHeight: -1
+  property real paddingX: Theme.button.paddingX
   signal clicked()
 
   readonly property color borderColor: !enabled || dim ? Theme.color.border
@@ -34,13 +39,13 @@ Item {
                                      : area.containsMouse || focused ? Theme.color.fgSubtle
                                      : Theme.color.off
   readonly property color textColor: !enabled || dim ? Theme.color.off
-                                   : variant === "destructive" ? Theme.color.active
+                                   : variant === "destructive" ? Theme.color.activeText
                                    : variant === "warning" ? Theme.color.warning
                                    : variant === "primary" ? Theme.color.bg
                                    : Theme.color.fg
 
-  implicitWidth: label.implicitWidth + (link ? 0 : 2 * Theme.button.paddingX)
-  implicitHeight: Theme.button.height
+  implicitWidth: label.implicitWidth + (link ? 0 : 2 * paddingX)
+  implicitHeight: fixedHeight >= 0 ? fixedHeight : Theme.button.height
 
   // focus ring
   Rectangle {
@@ -50,7 +55,7 @@ Item {
     color: "transparent"
     radius: Theme.radius.chip
     border.width: Theme.button.border
-    border.color: Theme.color.fgSubtle
+    border.color: Theme.layout.dialog === "akane" ? Theme.color.fgStrong : Theme.color.fgSubtle
   }
 
   Rectangle {
@@ -66,7 +71,7 @@ Item {
     id: label
     anchors.centerIn: parent
     text: root.text
-    font.pixelSize: Theme.size.textSmall
+    font.pixelSize: root.textSize
     color: root.textColor
   }
 

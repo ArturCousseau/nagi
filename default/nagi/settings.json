@@ -5,7 +5,8 @@
     "surfaceBorders": true
   },
   "osd": {
-    "capsLock": false
+    "capsLock": false,
+    "workspace": false
   },
   "brightness": {
     "minPercent": 5

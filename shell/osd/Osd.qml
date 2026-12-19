@@ -13,6 +13,9 @@ import qs.services
 // Two kinds of content:
 //   value  icon + BlockMeter + number (font.display): volume, mic, brightness.
 //          muted: grey icon and meter, "muted" instead of the number (output mute).
+//   workspace  (a state without a mark) the workspace's label (kanji) in `frame`, its name
+//          big in `label`, "Workspace 2, 3 windows" in `status`. Shown by `nagi osd workspace`
+//          and, with settings.json osd.workspace on, when the focused workspace changes.
 //   state  icon + label + status text + mark: a stamp-red square when on, an empty
 //          square when off: mic mute, Caps Lock. Bluetooth: on with the stamp, off as
 //          the canvas has it ("Bluetooth off", no mark). Wi-Fi: connected = the SSID
@@ -36,7 +39,7 @@ Singleton {
   id: root
 
   // ------------------------------------------------------------ content
-  property string kind: "value"     // "value" | "state"
+  property string kind: "value"     // "value" | "state" | "workspace"
   property string source: ""        // volume, mic, brightness, mic-mute, caps, wifi, bluetooth
   property string icon: "volume"
   property real value: 0            // 0–1 (volume may go past 1 when boosted)
@@ -46,6 +49,7 @@ Singleton {
   property bool on: false
   property bool warning: false
   property bool mark: true          // state: draw the on/off square
+  property string frame: ""         // workspace: the label shown in the icon's frame
 
   property bool open: false
   // set by the window: true while anything of the card is on screen (fading included)
@@ -55,7 +59,7 @@ Singleton {
   // shows something else); otherwise it animates from what it shows
   signal shown(bool snapMeter)
 
-  readonly property var kinds: ["volume", "mute", "mic", "mic-mute", "brightness", "caps", "wifi", "bluetooth", "dnd", "airplane", "keyboard", "profile"]
+  readonly property var kinds: ["volume", "mute", "mic", "mic-mute", "brightness", "caps", "wifi", "bluetooth", "dnd", "airplane", "keyboard", "profile", "workspace"]
 
   function _show(next) {
     const snap = !root.onScreen || root.source !== next.source
@@ -69,6 +73,7 @@ Singleton {
     root.on = next.on === true
     root.warning = next.warning === true
     root.mark = next.mark !== false
+    root.frame = next.frame || ""
     root.open = true
     hideTimer.restart()
     root.shown(snap)
@@ -153,6 +158,21 @@ Singleton {
                  label: "Power profile", on: true, status: names[key] || "", mark: true })
   }
 
+  // The focused workspace (id, name: undefined → the real one): its label, its name (or
+  // "Workspace N") and how many windows it holds. `windows`: undefined → counted.
+  function workspace(id, name, windows) {
+    const fw = Hyprland.focusedWorkspace
+    const wid = id === undefined ? (fw ? fw.id : 0) : id
+    const wname = name !== undefined ? name : id !== undefined ? String(id) : (fw ? fw.name : "")
+    const n = windows !== undefined ? windows : Windows.onWorkspace(id !== undefined ? String(id) : Windows.currentTarget).length
+    const named = wname !== "" && wname !== String(wid)
+    const count = n === 0 ? "No windows" : n === 1 ? "1 window" : n + " windows"
+    const number = wid >= 1 ? "Workspace " + wid : "Workspace"
+    root._show({ kind: "workspace", source: "workspace", icon: "", frame: WorkspaceLabels.label(wid, wname),
+                 label: named ? wname : number, status: named ? number + ", " + count : count,
+                 on: true, mark: false })
+  }
+
   // a capture that left no file (`nagi capture … --no-save`): camera, "Screenshot copied",
   // the size on the right, no mark (the canvas's "captura")
   function capture(label, detail) {
@@ -184,10 +204,12 @@ Singleton {
     const isValue = kind === "volume" || kind === "mic" || kind === "brightness"
     if (root.kinds.indexOf(kind) < 0) return "unknown osd type '" + kind + "' (" + root.kinds.join(", ") + ")"
     if (a !== "" && isValue && isNaN(pct())) return kind + ": value must be 0–100"
-    if (a !== "" && !isValue && flag() === null) return kind + ": value must be on or off"
-    const v = a === "" ? undefined : (isValue ? pct() : flag())
+    if (kind === "workspace" && a !== "" && !/^\d+$/.test(a)) return "workspace: value must be a workspace number"
+    if (a !== "" && !isValue && kind !== "workspace" && flag() === null) return kind + ": value must be on or off"
+    const v = a === "" ? undefined : (isValue ? pct() : kind === "workspace" ? 0 : flag())
     const text = String(labelText || "")
     if (text !== "" && isValue) return kind + ": only state types take a label"
+    if (kind === "workspace" && a === "" && text !== "") return "workspace: a name needs a workspace number"
     switch (kind) {
       case "volume": root.volume(v); break
       case "mute": root.volume(undefined, v); break
@@ -199,6 +221,7 @@ Singleton {
       case "bluetooth": root.bluetooth(v); break
       case "dnd": root.dnd(v); break
       case "airplane": root.airplane(v); break
+      case "workspace": root.workspace(a === "" ? undefined : parseInt(a), text !== "" ? text : undefined); return ""
     }
     if (text !== "") root.label = text
     return ""
@@ -306,7 +329,15 @@ Singleton {
     target: Hyprland
     function onRawEvent(event) {
       if (event.name === "activelayout") kbSettle.restart()
+      else if (event.name === "workspacev2" && Settings.get("osd", "workspace") === true) wsSettle.restart()
     }
+  }
+  // the focused workspace changed (osd.workspace on): the windows are counted once Windows
+  // has heard of the move
+  Timer {
+    id: wsSettle
+    interval: 60
+    onTriggered: if (root._live()) root.workspace()
   }
   Process {
     id: kbRead

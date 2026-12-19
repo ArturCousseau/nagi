@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import qs
 import qs.components
@@ -17,8 +18,14 @@ import qs.services
 //   in a notification.previewHeight well (color.bg); no icon in the header; the actions
 //   are outline buttons (Edit, Open folder) instead of links.
 // Click on the card: the default action (if any) and dismiss. ×: dismiss.
+// layout.feedback "akane" (44d, the canvas's Feedback): the app's name and the time (in the
+// display font) side by side, the title in fgStrong, the actions underlined and not red, a
+// time bar with no track; a critical card has a red ring and a red glow round it (the stack's
+// window leaves notification.halo room for it).
 Item {
   id: root
+
+  readonly property bool akane: Theme.layout.feedback === "akane"
 
   required property int nid
   // ms since epoch, ticks while toasts show (for "now" / "N min")
@@ -85,7 +92,19 @@ Item {
     color: Theme.color.bgAlt
     radius: Theme.radius.panel
 
-    SurfaceBorder {}
+    SurfaceBorder {
+      border.color: root.akane && root.critical ? Qt.alpha(Theme.color.active, Theme.notification.ringOpacity) : Theme.color.line
+    }
+
+    layer.enabled: root.akane && root.critical && Theme.notification.glow > 0
+    layer.effect: MultiEffect {
+      autoPaddingEnabled: true
+      blurMax: Math.max(1, Theme.notification.glow)
+      shadowEnabled: true
+      shadowColor: Theme.color.active
+      shadowOpacity: Theme.notification.glowOpacity
+      shadowBlur: 1
+    }
   }
 
   HoverHandler { id: hover }
@@ -138,27 +157,34 @@ Item {
         source: root.iconSource
         size: Theme.notification.iconSize
         glyph: Theme.notification.iconGlyph
+        radius: Theme.notification.iconRadius
       }
 
       Label {
+        id: appName
         anchors.left: icon.right
         anchors.leftMargin: icon.visible ? Theme.notification.iconGap : 0
-        anchors.right: time.left
+        anchors.right: root.akane ? undefined : time.left
         anchors.rightMargin: Theme.notification.iconGap
         anchors.verticalCenter: parent.verticalCenter
+        width: root.akane ? Math.min(implicitWidth, parent.width - x - time.implicitWidth - 3 * Theme.notification.iconGap - close.width) : implicitWidth
         elide: Text.ElideRight
         text: root.entry ? root.entry.appName : ""
-        font.pixelSize: Theme.size.textSmall
+        font.pixelSize: Theme.notification.metaSize
         color: Theme.color.fgSubtle
       }
 
       Label {
         id: time
-        anchors.right: close.left
+        anchors.left: root.akane ? appName.right : undefined
+        anchors.leftMargin: Theme.notification.iconGap
+        anchors.right: root.akane ? undefined : close.left
         anchors.rightMargin: Theme.notification.iconGap
         anchors.verticalCenter: parent.verticalCenter
         text: root.entry ? root._time(root.entry.time) : ""
-        font.pixelSize: Theme.size.textSmall
+        font.family: root.akane ? Theme.font.display : Theme.font.text
+        font.weight: root.akane ? Theme.font.displayWeight : Theme.font.textWeight
+        font.pixelSize: Theme.notification.metaSize
         color: Theme.color.fgSubtle
       }
 
@@ -190,7 +216,7 @@ Item {
       textFormat: Text.PlainText
       font.pixelSize: Theme.notification.titleSize
       font.weight: Theme.font.textMediumWeight
-      color: root.critical ? Theme.color.active : Theme.color.fg
+      color: root.critical ? Theme.color.activeText : Theme.color.fgStrong
     }
 
     Label {
@@ -201,6 +227,8 @@ Item {
       wrapMode: Text.Wrap
       maximumLineCount: Theme.notification.bodyLines
       elide: Text.ElideRight
+      font.pixelSize: Theme.notification.bodySize
+      lineHeight: root.akane ? 1.3 : 1.0
       color: Theme.color.fgMuted
       linkColor: Theme.color.fg
       onLinkActivated: link => Qt.openUrlExternally(link)
@@ -214,11 +242,11 @@ Item {
     // ------------------------------------------------------ actions
     Item {
       width: parent.width
-      height: Theme.button.height
+      height: root.akane && root.preview === "" ? Theme.notification.actionSize + 8 : Theme.button.height
       visible: root.buttons.length > 0 || root.critical
 
       Row {
-        spacing: root.preview === "" ? Theme.space.lg : Theme.space.sm
+        spacing: root.preview === "" ? Theme.notification.actionGap : Theme.space.sm
 
         Repeater {
           model: root.buttons
@@ -228,7 +256,9 @@ Item {
             required property int index
             link: root.preview === ""
             text: modelData.text
-            variant: root.critical && index === 0 ? "destructive" : "normal"
+            textSize: root.akane ? Theme.notification.actionSize : Theme.size.textSmall
+            fixedHeight: root.akane && root.preview === "" ? Theme.notification.actionSize + 8 : -1
+            variant: root.critical && index === 0 && !root.akane ? "destructive" : "normal"
             onClicked: Notifications.invoke(root.nid, modelData.id)
           }
         }
@@ -253,7 +283,7 @@ Item {
           anchors.verticalCenter: parent.verticalCenter
           text: "stays until dismissed"
           font.pixelSize: Theme.size.textSmall
-          color: Theme.color.active
+          color: Theme.color.activeText
         }
       }
     }
@@ -266,7 +296,7 @@ Item {
     anchors.right: parent.right
     anchors.bottom: parent.bottom
     height: Theme.notification.progressHeight
-    color: Theme.color.border
+    color: root.akane ? "transparent" : Theme.color.border
 
     Rectangle {
       width: parent.width * root.remaining

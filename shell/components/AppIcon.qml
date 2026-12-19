@@ -17,6 +17,7 @@ Item {
   property url source: ""
   property real size: Theme.notification.iconSize
   property real glyph: Theme.notification.iconGlyph
+  property real radius: Theme.radius.chip
   property bool backing: true          // color.surface behind the icon
   property string fallbackIcon: "bell" // Nagi icon (icons.json) when there's none; "" = none
 
@@ -26,7 +27,7 @@ Item {
   Rectangle {
     anchors.fill: parent
     visible: root.backing || !icon.visible
-    radius: Theme.radius.chip
+    radius: root.radius
     color: Theme.color.surface
   }
 

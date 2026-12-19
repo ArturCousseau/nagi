@@ -23,12 +23,15 @@ PanelWindow {
 
   anchors.top: true
   anchors.right: true
-  margins.top: Theme.notification.gap
-  margins.right: Theme.notification.gap
+  // notification.halo: room round the stack for a critical card's glow (Akane); the window is
+  // that much larger on every side and the stack keeps its place on the screen
+  readonly property int halo: Theme.layout.feedback === "akane" ? Theme.notification.halo : 0
+  margins.top: Theme.notification.gap - halo
+  margins.right: Theme.notification.gap - halo
   // Normal: placed under the bar's exclusive zone, reserves nothing itself
   exclusionMode: ExclusionMode.Normal
-  implicitWidth: Theme.notification.width
-  implicitHeight: Math.max(1, stack.implicitHeight)
+  implicitWidth: Theme.notification.width + 2 * halo
+  implicitHeight: Math.max(1, stack.implicitHeight) + 2 * halo
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.namespace: "nagi-notifications"
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -68,7 +71,9 @@ PanelWindow {
 
   Column {
     id: stack
-    width: parent.width
+    x: win.halo
+    y: win.halo
+    width: Theme.notification.width
     spacing: Theme.notification.gap
 
     ListView {

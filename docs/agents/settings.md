@@ -16,6 +16,7 @@ for `bar.json` and `applets/` too, in the shell and in `bin/nagi`.
 |---|---|---|
 | `wallpaper` | `""` | the older place of the wallpaper: read only while `theme.json` has no `wallpaper` (`nagi theme wallpaper`, `theme.md`) |
 | `appearance.surfaceBorders` | `true` | the thin border on panels, the menu, the dock, dialogs, toasts and the OSD (`Settings.surfaceBorders`, token `border.surface`, `components/SurfaceBorder`); Settings > Appearance > Surface borders |
+| `osd.workspace` | `false` | Workspace OSD (44d): the focused workspace's label, name and window count, shown when it changes. Off = only `nagi osd workspace` shows it |
 | `osd.capsLock` | `false` | Caps Lock OSD. Off = no LED poll at all (`CapsLock` doesn't list or read the LEDs); `nagi osd caps` still works |
 | `idle.ac` | `dim 240, lock 300, screenOff 360, suspend 0` | idle stages on AC, seconds since the last activity, `0` = off (see Idle in `lock-idle.md`). Not a number ≥ 0: warning, the default |
 | `idle.battery` | `dim 120, lock 180, screenOff 240, suspend 600` | the same on battery (UPower `onBattery`); a change of power source switches sets live |

@@ -11,7 +11,8 @@ import qs.services
 // osd.marginBottom above the dock's resting height (ScreenInsets.rest), always: the window
 // ignores exclusive zones, so the dock shown, hidden (autohide), reserving a zone, absent
 // from this monitor or a fullscreen window never moves it.
-// Background color.bgAlt, radius.panel, no border. Overlay layer, no keyboard focus,
+// Background color.bgAlt, radius.panel, no border. layout.feedback "akane": OsdAkane's
+// arrangement (osd.width × osd.height from the theme: 360 × 84). Overlay layer, no keyboard focus,
 // empty input region: it never takes focus or clicks.
 // Fades in and out over motion.osdFade (instant when motion is off). A new show while
 // it's up swaps the content in place: no fade, the meter keeps animating from where it is.
@@ -46,7 +47,7 @@ PanelWindow {
   Connections {
     target: Osd
     function onShown(snapMeter) {
-      if (snapMeter) meter.snap()
+      if (snapMeter) (card.akane ? akaneCard.meter : meter).snap()
     }
   }
 
@@ -79,90 +80,103 @@ PanelWindow {
     readonly property real groupWidth: icon.width + gap + meter.width + gap + numberWidth
     readonly property real groupX: win.px((card.width - groupWidth) / 2)
 
-    TextMetrics {
-      id: numberMetrics
-      text: "100"
-      font: number.font
+    readonly property bool akane: Theme.layout.feedback === "akane"
+
+    OsdAkane {
+      id: akaneCard
+      visible: card.akane
     }
 
-    Icon {
-      id: icon
-      x: card.isValue ? card.groupX : Theme.osd.padding
-      y: win.px((card.height - height) / 2)
-      name: Osd.icon
-      color: card.tint
-    }
+    Item {
+      id: plain
+      anchors.fill: parent
+      visible: !card.akane
 
-    // ---------------------------------------------------------- value
+      TextMetrics {
+        id: numberMetrics
+        text: "100"
+        font: number.font
+      }
 
-    BlockMeter {
-      id: meter
-      visible: card.isValue
-      x: win.px(icon.x + icon.width + card.gap)
-      y: win.px((card.height - height) / 2)
-      value: Osd.value
-      fillColor: Osd.muted ? Theme.color.offDim : Theme.color.fg
-    }
+      Icon {
+        id: icon
+        x: card.isValue ? card.groupX : Theme.osd.padding
+        y: win.px((card.height - height) / 2)
+        name: Osd.icon
+        color: card.tint
+      }
 
-    Label {
-      id: number
-      visible: card.isValue && !Osd.muted
-      x: win.px(meter.x + meter.width + card.gap)
-      width: card.numberWidth
-      horizontalAlignment: Text.AlignRight
-      anchors.verticalCenter: parent.verticalCenter
-      text: Math.round(Osd.value * 100)
-      font.family: Theme.font.display
-      font.weight: Theme.font.displayWeight
-      font.pixelSize: Theme.osd.valueSize
-      color: Theme.color.fg
-    }
+      // ---------------------------------------------------------- value
 
-    Label {
-      visible: card.isValue && Osd.muted
-      x: number.x
-      width: card.numberWidth
-      horizontalAlignment: Text.AlignRight
-      anchors.verticalCenter: parent.verticalCenter
-      text: "muted"
-      font.pixelSize: Theme.size.textSmall
-      color: Theme.color.off
-    }
+      BlockMeter {
+        id: meter
+        visible: card.isValue
+        x: win.px(icon.x + icon.width + card.gap)
+        y: win.px((card.height - height) / 2)
+        value: Osd.value
+        fillColor: Osd.muted ? Theme.color.offDim : Theme.color.fg
+      }
 
-    // ---------------------------------------------------------- state
+      Label {
+        id: number
+        visible: card.isValue && !Osd.muted
+        x: win.px(meter.x + meter.width + card.gap)
+        width: card.numberWidth
+        horizontalAlignment: Text.AlignRight
+        anchors.verticalCenter: parent.verticalCenter
+        text: Math.round(Osd.value * 100)
+        font.family: Theme.font.display
+        font.weight: Theme.font.displayWeight
+        font.pixelSize: Theme.osd.valueSize
+        color: Theme.color.fg
+      }
 
-    Label {
-      visible: !card.isValue
-      x: win.px(icon.x + icon.width + Theme.space.lg)
-      width: (status.visible ? status.x - Theme.space.md : card.width - Theme.osd.padding) - x
-      elide: Text.ElideRight
-      anchors.verticalCenter: parent.verticalCenter
-      text: Osd.label
-      color: card.tint
-    }
+      Label {
+        visible: card.isValue && Osd.muted
+        x: number.x
+        width: card.numberWidth
+        horizontalAlignment: Text.AlignRight
+        anchors.verticalCenter: parent.verticalCenter
+        text: "muted"
+        font.pixelSize: Theme.size.textSmall
+        color: Theme.color.off
+      }
 
-    Label {
-      id: status
-      visible: !card.isValue && text !== ""
-      x: Osd.mark ? mark.x - Theme.space.sm - implicitWidth : card.width - Theme.osd.padding - implicitWidth
-      anchors.verticalCenter: parent.verticalCenter
-      text: Osd.status
-      font.pixelSize: Theme.size.textSmall
-      color: Osd.on ? Theme.color.fgSubtle : Theme.color.off
-    }
+      // ---------------------------------------------------------- state
 
-    // on: the stamp (color.active); off: an empty square
-    Rectangle {
-      id: mark
-      visible: !card.isValue && Osd.mark
-      width: Theme.osd.markSize
-      height: width
-      x: win.px(card.width - Theme.osd.padding - width)
-      y: win.px((card.height - height) / 2)
-      radius: Theme.radius.chip
-      color: Osd.on ? Theme.color.active : "transparent"
-      border.width: Osd.on ? 0 : Theme.osd.markBorder
-      border.color: Theme.color.off
+      Label {
+        visible: !card.isValue
+        x: win.px(icon.x + icon.width + Theme.space.lg)
+        width: (status.visible ? status.x - Theme.space.md : card.width - Theme.osd.padding) - x
+        elide: Text.ElideRight
+        anchors.verticalCenter: parent.verticalCenter
+        text: Osd.label
+        color: card.tint
+      }
+
+      Label {
+        id: status
+        visible: !card.isValue && text !== ""
+        x: Osd.mark ? mark.x - Theme.space.sm - implicitWidth : card.width - Theme.osd.padding - implicitWidth
+        anchors.verticalCenter: parent.verticalCenter
+        text: Osd.status
+        font.pixelSize: Theme.size.textSmall
+        color: Osd.on ? Theme.color.fgSubtle : Theme.color.off
+      }
+
+      // on: the stamp (color.active); off: an empty square
+      Rectangle {
+        id: mark
+        visible: !card.isValue && Osd.mark
+        width: Theme.osd.markSize
+        height: width
+        x: win.px(card.width - Theme.osd.padding - width)
+        y: win.px((card.height - height) / 2)
+        radius: Theme.radius.chip
+        color: Osd.on ? Theme.color.active : "transparent"
+        border.width: Osd.on ? 0 : Theme.osd.markBorder
+        border.color: Theme.color.off
+      }
     }
   }
 }
