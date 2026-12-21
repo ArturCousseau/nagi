@@ -11,17 +11,23 @@ const N = load("settings/js/nav.js")
 const dir = new URL("../../default/nagi/settings-pages/", import.meta.url)
 const shipped = () => P.build(readdirSync(dir).map(n => JSON.parse(readFileSync(new URL(n, dir), "utf8"))), [], () => {})
 
-test("sidebar: the 12 categories in order", () => {
-  assert.deepEqual(plain(N.topLevel(shipped()).map(p => p.id)), [
-    "network", "bluetooth", "sound", "displays", "appearance", "notifications", "capture", "input",
-    "power", "language", "default-apps", "about"])
+const G = plain(P.GROUPS)
+
+test("sidebar: the groups and their pages, in order", () => {
+  assert.deepEqual(plain(N.sidebar(shipped(), G)).map(g => [g.title, g.pages.map(p => p.id)]), [
+    ["System", ["general", "appearance", "input", "displays", "network", "bluetooth", "sound", "power", "datetime",
+      "default-apps", "notifications"]],
+    ["Shell", ["bar", "workspaces", "dock", "capture"]],
+    ["", ["about"]]])
+  assert.deepEqual(plain(N.sidebar([{ id: "a", group: "shell" }], G)).map(g => g.id), ["shell"])
+  assert.deepEqual(plain(N.topLevel(shipped()).map(p => p.id)), plain(N.sidebar(shipped(), G)).flatMap(g => g.pages.map(p => p.id)))
 })
 
 test("sub-pages: path and root", () => {
-  const pages = shipped()
-  assert.deepEqual(plain(N.pathOf(pages, "dock").map(p => p.title)), ["Appearance", "Dock"])
-  assert.equal(N.rootOf(pages, "bar"), "appearance")
-  assert.equal(N.rootOf(pages, "about"), "about")
+  const pages = P.build([{ id: "top", title: "Top" }], [{ id: "sub", title: "Sub", parent: "top" }], () => {})
+  assert.deepEqual(plain(N.pathOf(pages, "sub").map(p => p.title)), ["Top", "Sub"])
+  assert.equal(N.rootOf(pages, "sub"), "top")
+  assert.equal(N.rootOf(shipped(), "bar"), "bar")
   assert.deepEqual(plain(N.pathOf(pages, "nope")), [])
   const loop = [{ id: "a", title: "A", parent: "b" }, { id: "b", title: "B", parent: "a" }]
   assert.equal(N.pathOf(loop, "a").length, 2)
@@ -64,13 +70,40 @@ test("slider steps", () => {
 
 test("search", () => {
   const pages = shipped()
-  const r = plain(N.search(pages, "magnif"))
-  assert.deepEqual(r.map(x => x.page + "." + x.row), ["appearance.dock", "dock.magnify", "dock.magnify-scale"])
-  assert.equal(r[1].path, "Appearance › Dock")
-  assert.deepEqual(plain(N.search(pages, "dock size").map(x => x.row)), ["magnify-scale"])
-  assert.equal(N.search(pages, "  ").length, 0)
-  assert.equal(plain(N.search(pages, "bluetooth"))[0].row, null)
-  assert.equal(N.search(pages, "e", 3).length, 3)
+  const find = (q, n) => plain(N.search(pages, q, n, G))
+  const r = find("magnif")
+  assert.deepEqual(r.map(x => x.page + "." + x.row), ["dock.magnify", "dock.magnify-scale"])
+  assert.equal(r[0].path, "Shell › Dock")
+  assert.deepEqual(find("dock size").map(x => x.row), ["magnify-scale"])
+  assert.equal(find("  ").length, 0)
+  assert.equal(find("bluetooth")[0].row, null)
+  assert.equal(find("e", 3).length, 3)
+  const w = find("wallpaper")[0]
+  assert.deepEqual([w.page, w.path, w.section, w.row], ["appearance", "System › Appearance", "Wallpaper", "wallpaper"])
+  assert.equal(find("about")[0].path, "About")
+  // the group is only shown: its name alone doesn't find all its pages
+  assert.ok(!find("system").some(x => x.page === "sound"))
+})
+
+test("search: the names pages had before still find them", () => {
+  const pages = shipped()
+  const first = q => plain(N.search(pages, q, 50, G))
+  assert.deepEqual(first("language").filter(x => x.row === null).map(x => x.page), ["general", "datetime"])
+  assert.equal(first("region")[0].page, "datetime")
+  assert.equal(first("language & region")[0].page, "datetime")
+  assert.equal(first("input")[0].page, "input")
+  assert.equal(first("bar")[0].page, "bar")
+})
+
+test("key caps of a keys row", () => {
+  assert.deepEqual(plain(N.capsOf('[["HYPR","Space"],["Super","I"]]')), [["HYPR", "Space"], ["Super", "I"]])
+  for (const none of ["[]", null, "", "nope", "{}"]) assert.deepEqual(plain(N.capsOf(none)), [], String(none))
+})
+
+test("the window's side at opening", () => {
+  assert.equal(N.fitSide(1040, 1280, 12), 1040)
+  assert.equal(N.fitSide(820, 684, 12), 660)
+  assert.equal(N.fitSide(820, 0, 12), 820)
 })
 
 test("sidebar keys", () => {

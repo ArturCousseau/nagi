@@ -2,8 +2,10 @@
   "id": "about",
   "title": "About",
   "symbol": true,
-  "icon": "info",
-  "order": 110,
+  "icon": "mark:凪",
+  "tint": "neutral",
+  "group": "nagi",
+  "order": 310,
   "sections": [
     {
       "id": "nagi",

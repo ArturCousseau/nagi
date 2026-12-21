@@ -53,7 +53,7 @@ test("a footer link names a Settings page that exists", () => {
     assert.ok(pages.includes(m[1]), `${id}: ${m[1]}`)
     links[id] = m[1]
   }
-  assert.deepEqual(links, { audio: "sound", battery: "power", bluetooth: "bluetooth", clock: "language",
+  assert.deepEqual(links, { audio: "sound", battery: "power", bluetooth: "bluetooth", clock: "datetime",
     network: "network", notifications: "notifications", workspaces: "workspaces" })
 })
 

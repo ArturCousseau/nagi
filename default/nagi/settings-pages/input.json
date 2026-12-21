@@ -1,9 +1,11 @@
 {
   "id": "input",
-  "title": "Input",
-  "kanji": "入",
+  "title": "Keyboard & input",
+  "kanji": "打",
   "icon": "keyboard",
-  "order": 70,
+  "tint": "neutral",
+  "group": "system",
+  "order": 40,
   "sections": [
     {
       "id": "keyboard",

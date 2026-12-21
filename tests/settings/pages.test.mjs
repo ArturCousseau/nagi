@@ -22,8 +22,8 @@ const toggle = (id, extra = {}) => ({ id, type: "toggle", label: id, key: "dock.
 test("the shipped pages: no warnings, in order, every key's default valid", () => {
   const { pages, warnings } = build(shipped())
   assert.deepEqual(warnings, [])
-  assert.deepEqual(pages.map(p => p.id), ["network", "bluetooth", "sound", "displays", "appearance", "dock", "bar", "workspaces", "notifications",
-    "capture", "input", "power", "language", "default-apps", "about"])
+  assert.deepEqual(pages.map(p => p.id), ["general", "appearance", "input", "displays", "network", "bluetooth", "sound", "power",
+    "datetime", "default-apps", "notifications", "bar", "workspaces", "dock", "capture", "about"])
   for (const p of pages)
     for (const row of P.rowsOf(p)) {
       if (row.type === "link" && row.page) assert.ok(pages.some(q => q.id === row.page), row.page)
@@ -92,6 +92,66 @@ test("a missing parent: top level, with a warning", () => {
   const { pages, warnings } = build([{ id: "p", title: "P", parent: "gone" }])
   assert.equal(pages[0].parent, undefined)
   assert.equal(warnings.length, 1)
+})
+
+test("groups: a user page without one ends System, whatever its order; a sub-page follows its parent", () => {
+  const { pages, warnings } = build(shipped(), [
+    { id: "mine", title: "Mine", order: 1 },
+    { id: "tools", title: "Tools", group: "shell", order: 1 },
+    { id: "sub", title: "Sub", parent: "dock" },
+    { id: "odd", title: "Odd", group: "nope" },
+    { id: "old", title: "Old", parent: "language" }
+  ])
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0], /'odd': group is one of system, shell, nagi/)
+  const ids = pages.filter(p => !p.parent).map(p => p.id)
+  assert.deepEqual(ids.slice(ids.indexOf("notifications"), ids.indexOf("workspaces")), ["notifications", "mine", "odd", "tools", "bar"])
+  const by = id => pages.find(p => p.id === id)
+  assert.equal(by("mine").group, "system")
+  assert.equal(by("sub").group, "shell")
+  assert.equal(by("sub").parent, "dock")
+  assert.equal(by("old").parent, "general")
+})
+
+test("bad tint and keywords are dropped; style only on a select; keys need a command", () => {
+  const { pages, warnings } = build([{ id: "p", title: "P", tint: "red", keywords: "x", sections: [{ id: "s", rows: [
+    toggle("a", { style: "themes" }), { id: "k", type: "keys", label: "k" }, { id: "ok", type: "keys", label: "k", command: "nagi keys --caps X" }] }] }])
+  assert.equal(warnings.length, 4)
+  assert.equal(pages[0].tint, undefined)
+  assert.deepEqual(pages[0].sections[0].rows.map(r => r.id), ["ok"])
+})
+
+test("the old id `language`: its rows are found on General and Date & time", () => {
+  const { pages } = build(shipped())
+  assert.equal(P.resolveId("language"), "general")
+  assert.equal(P.resolveId("dock"), "dock")
+  const at = name => { const f = P.findRow(pages, name); return f && f.page.id + "." + f.row.id }
+  assert.equal(at("language.timezone"), "datetime.timezone")
+  assert.equal(at("language.language"), "general.language")
+  assert.equal(at("language.clock"), "datetime.clock")
+  assert.equal(at("language.nope"), null)
+  assert.equal(at("language"), null)
+  assert.deepEqual(plain(P.rowsOf(P.findPage(pages, "language")).map(r => r.id)), ["language", "timezone", "clock", "weekStart"])
+  assert.equal(P.findPage(pages, "nope"), null)
+})
+
+test("a user page with the id `language` still changes its rows, where they are now", () => {
+  const { pages, warnings } = build(shipped(), [{ id: "language", title: "Idioma", sections: [
+    { id: "region", rows: [{ id: "clock", label: "Relógio", after: "" }, { id: "weekStart", hidden: true }, toggle("x"), { id: "language", label: "Idioma" }] },
+    { id: "mine", title: "Mine", rows: [toggle("y")] }] }])
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0], /its title \(ignored\)/)
+  assert.ok(!pages.some(p => p.id === "language"))
+  const by = id => pages.find(p => p.id === id)
+  assert.deepEqual(by("datetime").sections[0].rows.map(r => r.id), ["clock", "timezone", "x"])
+  assert.equal(by("datetime").sections[0].rows[0].label, "Relógio")
+  assert.equal(by("general").title, "General")
+  assert.equal(by("general").sections.find(s => s.id === "language").rows[0].label, "Idioma")
+  assert.equal(by("general").sections.find(s => s.id === "mine").rows[0].id, "y")
+  const gone = build(shipped(), [{ id: "language", hidden: true }])
+  assert.deepEqual(gone.warnings, [])
+  assert.ok(!gone.pages.some(p => p.id === "datetime"))
+  assert.deepEqual(gone.pages[0].sections.map(s => s.id), ["hotkeys", "session"])
 })
 
 test("findRow: by key, else page.row", () => {

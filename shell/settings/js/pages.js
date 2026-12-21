@@ -3,11 +3,26 @@
 // The contract is in docs/agents/settings.md. Plain JS, no Qt globals, no imports
 // (tests/settings/pages.test.mjs).
 
-var TYPES = ["toggle", "select", "slider", "text", "folder", "link", "button", "info"]
+var TYPES = ["toggle", "select", "slider", "text", "folder", "link", "button", "info", "keys"]
 // row types that hold a value; the others only act or show
 var VALUE_TYPES = ["toggle", "select", "slider", "text", "folder"]
 // the config files a key may name: <config>/<name>.json
 var FILES = ["settings", "dock", "hypr"]
+
+// the sidebar's groups, in order ("": no label, a line above it). A page without one goes to the
+// end of the first
+var GROUPS = [{ id: "system", title: "System" }, { id: "shell", title: "Shell" }, { id: "nagi", title: "" }]
+// the colors a page's icon can take (theme.json color.tint*)
+var TINTS = ["neutral", "blue", "cyan", "purple", "green", "orange", "yellow"]
+// Pages that were split (46a): the old id still names its rows, and a user page with it still
+// changes them. `open`: the page it opens; rows and sections: where each one is now
+var ALIASES = {
+  language: {
+    open: "general", title: "Language & region",
+    sections: { language: ["general", "language"], region: ["datetime", "region"] },
+    rows: { language: ["general", "language"], timezone: ["datetime", "region"], clock: ["datetime", "region"], weekStart: ["datetime", "region"] }
+  }
+}
 
 function isObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v)
@@ -116,11 +131,81 @@ function mergePage(page, u, say) {
   })
 }
 
+function aliasOf(id) {
+  return typeof id === "string" && Object.prototype.hasOwnProperty.call(ALIASES, id) ? ALIASES[id] : null
+}
+
+// the page an id opens: itself, or the page an old id became
+function resolveId(id) {
+  const a = aliasOf(id)
+  return a ? a.open : id
+}
+
+// a user page with an old id → the same changes as pages with the new ones: each row goes where
+// that row is now, a new row where its section is, a new section on the page the id opens.
+// What named the old page as a whole (title, icon, order…) has no page to go to: a warning.
+function splitAlias(u, say) {
+  const alias = ALIASES[u.id]
+  const out = []
+  const sectionOf = (page, id) => {
+    let p = out.find(x => x.id === page)
+    if (!p) {
+      p = { id: page, sections: [] }
+      out.push(p)
+    }
+    let s = p.sections.find(x => x.id === id)
+    if (!s) {
+      s = { id: id }
+      p.sections.push(s)
+    }
+    return s
+  }
+  if (u.hidden === true) {
+    // the page made of it goes; on the page shared with others only its section does
+    for (const id of Object.keys(alias.sections)) {
+      const to = alias.sections[id]
+      if (to[0] === alias.open) sectionOf(to[0], to[1]).hidden = true
+      else out.push({ id: to[0], hidden: true })
+    }
+    return out
+  }
+  const lost = Object.keys(u).filter(k => k !== "id" && k !== "sections")
+  if (lost.length) say("page '" + u.id + "' is now part of others: its " + lost.join(", ") + " (ignored)")
+  if (u.sections === undefined) return out
+  if (!Array.isArray(u.sections)) {
+    say(u.id + ": sections is not a list (ignored)")
+    return out
+  }
+  for (const us of u.sections) {
+    if (!isObject(us) || !isText(us.id)) {
+      say(u.id + ": an entry without an id (ignored)")
+      continue
+    }
+    const home = alias.sections[us.id] || [alias.open, us.id]
+    assign(sectionOf(home[0], home[1]), us, ["rows"])
+    for (const k of ["after", "hidden"])
+      if (us[k] !== undefined) sectionOf(home[0], home[1])[k] = us[k]
+    if (us.rows === undefined) continue
+    if (!Array.isArray(us.rows)) {
+      say(u.id + "." + us.id + ": rows is not a list (ignored)")
+      continue
+    }
+    for (const r of us.rows) {
+      const to = isObject(r) && Object.prototype.hasOwnProperty.call(alias.rows, r.id) ? alias.rows[r.id] : home
+      const s = sectionOf(to[0], to[1])
+      if (!s.rows) s.rows = []
+      s.rows.push(r)
+    }
+  }
+  return out
+}
+
 // base, user: lists of page objects → a new list (not yet checked)
 function mergePages(base, user, warn) {
   const say = warn || (() => {})
   const out = []
-  for (const list of [base || [], user || []]) {
+  const mine = (user || []).reduce((all, u) => all.concat(isObject(u) && aliasOf(u.id) ? splitAlias(u, say) : [u]), [])
+  for (const list of [base || [], mine]) {
     for (const u of list) {
       if (!isObject(u) || !isText(u.id)) {
         say("a page without an id (ignored)")
@@ -186,6 +271,8 @@ function rowError(r) {
       if (why) return why
     }
   }
+  if (r.style !== undefined && !(r.style === "themes" && r.type === "select")) return "style is \"themes\", on a select"
+  if (r.inView !== undefined && typeof r.inView !== "boolean") return "inView is not true or false"
   if (r.emptyLabel !== undefined && !isText(r.emptyLabel)) return "emptyLabel must be text"
   if (r.requires !== undefined && requiresError(r.requires)) return requiresError(r.requires)
   if (r.type === "slider") {
@@ -202,12 +289,13 @@ function rowError(r) {
     if (r.confirm !== undefined && !(isObject(r.confirm) && isText(r.confirm.title) && isText(r.confirm.button)))
       return "confirm needs title and button"
   }
+  if (r.type === "keys" && r.command === undefined) return "no command"
   if (r.type === "info" && (r.command !== undefined) === (r.key !== undefined)) return "needs either command or key"
   return ""
 }
 
-// merged pages → the usable ones, in order (order, then title); bad rows and pages dropped
-// with a warning
+// merged pages → the usable ones, in order (group, then order, then title); bad rows and pages
+// dropped with a warning
 function checkPages(pages, warn) {
   const say = warn || (() => {})
   const out = []
@@ -218,6 +306,9 @@ function checkPages(pages, warn) {
     if (typeof page.order !== "number") page.order = 1000
     for (const k of ["placeholder", "view", "kanji", "icon"])
       if (page[k] !== undefined && !isText(page[k])) { say("page '" + p.id + "': " + k + " is not text (ignored)"); delete page[k] }
+    if (page.group !== undefined && !GROUPS.some(g => g.id === page.group)) { say("page '" + p.id + "': group is one of " + GROUPS.map(g => g.id).join(", ") + " (ignored)"); delete page.group }
+    if (page.tint !== undefined && TINTS.indexOf(page.tint) < 0) { say("page '" + p.id + "': tint is one of " + TINTS.join(", ") + " (ignored)"); delete page.tint }
+    if (page.keywords !== undefined && !(Array.isArray(page.keywords) && page.keywords.every(isText))) { say("page '" + p.id + "': keywords is not a list of words (ignored)"); delete page.keywords }
     if (page.symbol !== undefined && typeof page.symbol !== "boolean") { say("page '" + p.id + "': symbol is not true or false (ignored)"); delete page.symbol }
     if (page.command !== undefined && !isNagi(page.command)) {
       say("page '" + p.id + "': command is not a `nagi …` command (ignored)")
@@ -249,16 +340,29 @@ function checkPages(pages, warn) {
         return row
       })
       return section
-    }).filter(s => s.rows.length > 0)
+    }).filter(s => s.rows.length > 0 || isText(s.view))
     out.push(page)
   }
   const ids = out.map(p => p.id)
-  for (const p of out)
-    if (p.parent !== undefined && (p.parent === p.id || ids.indexOf(p.parent) < 0)) {
+  for (const p of out) {
+    if (p.parent === undefined) continue
+    p.parent = resolveId(p.parent)
+    if (p.parent === p.id || ids.indexOf(p.parent) < 0) {
       say("page '" + p.id + "': no parent page '" + p.parent + "' (shown at the top level)")
       delete p.parent
     }
-  return out.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title))
+  }
+  // a sub-page is listed with the group of the page it sits under; no group: the end of System
+  const rank = {}
+  for (const p of out) {
+    let top = p
+    for (let n = 0; top.parent && n < out.length; n++) top = out.find(q => q.id === top.parent)
+    const g = GROUPS.findIndex(x => x.id === top.group)
+    rank[p.id] = g < 0 ? 0.5 : g
+  }
+  out.sort((a, b) => rank[a.id] - rank[b.id] || a.order - b.order || a.title.localeCompare(b.title))
+  for (const p of out) p.group = GROUPS[Math.floor(rank[p.id])].id
+  return out
 }
 
 function build(base, user, warn) {
@@ -271,6 +375,19 @@ function rowsOf(page) {
   return page.sections.reduce((all, s) => all.concat(s.rows), [])
 }
 
+// the page an id names; an old id (ALIASES): a page made of the rows it had, where they are now
+function findPage(pages, id) {
+  const page = pages.find(p => p.id === id)
+  const a = aliasOf(id)
+  if (page || !a) return page || null
+  const rows = []
+  for (const name of Object.keys(a.rows)) {
+    const r = findRow(pages, a.rows[name][0] + "." + name)
+    if (r) rows.push(r.row)
+  }
+  return { id: id, title: a.title, sections: [{ id: id, rows: rows }] }
+}
+
 // what `nagi settings get|set|reset <name>` names: a key a row declares, or "<page>.<row>"
 // for a row that runs commands → { row, page } or null
 function findRow(pages, name) {
@@ -280,5 +397,9 @@ function findRow(pages, name) {
   for (const page of pages)
     for (const row of rowsOf(page))
       if (page.id + "." + row.id === name) return { page: page, row: row }
-  return null
+  // <old page>.<row>
+  const dot = String(name).indexOf(".")
+  const a = aliasOf(String(name).slice(0, dot))
+  const id = String(name).slice(dot + 1)
+  return a && Object.prototype.hasOwnProperty.call(a.rows, id) ? findRow(pages, a.rows[id][0] + "." + id) : null
 }

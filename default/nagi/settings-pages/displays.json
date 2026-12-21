@@ -1,9 +1,11 @@
 {
   "id": "displays",
   "title": "Displays",
-  "kanji": "画",
+  "kanji": "映",
   "icon": "monitor",
-  "order": 40,
+  "tint": "cyan",
+  "group": "system",
+  "order": 50,
   "view": "displays",
   "command": "nagi monitor list"
 }

@@ -19,7 +19,7 @@ import qs.components
 //           filling the cell, number in activeFg). Scroll over the grid changes month.
 //           settings.json clock.weekStart: "sunday" (default) | "monday".
 //   footer: "Today" on the left (back to the current month), "Date & time settings"
-//           on the right (`nagi settings open language`).
+//           on the right (`nagi settings open datetime`).
 // The day turning over with the panel open moves the stamp and the big date (and the
 // shown month, when it was the current one).
 AppletPanel {
@@ -94,7 +94,7 @@ AppletPanel {
   kanji: "暦"
   switchVisible: false
   settingsLabel: "Date & time settings"
-  settingsPage: "language"
+  settingsPage: "datetime"
 
   SystemClock {
     id: clock

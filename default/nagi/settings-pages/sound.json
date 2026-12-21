@@ -3,7 +3,9 @@
   "title": "Sound",
   "kanji": "音",
   "icon": "volume",
-  "order": 30,
+  "tint": "purple",
+  "group": "system",
+  "order": 80,
   "refresh": 2,
   "sections": [
     {

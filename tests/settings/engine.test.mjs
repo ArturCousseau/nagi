@@ -145,6 +145,34 @@ test("optionsCommand: options in values, the current value added, an empty list,
   assert.equal(run("settings", "get", "mine.profile").stdout, "performance\n")
 })
 
+test("language: get, set, reset and values under the old names (fake timedatectl)", t => {
+  const { run, cfg, state } = setup(t)
+  assert.equal(run("settings", "set", "language.timezone", "Asia/Tokyo").status, 0)
+  assert.equal(run("settings", "get", "language.timezone").stdout, "Asia/Tokyo\n")
+  assert.equal(run("settings", "get", "datetime.timezone").stdout, "Asia/Tokyo\n")
+  assert.equal(state().time.timezone, "Asia/Tokyo")
+  assert.equal(run("settings", "set", "settings.clock.format", "12h").status, 0)
+  assert.equal(run("settings", "get", "language.clock").stdout, "12h\n")
+  assert.deepEqual(Object.keys(JSON.parse(run("settings", "values", "language").stdout)).sort(), ["clock", "language", "timezone", "weekStart"])
+  assert.equal(run("settings", "reset", "language").status, 0)
+  assert.deepEqual(JSON.parse(readFileSync(join(cfg, "settings.json"), "utf8")), {})
+})
+
+test("General: the lock times beside the link, in words", t => {
+  const { run } = setup(t)
+  assert.equal(run("idle", "lock-after").stdout, "On power: 5 min · On battery: 3 min\n")
+  run("settings", "set", "settings.idle.battery.lock", "0")
+  assert.equal(JSON.parse(run("settings", "values", "general").stdout).lockAfter.detail, "On power: 5 min · On battery: never")
+})
+
+test("Appearance: the theme through the page's row", t => {
+  const { run, cfg } = setup(t)
+  assert.equal(run("settings", "get", "appearance.theme").stdout, "nagi-shizuka\n")
+  assert.equal(run("settings", "set", "appearance.theme", "nagi-akane").status, 0)
+  assert.equal(JSON.parse(readFileSync(join(cfg, "settings.json"), "utf8")).appearance.theme, "nagi-akane")
+  assert.notEqual(run("settings", "set", "appearance.theme", "nope").status, 0)
+})
+
 test("requires: a missing tool → { unavailable }, get and set refused, nothing run", t => {
   const { run, page, calls } = setup(t)
   page("mine", [{ id: "s", requires: ["nagi-no-such-tool"], rows: [

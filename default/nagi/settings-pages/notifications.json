@@ -3,7 +3,9 @@
   "title": "Notifications",
   "kanji": "報",
   "icon": "bell",
-  "order": 60,
+  "tint": "yellow",
+  "group": "system",
+  "order": 120,
   "sections": [
     {
       "id": "general",

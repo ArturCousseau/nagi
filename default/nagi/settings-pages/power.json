@@ -2,8 +2,10 @@
   "id": "power",
   "title": "Power",
   "kanji": "電",
-  "icon": "leaf",
-  "order": 80,
+  "icon": "power",
+  "tint": "green",
+  "group": "system",
+  "order": 90,
   "refresh": 10,
   "sections": [
     {

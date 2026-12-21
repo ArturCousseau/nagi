@@ -1,0 +1,66 @@
+{
+  "id": "general",
+  "title": "General",
+  "kanji": "般",
+  "icon": "sliders",
+  "tint": "neutral",
+  "group": "system",
+  "order": 10,
+  "keywords": [
+    "language",
+    "hotkeys"
+  ],
+  "sections": [
+    {
+      "id": "hotkeys",
+      "title": "Hotkeys",
+      "rows": [
+        {
+          "id": "launcher",
+          "type": "keys",
+          "label": "Launcher",
+          "detail": "Opens the root search",
+          "command": "nagi keys --caps Launcher"
+        },
+        {
+          "id": "nagiMenu",
+          "type": "keys",
+          "label": "Nagi menu",
+          "detail": "Opens the Nagi menu directly",
+          "command": "nagi keys --caps 'Nagi menu'"
+        },
+        {
+          "id": "settings",
+          "type": "keys",
+          "label": "Settings",
+          "command": "nagi keys --caps Settings"
+        }
+      ]
+    },
+    {
+      "id": "language",
+      "title": "Language",
+      "rows": [
+        {
+          "id": "language",
+          "type": "info",
+          "label": "Language",
+          "command": "nagi locale LANG"
+        }
+      ]
+    },
+    {
+      "id": "session",
+      "title": "Session",
+      "rows": [
+        {
+          "id": "lockAfter",
+          "type": "link",
+          "label": "Lock screen after",
+          "page": "power",
+          "detailCommand": "nagi idle lock-after"
+        }
+      ]
+    }
+  ]
+}

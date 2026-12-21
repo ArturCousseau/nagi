@@ -313,7 +313,7 @@ function resetRows(rows) {
 
 function cmdReset(name) {
   const all = pages()
-  const page = all.find(p => p.id === name)
+  const page = Pages.findPage(all, name)
   let rows
   if (page) rows = Pages.rowsOf(page)
   else {
@@ -349,18 +349,18 @@ function runNagiAsync(line) {
       : { value: String(stdout).trim() })))
 }
 
-// every row of a page that holds or shows a value (or a button's state), at once (the window reads a page with
+// every row of a page that holds or shows a value (or a button's or link's state), at once (the window reads a page with
 // one call): { "<row id>": { value } | { value: null } (not set) | { error } }, with
 // `detail` when the row has a detailCommand that printed one
 async function cmdValues(id) {
-  const page = pages().find(p => p.id === id)
+  const page = Pages.findPage(pages(), id)
   if (!page) die("no page '" + id + "' (nagi settings pages)")
   const out = {}
   const jobs = []
   for (const row of Pages.rowsOf(page)) {
-    // a button with a detailCommand shows a state beside its action
-    const button = row.type === "button" && row.detailCommand
-    if (Pages.VALUE_TYPES.indexOf(row.type) < 0 && row.type !== "info" && !button) continue
+    // a button or a link with a detailCommand shows a state beside its action
+    const button = (row.type === "button" || row.type === "link") && row.detailCommand
+    if (Pages.VALUE_TYPES.indexOf(row.type) < 0 && row.type !== "info" && row.type !== "keys" && !button) continue
     const cmd = missing(row)
     if (cmd) {
       out[row.id] = { unavailable: cmd }

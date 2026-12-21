@@ -1,25 +1,18 @@
 {
-  "id": "language",
-  "title": "Language & region",
-  "kanji": "語",
-  "icon": "globe",
-  "order": 90,
+  "id": "datetime",
+  "title": "Date & time",
+  "kanji": "暦",
+  "icon": "clock",
+  "tint": "neutral",
+  "group": "system",
+  "order": 100,
+  "keywords": [
+    "language & region",
+    "calendar"
+  ],
   "sections": [
     {
-      "id": "language",
-      "title": "Language",
-      "rows": [
-        {
-          "id": "language",
-          "type": "info",
-          "label": "Language",
-          "command": "nagi locale LANG"
-        }
-      ]
-    },
-    {
       "id": "region",
-      "title": "Region",
       "rows": [
         {
           "id": "timezone",

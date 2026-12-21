@@ -3,8 +3,9 @@
   "title": "Workspaces",
   "kanji": "場",
   "icon": "apps",
-  "order": 53,
-  "parent": "appearance",
+  "tint": "cyan",
+  "group": "shell",
+  "order": 220,
   "sections": [
     {
       "id": "bar",

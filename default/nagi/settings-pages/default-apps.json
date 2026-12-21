@@ -1,9 +1,11 @@
 {
   "id": "default-apps",
   "title": "Default apps",
-  "kanji": "具",
+  "kanji": "用",
   "icon": "apps",
-  "order": 100,
+  "tint": "orange",
+  "group": "system",
+  "order": 110,
   "sections": [
     {
       "id": "apps",

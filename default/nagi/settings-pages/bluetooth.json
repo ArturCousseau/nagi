@@ -1,9 +1,11 @@
 {
   "id": "bluetooth",
   "title": "Bluetooth",
-  "kanji": "繋",
+  "kanji": "青",
   "icon": "bluetooth",
-  "order": 20,
+  "tint": "blue",
+  "group": "system",
+  "order": 70,
   "view": "bluetooth",
   "command": "nagi bluetooth devices",
   "refresh": 5,

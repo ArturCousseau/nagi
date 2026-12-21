@@ -40,6 +40,22 @@ function list(binds) {
     .map(entry)
 }
 
+var CAP_NAMES = { SUPER: "Super", SHIFT: "Shift", CTRL: "Ctrl", ALT: "Alt", ESCAPE: "Esc", RETURN: "↵", SPACE: "Space",
+  TAB: "Tab", comma: ",", period: ".", slash: "/", semicolon: ";", minus: "-", equal: "=" }
+
+// one bind as key caps: ["HYPR", "Space"]. CTRL + ALT + SUPER together are one key, HYPR
+function caps(e) {
+  const hypr = ["CTRL", "ALT", "SUPER"].every(m => e.mods.indexOf(m) >= 0)
+  const held = hypr ? ["HYPR"].concat(e.mods.filter(m => m === "SHIFT")) : e.mods
+  const key = CAP_NAMES[e.key] || CAP_NAMES[e.key.toUpperCase()] || (e.key.length === 1 ? e.key.toUpperCase() : e.key)
+  return held.map(m => CAP_NAMES[m] || m).concat([key])
+}
+
+// the key caps of every bind with this description (outside a submap), as bound
+function capsOf(entries, description) {
+  return entries.filter(e => e.description === description && e.submap === "").map(caps)
+}
+
 // combos bound more than once (same keys, submap and press / release) with different
 // descriptions. Binds by key code that Hyprland doesn't name can't be told apart: left out
 function conflicts(entries) {

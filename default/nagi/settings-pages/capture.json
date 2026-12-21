@@ -1,9 +1,11 @@
 {
   "id": "capture",
   "title": "Capture",
-  "kanji": "撮",
+  "kanji": "写",
   "icon": "camera",
-  "order": 65,
+  "tint": "purple",
+  "group": "shell",
+  "order": 240,
   "sections": [
     {
       "id": "screenshots",
@@ -79,10 +81,22 @@
           "detail": "Where the window opens until you move it",
           "key": "settings.capture.cameraCorner",
           "options": [
-            { "value": "top-left", "label": "Top left" },
-            { "value": "top-right", "label": "Top right" },
-            { "value": "bottom-left", "label": "Bottom left" },
-            { "value": "bottom-right", "label": "Bottom right" }
+            {
+              "value": "top-left",
+              "label": "Top left"
+            },
+            {
+              "value": "top-right",
+              "label": "Top right"
+            },
+            {
+              "value": "bottom-left",
+              "label": "Bottom left"
+            },
+            {
+              "value": "bottom-right",
+              "label": "Bottom right"
+            }
           ]
         },
         {
@@ -92,8 +106,14 @@
           "key": "settings.capture.cameraSize",
           "detail": "Small is 15 % of the screen's width, medium 25 %",
           "options": [
-            { "value": "small", "label": "Small" },
-            { "value": "medium", "label": "Medium" }
+            {
+              "value": "small",
+              "label": "Small"
+            },
+            {
+              "value": "medium",
+              "label": "Medium"
+            }
           ]
         },
         {

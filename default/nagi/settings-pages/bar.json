@@ -1,10 +1,15 @@
 {
   "id": "bar",
-  "title": "Bar",
+  "title": "Bar & applets",
   "kanji": "帯",
-  "icon": "window",
-  "order": 52,
-  "parent": "appearance",
+  "icon": "sliders",
+  "tint": "cyan",
+  "group": "shell",
+  "order": 210,
   "view": "bar",
-  "command": "nagi applet list"
+  "command": "nagi applet list",
+  "keywords": [
+    "applets",
+    "top bar"
+  ]
 }

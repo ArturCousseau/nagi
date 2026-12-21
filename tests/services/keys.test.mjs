@@ -35,3 +35,14 @@ test("markdown and table", () => {
   assert.equal(K.markdown(list).split("\n")[2], "| `ALT + ALT_L` | Switch \\| now | on release |")
   assert.equal(K.table(list), "ALT + ALT_L  Switch | now")
 })
+
+test("key caps: HYPR is one key; submaps and other descriptions left out; every bind of a command", () => {
+  const list = K.list([
+    bind(76, "SPACE", "Launcher"), bind(64, "R", "Launcher"), bind(77, "SPACE", "Nagi menu"),
+    bind(64, "comma", "Settings"), bind(64, "X", "Settings", { submap: "nagi-record" }),
+  ])
+  assert.deepEqual(plain(K.capsOf(list, "Launcher")), [["HYPR", "Space"], ["Super", "R"]])
+  assert.deepEqual(plain(K.capsOf(list, "Nagi menu")), [["HYPR", "Shift", "Space"]])
+  assert.deepEqual(plain(K.capsOf(list, "Settings")), [["Super", ","]])
+  assert.deepEqual(plain(K.capsOf(list, "None")), [])
+})

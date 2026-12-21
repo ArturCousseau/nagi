@@ -12,6 +12,14 @@ function topLevel(pages) {
   return pages.filter(p => !p.parent)
 }
 
+// the sidebar by group: [{ id, title, pages }], `groups` in order (pages.js GROUPS), the empty
+// ones left out. Pages come sorted, so their order here is topLevel's
+function sidebar(pages, groups) {
+  const top = topLevel(pages)
+  return groups.map(g => ({ id: g.id, title: g.title, pages: top.filter(p => p.group === g.id) }))
+    .filter(g => g.pages.length > 0)
+}
+
 // the page and its parents, outermost first ([] for an unknown id); a loop stops at a page
 // already seen
 function pathOf(pages, id) {
@@ -47,7 +55,7 @@ function rowCommand(page, row, value) {
   if (["toggle", "select", "slider", "text", "folder"].indexOf(row.type) >= 0)
     return "nagi settings set " + rowName(page, row) + " " + quote(value === undefined || value === null ? "" : value)
   if (row.type === "link") return row.page ? "nagi settings open " + row.page : row.command
-  if (row.type === "button") return row.command
+  if (row.type === "button" || row.type === "keys") return row.command
   if (row.type === "info") return row.command || "nagi settings get " + row.key
   return ""
 }
@@ -104,8 +112,10 @@ function words(s) {
 }
 
 // rows (and pages) whose text has every word of the query, in page order:
-// [{ page, row (null for a page itself), section, path: "Appearance › Dock" }]
-function search(pages, query, limit) {
+// [{ page, row (null for a page itself), section, path: "System › Appearance" }]. A page also
+// answers to its `keywords` (its older names); `groups` (pages.js GROUPS) only names the path:
+// "system" doesn't find every page of System
+function search(pages, query, limit, groups) {
   const q = words(query)
   if (q.length === 0) return []
   const max = limit || 50
@@ -116,11 +126,13 @@ function search(pages, query, limit) {
   }
   for (const page of pages) {
     const path = pathOf(pages, page.id).map(p => p.title).join(" › ")
-    if (has(path)) out.push({ page: page.id, row: null, section: "", path: path, label: page.title })
+    const g = (groups || []).find(x => x.id === page.group)
+    const place = g && g.title ? g.title + " › " + path : path
+    if (has(path + " " + (page.keywords || []).join(" "))) out.push({ page: page.id, row: null, section: "", path: place, label: page.title })
     for (const s of page.sections || [])
       for (const row of s.rows) {
         const text = [path, s.title || "", row.label, row.detail || ""].join(" ")
-        if (has(text)) out.push({ page: page.id, row: row.id, section: s.title || "", path: path, label: row.label })
+        if (has(text)) out.push({ page: page.id, row: row.id, section: s.title || "", path: place, label: row.label })
       }
   }
   return out.slice(0, max)
@@ -162,4 +174,20 @@ function rowState(row, entry) {
   if (row && row.type === "select" && row.optionsCommand && entry && isList(entry.options) && entry.options.length === 0)
     return "empty"
   return ""
+}
+
+// the lines `nagi keys --caps` printed (a `keys` row's value) → [["HYPR", "Space"], …], [] when
+// nothing is bound
+function capsOf(value) {
+  try {
+    const v = JSON.parse(value)
+    return isList(v) ? v.filter(isList) : []
+  } catch (e) {
+    return []
+  }
+}
+
+// a window's side at opening: the size wanted, inside the free length (less `margin` at each end)
+function fitSide(want, free, margin) {
+  return free > 2 * margin ? Math.min(want, Math.floor(free - 2 * margin)) : want
 }

@@ -1,10 +1,11 @@
 {
   "id": "dock",
   "title": "Dock",
-  "kanji": "港",
+  "kanji": "埠",
   "icon": "dock",
-  "order": 51,
-  "parent": "appearance",
+  "tint": "blue",
+  "group": "shell",
+  "order": 230,
   "sections": [
     {
       "id": "behaviour",

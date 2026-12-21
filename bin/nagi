@@ -288,6 +288,7 @@
 #                                                 (empty|typing|verifying|wrong|caps|lockedout);
 #                                                 only with NAGI_NESTED=1 or NAGI_DRY_RUN=1
 #   nagi lock faillock [--json]                   faillock settings and failed attempts (no sudo)
+#   nagi idle lock-after                          the time before the lock screen, on power and on battery
 #   nagi idle status [--json]                     idle: power source, times, seconds idle, stage,
 #                                                 inhibited (by whom), lock before sleep
 #   nagi idle inhibit [on|off|toggle]             stay awake: no idle stage runs (no argument:
@@ -321,7 +322,7 @@
 #   nagi <command> …                              not one of the above: an extra's command
 #                                                 (extras/<id>/bin/nagi-<command>, extras/README.md)
 #   nagi media play-pause|next|previous           the media player that is playing (MPRIS)
-#   nagi keys [--json|--markdown]                 the running Hyprland's binds that have a
+#   nagi keys [--json|--markdown|--caps <name>]   the running Hyprland's binds that have a
 #                                                 description (docs/keys.md)
 #   nagi toggle nightlight                        not implemented yet
 #   nagi wallpaper [set <file>|clear]             the older name of `nagi theme wallpaper`
@@ -1311,6 +1312,14 @@ cmd_idle() {
       [[ $out == on || $out == off ]] || die "${out#error: }"
       if [[ -z ${2:-} ]]; then echo "$out"; else echo "nagi: stay awake $out"; fi
       ;;
+    lock-after)
+      # the configured times (settings.json over the repo's), in words: Settings > General
+      local ac battery
+      ac=$(cmd_settings get settings.idle.ac.lock) battery=$(cmd_settings get settings.idle.battery.lock)
+      jq -rn --argjson ac "$ac" --argjson battery "$battery" '
+        def words: if . <= 0 then "never" elif . % 60 == 0 then "\(. / 60) min" else "\(.) s" end;
+        "On power: \($ac | words) · On battery: \($battery | words)"'
+      ;;
     simulate)
       [[ ${NAGI_NESTED:-} == 1 || ${NAGI_DRY_RUN:-} == 1 ]] \
         || die "idle simulate: only inside the nested session (NAGI_NESTED=1) or with NAGI_DRY_RUN=1"
@@ -1319,7 +1328,7 @@ cmd_idle() {
       [[ -z $out ]] || die "$out"
       echo "nagi: idle power source ${2/off/from UPower}"
       ;;
-    *) die "usage: nagi idle status [--json] | inhibit [on|off|toggle] | simulate ac|battery|off" ;;
+    *) die "usage: nagi idle status [--json] | lock-after | inhibit [on|off|toggle] | simulate ac|battery|off" ;;
   esac
 }
 
