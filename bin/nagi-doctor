@@ -240,6 +240,18 @@ check_clipboard() {
   fi
 }
 
+# the launcher's Files (45f) searches with fd; plocate is an option of its Configure page. Both
+# are optional for the launcher itself: without fd, Files says how to install it
+check_launcher_files() {
+  if ! command -v fd >/dev/null; then
+    check launcher-files warn "launcher Files: fd is not installed, it finds nothing" "sudo pacman -S --needed fd"
+  elif command -v plocate >/dev/null; then
+    check launcher-files ok "launcher Files: fd (plocate installed: Files > Configure… can use it)"
+  else
+    check launcher-files ok "launcher Files: fd (optional, faster: sudo pacman -S --needed plocate)"
+  fi
+}
+
 # the launcher's Emoji (45d) draws with the system's emoji font: one with the grinning face
 # (U+1F600) in it. Missing: the tiles are empty boxes, and Arch's package says what to install
 check_emoji_font() {
@@ -599,6 +611,7 @@ check_wallpaper
 check_launcher_shortcuts
 check_clipboard
 check_emoji_font
+check_launcher_files
 check_user_service hyprmoncfgd.service
 check_portals
 check_polkit

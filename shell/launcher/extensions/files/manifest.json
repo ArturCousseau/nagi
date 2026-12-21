@@ -1,0 +1,23 @@
+{
+  "id": "files",
+  "name": "Files",
+  "icon": "file",
+  "version": "1.0.0",
+  "description": "Files and folders of your home, by name (fd; plocate if you choose it)",
+  "requires": ["node"],
+  "backend": "backend.mjs",
+  "commands": [
+    { "id": "files", "name": "Files", "subtitle": "Search", "mode": "list", "search": "backend",
+      "minQuery": 1, "rootMinQuery": 3, "rootLimit": 5, "root": true, "debounceMs": 150, "timeoutMs": 8000,
+      "detail": true, "keywords": ["files", "folders", "find", "search", "fd"], "placeholder": "Search files…" }
+  ],
+  "preferences": [
+    { "id": "include", "title": "Folders", "description": "Searched folders, comma separated. Empty: your home",
+      "type": "text", "default": "" },
+    { "id": "exclude", "title": "Excluded", "description": "Folders (~/x) or names (node_modules), comma separated",
+      "type": "text", "default": "" },
+    { "id": "hidden", "title": "Show hidden files", "type": "toggle", "default": false },
+    { "id": "engine", "title": "Search with", "description": "plocate: its index, faster; .gitignore is not applied",
+      "type": "select", "default": "fd", "options": [{ "value": "fd", "title": "fd" }, { "value": "plocate", "title": "plocate" }] }
+  ]
+}

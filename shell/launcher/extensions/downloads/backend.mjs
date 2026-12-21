@@ -2,7 +2,7 @@
 // Downloads: the files of the downloads folder (XDG, or the `folder` preference), newest
 // first. The request is the format's one JSON argument (docs/agents/launcher-extensions.md).
 import { request, say, downloadsDir, listFolder, mimeOf, typeName, iconFor, sizeText, ago, bucket,
-         fullDate, tilde, ensureInside, copyFile, trash, restore, now } from "../../lib/files.mjs"
+         fileDetail, tilde, ensureInside, copyFile, trash, restore, now } from "../../lib/files.mjs"
 
 const req = request()
 const dir = downloadsDir(req.preferences && req.preferences.folder)
@@ -41,22 +41,13 @@ function items() {
       accessories: [f.dir ? "Folder" : sizeText(f.size), ago(f.mtime, at)],
       keywords: [type],
       drag: { file: f.path },
-      detail: {
-        image: mime.startsWith("image/") && !mime.includes("svg") ? f.path : "",
-        metadata: [
-          { label: "File", value: f.name },
-          { label: "Size", value: f.dir ? "—" : sizeText(f.size) },
-          { label: "Type", value: type },
-          { label: "Modified", value: fullDate(f.mtime, at) },
-          { label: "Where", value: tilde(dir) }
-        ]
-      },
+      detail: fileDetail(f, mime, dir, at),
       actions: [
         { title: "Open File", type: "run", argv: ["nagi", "open", f.path] },
-        { title: "Show in Folder", type: "run", argv: ["nagi", "open", "--folder", f.path], key: "ctrl return" },
-        { title: "Copy File", type: "backend", id: "copy-file", key: "ctrl c" },
-        { title: "Copy Path", type: "copy", text: f.path, key: "ctrl shift c" },
-        { title: "Move to Trash", type: "backend", id: "trash", key: "ctrl x" }
+        { title: "Show in Folder", type: "run", argv: ["nagi", "open", "--folder", f.path], key: "ctrl return", icon: "folder" },
+        { title: "Copy File", type: "backend", id: "copy-file", key: "ctrl c", icon: "copy" },
+        { title: "Copy Path", type: "copy", text: f.path, key: "ctrl shift c", icon: "copy" },
+        { title: "Move to Trash", type: "backend", id: "trash", key: "ctrl x", icon: "trash" }
       ]
     }
   })

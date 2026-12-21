@@ -268,6 +268,20 @@ export function tilde(path) {
   return path === HOME ? "~" : path.startsWith(HOME + "/") ? "~" + path.slice(HOME.length) : path
 }
 
+// the detail panel of a file ({ name, path, size, mtime, dir }) listed from `where`
+export function fileDetail(f, mime, where, at = now()) {
+  return {
+    image: mime.startsWith("image/") && !mime.includes("svg") ? f.path : "",
+    metadata: [
+      { label: "File", value: f.name },
+      { label: "Size", value: f.dir ? "—" : sizeText(f.size) },
+      { label: "Type", value: typeName(mime) },
+      { label: "Modified", value: fullDate(f.mtime, at) },
+      { label: "Where", value: tilde(where) }
+    ]
+  }
+}
+
 // ---- thumbnails: one small PNG per file version, made once (vips, else magick) in a cache
 export function cacheDir() {
   return paths.cacheDir("launcher", "NAGI_THUMBNAIL_DIR")
