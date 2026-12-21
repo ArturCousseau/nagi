@@ -6,8 +6,9 @@
 //   command  command: "ext/cmd", opens that command
 //   backend  id: the extension's backend runs again with context "action" (it holds the
 //            secrets: an action that needs them never passes them through the launcher)
-// Optional: key ("ctrl e", "ctrl shift d", "ctrl return"), confirm (true, or { title,
-// detail, button }): Nagi's dialog asks first. Logic adapted from shell/menu/js/actions.js
+// Optional: key ("ctrl e", "ctrl shift d", "ctrl return"), icon (a name of icons.json),
+// confirm (true, or { title, detail, button }): Nagi's dialog asks first. The second action of
+// an item gets "ctrl return" when it has no key and no action has that one (45f). Logic adapted from shell/menu/js/actions.js
 // (the menu goes once the launcher covers it). Plain JS, no Qt globals, no imports.
 
 var TYPES = ["run", "copy", "open", "push", "command", "backend"]
@@ -62,6 +63,9 @@ function argvOk(v) {
   return Array.isArray(v) && v.length > 0 && v.every(s => typeof s === "string") && v[0] !== ""
 }
 
+// the panel's glyph of an action that names none
+var ICONS = { run: "external", copy: "copy", open: "external", push: "chevron-right", command: "chevron-right", backend: "arrow-right" }
+
 // one action as written → a clean one, or null (and why, to warn)
 function normalize(raw, warn) {
   const say = warn || (() => {})
@@ -70,6 +74,7 @@ function normalize(raw, warn) {
     return null
   }
   const a = { id: str(raw.id), title: str(raw.title), type: raw.type, key: "", confirm: null }
+  a.icon = /^[a-z0-9-]+$/.test(str(raw.icon)) ? raw.icon : ICONS[a.type]
   if (a.title === "") {
     say("a " + raw.type + " action without a title")
     return null
@@ -122,7 +127,25 @@ function list(raws, warn) {
     if (a.key !== "" && out.some(o => o.key === a.key)) a.key = ""
     out.push(a)
   }
-  return out
+  return secondKey(out)
+}
+
+// ↵ is the first action's; ctrl ↵ is the second's unless something else says
+function secondKey(actions) {
+  const a = actions[1]
+  if (a && a.key === "" && !a.confirm && !actions.some(o => o.key === "ctrl return")) a.key = "ctrl return"
+  return actions
+}
+
+// a command's `actionKeys` (manifest: action id → key) over what its items' actions say
+function withKeys(actions, keys) {
+  if (!keys || Object.keys(keys).length === 0) return actions
+  const named = actions.map(a => {
+    const k = Object.prototype.hasOwnProperty.call(keys, a.id) ? parseKey(keys[a.id]) : null
+    return k && RESERVED.indexOf(canonical(k)) < 0 ? Object.assign({}, a, { key: canonical(k), declared: true }) : a
+  })
+  const taken = named.filter(a => a.declared).map(a => a.key)
+  return secondKey(named.map(a => !a.declared && taken.indexOf(a.key) >= 0 ? Object.assign({}, a, { key: "" }) : a))
 }
 
 // what the dialog says for an action that asks first (null: it doesn't)

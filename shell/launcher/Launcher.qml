@@ -90,7 +90,8 @@ Singleton {
   readonly property bool showDetail: command !== null && command.detail
   readonly property bool configuring: top.kind === "configure"
   readonly property var configFound: configuring ? LauncherExtensions.find(top.key) : null
-  readonly property string placeholder: configuring ? (editing !== "" ? "New value…" : "Search options…")
+  readonly property string placeholder: aliasTarget ? "Alias for " + aliasTarget.title + "… (empty removes it)"
+    : configuring ? (editing !== "" ? "New value…" : "Search options…")
     : top.kind === "list" ? "Search " + top.list.title + "…"
     : command ? command.placeholder : "Search apps and commands…"
   // the footer's left: where the launcher is
@@ -172,6 +173,124 @@ Singleton {
     return root.rootItems.some(i => i.key === item.key)
   }
 
+  // ------------------------------------------------------------ recent and frecency (45f)
+  // what was opened, the last first: [{ key, cmd, score, raw? }] (nagi launcher recent,
+  // <state>/launcher-recent.json); `recent` in launcher.json: how many, what is left out
+  property var recents: []
+  property int recentCount: 5
+  property var recentExclude: []
+
+  readonly property var frecency: {
+    const out = {}
+    for (const e of recents) out[e.key] = e.score
+    return out
+  }
+
+  // the Recent section: root items as they are now, a backend's items as they were kept
+  readonly property var recentItems: {
+    const live = {}
+    for (const i of commandItems.concat(rootItems)) live[i.key] = i
+    const out = []
+    for (const e of recents) {
+      if (out.length >= root.recentCount) break
+      if (root.favoriteKeys.indexOf(e.key) >= 0) continue
+      let item = live[e.key] || null
+      const f = LauncherExtensions.find(e.cmd)
+      if (!item && e.raw && f && f.cmd.recent && root.recentExclude.indexOf(e.cmd) < 0) {
+        const made = Items.fromRaws(f.cmd.key, [e.raw], Actions.list, m => console.warn("launcher: recent: " + m))
+        if (made.length > 0) item = LauncherExtensions.withKeys(f.cmd, made[0])
+      }
+      if (item) out.push(item)
+    }
+    return out
+  }
+  readonly property var recentKeys: recentItems.map(i => i.key)
+
+  function _recentsDone(code, out) {
+    if (code !== 0) return
+    try {
+      const v = JSON.parse(out)
+      root.recentCount = v.count
+      root.recentExclude = v.exclude || []
+      root.recents = v.items || []
+    } catch (e) {
+      console.warn("launcher: can't read the recent items: " + e.message)
+    }
+  }
+
+  function _loadRecents() {
+    LauncherExtensions.cli(["recent", "list", "--json"], (code, out) => root._recentsDone(code, out))
+  }
+
+  // one open of an item. A command's `recent: false` keeps its items out (private content);
+  // the command itself still counts, unless it is an action one
+  function _record(item) {
+    const cmd = root._commandOf(item)
+    const f = cmd !== "" ? LauncherExtensions.find(cmd) : null
+    if (!f || (!f.cmd.recent && (item.kind !== "command" || f.cmd.mode === "action"))) return
+    const args = ["recent", "open", item.key, "--cmd", f.cmd.key]
+    if (item.kind === "item" && item.raw) {
+      const raw = Object.assign({}, item.raw)
+      delete raw.detail
+      delete raw.hero
+      const text = JSON.stringify(raw)
+      if (text.length > 16000) return
+      args.push("--item", text)
+    }
+    LauncherExtensions.cli(args.concat(["--json"]), (code, out) => root._recentsDone(code, out))
+  }
+
+  function forget(key) {
+    LauncherExtensions.cli(["recent", "remove", key, "--json"], (code, out) => {
+      root._recentsDone(code, out)
+      if (code === 0) root._say("Removed from Recent")
+    })
+  }
+
+  // ------------------------------------------------------------ aliases (45f)
+  // the root item whose alias the search field is editing ({ key, title }, null: none)
+  property var aliasTarget: null
+
+  // the name of what has an alias: a command's, an app's, else its key
+  function _nameOf(key) {
+    const f = LauncherExtensions.find(key)
+    if (f && key.split("/").length === 2) return f.cmd.name
+    const item = root.rootItems.find(i => i.key === key)
+    return item ? item.title : key
+  }
+
+  // "" or why this alias can't be `key`'s
+  function aliasProblem(key, text) {
+    const other = Search.aliasTaken(LauncherExtensions.aliases, key, text)
+    return other === "" ? "" : "'" + text.trim().toLowerCase() + "' is the alias of " + root._nameOf(other) + " already"
+  }
+
+  function editAlias(item) {
+    root.aliasTarget = { key: Search.aliasKey(item), title: item.title }
+    root.editText = LauncherExtensions.alias(root.aliasTarget.key)
+    root.editing = "alias-item"
+  }
+
+  function commitAlias() {
+    const target = root.aliasTarget
+    const text = root.editText.trim().toLowerCase()
+    const why = root.aliasProblem(target.key, text)
+    if (why !== "") return root._say(why)
+    root.stopConfigInput()
+    LauncherExtensions.setAlias(target.key, text, err => root._say(err !== "" ? err : text === "" ? "Alias removed" : "Alias saved: " + text))
+  }
+
+  // a command's `confirm` asks first, also when opened by name or shortcut
+  function _runCommand(f, why) {
+    const ask = f.cmd.confirm ? Actions.confirmSpec({ id: "run", title: f.cmd.name, confirm: f.cmd.confirm }, f.cmd.name) : null
+    root.close(why)
+    if (!ask) return root._runBackend(f.cmd.key, "run", "")
+    Qt.callLater(() => {
+      const refused = Dialogs.ask(ask, () => root._runBackend(f.cmd.key, "run", ""))
+      if (refused !== "") console.warn("launcher: " + refused)
+    })
+  }
+
   // what the backends should be running now
   function _sync() {
     if (!root.open) return LauncherExtensions.want([])
@@ -181,7 +300,9 @@ Singleton {
       for (const f of root.rootCommands) {
         if (f.ext.builtin !== "") continue
         if (f.cmd.search === "local") wanted.push({ key: f.cmd.key, query: "", filter: "", context: "root" })
-        else if (q.length >= Math.max(1, f.cmd.minQuery)) wanted.push({ key: f.cmd.key, query: q, filter: "", context: "root" })
+        else if (q.length >= f.cmd.rootMinQuery)
+          // with a rootLimit, more than it shows: the root orders them by frecency too
+          wanted.push({ key: f.cmd.key, query: q, filter: "", context: "root", limit: f.cmd.rootLimit > 0 ? 50 : 0 })
       }
     } else if (root.top.kind === "command" && root.found && root.found.ext.builtin === "" && root.mode !== "action") {
       const backend = root.command.search === "backend"
@@ -224,32 +345,36 @@ Singleton {
   readonly property var rows: {
     if (!open) return []
     if (configuring) return []
+    const aliases = LauncherExtensions.aliases
     if (top.kind === "list") return View.list(Search.filter(top.list.items, query, true))
     if (top.kind === "command") {
       if (!found || mode === "detail" || mode === "action") return []
       const all = found.ext.builtin === "apps" ? appItems : cacheEntry ? cacheEntry.items : []
-      return View.list(Search.filter(all, query, command.search === "local"))
+      return View.list(Search.filter(all, query, command.search === "local", aliases))
     }
     if (!searching) {
-      const starred = root.favoriteKeys
-      return View.root(false, [], [], Search.alphabetical(commandItems.filter(i => starred.indexOf(i.key) < 0)),
-                       Search.alphabetical(rootItems.filter(i => starred.indexOf(i.key) < 0)),
-                       root.favoriteItems.map(i => ({ item: i, ranges: [], subtitleRanges: [] })))
+      // favorites and recent ones are not listed again below
+      const above = root.favoriteKeys.concat(root.recentKeys)
+      const plain = i => ({ item: i, ranges: [], subtitleRanges: [] })
+      return View.root(false, [], [], Search.alphabetical(commandItems.filter(i => above.indexOf(i.key) < 0)),
+                       Search.alphabetical(rootItems.filter(i => above.indexOf(i.key) < 0)),
+                       root.favoriteItems.map(plain), root.recentItems.map(plain))
     }
     const extra = []
     for (const f of rootCommands) {
       if (f.cmd.search !== "backend") continue
       const c = LauncherExtensions.cache[f.cmd.key]
       if (c && c.query === query.trim() && c.items.length > 0)
-        extra.push({ label: c.items[0].section || f.cmd.name, top: f.cmd.rootTop, hits: Search.filter(c.items, query, false) })
+        extra.push({ label: c.items[0].section || f.cmd.name, top: f.cmd.rootTop,
+                     hits: Search.rankStable(c.items, query, aliases, root.frecency, f.cmd.rootLimit) })
     }
-    return View.root(true, Search.rank(commandItems.concat(rootItems), query), extra, [], [])
+    return View.root(true, Search.rank(commandItems.concat(rootItems), query, aliases, root.frecency), extra, [], [], [])
   }
   readonly property var items: configuring ? configItems : View.items(rows)
   readonly property int selected: Math.max(0, Math.min(top.selected, items.length - 1))
   readonly property var current: !configuring && items.length > 0 ? items[selected].item : null
   readonly property var currentConfig: configuring && items.length > 0 ? items[selected] : null
-  readonly property string primaryLabel: configuring ? (editing !== "" ? "Save" : Configure.primary(currentConfig)) : View.primaryLabel(current)
+  readonly property string primaryLabel: editing !== "" ? "Save" : configuring ? Configure.primary(currentConfig) : View.primaryLabel(current)
   // how many a grid's heading says there are (the backend's `total`, else what is loaded)
   readonly property int total: cacheEntry && cacheEntry.total >= 0 ? cacheEntry.total : items.length
 
@@ -272,8 +397,7 @@ Singleton {
     }
     const f = key !== "" ? LauncherExtensions.find(key) : null
     if (f && f.cmd.mode === "action") {
-      root.close("action command")
-      root._runBackend(f.cmd.key, "run", "")
+      root._runCommand(f, "action command")
       return ""
     }
     Dialogs.closeMenu()
@@ -288,6 +412,7 @@ Singleton {
       LauncherExtensions.scan()
       root._findPaths()
       root._loadFavorites()
+      root._loadRecents()
     }
     root.nav = Nav.start(f ? f.cmd.key : "")
     if (!root.open) console.info("launcher: open " + (f ? f.cmd.key : "root"))
@@ -339,6 +464,12 @@ Singleton {
   function type(text) {
     if (root.editing !== "") {
       root.editText = text
+      // a repeated alias is said as it is typed (45f)
+      const key = root.aliasTarget ? root.aliasTarget.key
+        : root.currentConfig && root.currentConfig.kind === "alias" ? root.configFound.cmd.key : ""
+      const why = key !== "" ? root.aliasProblem(key, text) : ""
+      if (why !== "") root._say(why)
+      else if (key !== "") root.notice = ""
       return
     }
     root.nav = Nav.setQuery(root.nav, text)
@@ -374,6 +505,7 @@ Singleton {
       return
     }
     if (f.cmd.mode === "action") {
+      // confirmed already, by the item that opens it
       root.close("run " + f.cmd.key)
       root._runBackend(f.cmd.key, "run", "")
       return
@@ -416,6 +548,7 @@ Singleton {
   }
 
   function activate() {
+    if (root.aliasTarget) return root.commitAlias()
     if (root.configuring) {
       if (root.editing !== "") root.commitEdit()
       else root.configActivate()
@@ -436,6 +569,7 @@ Singleton {
     root.recording = false
     root.editing = ""
     root.editText = ""
+    root.aliasTarget = null
   }
 
   function _prefSet(row, value) {
@@ -499,6 +633,10 @@ Singleton {
   function commitEdit() {
     const row = root.currentConfig
     const text = root.editText.trim()
+    if (row && row.kind === "alias") {
+      const why = root.aliasProblem(root.configFound.cmd.key, text)
+      if (why !== "") return root._say(why)
+    }
     root.editing = ""
     root.editText = ""
     if (!row) return
@@ -516,6 +654,7 @@ Singleton {
   function cancelEdit() {
     root.editing = ""
     root.editText = ""
+    root.aliasTarget = null
   }
 
   // a key while recording the hotkey (ctrl, alt, meta = super, shift, Qt's key code)
@@ -565,6 +704,8 @@ Singleton {
       else if (b.id === "favorite-remove") root.favoriteOp("remove", item.key)
       else if (b.id === "favorite-up") root.favoriteOp("up", item.key)
       else if (b.id === "favorite-down") root.favoriteOp("down", item.key)
+      else if (b.id === "alias") root.editAlias(item)
+      else if (b.id === "forget") root.forget(item.key)
       return
     }
     const action = item ? item.actions[index] : null
@@ -584,6 +725,8 @@ Singleton {
 
   function _execute(item, action) {
     const p = Actions.plan(action, root.nagi)
+    // ↵'s action is an open: it counts
+    if (action.id === item.actions[0].id) root._record(item)
     if (p.type === "run") {
       root.close("run " + item.key)
       Qt.callLater(() => root._run(p.line, p.argv))
@@ -618,6 +761,11 @@ Singleton {
         else console.info("launcher: " + value.notice)
       }
       if (value.close !== false) root.close("action done")
+      // what it did (a file to the trash) may change the root's lists
+      else if (root.open) {
+        LauncherExtensions.refresh(key)
+        root._loadRecents()
+      }
     })
     // an action that keeps the launcher open says so; others close at once
   }
@@ -637,6 +785,8 @@ Singleton {
     root.undo = null
     LauncherExtensions.runAction(u.key, u.id, u.item, (error, value) => {
       root._say(error !== "" ? error : typeof value.notice === "string" && value.notice !== "" ? value.notice : "Done")
+      LauncherExtensions.refresh(u.key)
+      root._loadRecents()
     })
   }
 
@@ -690,24 +840,35 @@ Singleton {
   property bool panelOpen: false
   property string panelQuery: ""
   property int panelSelected: 0
-  // the launcher's own actions on an item of a command (or a command): Configure…
-  // Favorites (45d): any item of the root; Move Up / Down while the favorites are shown in their order
+  // the launcher's own actions (the panel's last section, and their shortcuts without it):
+  // Favorites and Alias on the root's commands and items, Configure… on anything of a command,
+  // Remove from Recent on what is kept. Move Up / Down while the favorites are shown in order
   readonly property var builtins: {
     const out = []
-    if (!current) return out
-    if (root._favoritable(current)) {
+    if (!current || editing !== "") return out
+    const add = (id, title, key, icon) => out.push({ id: id, title: title, key: key, icon: icon })
+    const rootItem = current.kind !== "item" && (current.kind === "command" || root.rootItems.some(i => i.key === current.key))
+    if (root.top.kind === "root" && root._favoritable(current)) {
       const at = root.favoriteKeys.indexOf(current.key)
-      if (at < 0) out.push({ id: "favorite-add", title: "Add to Favorites", key: "" })
+      if (at < 0) add("favorite-add", "Add to Favorites", "ctrl shift f", "star")
       else {
-        out.push({ id: "favorite-remove", title: "Remove from Favorites", key: "" })
-        if (!searching && at > 0) out.push({ id: "favorite-up", title: "Move Up", key: "" })
-        if (!searching && at < root.favoriteKeys.length - 1) out.push({ id: "favorite-down", title: "Move Down", key: "" })
+        add("favorite-remove", "Remove from Favorites", "ctrl shift f", "star")
+        if (!searching && at > 0) add("favorite-up", "Move Up", "", "chevron-down")
+        if (!searching && at < root.favoriteKeys.length - 1) add("favorite-down", "Move Down", "", "chevron-down")
       }
     }
-    if (root._commandOf(current) !== "") out.push({ id: "configure", title: "Configure…", key: "" })
-    return out
+    if (rootItem) add("alias", LauncherExtensions.alias(Search.aliasKey(current)) === "" ? "Set Alias…" : "Change Alias…", "ctrl shift a", "tag")
+    if (root._commandOf(current) !== "") add("configure", "Configure…", "ctrl shift o", "gear")
+    if (root.frecency[current.key] !== undefined) add("forget", "Remove from Recent", "ctrl shift x", "history")
+    return View.withoutTaken(out, current.actions)
   }
   readonly property var panelActions: panelOpen ? View.panel(current, panelQuery, builtins) : []
+
+  // the index `act` takes for this key: the item's actions, then the launcher's (-1: none)
+  function shortcutIndex(ctrl, shift, alt, letter) {
+    if (!root.current) return -1
+    return Actions.find(root.current.actions.concat(root.builtins), ctrl, shift, alt, letter)
+  }
 
   function openPanel() {
     if (!root.current) return
@@ -780,7 +941,9 @@ Singleton {
       panel: root.panelOpen ? root.panelActions.map(a => a.id) : null,
       extensions: LauncherExtensions.ids(),
       apps: root.appItems.length,
-      favorites: root.favoriteKeys
+      favorites: root.favoriteKeys,
+      recent: root.recentKeys,
+      aliasEditing: root.aliasTarget ? root.aliasTarget.key : null
     })
   }
 }

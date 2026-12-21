@@ -6,7 +6,6 @@ import Quickshell.Wayland
 import qs
 import qs.components
 import "js/view.js" as View
-import "js/actions.js" as Actions
 import "js/items.js" as Items
 
 // The launcher's window (state in Launcher): launcher.width × launcher.height, the same in
@@ -85,8 +84,8 @@ LazyLoader {
       const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter
       const letter = (event.key >= Qt.Key_A && event.key <= Qt.Key_Z) || (event.key >= Qt.Key_0 && event.key <= Qt.Key_9)
         ? String.fromCharCode(event.key) : enter ? "return" : ""
-      const shortcut = (ctrl || alt) && letter !== "" && Launcher.current
-        ? Actions.find(Launcher.current.actions, ctrl, shift, alt, letter) : -1
+      const shortcut = (ctrl || alt) && letter !== "" && Launcher.editing === ""
+        ? Launcher.shortcutIndex(ctrl, shift, alt, letter) : -1
       const grid = Launcher.mode === "grid" && !panel
       const columns = Math.max(1, Theme.launcher.gridColumns)
       if (ctrl && !shift && event.key === Qt.Key_K) {
@@ -106,6 +105,7 @@ LazyLoader {
       } else if (shortcut >= 0 && !(event.key === Qt.Key_C && field.selectedText !== "")) {
         Launcher.act(shortcut)
       } else if (enter) {
+        if (ctrl || alt) return true
         if (!panel) Launcher.activate()
         else if (Launcher.panelActions[Launcher.panelSelected]) Launcher.act(Launcher.panelActions[Launcher.panelSelected].index)
       } else if (event.key === Qt.Key_Escape) {
@@ -375,6 +375,8 @@ LazyLoader {
         visible: text !== ""
         text: Launcher.error !== "" ? Launcher.error
             : Launcher.pending ? "Searching…"
+            : Launcher.command !== null && Launcher.command.search === "backend" && Launcher.items.length === 0
+              && Launcher.query.trim().length < Launcher.command.minQuery ? "Type to search"
             : Launcher.mode === "detail" ? (Launcher.detailView === null ? "Nothing to show" : "")
             : Launcher.configuring ? (Launcher.items.length === 0 ? "No options" : "")
             : Launcher.items.length === 0 ? (Launcher.searching ? "No results" : "Nothing here") : ""
@@ -473,7 +475,7 @@ LazyLoader {
           anchors.right: parent.right
           anchors.rightMargin: Theme.launcher.footerPaddingRight
           anchors.verticalCenter: parent.verticalCenter
-          visible: Launcher.current !== null || (Launcher.currentConfig !== null && Launcher.primaryLabel !== "")
+          visible: Launcher.editing !== "" || Launcher.current !== null || (Launcher.currentConfig !== null && Launcher.primaryLabel !== "")
           spacing: Theme.launcher.footerGap
 
           Item {

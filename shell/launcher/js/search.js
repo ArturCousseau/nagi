@@ -83,26 +83,69 @@ function compareTitles(a, b) {
   return x < y ? -1 : x > y ? 1 : 0
 }
 
-// the root's search: every item that matches, best match first, then by name (no frecency
-// yet). → [{ item, ranges, subtitleRanges }]
-function rank(items, query) {
+// ------------------------------------------------------------ aliases (45f)
+// the name a root item's alias is kept under: a command's "ext/cmd", else the item's key
+function aliasKey(item) {
+  return item.kind === "command" ? item.id : item.key
+}
+
+// the key that has this alias already, other than `key` ("" none)
+function aliasTaken(aliases, key, alias) {
+  const a = fold(String(alias || "").trim())
+  if (a === "") return ""
+  return Object.keys(aliases || {}).find(k => k !== key && fold(aliases[k]) === a) || ""
+}
+
+function aliased(item, query, aliases) {
+  const a = aliases ? aliases[aliasKey(item)] : ""
+  return typeof a === "string" && a !== "" && fold(a) === fold(String(query || "").trim())
+}
+
+var ALIAS_SCORE = 1000000
+
+// the root's search: every item that matches. The exact alias first, then the best match,
+// then frecency (`frecency`: key → value), then by name → [{ item, ranges, subtitleRanges, alias }]
+function rank(items, query, aliases, frecency) {
   const hits = []
+  const used = it => (frecency && frecency[it.key]) || 0
   for (const it of items) {
+    const alias = aliased(it, query, aliases)
     const m = match(it, query)
-    if (m) hits.push({ item: it, score: m.score, ranges: m.ranges, subtitleRanges: m.subtitleRanges })
+    if (m || alias) hits.push({ item: it, score: (m ? m.score : 0) + (alias ? ALIAS_SCORE : 0), alias: alias,
+                                ranges: m ? m.ranges : [], subtitleRanges: m ? m.subtitleRanges : [] })
   }
-  hits.sort((a, b) => b.score - a.score || compareTitles(a.item, b.item))
-  return hits.map(h => ({ item: h.item, ranges: h.ranges, subtitleRanges: h.subtitleRanges }))
+  hits.sort((a, b) => b.score - a.score || used(b.item) - used(a.item) || compareTitles(a.item, b.item))
+  return hits.map(h => ({ item: h.item, ranges: h.ranges, subtitleRanges: h.subtitleRanges, alias: h.alias }))
+}
+
+// a backend's section of the root: the same order, but ties of the match keep the backend's
+// order; `limit` > 0 cuts it
+function rankStable(items, query, aliases, frecency, limit) {
+  const used = it => (frecency && frecency[it.key]) || 0
+  const hits = items.map((it, at) => {
+    const m = match(it, query)
+    const alias = aliased(it, query, aliases)
+    return { item: it, at: at, score: (m ? m.score : 0) + (alias ? ALIAS_SCORE : 0),
+             ranges: m ? m.ranges : [], subtitleRanges: m ? m.subtitleRanges : [] }
+  })
+  hits.sort((a, b) => b.score - a.score || used(b.item) - used(a.item) || a.at - b.at)
+  const out = hits.map(h => ({ item: h.item, ranges: h.ranges, subtitleRanges: h.subtitleRanges }))
+  return limit > 0 ? out.slice(0, limit) : out
 }
 
 // a command's list against the query, in the backend's order. strict: only the ones that
-// match (local search); else all stay (the backend searched) and what matches is underlined
-function filter(items, query, strict) {
+// match (local search); else all stay (the backend searched) and what matches is underlined.
+// An exact alias goes first
+function filter(items, query, strict, aliases) {
   const out = []
+  let first = 0
   for (const it of items) {
     const m = match(it, query)
-    if (!m && strict) continue
-    out.push({ item: it, ranges: m ? m.ranges : [], subtitleRanges: m ? m.subtitleRanges : [] })
+    const alias = aliased(it, query, aliases)
+    if (!m && !alias && strict) continue
+    const hit = { item: it, ranges: m ? m.ranges : [], subtitleRanges: m ? m.subtitleRanges : [] }
+    if (alias) out.splice(first++, 0, hit)
+    else out.push(hit)
   }
   return out
 }

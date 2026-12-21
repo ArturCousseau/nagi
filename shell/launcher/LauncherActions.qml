@@ -64,9 +64,27 @@ Rectangle {
         required property var modelData
         required property int index
         readonly property bool focused: row.index === Launcher.panelSelected
+        // a new section starts: a line above it
+        readonly property bool divided: row.index > 0 && Launcher.panelActions[row.index - 1] !== undefined
+          && Launcher.panelActions[row.index - 1].group !== row.modelData.group
+          && row.modelData.group === 2
+        readonly property real gap: divided ? 2 * Theme.launcher.panelSearchGap + Theme.launcher.border : 0
 
         width: actionList.width
-        height: Theme.launcher.panelRowHeight
+        height: Theme.launcher.panelRowHeight + gap
+
+        Rectangle {
+          visible: row.divided
+          y: Theme.launcher.panelSearchGap
+          width: parent.width
+          height: Theme.launcher.border
+          color: Theme.color.line
+        }
+
+        Item {
+          y: row.gap
+          width: parent.width
+          height: Theme.launcher.panelRowHeight
 
         Rectangle {
           anchors.fill: parent
@@ -74,9 +92,18 @@ Rectangle {
           color: Theme.color.surfaceAlt
         }
 
+        Icon {
+          id: glyph
+          x: Theme.launcher.panelPaddingX
+          anchors.verticalCenter: parent.verticalCenter
+          name: row.modelData.icon
+          size: Theme.launcher.glyphSize
+          color: row.focused ? Theme.color.fgStrong : Theme.color.fgMuted
+        }
+
         Label {
           id: name
-          x: Theme.launcher.panelPaddingX
+          x: glyph.x + Theme.launcher.glyphSize + Theme.launcher.iconGap
           anchors.verticalCenter: parent.verticalCenter
           width: Math.min(implicitWidth, keys.x - x - 2 * Theme.launcher.titleGap - Theme.applet.markSize)
           elide: Text.ElideRight
@@ -105,6 +132,7 @@ Rectangle {
           hoverEnabled: true
           onEntered: Launcher.panelSelected = row.index
           onClicked: Launcher.act(row.modelData.index)
+        }
         }
       }
     }

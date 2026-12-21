@@ -97,7 +97,8 @@ function fromRaw(cmdKey, raw, normalizeList, warn) {
     subtitle: str(raw.subtitle), icon: icon(raw.icon), section: str(raw.section),
     keywords: strings(raw.keywords), accessories: accessories(raw.accessories),
     actions: actions, drag: drag(raw.drag), detail: detail(raw.detail), hero: hero(raw.hero),
-    image: str(raw.image).charAt(0) === "/" ? raw.image : "", glyph: str(raw.glyph)
+    image: str(raw.image).charAt(0) === "/" ? raw.image : "", glyph: str(raw.glyph),
+    raw: raw
   }
 }
 
@@ -115,20 +116,20 @@ function fromRaws(cmdKey, raws, normalizeList, warn) {
 }
 
 function action(id, title, type, extra) {
-  return Object.assign({ id: id, title: title, type: type, key: "", confirm: null }, extra)
+  return Object.assign({ id: id, title: title, type: type, key: "", icon: "external", confirm: null }, extra)
 }
 
 // an extension's command, as the root lists it. keys: its shortcut's caps ([] none)
 function fromCommand(ext, cmd, keys) {
   const open = cmd.mode === "action"
-    ? action("run", "Run Command", "backend", { id: "run" })
+    ? action("run", "Run Command", "backend", { id: "run", icon: "arrow-right", confirm: cmd.confirm || null })
     : action("open", "Open Command", "command", { command: cmd.key })
   return {
     key: "command:" + cmd.key, id: cmd.key, kind: "command", title: cmd.name,
     subtitle: cmd.subtitle !== cmd.name ? cmd.subtitle : "",
     icon: icon(cmd.icon), section: "", keywords: cmd.keywords.concat([ext.name]),
     accessories: [{ text: "Command", mono: false, keys: keys || [], icon: "" }],
-    actions: [open, action("copy", "Copy Command", "copy", { text: "nagi launcher open " + cmd.key, key: "ctrl shift c" })],
+    actions: [open, action("copy", "Copy Command", "copy", { text: "nagi launcher open " + cmd.key, key: "ctrl shift c", icon: "copy" })],
     drag: null, detail: null, hero: null, image: "", ext: ext.id, cmd: cmd.id
   }
 }
@@ -139,9 +140,9 @@ function fromApp(app, path) {
   const actions = [
     action("open", "Open Application", "run", { argv: ["nagi", "app", "launch", app.id] })
   ]
-  if (path !== "") actions.push(action("folder", "Show in Folder", "run", { argv: ["nagi", "open", "--folder", path], key: "ctrl return" }))
-  actions.push(action("pin", "Pin to Dock", "run", { argv: ["nagi", "dock", "pin", app.id], key: "ctrl p" }))
-  if (path !== "") actions.push(action("copy-path", "Copy Desktop File Path", "copy", { text: path, key: "ctrl shift c" }))
+  if (path !== "") actions.push(action("folder", "Show in Folder", "run", { argv: ["nagi", "open", "--folder", path], key: "ctrl return", icon: "folder" }))
+  actions.push(action("pin", "Pin to Dock", "run", { argv: ["nagi", "dock", "pin", app.id], key: "ctrl p", icon: "pin" }))
+  if (path !== "") actions.push(action("copy-path", "Copy Desktop File Path", "copy", { text: path, key: "ctrl shift c", icon: "copy" }))
   return {
     key: "apps/apps/" + app.id, id: app.id, kind: "app", title: str(app.name) || app.id,
     subtitle: "", icon: { kind: "theme", name: str(app.icon) || app.id }, section: "",

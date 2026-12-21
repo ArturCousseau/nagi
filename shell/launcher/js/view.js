@@ -23,14 +23,18 @@ function rowsOf(groups) {
 
 // the root. searching: hits of the commands and the root items, ranked ("Results"), then a
 // section per backend-searched root command ({ label, hits }). Else: the favorites (hits, in the
-// user's order), the commands, then the root items (Apps), each by name
-function root(searching, ranked, extra, commands, apps, favorites) {
+// user's order), the recent ones, the commands, then the root items (Apps), each by name. An
+// exact alias (45f) puts "Results" before everything
+function root(searching, ranked, extra, commands, apps, favorites, recent) {
   if (searching) {
     // a section marked `top` (Math's answer) comes before the results
+    const results = [{ label: "Results", hits: ranked }]
     const top = (extra || []).filter(g => g.top)
-    return rowsOf(top.concat([{ label: "Results", hits: ranked }], (extra || []).filter(g => !g.top)))
+    const rest = (extra || []).filter(g => !g.top)
+    const alias = ranked.length > 0 && ranked[0].alias === true
+    return rowsOf(alias ? results.concat(top, rest) : top.concat(results, rest))
   }
-  return rowsOf([{ label: "Favorites", hits: favorites || [] }, { label: "Commands", hits: commands }, { label: "Applications", hits: apps }])
+  return rowsOf([{ label: "Favorites", hits: favorites || [] }, { label: "Recent", hits: recent || [] }, { label: "Commands", hits: commands }, { label: "Applications", hits: apps }])
 }
 
 // a command's list: its items' own sections, in the order they first come
@@ -60,17 +64,23 @@ function primaryLabel(item) {
   return item && item.actions.length > 0 ? item.actions[0].title : ""
 }
 
-// the ctrl K panel: the item's actions whose title matches, each with its index; then the
-// launcher's own ({ id, title, key }: "Configure…"), numbered after the item's
+// the ctrl K panel: the item's actions whose title matches, each with its index, then the
+// launcher's own ({ id, title, key, icon }), numbered after the item's. `group` draws the
+// sections: 0 the first action, 1 the extension's, 2 the launcher's
 function panel(item, query, builtins) {
   if (!item) return []
   const q = String(query || "").trim().toLowerCase()
   const out = []
-  item.actions.forEach((a, i) => {
-    if (q === "" || a.title.toLowerCase().indexOf(q) >= 0) out.push({ index: i, id: a.id, title: a.title, key: a.key })
-  })
-  ;(builtins || []).forEach((b, i) => {
-    if (q === "" || b.title.toLowerCase().indexOf(q) >= 0) out.push({ index: item.actions.length + i, id: b.id, title: b.title, key: b.key || "" })
-  })
+  const add = (a, index, group) => {
+    if (q === "" || a.title.toLowerCase().indexOf(q) >= 0)
+      out.push({ index: index, id: a.id, title: a.title, key: a.key || "", icon: a.icon || "arrow-right", group: group })
+  }
+  item.actions.forEach((a, i) => add(a, i, i === 0 ? 0 : 1))
+  ;(builtins || []).forEach((b, i) => add(b, item.actions.length + i, 2))
   return out
+}
+
+// the launcher's own actions with their shortcuts; one an item's action has already is theirs
+function withoutTaken(builtins, actions) {
+  return builtins.map(b => b.key !== "" && actions.some(a => a.key === b.key) ? Object.assign({}, b, { key: "" }) : b)
 }

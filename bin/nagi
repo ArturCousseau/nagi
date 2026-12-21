@@ -43,7 +43,9 @@
 #   nagi launcher favorite add|remove|up|down <key>  the root's Favorites (a key: command:ext/cmd,
 #                                                 apps/apps/<desktop id>); `favorite list [--json]`
 #   nagi launcher config pref <ext> <id> <json>   an extension's preference (launcher.json)
-#   nagi launcher config alias <cmd> <alias|none> a command's alias (used by the search from 45f)
+#   nagi launcher config alias <cmd|key> <alias|none>  the alias of a command or an app
+#   nagi launcher recent list [--json] | remove <key> | clear   what was opened from the
+#                                                 launcher (frecency and the root's Recent)
 #   nagi capture region|window|screen             screenshot (grim): saved in $NAGI_CAPTURES_DIR,
 #                                                 else the configured folder (<Pictures>/
 #                                                 Screenshots), and copied (nagi capture config)
@@ -1429,9 +1431,9 @@ cmd_clipboard() {
 
 cmd_launcher() {
   local action=${1:-toggle} out json
-  local usage="usage: nagi launcher [open|close|toggle] [ext[/cmd]] | status [--json] | ext list|new|secret | shortcuts [list|apply|check|set] | config pref|alias | favorite add|remove|up|down|list"
+  local usage="usage: nagi launcher [open|close|toggle] [ext[/cmd]] | status [--json] | ext list|new|secret | shortcuts [list|apply|check|set] | config pref|alias | favorite add|remove|up|down|list | recent list|remove|clear"
   case $action in
-    ext | shortcuts | caps | config | favorite) launcher_js "$@" ;;
+    ext | shortcuts | caps | config | favorite | recent) launcher_js "$@" ;;
     submap) launcher_submap "${2:-}" "${3:-}" ;;
     open | close | toggle)
       (($# <= 2)) || die "$usage"

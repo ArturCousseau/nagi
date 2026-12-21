@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs
 import qs.components
+import "js/search.js" as Search
 
 // One item of the launcher's list: icon, title, dim subtitle; at the right its accessories
 // (text, key caps). The focus follows the theme's rule (layout.focus): square, the stamp
@@ -27,11 +28,24 @@ Item {
     color: Theme.color.surfaceAlt
   }
 
+  // the item's alias (45f), discreet, before its accessories
+  readonly property string alias: node ? LauncherExtensions.alias(Search.aliasKey(node)) : ""
+
   LauncherIcon {
     id: icon
     x: Theme.launcher.paddingX
     anchors.verticalCenter: parent.verticalCenter
+    // an item with a `glyph` (an emoji) shows it in place of the icon
+    visible: !(root.node && root.node.glyph)
     icon: root.node ? root.node.icon : null
+  }
+
+  Label {
+    anchors.centerIn: icon
+    visible: !icon.visible
+    text: visible ? root.node.glyph : ""
+    textFormat: Text.PlainText
+    font.pixelSize: Theme.launcher.glyphSize
   }
 
   Row {
@@ -40,6 +54,16 @@ Item {
     anchors.rightMargin: Theme.launcher.paddingX
     anchors.verticalCenter: parent.verticalCenter
     spacing: Theme.launcher.accessoryGap
+
+    Label {
+      anchors.verticalCenter: parent.verticalCenter
+      visible: root.alias !== ""
+      text: root.alias
+      textFormat: Text.PlainText
+      font.family: Theme.font.monoSmall
+      font.pixelSize: Theme.launcher.accessorySize
+      color: Theme.color.off
+    }
 
     Repeater {
       model: root.node ? root.node.accessories : []

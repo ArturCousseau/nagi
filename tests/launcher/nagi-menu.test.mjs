@@ -98,7 +98,7 @@ test("manifest: Nagi Menu is a root command, capture and toggle are hidden ones"
   const r = Manifest.parse({ id: "nagi", dir, source: "native", manifest: JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")), missing: [] })
   assert.equal(r.error || "", "")
   assert.equal((r.warnings || []).length, 0)
-  assert.deepEqual([...r.ext.commands.map(c => c.id + ":" + c.hidden)], ["nagi:false", "capture:true", "toggle:true", "theme:false", "wallpaper:false", "lock:false", "suspend:false", "restart:false", "shutdown:false", "logout:false", "about:false"])
+  assert.deepEqual([...r.ext.commands.map(c => c.id + ":" + c.hidden)], ["nagi:false", "capture:true", "toggle:true", "theme:false", "wallpaper:false", "lock:false", "suspend:false", "restart:false", "shutdown:false", "logout:false", "clear-recent:false", "about:false"])
 })
 
 test("the root shows Favorites first, in the chosen order, and not again below", () => {

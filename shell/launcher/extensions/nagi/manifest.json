@@ -29,6 +29,9 @@
       "keywords": ["poweroff", "power", "turn off"] },
     { "id": "logout", "name": "Log Out", "subtitle": "Nagi", "icon": "logout", "mode": "action", "timeoutMs": 4000,
       "keywords": ["sign out", "session", "power"] },
+    { "id": "clear-recent", "name": "Clear Recent", "subtitle": "Nagi", "icon": "history", "mode": "action", "timeoutMs": 4000,
+      "recent": false, "confirm": { "title": "Clear Recent?", "detail": "Forgets what was opened from the launcher", "button": "Clear" },
+      "keywords": ["history", "recent", "frecency"] },
     { "id": "about", "name": "About Nagi", "subtitle": "Nagi", "icon": "info", "mode": "action", "timeoutMs": 4000,
       "keywords": ["version", "nagi"] }
   ]

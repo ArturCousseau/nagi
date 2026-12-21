@@ -7,7 +7,7 @@
   "requires": ["node"],
   "backend": "backend.mjs",
   "commands": [
-    { "id": "clipboard", "name": "Clipboard History", "subtitle": "Clipboard", "mode": "list", "search": "backend",
+    { "id": "clipboard", "name": "Clipboard History", "subtitle": "Clipboard", "recent": false, "mode": "list", "search": "backend",
       "minQuery": 0, "debounceMs": 120, "timeoutMs": 10000, "detail": true,
       "keywords": ["clipboard", "paste", "copied", "history", "cliphist"], "placeholder": "Type to filter entries…",
       "filters": [

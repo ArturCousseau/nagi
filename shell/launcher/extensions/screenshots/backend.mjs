@@ -35,11 +35,11 @@ async function items() {
       image: thumbs.get(f.path) || f.path,
       drag: /\.png$/i.test(f.name) ? { image: f.path } : { file: f.path },
       actions: [
-        { title: "Copy to Clipboard", type: "backend", id: "copy-image", key: "ctrl c" },
+        { title: "Copy to Clipboard", type: "backend", id: "copy-image", key: "ctrl c", icon: "copy" },
         { title: "Open", type: "run", argv: ["nagi", "open", f.path], key: "ctrl o" },
-        { title: "Edit", type: "run", argv: ["nagi", "capture", "edit", f.path], key: "ctrl e" },
-        { title: "Show in Folder", type: "run", argv: ["nagi", "open", "--folder", f.path], key: "ctrl return" },
-        { title: "Move to Trash", type: "backend", id: "trash", key: "ctrl x" }
+        { title: "Edit", type: "run", argv: ["nagi", "capture", "edit", f.path], key: "ctrl e", icon: "pencil" },
+        { title: "Show in Folder", type: "run", argv: ["nagi", "open", "--folder", f.path], key: "ctrl return", icon: "folder" },
+        { title: "Move to Trash", type: "backend", id: "trash", key: "ctrl x", icon: "trash" }
       ]
     }))
   }

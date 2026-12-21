@@ -74,6 +74,14 @@ function command(raw, ext, warn) {
     placeholder: str(raw.placeholder) || "Search " + raw.name + "…",
     filters: filters,
     root: raw.root === true && mode !== "action" && mode !== "detail",
+    // 45f: characters before the root searches it, and how many of its items the root shows (0: all)
+    rootMinQuery: int(raw.rootMinQuery, Math.max(1, int(raw.minQuery, 1, 0, 100)), 1, 100),
+    rootLimit: int(raw.rootLimit, 0, 0, 50),
+    // false: what is opened from it is never kept (frecency, Recent): secrets, private content
+    recent: typeof raw.recent === "boolean" ? raw.recent : !ext.hasSecrets,
+    actionKeys: isObject(raw.actionKeys) ? raw.actionKeys : {},
+    confirm: raw.confirm === true || isObject(raw.confirm) ? { title: str(raw.confirm && raw.confirm.title),
+      detail: str(raw.confirm && raw.confirm.detail), button: str(raw.confirm && raw.confirm.button) } : null,
     rootTop: raw.rootTop === true,
     hidden: raw.hidden === true
   }
@@ -137,7 +145,8 @@ function parse(entry) {
     id: entry.id, name: m.name, icon: str(m.icon) || "apps", version: str(m.version) || "0.0.0",
     description: str(m.description), source: str(entry.source) || "user", dir: str(entry.dir),
     overrides: str(entry.overrides), backend: backend, builtin: builtin,
-    commands: [], preferences: [], secrets: []
+    commands: [], preferences: [], secrets: [],
+    hasSecrets: Array.isArray(m.secrets) && m.secrets.length > 0
   }
   for (const raw of Array.isArray(m.commands) ? m.commands : []) {
     const c = command(raw, ext, warn)

@@ -83,9 +83,9 @@ function item(e, toneIndex) {
     keywords: e.keywords === "" ? [] : e.keywords.split(", "),
     drag: { text: char },
     actions: [
-      { title: "Paste Emoji", type: "backend", id: "paste" },
-      { title: "Copy Emoji", type: "backend", id: "copy", key: "ctrl c" },
-      { title: "Copy Name", type: "backend", id: "copy-name", key: "ctrl shift c" }
+      { title: "Paste Emoji", type: "backend", id: "paste", icon: "clipboard" },
+      { title: "Copy Emoji", type: "backend", id: "copy", key: "ctrl c", icon: "copy" },
+      { title: "Copy Name", type: "backend", id: "copy-name", key: "ctrl shift c", icon: "copy" }
     ]
   }
 }

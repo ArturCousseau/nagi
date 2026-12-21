@@ -11,7 +11,8 @@
 // ║    shortcuts check [--json]   exit 1 on conflicts / a stale file     ║
 // ║    shortcuts set <cmd> <keys|none> [--json]   one command's key, checked ║
 // ║    config pref <ext> <id> <json value>   an extension preference      ║
-// ║    config alias <cmd> <alias|none>       a command's alias            ║
+// ║    config alias <cmd|key> <alias|none>   a command's or app's alias   ║
+// ║    recent open|remove|clear|list        opened items, frecency       ║
 // ║  Format: docs/agents/launcher-extensions.md.                         ║
 // ╚══════════════════════════════════════════════════════════════════════╝
 // Env (tests): NAGI_PATH, NAGI_CONFIG_DIR, XDG_CONFIG_HOME, XDG_DATA_HOME,
@@ -46,6 +47,7 @@ function pure(rel) {
 }
 const Manifest = pure("launcher/js/manifest.js")
 const Favorites = pure("launcher/js/favorites.js")
+const Frecency = pure("launcher/js/frecency.js")
 import { stateRoot } from "../shell/launcher/lib/paths.mjs"
 
 function readJson(file) {
@@ -464,10 +466,12 @@ function configPref(extId, id, raw) {
   process.stdout.write(`nagi: ${extId}/${id} = ${JSON.stringify(v)}\n`)
 }
 
-// `config alias <cmd> <alias|none>`: lower case letters, digits, - and _, up to 16; one
-// command each. Kept now; the search uses it from 45f.
+// `config alias <cmd|item key> <alias|none>`: lower case letters, digits, - and _, up to 16;
+// one command or root item ("apps/apps/<desktop id>") each
 function configAlias(name, alias) {
-  const key = commandOf(name).cmd.key
+  const parts = String(name || "").split("/")
+  // a root item's key is kept as it is, under the command it belongs to
+  const key = parts.length > 2 ? (commandOf(parts.slice(0, 2).join("/")), name) : commandOf(name).cmd.key
   const a = (alias || "").trim().toLowerCase()
   const clear = a === "" || a === "none" || a === "-"
   const user = userConfig()
@@ -535,6 +539,73 @@ function favorite(op, key, asJson, visible) {
   else for (const k of list) process.stdout.write(k + "\n")
 }
 
+// ------------------------------------------------------------------ recent and frecency (45f)
+// <state>/launcher-recent.json (js/frecency.js). `recent` in launcher.json (defaults, then the
+// user's): halfLifeDays, count (the Recent section), exclude (commands left out of it).
+// Env (tests): NAGI_NOW (epoch seconds)
+function recentSettings() {
+  const base = readJson(join(REPO, "default/nagi/launcher.json")) || {}
+  const user = readJson(join(CONFIG, "launcher.json"))
+  const s = Object.assign({ halfLifeDays: 7, count: 5, exclude: [] }, isObject(base.recent) ? base.recent : {},
+    isObject(user) && isObject(user.recent) ? user.recent : {})
+  return {
+    halfLife: typeof s.halfLifeDays === "number" && s.halfLifeDays > 0 ? s.halfLifeDays : 7,
+    count: Number.isInteger(s.count) && s.count >= 0 ? Math.min(s.count, 50) : 5,
+    exclude: Array.isArray(s.exclude) ? s.exclude.filter(x => typeof x === "string") : []
+  }
+}
+
+function recentFile() {
+  return join(stateRoot(), "launcher-recent.json")
+}
+
+function recentRead() {
+  let text = ""
+  try { text = readFileSync(recentFile(), "utf8") } catch {}
+  return Frecency.parse(text, m => process.stderr.write("warning: launcher-recent.json: " + m + "\n"))
+}
+
+function recentWrite(items) {
+  mkdirSync(stateRoot(), { recursive: true, mode: 0o700 })
+  const tmp = recentFile() + "." + process.pid + ".tmp"
+  writeFileSync(tmp, Frecency.serialize(items), { mode: 0o600 })
+  renameSync(tmp, recentFile())
+}
+
+// a kept item whose file (the one it drags) is gone is not listed
+function there(e) {
+  const d = e.raw && e.raw.drag
+  const file = d && (d.file || d.image)
+  return typeof file !== "string" || existsSync(file)
+}
+
+function recent(op, key, opts, asJson) {
+  const s = recentSettings()
+  const now = process.env.NAGI_NOW ? Number(process.env.NAGI_NOW) * 1000 : Date.now()
+  let items = recentRead()
+  if (op === "open") {
+    if (!key || !opts.cmd) die("usage: nagi launcher recent open <key> --cmd <ext/cmd> [--item <json>]", 2)
+    let raw
+    if (opts.item !== undefined) {
+      try { raw = JSON.parse(opts.item) } catch { die("--item takes a JSON object", 2) }
+      if (!isObject(raw)) die("--item takes a JSON object", 2)
+    }
+    items = Frecency.open(items, key, opts.cmd, raw, now, s.halfLife)
+    recentWrite(items)
+  } else if (op === "remove") {
+    if (!key) die("usage: nagi launcher recent remove <key>", 2)
+    items = Frecency.remove(items, key)
+    recentWrite(items)
+  } else if (op === "clear") {
+    items = {}
+    recentWrite(items)
+  }
+  const list = Array.from(Frecency.list(items, now, s.halfLife)).filter(there)
+  if (asJson) process.stdout.write(JSON.stringify({ count: s.count, exclude: s.exclude, items: list }) + "\n")
+  else if (op === "list") for (const e of list) process.stdout.write(`${e.score.toFixed(2).padStart(6)}  ${e.key}\n`)
+  else if (op === "clear") process.stdout.write("nagi: recent items cleared\n")
+}
+
 // ------------------------------------------------------------------ main
 
 const [group, sub, ...rest] = process.argv.slice(2)
@@ -566,11 +637,20 @@ if (group === "ext") {
   if (["add", "remove", "up", "down"].includes(sub)) favorite(sub, rest.filter(a => a !== "--json")[0], json, visible)
   else if (sub === "list" || sub === "--json" || !sub) favorite("list", "", json)
   else die("usage: nagi launcher favorite add|remove|up|down <key> [--visible <json list>] | list [--json]", 2)
+} else if (group === "recent") {
+  const take = name => {
+    const at = rest.indexOf(name)
+    return at < 0 ? undefined : rest.splice(at, 2)[1]
+  }
+  const opts = { item: take("--item"), cmd: take("--cmd") }
+  if (["open", "remove", "clear"].includes(sub)) recent(sub, rest.filter(a => a !== "--json")[0], opts, json)
+  else if (sub === "list" || sub === "--json" || !sub) recent("list", "", opts, json)
+  else die("usage: nagi launcher recent open|remove|clear | list [--json]", 2)
 } else if (group === "caps") {
   // the shell: the key caps of every working shortcut, by command
   const out = {}
   for (const s of shortcuts().list) if (s.state === "ok") out[s.key] = s.caps
   process.stdout.write(JSON.stringify(out) + "\n")
 } else {
-  die("usage: nagi launcher ext … | shortcuts … | config … | favorite …", 2)
+  die("usage: nagi launcher ext … | shortcuts … | config … | favorite … | recent …", 2)
 }

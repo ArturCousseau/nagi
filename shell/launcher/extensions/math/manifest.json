@@ -7,7 +7,7 @@
   "requires": ["qalc", "node"],
   "backend": "backend.mjs",
   "commands": [
-    { "id": "math", "name": "Math", "subtitle": "Calculator", "mode": "list", "search": "backend",
+    { "id": "math", "name": "Math", "subtitle": "Calculator", "recent": false, "mode": "list", "search": "backend",
       "minQuery": 0, "debounceMs": 90, "timeoutMs": 5000, "root": true, "rootTop": true,
       "keywords": ["calculator", "calc", "math", "convert", "units", "currency"],
       "placeholder": "Type a calculation…" }

@@ -88,10 +88,11 @@ Singleton {
     return Manifest.preferences(e, mine)
   }
 
-  // a command's alias ("" none): kept now, the search uses it from 45f
+  // aliases (launcher.json): "ext/cmd" or a root item's key → alias
+  readonly property var aliases: _user.aliases && typeof _user.aliases === "object" ? _user.aliases : ({})
+
   function alias(key) {
-    const a = root._user.aliases
-    return a && typeof a === "object" && typeof a[key] === "string" ? a[key] : ""
+    return typeof root.aliases[key] === "string" ? root.aliases[key] : ""
   }
 
   // `nagi launcher …` for the Configure page: done(code, stdout, stderr)
@@ -184,7 +185,7 @@ Singleton {
 
   function want(raw) {
     root._rawWanted = raw
-    const requests = raw.map(r => Object.assign({}, r, { limit: r.context === "command" ? root._limitFor(r) : Manifest.LIMIT }))
+    const requests = raw.map(r => Object.assign({}, r, { limit: r.context === "command" ? root._limitFor(r) : r.limit || Manifest.LIMIT }))
     const signature = JSON.stringify(requests)
     if (signature === root._signature) return
     root._signature = signature
@@ -289,7 +290,7 @@ Singleton {
     const next = Object.assign({}, root.cache)
     next[key] = {
       sig: sig, query: w.query, filter: w.filter || "",
-      items: r.error ? [] : Items.fromRaws(key, value.items, Actions.list, warn),
+      items: r.error ? [] : Items.fromRaws(key, value.items, Actions.list, warn).map(i => root.withKeys(found.cmd, i)),
       detail: r.error ? null : Items.detail(value.detail),
       total: typeof value.total === "number" ? value.total : -1,
       watch: typeof value.watch === "string" && value.watch.charAt(0) === "/" ? value.watch : "",
@@ -304,6 +305,11 @@ Singleton {
     // a new answer may have come while one was waiting: start the next if it changed
     const now = root._wanted.find(x => x.key === key)
     if (now && root._sig(now) !== sig && root._timers[key] && !root._timers[key].running) root._start(key)
+  }
+
+  // the command's `actionKeys` over an item's actions
+  function withKeys(cmd, item) {
+    return Object.assign({}, item, { actions: Actions.withKeys(item.actions, cmd.actionKeys) })
   }
 
   // a backend action (or an action command): one run, its answer to `done(error, value)`

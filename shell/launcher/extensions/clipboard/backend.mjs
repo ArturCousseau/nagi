@@ -65,7 +65,8 @@ function build(entry, info, bytes, meta, at) {
   const rows = (kind, extra) => [].concat(app ? [{ label: "Source", value: app }] : [], [{ label: "Type", value: kind }], extra,
     copied ? [{ label: "Copied", value: copied }] : [])
   const base = { id: entry.id, section: section(m ? m.at : 0, at), accessories: [] }
-  const act = (title, id, key, extra) => Object.assign({ title, type: "backend", id, key }, extra || {})
+  const ICONS = { paste: "clipboard", copy: "copy", "paste-terminal": "terminal", delete: "trash", wipe: "trash" }
+  const act = (title, id, key, extra) => Object.assign({ title, type: "backend", id, key, icon: ICONS[id] }, extra || {})
   const common = [
     act("Paste", "paste"),
     act("Copy", "copy", "ctrl c"),
