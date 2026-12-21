@@ -9,7 +9,7 @@ Vicinae stays installed if you want it, but nothing starts or binds it (by hand:
 then `vicinae toggle`).
 
 Everything listed comes from an **extension**. The shell ships Apps, Downloads and Screenshots
-(45b), Clipboard and Math (45c, `clipboard.md`), Emoji and the Nagi menu (45d, below); Favorites are the engine's.
+(45b), Files (45f, below), Clipboard and Math (45c, `clipboard.md`), Emoji and the Nagi menu (45d, below); Favorites are the engine's.
 The engine has no special case for any of them.
 The theme changes how the pieces look and where they sit, never content, order, actions or
 commands (`layout.launcher`, `tokens.md`).
@@ -43,7 +43,8 @@ Read at shell start and every time the launcher opens (`nagi launcher ext list -
 | `secrets` | `[]` | `{ id, title, description }`: kept in the Secret Service, below |
 
 A **command**: `{ id, name, icon, mode, keywords, subtitle, search, debounceMs,
-timeoutMs, minQuery, detail, placeholder, filters, root }`.
+timeoutMs, minQuery, detail, placeholder, filters, root, rootMinQuery, rootLimit, recent,
+actionKeys, confirm }`.
 
 | Key | Default | |
 |---|---|---|
@@ -55,6 +56,11 @@ timeoutMs, minQuery, detail, placeholder, filters, root }`.
 | `filters` | `[]` | `[{ id, title }]`: the chip at the search's right; Tab / shift Tab / a click change it; the backend gets `filter` (the first by default) |
 | `root` | `false` | its items are searched from the root too (Apps). `local`: in "Results" with the commands; `backend`: a section of its own (named by its first item's `section`, else the command), from `minQuery` (at least 1) on |
 | `rootTop` | `false` | with `root` and `search: backend`: that section comes before "Results" (Math's answer) |
+| `rootMinQuery` | `minQuery`, at least 1 | characters before the root searches it (Files: 3) |
+| `rootLimit` | 0 (all) | how many of its items the root shows; the backend is asked for 50 and the root orders them (Files: 5) |
+| `recent` | `true`; `false` with `secrets` | `false`: what is opened from it is never kept (no frecency, not in Recent): private content (Clipboard), answers (Math), an action that must not list itself (Clear Recent) |
+| `actionKeys` | `{}` | `{ "<action id>": "ctrl e" }`: the direct shortcuts of its items' actions (below) |
+| `confirm` | none | an `action` command: ask first (`true` or `{ title, detail, button }`) |
 | `hidden` | `false` | not listed at the root (nor searched there); reached by `nagi launcher open ext/cmd` (the Nagi menu's `capture`, `toggle`) |
 | `subtitle` | the extension's name | beside the command's name in the root |
 | `placeholder` | `Search <name>…` | |
@@ -104,7 +110,8 @@ A backend that returns `total` > `limit` items is paged this way; sorting must b
 | `glyph` | a grid tile's text, drawn big (`launcher.emojiSize`) in the system's emoji font: Emoji |
 | `hero` | the item as a big answer row instead of a line (45c, Math): `{ from?: side, to: side, note }`, `side = { value, unit, unitFirst, label }`: two values (display font) with an arrow and a line between, `to` alone is centred, the note under. Selected and run like any row. Tokens `launcher.hero*` |
 
-**Actions** (`js/actions.js`): `{ title, type, key?, confirm?, id? }`
+**Actions** (`js/actions.js`): `{ title, type, key?, icon?, confirm?, id? }` (`icon`: a name of
+`icons.json` for the ctrl K panel; a default by type)
 
 | `type` | Fields | Does |
 |---|---|---|
@@ -117,8 +124,12 @@ A backend that returns `total` > `limit` items is paged this way; sorting must b
 
 A **`button`** preference holds no value: `{ id, title, type: "button", label, action, confirm }`; on the Configure page ↵ asks (`confirm`, as an action's) and runs the backend's `action` (Clipboard: Clear history).
 
-`key`: ctrl and/or alt, optional shift, a letter, a digit or `return` (`"ctrl return"`);
-ctrl K is the launcher's. `confirm`: `true` or `{ title, detail, button }` (Nagi's dialog;
+**Shortcuts of actions** (they work without opening the panel, which shows them at the right):
+the first action is ↵; an action says its own with `key` in the answer, or the command says it for
+all its items in the manifest, `"actionKeys": { "edit": "ctrl e" }` (by action `id`; it wins over
+`key`); the second action gets `ctrl return` when it has none, doesn't ask to be confirmed and no
+other action has it. `key`: ctrl and/or alt, optional shift, a letter, a digit or `return`;
+ctrl K is the launcher's. A key of the item wins over the engine's same one (below). `confirm`: `true` or `{ title, detail, button }` (Nagi's dialog;
 anything destructive sets it). A bad item or action is left out alone, with a warning.
 
 **Process and isolation**: every run is its own process under coreutils `timeout`; a crash,
@@ -160,10 +171,16 @@ outside closes it. Top to bottom:
 The focused item follows the theme's rule (`layout.focus`): square (Akane) the stamp after
 the title and the title in `fgStrong`; marker (Shizuka) a `surfaceAlt` band.
 
-**Root**: no query, "Commands" (every extension's command) then "Applications", each by
-name. A query: "Results", the commands and the root items ranked by match (start of the
-title, start of a word, middle, subtitle, keywords), then by name (no frecency yet), then a
-section per backend-searched root command.
+**Root**: no query, "Favorites", "Recent", "Commands" (every extension's command), then
+"Applications", the last two by name; nothing is listed twice. A query: "Results", the commands and
+the root items ranked by exact alias, match (start of the title, start of a word, middle, subtitle,
+keywords), then **frecency**, then name; then a section per backend-searched root command (same
+order, ties keep the backend's), below apps and commands unless `rootTop`.
+
+**ctrl K**: the item's title; the first action, the extension's others, a line, then the engine's,
+for every item alike: Add to / Remove from Favorites `ctrl shift F`, Move Up / Down, Set / Change
+Alias… `ctrl shift A` (commands and apps), Configure… `ctrl shift O`, Remove from Recent
+`ctrl shift X` (when it is kept). "Search for actions…" filters them all.
 
 **Keys**: ↑ ↓ move (round the ends; a grid: a row, and ← → a tile with an empty search) · ↵
 the first action · an action's key · ctrl K the panel (↑ ↓ ↵ and its search inside) · Tab /
@@ -289,6 +306,35 @@ Not carried over from the old menu: menu extensions (the launcher's own format r
 Downloads, is a native extension), favorites of an item *inside* the menu (Favorites are for root items), and the
 app "Uninstall" action (it only logged "not implemented").
 
+## Aliases, frecency and Recent (45f, the engine's)
+
+**Aliases**: `aliases` in `launcher.json`, a command (`ext/cmd`) or a root item's key
+(`apps/apps/<desktop id>`) → alias, never twice the same (`nagi launcher config alias`; the shell
+says so while it is typed and keeps the old one). Set on the Configure page or ctrl K → Set Alias…
+(the search field is the editor; empty removes it). The exact alias puts the item first, also in a
+command's own local list; a row shows it, dim, before its accessories.
+
+**Frecency** (`js/frecency.js`): running an item's first action adds a point, halved every
+`halfLifeDays`. Kept in `<state>/launcher-recent.json` (0600); a backend's item is kept whole
+(without `detail` / `hero`, up to 16 kB) so it can be listed and run again; one whose dragged file
+is gone is not listed. A command with `recent: false` keeps nothing of its items.
+**Recent**: with an empty search, below the Favorites, the last opened first. `launcher.json`
+`recent`: `{ "halfLifeDays": 7, "count": 5, "exclude": [] }` (`exclude`: commands whose items stay
+out of the section, e.g. `"files/files"`; they still rank). `nagi launcher recent list [--json] |
+remove <key> | clear`; the root command **Clear Recent** (`nagi` extension) asks first.
+
+## Files (45f, native, `backend.mjs`, Node)
+
+`files/files`: files and folders by name, a list with the detail panel; from the root after 3
+letters, 5 of them, under apps and commands. `fd` (`--fixed-strings`, every word; `.gitignore`
+respected also outside git, hidden ones left out), cancelled with the run. Preferences: **Folders**
+(comma separated, empty: the home), **Excluded** (folders or names), **Show hidden files**,
+**Search with** fd | plocate (its index: faster, as old as its last update, `.gitignore` not
+applied). Order: the name itself, its start, a word's start, then the shallower, then by name.
+Actions: Open File / Folder, Show in Folder, Copy File, Copy Path, Move to Trash (Undo); drag: the
+file (the types below). Without `fd` it says how to install it (`nagi doctor`: `launcher-files`).
+Env (tests): `NAGI_FILES_DIR`. Tests: `tests/launcher/search-files.test.mjs`, `recent.test.mjs`.
+
 ## Favorites (45d, the engine's)
 
 ctrl K on any item of the root (a command or an app; not a backend's answer such as Math's) → **Add to Favorites** /
@@ -311,7 +357,7 @@ Pass `NAGI_STATE_DIR`, `XDG_*`, `HOME` and `NAGI_QALC_DATA` temporary in a test 
 `status [--json]` (tests: open, focused, dragging, level, kind, mode, query, filter, selected,
 items, titles, sections, actions, drag, pending, error, errorKind, detail, notice, undo, total,
 configure, panel, extensions, apps) · `ext list [--json] | new <name> | secret set|clear|status <ext> <id>` ·
-`shortcuts [list|apply|check|set]` · `favorite add|remove|up|down <key> | list [--json]` · `config pref <ext> <id> <json> | alias <cmd> <alias|none>` · `submap hold [seconds]` (the key recorder's). IPC: `launcher`, `launcherStatus`. `nagi app index`: the
+`shortcuts [list|apply|check|set]` · `favorite add|remove|up|down <key> | list [--json]` · `recent list|remove|clear` · `config pref <ext> <id> <json> | alias <cmd|key> <alias|none>` · `submap hold [seconds]` (the key recorder's). IPC: `launcher`, `launcherStatus`. `nagi app index`: the
 desktop files and the ids whose entry says `Hidden=true` (Quickshell's DesktopEntry has no
 such property).
 
@@ -319,7 +365,7 @@ such property).
   `LauncherRun`, `LauncherProcess`, `LauncherWindow`, `LauncherList`, `LauncherGrid`,
   `LauncherRow`, `LauncherTile`, `LauncherDetail`, `LauncherActions`, `LauncherIcon`,
   `LauncherKeycap(s)`, `LauncherField`, `LauncherMarked`, `LauncherDragSource`,
-  `LauncherConfigure`, `LauncherHero`; `js/` pure: manifest, actions, items, search, nav, view, configure, favorites
+  `LauncherConfigure`, `LauncherHero`; `js/` pure: manifest, actions, items, search, nav, view, configure, favorites, frecency
   (tests: `tests/launcher/`).
   `bin/nagi-launcher.mjs` loads `js/manifest.js` too (one set of rules).
 - `extensions/apps/`: Apps (builtin): DesktopEntries minus NoDisplay and Hidden, the first
