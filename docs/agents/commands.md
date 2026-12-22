@@ -46,7 +46,7 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
   (no argument: the active one, "br"), `nagi keyboard layouts [--json]`: the main keyboard's,
   from `hyprctl devices -j`; switching is `hyprctl switchxkblayout all …`; one layout: refused.
 - For the base config's binds (`hypr.md`): `nagi launch terminal|browser|files|editor|apps`,
-  `nagi media play-pause|next|previous`, `nagi record toggle`, `nagi keys [--json|--markdown]`.
+  `nagi media play-pause|next|previous`, `nagi record toggle`, `nagi keys [--json|--markdown|--caps <description>]`.
 - `nagi settings open [page]|close|status [--json]|pages|values|get|set|reset` (`settings.md`;
   `open`, `close`, `status` go to the shell over IPC: `settings`, `settingsStatus`).
   `nagi about [version|quickshell|os|kernel|hyprland]`.

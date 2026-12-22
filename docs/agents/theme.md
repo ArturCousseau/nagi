@@ -102,7 +102,7 @@ and never copies, moves or deletes a picture.
   the one in use keeps it set, unless its file is gone (then the plain color).
 - Thumbnails: `thumbs` (ffmpeg, 288x162, three at a time) into `~/.cache/nagi/wallpapers/`, named by a hash of
   path, mtime and size. `--list` never makes one, so it is quick.
-- Appearance page: `view: "wallpaper"` (`WallpaperView.qml`): grid (× on a removable one, Delete with the
+- Appearance page, the Wallpaper section's `view: "wallpaper"` (`WallpaperView.qml`): the picture in use, Theme default, Plain color, then the grid (× on a removable one, Delete with the
   keyboard; a gone file is dashed, "Missing"), the referenced folders, "Add image…" / "Add folder…"
   (`QtQuick.Dialogs`, the portal's through qt6ct's `standard_dialogs=xdgdesktopportal`).
 - `nagi doctor` `wallpaper`: warns when the one in use points to a file that is gone.

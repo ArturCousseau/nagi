@@ -68,7 +68,7 @@ Started once, by `autostart.lua`:
 `HYPR + SHIFT + SPACE`: the Nagi menu (`launcher toggle nagi`), `SUPER + CTRL + C` its Capture list; `SUPER + TAB`: overview; `ALT + TAB`: alt-tab.
 
 `docs/keys.md` is generated (its header says how): regenerate it after changing a
-description or a bind. `nagi keys [--json|--markdown]` reads `hyprctl binds -j`
+description or a bind. `nagi keys [--json|--markdown|--caps <description>]` reads `hyprctl binds -j`
 (`shell/services/js/keys.js`, `bin/nagi-keys.mjs`). Binds by `code:` come back from
 Hyprland 0.56.2 without key or code: the description must name the key. Digits are bound by
 keysym (`SUPER + 1`) so they show.

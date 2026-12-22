@@ -28,7 +28,7 @@
   locked); suspend = `nagi system suspend` (nested: only logged). A session locked by hand keeps
   the later stages. A new time (power source, settings) restarts that stage's count and
   leaves a stage reached under the old one (dim goes, screens on; a lock stays).
-  `nagi idle status [--json]` (power source, times, seconds idle, stage, inhibited and by
+  `nagi idle lock-after` (the lock times in words, for Settings › General), `nagi idle status [--json]` (power source, times, seconds idle, stage, inhibited and by
   whom: `manual`, `wayland`, plus the windows Hyprland says inhibit), `nagi idle inhibit
   [on|off|toggle]` (stay awake: no stage runs; not kept across shell restarts unless
   `NAGI_IDLE_INHIBIT_FILE` names a file, "on" / "off", read at start and written on each

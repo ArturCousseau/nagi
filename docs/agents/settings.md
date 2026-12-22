@@ -36,7 +36,7 @@ The dock's `dock.json` (same merge) is in `dock.md`.
 
 ## The settings app
 
-QML inside the shell, written from scratch (task 27a: the base; 27b the window; 27c monitors' data and commands; 27d the Displays page; 27e-a the system pages; 27e-b the Network and Bluetooth lists). omarchy-settings-manager is only a reference for which
+QML inside the shell, written from scratch (task 27a: the base; 27b the window; 27c monitors' data and commands; 27d the Displays page; 27e-a the system pages; 27e-b the Network and Bluetooth lists; 46a the redesign: grouped sidebar, the common pieces, General, Appearance, Date & time). omarchy-settings-manager is only a reference for which
 pages exist: nothing of it is copied.
 
 ### Files
@@ -56,7 +56,7 @@ pages exist: nothing of it is copied.
 ### Commands
 
 - `nagi settings open [page]`: opens the window (shell IPC `settings open`), or brings it to
-  the workspace in view, focuses it and shows the page. No page: the one shown last (first time: the first category). An
+  the workspace in view, focuses it and shows the page. No page: the one shown last (first time: General). An
   unknown page warns and opens anyway (exit 0). `nagi about` (no argument) is `settings
   open about`.
 - `nagi settings close`; `nagi settings status [--json]`: open, page, path, search, the
@@ -85,8 +85,8 @@ commands, `<page>.<row>` (`notifications.dnd`).
 ### A page
 
 ```json
-{ "id": "dock", "title": "Dock", "kanji": "港", "icon": "dock", "order": 51,
-  "parent": "appearance",
+{ "id": "dock", "title": "Dock", "kanji": "埠", "icon": "dock", "order": 51,
+  "group": "shell", "tint": "blue",
   "sections": [ { "id": "behaviour", "title": "Behaviour", "rows": [
     { "id": "magnify", "type": "toggle", "label": "Magnification", "key": "dock.magnify" } ] } ] }
 ```
@@ -97,18 +97,21 @@ commands, `<page>.<row>` (`notifications.dnd`).
 | `title` | required, English |
 | `kanji` | optional, decoration only |
 | `symbol` | `true`: the Nagi symbol (`components/NagiSymbol`) after the title instead of a kanji (About) |
-| `icon` | an icon name of the shell (as in `menu.json`) |
-| `order` | number, ascending (missing: 1000; ties by title) |
-| `parent` | optional: the page it sits under (unknown: top level, a warning) |
-| `view` | a page with its own UI: `"bar"` (BarView), `"displays"` (DisplaysView, `monitors.md`). An unknown view shows the placeholder. `"network"`, `"bluetooth"` (27e-b): the page's sections stay, the view is drawn at the end of the first one (below) |
+| `icon` | an icon name of the shell (as in `menu.json`), or `mark:<character>` (About's 凪) |
+| `tint` | the icon's color: `neutral` (default), `blue`, `cyan`, `purple`, `green`, `orange`, `yellow` (`color.tint*`). No red: that is "active" |
+| `group` | the sidebar's group: `system`, `shell`, `nagi` (last, after a line, no label). Missing: the end of System. A sub-page is in its parent's |
+| `order` | number, ascending, inside the group (missing: 1000; ties by title) |
+| `parent` | optional: the page it sits under (unknown: top level, a warning). No shipped page has one since 46a; a user's still works |
+| `keywords` | optional list: more words the search finds the page by (its older names) |
+| `view` | a page with its own UI: `"bar"` (BarView), `"displays"` (DisplaysView, `monitors.md`). An unknown view shows the placeholder. `"network"`, `"bluetooth"` (27e-b): the page's sections stay, the view is drawn at the end of the first one (below). A **section** can have `"view": "wallpaper"` (Appearance): drawn at its end; it gets the section's rows marked `inView: true` and draws them itself |
 | `placeholder` | a page with nothing yet: the line under "Not here yet." |
 | `command` | the `nagi` line shown in the header (default `nagi settings open <id>`) |
 | `sections` | `[{ id, title?, requires?, rows }]`; a section without usable rows isn't shown. Section ids are unique in a file (a twin merges into the first). `requires` goes onto each of its rows |
 | `refresh` | optional, seconds > 0: while the page is shown, the window reads its values again this often (stops on another page or when closed; skipped while a change is being written). Sound 2, Power 10, Network 5, Bluetooth 5 (their lists too) |
 
-The sidebar (task 27b, from the canvas, with Appearance and Notifications added): Network 10,
-Bluetooth 20, Sound 30, Displays 40, Appearance 50 (Dock 51, Bar 52, Workspaces 53 under it),
-Notifications 60, Capture 65 (38a), Input 70, Power 80, Language & region 90, Default apps 100, About 110.
+The sidebar (46a): **System** General 10, Appearance 20, Keyboard & input, Displays, Network,
+Bluetooth, Sound, Power, Date & time, Default apps, Notifications · **Shell** Bar & applets,
+Workspaces, Dock, Capture · a line · About. A page without rows is not shipped.
 There is no System page. Since 27e-a every page has rows; their commands are in `system.md`:
 
 | Page | Sections and rows |
@@ -117,9 +120,11 @@ There is no System page. Since 27e-a every page has rows; their commands are in 
 | Network (view network, refresh 5) | Wi-Fi (requires nmcli): Wi-Fi toggle, then the list (NetworkView) · General: Airplane mode (rfkill), Wired. Header: `nagi wifi list` |
 | Bluetooth (view bluetooth, refresh 5) | Bluetooth (requires bluetoothctl): Bluetooth, Discoverable (detail from `nagi bluetooth visible-as`), then My devices / Other devices (BluetoothView). Header: `nagi bluetooth devices` |
 | Sound (refresh 2) | Output / Input: Device (optionsCommand, pactl), Volume 0–100 step 5, Mute (wpctl) |
-| Input | Keyboard: Layout, Variant (text), Repeat rate 10–100/5, Repeat delay 150–1000/50 · Touchpad: Natural scroll, Tap to click, Disable while typing · Pointer: Sensitivity −1–1/0.1, Acceleration (Default "" / Adaptive / Flat). All `hypr.input.*` |
+| Keyboard & input (`input`) | Keyboard: Layout, Variant (text), Repeat rate 10–100/5, Repeat delay 150–1000/50 · Touchpad: Natural scroll, Tap to click, Disable while typing · Pointer: Sensitivity −1–1/0.1, Acceleration (Default "" / Adaptive / Flat). All `hypr.input.*` |
 | Power (refresh 10) | Battery (requires upower): Level, State, Health · Profile: Power profile (optionsCommand, powerprofilesctl) · On power / On battery: Dim, Lock, Screen off, Suspend (`settings.idle.ac\|battery.*`: Never, 1, 2, 3, 4, 5, 6, 10, 15, 30 min) |
-| Language & region | Language: Language (LANG) · Region: Time zone (optionsCommand, timedatectl), Clock, First day of week (`settings.clock.*`) |
+| General | Hotkeys: Launcher, Nagi menu, Settings (`keys`, the binds in use) · Language: Language (LANG) · Session: Lock screen after (link to Power, detail `nagi idle lock-after`) |
+| Appearance | Theme: the themes (`style: "themes"`), Apply Nagi colors to apps, Icon theme, Folder color, Surface borders · Wallpaper: WallpaperView |
+| Date & time (`datetime`) | Time zone (optionsCommand, timedatectl), Clock, First day of week (`settings.clock.*`) |
 | Default apps | Apps: Web browser, Files, Text editor, Images, Video, Music, PDF, Mail (optionsCommand + `nagi default-app`), Terminal (`settings.apps.terminal`, optionsCommand) |
 
 ### Rows
@@ -132,12 +137,13 @@ Every row: `id` (unique in its page), `type`, `label`; optional `detail`, `detai
 | `type` | Holds a value | Fields |
 |---|---|---|
 | `toggle` | yes | `key`, or `get` + `set`. Takes `on|off|true|false` |
-| `select` | yes | the same, and `options: [{ value, label }]` (string, number or boolean), or `optionsCommand`: a `nagi …` line printing that list as JSON (read with the values; `set` checks against it). Optional `emptyLabel`: shown when the list is empty (the row is off) |
+| `select` | yes | the same, and `options: [{ value, label }]` (string, number or boolean), or `optionsCommand`: a `nagi …` line printing that list as JSON (read with the values; `set` checks against it). Optional `emptyLabel`: shown when the list is empty (the row is off). `style: "themes"`: drawn as miniatures (ThemesControl) |
 | `slider` | yes | the same, and `min`, `max`, `step` (a value must be a step from `min`) |
 | `text` | yes | the same, and optional `allowEmpty`, `maxLength`, `pattern` (whole value) |
 | `folder` | yes | as `text`; the control adds "Choose…", the system's folder picker (FolderControl) |
 | `link` | no | `page` (a page id) or `command` |
 | `button` | no | `command`; optional `buttonLabel`, and `confirm: { title, button, detail? }`: the window asks first. Anything destructive has one |
+| `keys` | read only | `command` (`nagi keys --caps <description>`: the binds with that description as lists of caps, `[["HYPR","Space"]]`; HYPR is one key). None: "Not bound" |
 | `info` | read only | `command` (its output) or `key` |
 
 - `key`: `<file>.<name>[.<name>…]` (a name may be a number), file `settings`, `dock` or `hypr`
@@ -159,6 +165,15 @@ Merged by id, as `menu.json`: a known page, section or row id changes that one (
 found in any section of its page), its fields override; `hidden: true` takes it out;
 `after: "<id>"` moves it ("": first); a new id is added at the end. Giving a row a `key`
 drops its `get` / `set`, and the other way round. An invalid file: a warning, ignored.
+
+### The old page `language` (46a)
+
+It was split into General and Date & time; `ALIASES` in `pages.js` keeps the id alive:
+`nagi settings open language` opens General; `get` / `set` / `reset` take
+`language.timezone` and the others, `values language` and `reset language` its four rows; a
+user page with the id `language` is split the same way (its rows change the row where it is
+now, `hidden` hides what came from it, a new row or section stays; its title, kanji… are ignored with a
+warning); `parent: "language"` means General. To rename a page again, add an alias there.
 
 ### Writing
 
@@ -191,15 +206,18 @@ empty `input.accel_profile` ("Default") is left out of `settings.lua`. Its Point
 
 ## The window
 
-`shell/settings/`, task 27b. Canvas: "Configurações — telas" (sidebar + Displays page); the
-other rows follow its look.
+`shell/settings/`, task 27b. Redesigned in 46a in two arrangements, `layout.settings` `plain` (Shizuka) and
+`akane` (`tokens.md`): the theme changes looks only, never contents, order or commands.
 
 - **A toplevel**: Quickshell `FloatingWindow`, title "Settings", class `nagi-settings`
   (`//@ pragma AppId` in shell.qml, which names every toplevel of the shell: only this one),
   with `default/share/applications/nagi-settings.desktop` ("Nagi Settings"; `env.lua` and
   `nagi shell run` add `default/share` to `XDG_DATA_DIRS`), so it
   shows in alt-tab and the dock and can be moved, resized, tiled. Opens at
-  `settings.width × height`, never smaller than `minWidth × minHeight`.
+  `settings.width × height`, less where the focused monitor's free area (`hyprctl monitors`: without the bar and
+  a dock that reserves room) doesn't have it, `settings.screenMargin` each side (`Nav.freeArea`,
+  `fitSide`; measured once per `open`, so a resize by hand stays; the size isn't remembered).
+  Never smaller than `minWidth × minHeight`.
   `default/hypr/windows.lua` makes it float, centred (loaded by the base config and by the
   nested session).
 - **One**: shell.qml loads it while `SettingsState.open`. A second `open` finds it among
@@ -214,19 +232,26 @@ other rows follow its look.
 - **Outside changes**: while open, `<config>/settings.json`, `dock.json`, `hypr.json`,
   `bar.json` and the folder are watched; a change reloads the page's values (150 ms debounce).
   Command rows (Do not disturb) are read when the page opens and after each change.
-- **Sidebar**: Search, then the top-level pages. The current one `surfaceAlt` with the stamp;
-  a sub-page keeps its parent marked. A sub-page's header: ←, the parents' titles (`off`,
-  clickable) and "›", then its title.
+- **Sidebar**: Search, always in view; the rest scrolls by itself, the current page kept in view.
+  The user (`$USER`) and the machine (`uname -n`), read at each `open`, never stored
+  (`NAGI_TEST_USER` / `NAGI_TEST_HOST`, nested only: shots without the real names). Then the groups. An icon is
+  `PageIcon`: plain a square in its tint, akane the launcher's tile (`components/TileFace`).
+  A sub-page keeps its parent marked; its header: ←, the parents' titles (`off`, clickable) and "›", then its title.
 - **Header**: title (`settings.titleSize`), kanji superscript; at the right in `font.monoSmall`
   the `nagi` line of the hovered or focused row (`nagi settings set dock.magnify on`), else
   the page's `command`.
-- **Rows**: label `fgMuted`, detail `textSmall` `off`. toggle: the pixel switch. select: a
-  row of choices (font.display, chosen `fg` + stamp) when it has ≤ 4 options of ≤ 24
-  characters in all, else a box with › that opens a menu. slider: value + track + square
+- **Page**: one column of at most `settings.columnWidth`, no cards; a line between sections
+  (akane: across the page). The pages read again with nothing new, or another theme, rebuild
+  nothing: page, scroll and focus stay.
+- **Rows**: label `color.label`, detail `settings.detailSize`. While the values are read a row's control is hidden with its place
+  kept, and so is the line of a `detailCommand`: nothing moves. toggle: the pixel switch. select: a
+  row of choices (`SelectSegments`) when it has ≤ 4 options of ≤ 24
+  characters in all, else the value with ⌄ that opens a menu (`SelectBox`; no value: "Not set").
+  keys: the launcher's caps (`components/KeyCaps`). slider: value + track + square
   knob, written on release (keys: after 400 ms). text: a box, written on Enter or leaving
   it; Esc puts the saved value back. link: the whole row, ›. button: outline Button
   labelled with `buttonLabel`, else `confirm.button`, else "Run"; `confirm` asks in the Nagi dialog
-  (`Dialogs.ask`). info: the value, `fgSubtle`; a failing command: "unavailable".
+  (`Dialogs.ask`). info: the value, `item`; a failing command: "unavailable".
 - **A row that can't be used** (`Nav.rowState`): `requires` missing → label `off`, detail
   "Needs <cmd>" in `warning` (as the Bar page's applets that need a tool; 27e-b), no control; an `optionsCommand` with nothing → label `off` and its
   `emptyLabel` (else "None") in `textSmall` `off` where the control goes. An
@@ -234,8 +259,8 @@ other rows follow its look.
   so it never changes kind under the pointer; a change keeps the row's `options`.
 - **Reset to defaults**: at the end of a page with a key row (or a command row with a
   `default`): asks in the Nagi dialog, then `nagi settings reset <page>`.
-- **Search** (Ctrl+F or a click): every word in the page path, section title, label or
-  detail; results with their place ("Appearance › Dock · Behaviour"); opening one flashes
+- **Search** (Ctrl+F or a click): every word in the page path, its `keywords`, section title, label or
+  detail; results with their place ("System › Appearance · Wallpaper"; the group's name is shown, not searched); opening one flashes
   the row (`settings.flash`).
 - **Keys**: ↑↓ on the sidebar change the page; Tab / Enter / → go into the page; Tab moves
   through the controls (and back to the sidebar); Space / Enter use one; ←→ change a select
@@ -247,8 +272,12 @@ other rows follow its look.
   `monitors.md` ("The Displays page"). It has an Apply button, unlike every other page: a
   monitor change is a preview the daemon reverts unless kept. `SelectBox` / `SelectSegments`
   take a `pick` function instead of `nagi settings set` for it.
-- **Wallpaper** (`view: "wallpaper"`, 40b, `WallpaperView`): the grid, the referenced folders
-  and "Add image…" / "Add folder…" under the first section of Appearance (`theme.md`).
+- **Themes** (`ThemesControl`, `ThemeMini`): one miniature per theme of `nagi theme list --json`,
+  drawn with the colors, wallpaper and `layout.headline` of its own `theme.json`, so a new theme shows by itself. One Tab
+  stop: ←→ move, Enter / Space / a click run `nagi theme set`.
+- **Wallpaper** (section `view: "wallpaper"`, 40b, `WallpaperView`): the row (the picture in use, its name,
+  "Add image…" / "Add folder…"), then the grid: "Theme default" (`nagi theme wallpaper default`),
+  "Plain color" (`none`), the pictures, the referenced folders (`theme.md`). One stamp: on the choice in use.
 - **Placeholder**: a page without sections or with an unknown view: "Not here yet." and
   its `placeholder`.
 - **Focus ring**: a button (a row's, a device's) and a toggle show it only when reached with

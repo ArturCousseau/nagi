@@ -164,6 +164,7 @@ systemd user manager are the real ones.
   - Start a test terminal first (`nested run foot -T <name>`, or the one nested starts).
   - They need `wtype` (a dev tool, installed by hand, not in `packages.txt`). `wtype` can't
     test keybinds: it sends a modifier as a bare "modifiers" event, never as a key.
+  - `--on settings` (46a): the nested shell's settings window, focused, with no keyboard layer over it.
   - `… nested press [--on terminal|layer:<ns>] <step>…` (task 41b, `dev/nested/vkeyboard.py`):
     real key presses and releases through `zwp_virtual_keyboard_v1`, with the keymap
     `xkbcli compile-keymap` makes (`NAGI_VKB_XKB`, default `--layout us`), so Hyprland's binds
