@@ -51,31 +51,16 @@ test("wifi: what a click does, and the commands", () => {
 
 const dev = (name, o) => Object.assign({ name, address: "AA:BB:CC:00:00:0" + name.length, icon: "", named: true, paired: false, connected: false, battery: null }, o)
 
-test("bluetooth: my devices (connected first, by name), other devices (named by name, then nameless)", () => {
-  const list = [
-    dev("Mouse", { paired: true }), dev("Speaker"), dev("AA-BB", { named: false, address: "AA:BB:CC:00:00:09" }),
-    dev("Headphones", { paired: true, connected: true }), dev("Keyboard", { paired: true }), dev("Phone"),
-    dev("AA-BB-2", { named: false, address: "AA:BB:CC:00:00:01" })
-  ]
-  const s = plain(L.btSections(list))
-  assert.deepEqual(s.mine.map(d => d.name), ["Headphones", "Keyboard", "Mouse"])
-  assert.deepEqual(s.other.map(d => d.name), ["Phone", "Speaker", "AA-BB-2", "AA-BB"])
-})
-
-test("bluetooth: a device's line", () => {
-  const h = plain(L.btRow(dev("Headphones", { paired: true, connected: true, battery: 80, icon: "audio-headphones" }), {}))
-  assert.deepEqual(h, { label: "Headphones", detail: "Connected · 80%", warning: false, stamp: true, dim: false, icon: "headphones",
-    action: "disconnect", button: "Disconnect", buttonEnabled: true, forget: true })
+test("bluetooth: the description is the type and the battery, or what is being done", () => {
+  const h = L.btRow(dev("Headphones", { paired: true, connected: true, battery: 80, icon: "audio-headphones" }), {})
+  assert.deepEqual([h.detail, h.stamp, h.action, h.forget], ["headphones · 80%", true, "disconnect", true])
   const k = L.btRow(dev("Keyboard", { paired: true, icon: "input-keyboard" }), {})
-  assert.deepEqual([k.detail, k.button, k.icon, k.stamp], ["Not connected", "Connect", "keyboard", false])
+  assert.deepEqual([k.detail, k.stamp, k.action], ["keyboard", false, "connect"])
   const m = L.btRow(dev("Mouse", { paired: true, icon: "input-mouse" }), { busy: "connect" })
-  assert.deepEqual([m.detail, m.button, m.buttonEnabled, m.forget], ["Connecting…", "Connect", false, false])
+  assert.deepEqual([m.detail, m.action, m.forget], ["Connecting…", "", false])
   const p = L.btRow(dev("Speaker", { icon: "audio-card" }), { busy: "pair", code: "482913" })
-  assert.deepEqual([p.detail, p.button, p.action, p.buttonEnabled, p.icon], ["Pairing… confirm the code 482 913 on the device", "Cancel", "cancel", true, "speaker"])
+  assert.deepEqual([p.detail, p.action, p.pairing], ["Pairing… confirm the code 482 913 on the device", "cancel", true])
   assert.equal(L.btRow(dev("Speaker"), { busy: "pair" }).detail, "Pairing…")
-  const u = L.btRow(dev("x", { named: false, address: "4C:7A:00:00:00:1F" }), {})
-  assert.deepEqual([u.label, u.detail, u.dim, u.button, u.icon, u.forget], ["Unknown device", "4C:7A:…:1F", true, "Pair", "bluetooth", false])
   assert.equal(L.btRow(dev("Phone", { icon: "phone" }), { error: "Failed to pair" }).warning, true)
-  assert.equal(L.line(L.btArgs(dev("Phone", { address: "AA:BB:CC:00:00:04" }), "pair")), "nagi bluetooth pair AA:BB:CC:00:00:04")
-  assert.equal(L.formatCode("0042"), "0042")
+  assert.deepEqual(plain(L.btArgs(dev("x", { address: "AA" }), "pair")), ["bluetooth", "pair", "AA"])
 })

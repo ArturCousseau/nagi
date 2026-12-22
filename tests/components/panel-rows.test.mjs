@@ -7,7 +7,7 @@ import { load, plain } from "../dock/load.mjs"
 
 const W = load("../applets/network/js/rows.js")
 const S = load("../shell/js/wifi.js")
-const B = load("../applets/bluetooth/js/rows.js")
+const B = Object.assign({}, load("../applets/bluetooth/js/rows.js"), load("../shell/js/bluetooth.js"))
 
 const net = (ssid, signal, o) => Object.assign({ ssid, signal, security: "WPA2", known: false, active: false, inRange: true, ip: null, portal: false }, o)
 const dev = (name, o) => Object.assign({ name, address: "AA:BB:CC:00:00:0" + name.length, icon: "", named: true, paired: false, connected: false, battery: null }, o)

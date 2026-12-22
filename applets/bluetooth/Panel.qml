@@ -5,6 +5,7 @@ import Quickshell.Io
 import qs.components
 import qs.dialogs
 import "js/rows.js" as Rows
+import "../../shell/js/bluetooth.js" as Bt
 
 // Bluetooth panel (35b: the panels' one grammar). Everything goes through `nagi bluetooth`
 // (the Settings page's commands), so the fake system answers it in tests and nested.
@@ -14,7 +15,7 @@ import "js/rows.js" as Rows
 //            scans) and the switch: `nagi bluetooth power on|off`
 //   scan:    `nagi bluetooth scan <applet.scan>` when the panel opens (and when Bluetooth is
 //            turned on here); stopped (SIGTERM) when the panel closes
-//   sections "connected", "paired", "available" (js/rows.js), a divider between them; each
+//   sections "connected", "paired", "available" (shell/js/bluetooth.js, shared with Settings), a divider between them; each
 //            only when it has devices.
 //     connected: the stamp after the name; the battery under it ("20%" + icon, when the
 //            device reports one); × on the right (forget). A click on the name disconnects.
@@ -38,14 +39,14 @@ AppletPanel {
   property var ui: ({})            // address → { busy, error, code }
   readonly property bool on: power === "on"
   readonly property bool scanning: scanProc.running
-  readonly property var sections: Rows.sections(devices, on, true)
+  readonly property var sections: Bt.sections(devices, on, true)
   // layout.connection headline (44c): one connected device on top (the one playing audio; else
   // the last that connected), the others in "also connected"
   readonly property bool headlined: on && root.theme.layout.connection === "headline"
   property string playing: ""      // address of the connected device that is the audio output
   property var order: []           // addresses in the order they were seen connected
-  readonly property var current: headlined ? Rows.pickHeadline(sections.connected, playing, order) : null
-  readonly property var headState: Rows.headlineState(current, current !== null && current.address === playing,
+  readonly property var current: headlined ? Bt.pickHeadline(sections.connected, playing, order) : null
+  readonly property var headState: Bt.headlineState(current, current !== null && current.address === playing,
                                                       current ? ui[current.address] : null, on)
   readonly property var alsoRows: headlined ? sections.connected.filter(d => !current || d.address !== current.address)
                                             : sections.connected
@@ -151,7 +152,7 @@ AppletPanel {
       try { list = JSON.parse(listOut.text) } catch (e) {}
       if (code === 0 && Array.isArray(list)) {
         root.devices = list
-        root.order = Rows.trackOrder(root.order, Rows.sections(list, root.on, false).connected.map(d => d.address))
+        root.order = Bt.trackOrder(root.order, Bt.sections(list, root.on, false).connected.map(d => d.address))
         if (root.headlined) outProc.running = true
       }
       else if (root.power !== "") console.warn("bluetooth: `nagi bluetooth devices` failed (" + code + "): " + listErr.text.trim())
@@ -167,7 +168,7 @@ AppletPanel {
     onExited: code => {
       let list = null
       try { list = JSON.parse(outOut.text) } catch (e) {}
-      root.playing = code === 0 && Array.isArray(list) ? Rows.playingAddress(list, root.devices) : ""
+      root.playing = code === 0 && Array.isArray(list) ? Bt.playingAddress(list, root.devices) : ""
     }
   }
 
@@ -233,7 +234,7 @@ AppletPanel {
 
   // ------------------------------------------------------------ headline: the connected one
   ConnectionHeadline {
-    visible: Rows.headlineShown(root.loaded, root.on, root.current)
+    visible: Bt.headlineShown(root.loaded, root.on, root.current)
     name: root.current ? root.current.name : ""
     lead: root.headState.lead
     strong: root.headState.strong
@@ -291,7 +292,7 @@ AppletPanel {
         id: item
         required property var modelData
         readonly property var device: modelData
-        readonly property var st: Rows.itemState(device, root.ui[device.address], root.on)
+        readonly property var st: Bt.itemState(device, root.ui[device.address], root.on)
 
         text: device.name
         chosen: st.chosen

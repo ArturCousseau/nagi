@@ -5,20 +5,22 @@ import qs
 import qs.components
 import qs.dialogs
 import "js/lists.js" as Lists
+import "../js/bluetooth.js" as Bt
 
 // The Bluetooth page's devices (`view: "bluetooth"`), drawn after its first section (the
 // Bluetooth and Discoverable toggles the page's JSON keeps). `nagi bluetooth devices --json`
-// when it opens and every `refresh` seconds of the page. "My devices" (paired): Connect /
-// Disconnect, × on hover = Forget after the dialog. "Other devices": Pair; while pairing the
-// detail shows the code to confirm on the device and the button is Cancel (it stops the
-// `nagi bluetooth pair` process: SIGTERM, which cancels the pairing). Paired ("nagi: paired"),
-// it moves up to My devices as "Connecting…", then "Connected". A failure shows its reason
-// as the detail for settings.noticeHold ms (a device that paired but didn't connect: "Not
-// connected" after it). While the page is shown
-// and Bluetooth is on, `nagi bluetooth scan` runs ("↻ scanning…" by "Other devices"); it is
-// stopped (SIGTERM) when the page goes, the window closes or Bluetooth goes off.
-// Bluetooth off: "Bluetooth is off". A missing bluetoothctl: nothing (the toggle says
-// "Needs bluetoothctl").
+// when it opens and every `refresh` seconds of the page. Groups as the bar's panel
+// (shell/js/bluetooth.js): "Connected", "Paired", "Available" (unpaired with a name). A click
+// (or Enter) on a device connects, disconnects or pairs it; × (paired) forgets after the
+// dialog; the link icon pairs. While pairing the description shows the code to confirm on the
+// device and "Cancel" stops the `nagi bluetooth pair` process (SIGTERM, which cancels the
+// pairing). Paired ("nagi: paired"), it moves up as "Connecting…". A failure shows its reason
+// for settings.noticeHold ms. layout.connection headline (Akane): one connected device on top
+// (the one playing audio, else the last that connected) with Disconnect and Forget, the
+// others in "Also connected". While the page is shown and Bluetooth is on, `nagi bluetooth
+// scan` runs ("↻ scanning…" by "Available"); stopped (SIGTERM) when the page goes, the window
+// closes or Bluetooth goes off. Bluetooth off: "Bluetooth is off". A missing bluetoothctl:
+// nothing (the toggle says "Needs bluetoothctl").
 Column {
   id: root
 
@@ -33,8 +35,17 @@ Column {
   readonly property bool usable: !(entry && entry.unavailable)
   readonly property bool powered: !!entry && entry.value === "on"
   readonly property bool poweredOff: !!entry && entry.value === "off"
-  readonly property var sections: Lists.btSections(root.devices)
+  readonly property var sections: Bt.sections(root.devices, root.powered, true)
   readonly property bool scanning: scanProc.running
+  property real pageWidth: width
+  readonly property bool headlined: Theme.layout.connection === "headline"
+  property string playing: ""      // the connected device that is the audio output
+  property var order: []           // addresses in the order they were seen connected
+  readonly property var current: root.headlined ? Bt.pickHeadline(root.sections.connected, root.playing, root.order) : null
+  readonly property var headState: Bt.headlineState(root.current, !!root.current && root.current.address === root.playing,
+                                                    root.current ? root.ui[root.current.address] : null, root.powered)
+  readonly property var connected: root.current ? root.sections.connected.filter(d => d.address !== root.current.address)
+                                                : root.sections.connected
 
   function load() {
     if (!root.usable || !root.powered) return
@@ -65,9 +76,9 @@ Column {
     }
   }
 
-  function press(d) {
-    const s = Lists.btRow(d, root.ui[d.address])
-    if (!s.buttonEnabled) return
+  function press(d, action) {
+    const s = { action: action || Lists.btRow(d, root.ui[d.address]).action }
+    if (s.action === "") return
     if (s.action === "cancel") {
       pairProc.cancelled = true
       pairProc.signal(15)
@@ -166,12 +177,29 @@ Column {
     onExited: code => {
       let list = null
       try { list = JSON.parse(listOut.text) } catch (e) {}
-      if (code === 0 && Array.isArray(list)) root.devices = list
+      if (code === 0 && Array.isArray(list)) {
+        root.devices = list
+        root.order = Bt.trackOrder(root.order, Bt.sections(list, root.powered, false).connected.map(d => d.address))
+        if (root.headlined && !outProc.running) outProc.running = true
+      }
       else if (root.powered) console.warn("settings: `nagi bluetooth devices` failed (" + code + "): " + listErr.text.trim())
       if (root._loadAgain) {
         root._loadAgain = false
         root.load()
       }
+    }
+  }
+
+  // which connected device is the audio output (the headline's "Playing audio")
+  Process {
+    id: outProc
+    command: [SettingsState.nagi, "audio", "outputs", "--json"]
+    stdout: StdioCollector { id: outOut }
+    stderr: StdioCollector {}
+    onExited: code => {
+      let list = null
+      try { list = JSON.parse(outOut.text) } catch (e) {}
+      root.playing = code === 0 && Array.isArray(list) ? Bt.playingAddress(list, root.devices) : ""
     }
   }
 
@@ -228,73 +256,119 @@ Column {
     color: Theme.color.off
   }
 
-  // ---------------------------------------------------------- my devices
-  Title {
-    visible: root.powered && root.sections.mine.length > 0
-    text: "My devices"
+  // ---------------------------------------------------------- the headline
+  Item {
+    visible: Bt.headlineShown(true, root.powered, root.current)
+    width: root.width
+    height: visible ? Theme.settings.headlineTop + headline.implicitHeight : 0
+
+    ConnectionHeadline {
+      id: headline
+      y: Theme.settings.headlineTop
+      nameSize: Theme.settings.headlineSize
+      smallNameSize: Theme.settings.headlineSmallSize
+      nameHeight: Theme.settings.headlineHeight
+      stateSize: Theme.settings.detailSize
+      buttonHeight: Theme.settings.buttonHeight
+      footLine: false
+      name: root.current ? root.current.name : ""
+      lead: root.headState.lead
+      strong: root.headState.strong
+      tail: root.headState.tail
+      error: root.headState.error
+
+      SettingsButton {
+        tab: true
+        enabled: !root.headState.busy
+        text: "Disconnect"
+        onClicked: root.press(root.current, "disconnect")
+        HoverHandler {
+          onHoveredChanged: SettingsState.hint = hovered ? Lists.line(Lists.btArgs(root.current, "disconnect")) : ""
+        }
+      }
+      SettingsButton {
+        tab: true
+        enabled: !root.headState.busy
+        text: "Forget"
+        onClicked: root.forget(root.current)
+        HoverHandler {
+          onHoveredChanged: SettingsState.hint = hovered ? Lists.line(Lists.btArgs(root.current, "forget")) : ""
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------- the groups
+  ListSection {
+    visible: root.connected.length > 0
+    width: root.width
+    pageWidth: root.pageWidth
+    title: root.headlined ? "Also connected" : "Connected"
   }
   Repeater {
-    model: ScriptModel { values: root.powered ? root.sections.mine : []; objectProp: "address" }
+    model: ScriptModel { values: root.connected; objectProp: "address" }
     delegate: deviceDelegate
   }
 
-  // ---------------------------------------------------------- other devices
-  Title {
-    visible: root.powered
-    text: "Other devices"
-    busy: root.scanning
+  ListSection {
+    visible: root.powered && root.sections.paired.length > 0
+    width: root.width
+    pageWidth: root.pageWidth
+    title: "Paired"
   }
   Repeater {
-    model: ScriptModel { values: root.powered ? root.sections.other : []; objectProp: "address" }
+    model: ScriptModel { values: root.powered ? root.sections.paired : []; objectProp: "address" }
+    delegate: deviceDelegate
+  }
+
+  ListSection {
+    visible: root.powered && (root.sections.available.length > 0 || root.scanning)
+    width: root.width
+    pageWidth: root.pageWidth
+    title: "Available"
+    busy: root.scanning
+    busyText: "scanning…"
+  }
+  Repeater {
+    model: ScriptModel { values: root.sections.available; objectProp: "address" }
     delegate: deviceDelegate
   }
 
   Component {
     id: deviceDelegate
-    DeviceLine {
+    ListItem {
+      id: item
       required property var modelData
+      readonly property var st: Lists.btRow(modelData, root.ui[modelData.address])
       width: root.width
-      lineState: Lists.btRow(modelData, root.ui[modelData.address])
-      line: Lists.line(Lists.btArgs(modelData, lineState.action === "cancel" ? "pair" : lineState.action))
-      forgetLine: Lists.line(Lists.btArgs(modelData, "forget"))
-      onPressed: root.press(modelData)
-      onForget: root.forget(modelData)
-    }
-  }
+      text: st.label
+      detail: st.detail
+      warning: st.warning
+      stamp: st.stamp
+      clickable: st.action !== "" && st.action !== "cancel"
+      line: st.action === "" ? "" : Lists.line(Lists.btArgs(modelData, st.action === "cancel" ? "pair" : st.action))
+      onActivated: root.press(modelData)
 
-  // a section of its own: the divider above, the title (as SettingsSection's), "↻ scanning…"
-  // at its right while busy
-  component Title: Column {
-    id: title
-    property string text: ""
-    property bool busy: false
-    width: root.width
-
-    Item {
-      width: parent.width
-      height: Theme.settings.sectionGap
-      Divider {
-        horizontal: true
-        width: parent.width
+      SettingsButton {
         anchors.verticalCenter: parent.verticalCenter
+        visible: item.st.pairing
+        tab: true
+        text: "Cancel"
+        onClicked: root.press(item.modelData, "cancel")
       }
-    }
-
-    Item {
-      width: parent.width
-      height: titleLabel.implicitHeight
-      Label {
-        id: titleLabel
-        text: title.text
-        font.weight: Theme.font.textMediumWeight
-        color: Theme.color.fg
-        bottomPadding: Theme.settings.sectionTitleGap
-      }
-      Spinner {
-        anchors.right: parent.right
-        anchors.top: parent.top
-        visible: title.busy
-        text: "scanning…"
+      Item {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !item.st.pairing
+        width: Theme.size.icon
+        height: Theme.size.icon
+        IconAction {
+          visible: item.st.forget || item.st.action === "pair"
+          icon: item.st.forget ? "close" : "link"
+          destructive: item.st.forget
+          line: Lists.line(Lists.btArgs(item.modelData, item.st.forget ? "forget" : "pair"))
+          back: item.line
+          onClicked: item.st.forget ? root.forget(item.modelData) : root.press(item.modelData, "pair")
+        }
       }
     }
   }

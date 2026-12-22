@@ -87,21 +87,15 @@ function wifiReason(text) {
 
 // ------------------------------------------------------------ Bluetooth
 
-// BlueZ's icon name → the shell's icon
-function deviceIcon(icon) {
+// BlueZ's icon name → the type, in words ("" unknown)
+function deviceKind(icon) {
   const i = String(icon || "")
   if (/^audio-head(phones|set)/.test(i)) return "headphones"
   if (/^input-keyboard/.test(i)) return "keyboard"
   if (/^input-(mouse|tablet)/.test(i)) return "mouse"
   if (/^phone/.test(i)) return "phone"
   if (/^audio-(card|speakers)/.test(i) || /^multimedia/.test(i)) return "speaker"
-  return "bluetooth"
-}
-
-// "4C:7A:00:00:00:1F" → "4C:7A:…:1F"
-function shortAddress(a) {
-  const p = String(a || "").split(":")
-  return p.length === 6 ? p[0] + ":" + p[1] + ":…:" + p[5] : String(a || "")
+  return ""
 }
 
 // "482913" → "482 913"
@@ -110,45 +104,27 @@ function formatCode(c) {
   return /^\d{6}$/.test(s) ? s.slice(0, 3) + " " + s.slice(3) : s
 }
 
-// { mine, other }: mine = the paired ones, connected first, then by name; other = the rest,
-// named ones by name, then the nameless ones by address
-function btSections(list) {
-  const all = list || []
-  const named = d => d.named !== false
-  return {
-    mine: all.filter(d => d.paired).sort((a, b) => (b.connected - a.connected) || byName(a.name, b.name)),
-    other: all.filter(d => !d.paired).sort((a, b) => (named(b) - named(a))
-      || (named(a) ? byName(a.name, b.name) : byName(a.address, b.address)))
-  }
-}
-
-// how a device's line stands: { label, detail, warning, stamp, dim, icon, button,
-// buttonEnabled, action (the button's), forget }
+// how a device's line stands: { label, detail (type · battery, or what is being done),
+// warning, stamp, action (a click: "disconnect", "connect", "pair", "cancel" or "" while
+// busy), forget, pairing }
 function btRow(d, ui) {
   const busy = ui && ui.busy ? ui.busy : ""
   const error = ui && ui.error ? ui.error : ""
-  const nameless = d.named === false
   let detail
   if (busy === "connect") detail = "Connecting…"
   else if (busy === "disconnect") detail = "Disconnecting…"
   else if (busy === "forget") detail = "Forgetting…"
   else if (busy === "pair") detail = ui.code ? "Pairing… confirm the code " + formatCode(ui.code) + " on the device" : "Pairing…"
   else if (error !== "") detail = error
-  else if (d.paired) detail = d.connected ? "Connected" + (d.battery !== null && d.battery !== undefined ? " · " + d.battery + "%" : "") : "Not connected"
-  else detail = nameless ? shortAddress(d.address) : ""
-  const action = d.paired ? (d.connected ? "disconnect" : "connect") : busy === "pair" ? "cancel" : "pair"
+  else detail = [deviceKind(d.icon), d.connected && typeof d.battery === "number" ? d.battery + "%" : ""].filter(x => x !== "").join(" · ")
   return {
-    label: nameless ? "Unknown device" : d.name,
+    label: d.name,
     detail: detail,
     warning: busy === "" && error !== "",
-    stamp: !!d.connected && busy === "",
-    dim: nameless,
-    icon: deviceIcon(d.icon),
-    action: action,
-    button: { connect: "Connect", disconnect: "Disconnect", pair: "Pair", cancel: "Cancel" }[action],
-    // connecting, disconnecting, forgetting: the button waits; pairing: it cancels
-    buttonEnabled: busy === "" || busy === "pair",
-    forget: !!d.paired && busy === ""
+    stamp: !!d.paired && !!d.connected && busy === "",
+    action: busy === "pair" ? "cancel" : busy !== "" ? "" : d.paired ? (d.connected ? "disconnect" : "connect") : "pair",
+    forget: !!d.paired && busy === "",
+    pairing: busy === "pair"
   }
 }
 

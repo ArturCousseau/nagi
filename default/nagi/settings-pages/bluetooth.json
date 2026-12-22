@@ -1,7 +1,7 @@
 {
   "id": "bluetooth",
   "title": "Bluetooth",
-  "kanji": "青",
+  "kanji": "\u9752",
   "icon": "bluetooth",
   "tint": "blue",
   "group": "system",
@@ -12,7 +12,6 @@
   "sections": [
     {
       "id": "adapter",
-      "title": "Bluetooth",
       "requires": [
         "bluetoothctl"
       ],
