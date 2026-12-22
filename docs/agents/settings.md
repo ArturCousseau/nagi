@@ -36,7 +36,7 @@ The dock's `dock.json` (same merge) is in `dock.md`.
 
 ## The settings app
 
-QML inside the shell, written from scratch (task 27a: the base; 27b the window; 27c monitors' data and commands; 27d the Displays page; 27e-a the system pages; 27e-b the Network and Bluetooth lists; 46a the redesign: grouped sidebar, the common pieces, General, Appearance, Date & time). omarchy-settings-manager is only a reference for which
+QML inside the shell, written from scratch (task 27a: the base; 27b the window; 27c monitors' data and commands; 27d the Displays page; 27e-a the system pages; 27e-b the Network and Bluetooth lists; 46a the redesign: grouped sidebar, the common pieces, General, Appearance, Date & time; 46b Network, Bluetooth, Sound, Power, Displays). omarchy-settings-manager is only a reference for which
 pages exist: nothing of it is copied.
 
 ### Files
@@ -48,7 +48,9 @@ pages exist: nothing of it is copied.
 | `shell/settings/js/pages.js` | merge, checks, lookup (pure, `tests/settings/`) |
 | `shell/settings/js/values.js` | values, key paths, the Hyprland file (pure) |
 | `shell/settings/js/nav.js` | sidebar, page path, search, keys, a row's `nagi` line (pure) |
-| `shell/js/wifi.js` | the Wi-Fi model shared by this page and the bar's Wi-Fi panel (41c): sections, order, 5 saved out of range + "Show all (N)" (pure, `tests/shell/wifi.test.mjs`) |
+| `shell/js/wifi.js` | the Wi-Fi model shared by this page and the bar's Wi-Fi panel (41c): sections, order, 5 saved out of range + "Show all (N)", the headline's network (pure, `tests/shell/wifi.test.mjs`) |
+| `shell/js/bluetooth.js` | the same for Bluetooth: groups, a device's state, the headline's device (pure, `tests/components/panel-rows.test.mjs`) |
+| `shell/js/battery.js` | the battery's words, the panel's and the Power page's (pure, `tests/shell/battery.test.mjs`) |
 | `shell/settings/js/lists.js` | the Network and Bluetooth lists: order, a line's state, its commands (pure, `tests/settings/lists.test.mjs`) |
 | `shell/settings/*.qml` | the window (below) |
 | `bin/nagi-settings.mjs` | files and commands behind `nagi settings` (needs node) |
@@ -103,7 +105,7 @@ commands, `<page>.<row>` (`notifications.dnd`).
 | `order` | number, ascending, inside the group (missing: 1000; ties by title) |
 | `parent` | optional: the page it sits under (unknown: top level, a warning). No shipped page has one since 46a; a user's still works |
 | `keywords` | optional list: more words the search finds the page by (its older names) |
-| `view` | a page with its own UI: `"bar"` (BarView), `"displays"` (DisplaysView, `monitors.md`). An unknown view shows the placeholder. `"network"`, `"bluetooth"` (27e-b): the page's sections stay, the view is drawn at the end of the first one (below). A **section** can have `"view": "wallpaper"` (Appearance): drawn at its end; it gets the section's rows marked `inView: true` and draws them itself |
+| `view` | a page with its own UI: `"bar"` (BarView), `"displays"` (DisplaysView, `monitors.md`). An unknown view shows the placeholder. `"network"`, `"bluetooth"` (27e-b): the page's sections stay, the view is drawn at the end of the first one (below). A **section** can have `"view"`: `"wallpaper"` (Appearance), `"audio"` (Sound), `"battery"` (Power): drawn at its end; it gets the section's rows marked `inView: true` and draws them itself (their ids still answer `get` / `set`) |
 | `placeholder` | a page with nothing yet: the line under "Not here yet." |
 | `command` | the `nagi` line shown in the header (default `nagi settings open <id>`) |
 | `sections` | `[{ id, title?, requires?, rows }]`; a section without usable rows isn't shown. Section ids are unique in a file (a twin merges into the first). `requires` goes onto each of its rows |
@@ -117,11 +119,11 @@ There is no System page. Since 27e-a every page has rows; their commands are in 
 | Page | Sections and rows |
 |---|---|
 | Capture | Screenshots: Folder, Also copy to clipboard, Freeze the screen · Recordings: Folder, Also copy to clipboard, Camera in the video, Camera (optionsCommand), Corner, Size, Mirror (`settings.capture.*`, `capture.md`) |
-| Network (view network, refresh 5) | Wi-Fi (requires nmcli): Wi-Fi toggle, then the list (NetworkView) · General: Airplane mode (rfkill), Wired. Header: `nagi wifi list` |
-| Bluetooth (view bluetooth, refresh 5) | Bluetooth (requires bluetoothctl): Bluetooth, Discoverable (detail from `nagi bluetooth visible-as`), then My devices / Other devices (BluetoothView). Header: `nagi bluetooth devices` |
-| Sound (refresh 2) | Output / Input: Device (optionsCommand, pactl), Volume 0–100 step 5, Mute (wpctl) |
+| Network (view network, refresh 5) | (requires nmcli): Wi-Fi toggle, then the list (NetworkView) · Other: Wired, Airplane mode (rfkill). Header: `nagi wifi list` |
+| Bluetooth (view bluetooth, refresh 5) | (requires bluetoothctl): Bluetooth, Discoverable (detail from `nagi bluetooth visible-as`), then Connected / Paired / Available (BluetoothView). Header: `nagi bluetooth devices` |
+| Sound (refresh 2) | Output / Input (view audio, `AudioView`): Volume 0–100 step 5, then Device as a list (optionsCommand, pactl), then Mute (wpctl) |
 | Keyboard & input (`input`) | Keyboard: Layout, Variant (text), Repeat rate 10–100/5, Repeat delay 150–1000/50 · Touchpad: Natural scroll, Tap to click, Disable while typing · Pointer: Sensitivity −1–1/0.1, Acceleration (Default "" / Adaptive / Flat). All `hypr.input.*` |
-| Power (refresh 10) | Battery (requires upower): Level, State, Health · Profile: Power profile (optionsCommand, powerprofilesctl) · On power / On battery: Dim, Lock, Screen off, Suspend (`settings.idle.ac\|battery.*`: Never, 1, 2, 3, 4, 5, 6, 10, 15, 30 min) |
+| Power (refresh 10) | Battery (requires upower; view battery, `BatteryView`): Level, State, Health drawn as one row · Profile: Power profile (optionsCommand, powerprofilesctl) · On power / On battery: Dim, Lock, Screen off, Suspend (`settings.idle.ac\|battery.*`: Never, 1, 2, 3, 4, 5, 6, 10, 15, 30 min) |
 | General | Hotkeys: Launcher, Nagi menu, Settings (`keys`, the binds in use) · Language: Language (LANG) · Session: Lock screen after (link to Power, detail `nagi idle lock-after`) |
 | Appearance | Theme: the themes (`style: "themes"`), Apply Nagi colors to apps, Icon theme, Folder color, Surface borders · Wallpaper: WallpaperView |
 | Date & time (`datetime`) | Time zone (optionsCommand, timedatectl), Clock, First day of week (`settings.clock.*`) |
@@ -286,25 +288,45 @@ empty `input.accel_profile` ("Default") is left out of `settings.lua`. Its Point
 - **A change and a read**: a values read that was under way when a change was made is
   dropped and done again (it saw the old value). `SettingsState.busy`: a `nagi` command
   running or queued.
-- **Network** (`view: "network"`, 27e-b, `NetworkView`):
-  under the Wi-Fi toggle, "known" (the active
-  network: `fg` + stamp + "Connected · <IP>"; the saved ones by signal; saved and out of
-  range: "Saved") and "available" (by signal), small lowercase labels (`ListHeading`); every
-  saved one that isn't active says "Saved" (27e-c). At the right of a line: × (a saved one,
-  not the active one, on hover: Forget, after the Nagi dialog, `nagi wifi forget`) or the
-  outline Disconnect button (the active one, on hover: `nagi wifi disconnect`, no dialog),
-  the lock (secured), the signal (`SignalIcon`); weak (< 30 %): greyed. The active network is
-  forgotten only after disconnecting it (or with the CLI). A click
-  connects (`nagi wifi connect <ssid>`: open or saved), or on a secured one opens the
-  password field under it (dots; Enter = Connect (red), Esc = Cancel). The password goes from
-  the field to the stdin of `nagi wifi connect <ssid> --password-stdin` when the process has
-  started, the field is emptied: never an argument, a property kept, or a log line. A
-  refusal stays in the line as its detail ("Wrong password", `warning`), the field open.
-  Reading: `nagi wifi list --json` when the page opens, then `--rescan` ("↻ searching…" by
-  "available"; again when Wi-Fi comes on), then every `refresh` seconds while shown. Wi-Fi
-  off: "Wi-Fi is off". The hovered line's `nagi` line shows in the header (none for the
-  active one or a saved one out of range: clicking them does nothing).
-- **Bluetooth** (`view: "bluetooth"`, `BluetoothView`):
+- **Lists** (46b): `ListSection` (the line, a title, "↻ …") and `ListItem` (name, stamp,
+  description under it, things at the right; Tab, Space / Enter, click), `IconAction` (× and
+  the pair icon, always shown, in the Tab chain). Used by Network, Bluetooth, Sound's devices
+  and Displays' profiles. Whatever takes the focus in a page is scrolled into view.
+- **Network** (`view: "network"`, `NetworkView`): under the Wi-Fi toggle, "Known" (the active
+  network: stamp, "Connected · <security> · <IP>"; the saved ones by signal; saved and out of
+  range: "Saved") and "Available" (by signal). At the right: Disconnect (the active one, while
+  hovered or focused, no dialog), × (every saved one: the Nagi dialog, then `nagi wifi forget`;
+  the active one is disconnected first), the lock, the signal; weak (< 30 %): greyed.
+  `layout.connection` headline (Akane): the active network is not in "Known" but at the top
+  (`ConnectionHeadline`, Disconnect · Forget); nothing connected: no block. A click connects
+  (`nagi wifi connect <ssid>`: open or saved), or on a secured one opens the password field
+  under it (dots; Enter = Connect (red), Esc = Cancel). The password goes from the field to
+  the stdin of `nagi wifi connect <ssid> --password-stdin` when the process has started, the
+  field is emptied: never an argument, a property kept, or a log line. A refusal stays as the
+  description ("Wrong password", `warning`), the field open. Reading: `nagi wifi list --json`
+  when the page opens, then `--rescan` ("↻ searching…" by "Available"; again when Wi-Fi comes
+  on), then every `refresh` seconds while shown. 5 saved out of range, then "Show all (N)".
+  Wi-Fi off: "Wi-Fi is off".
+- **Bluetooth** (`view: "bluetooth"`, `BluetoothView`): the panel's groups
+  (`shell/js/bluetooth.js`): "Connected", "Paired", "Available" (unpaired with a name; a
+  nameless one is not listed). Description: type · battery. A click or Enter on the line
+  connects, disconnects or pairs; × (paired) forgets after the dialog; the link icon pairs.
+  While pairing: "Pairing… confirm the code 482 913 on the device" and Cancel (SIGTERM to that
+  `nagi bluetooth pair`). "nagi: paired" moves it up as "Connecting…" (27e-c: `pair`
+  connects). A failure shows its reason, `warning`, for `settings.noticeHold` ms.
+  `layout.connection` headline: one connected device at the top (the panel's rule: playing
+  audio, else the last connected) with Disconnect · Forget, the rest "Also connected". While
+  the page is shown, Bluetooth is on and no change is being written, `nagi bluetooth scan 20`
+  runs again and again ("↻ scanning…"); leaving, closing or turning Bluetooth off sends it
+  SIGTERM. Bluetooth off: "Bluetooth is off".
+- **Sound** (`view: "audio"` per section, `AudioView` + `LevelControl`): the audio panel's
+  `VolumeRow` (plain: the label, then number and blocks; akane: the big number, the blocks,
+  the label), written on release (scroll, ←→: after 400 ms) so the 2 s reading never pulls a
+  drag back; muted: greyed. Then the devices (the one in use with the stamp; a click or Enter
+  switches; one unplugged leaves the list at the next reading), then Mute.
+- **Power** battery (`BatteryView`): "82% · 3 h 40 min left · health 91%" from `nagi battery
+  info --json`, the battery panel's words, only what there is.
+
   "My devices" (paired; connected first):
   the type's icon (`headphones`, `keyboard`, `mouse`, `phone`, `speaker`, else `bluetooth`),
   name, stamp, "Connected · 80%" / "Not connected"; Connect / Disconnect (`nagi bluetooth
