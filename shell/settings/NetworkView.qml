@@ -34,6 +34,14 @@ Column {
   readonly property bool wifiOn: !!entry && entry.value === "on"
   readonly property bool wifiOff: !!entry && entry.value === "off"
   property bool showAllAway: false  // "Show all (N)": every saved network out of reach
+  property var rows: []
+  property real pageWidth: width
+  // layout.connection headline (as the Wi-Fi panel): the current network at the top, out of the list
+  readonly property bool headlined: Theme.layout.connection === "headline"
+  readonly property var current: root.headlined && root.wifiOn ? Wifi.activeNetwork(root.networks) : null
+  readonly property var headState: root.current ? Lists.wifiRow(root.current, root.ui[root.current.ssid]) : ({})
+  readonly property bool headBusy: !!root.current && !!root.ui[root.current.ssid] && !!root.ui[root.current.ssid].busy
+  readonly property var known: root.current ? root.sections.known.filter(n => n.ssid !== root.current.ssid) : root.sections.known
   readonly property var sections: Wifi.sections(root.networks, { showAll: root.showAllAway })
   readonly property string showAllText: Wifi.showAllText(root.sections, root.showAllAway)
 
@@ -96,6 +104,7 @@ Column {
     })
   }
 
+  // the active one is disconnected first, then forgotten
   function forget(n) {
     const err = Dialogs.ask({
       title: "Forget “" + n.ssid + "”?",
@@ -103,6 +112,7 @@ Column {
       detail: "Its saved password is deleted. Connecting again asks for it."
     }, () => {
       root.setUi(n.ssid, { busy: "forget" })
+      if (n.active) SettingsState.run(Lists.wifiArgs(n, "disconnect"))
       SettingsState.run(Lists.wifiArgs(n, "forget"), (code, out) => {
         root.setUi(n.ssid, code === 0 ? null : { error: out.replace(/^nagi: /, "") })
         root.load(false)
@@ -185,14 +195,56 @@ Column {
     color: Theme.color.off
   }
 
-  // ---------------------------------------------------------- known
-  ListHeading {
-    visible: root.wifiOn && root.sections.known.length > 0
+  // ---------------------------------------------------------- the current one (headline)
+  Item {
+    visible: Wifi.headlineShown(root.loaded, root.wifiOn, root.current)
     width: root.width
-    text: "known"
+    height: visible ? Theme.settings.headlineTop + headline.implicitHeight : 0
+
+    ConnectionHeadline {
+      id: headline
+      y: Theme.settings.headlineTop
+      nameSize: Theme.settings.headlineSize
+      smallNameSize: Theme.settings.headlineSmallSize
+      nameHeight: Theme.settings.headlineHeight
+      stateSize: Theme.settings.detailSize
+      buttonHeight: Theme.settings.buttonHeight
+      footLine: false
+      name: root.current ? root.current.ssid : ""
+      lead: !root.current ? "" : root.headBusy || root.headState.warning ? root.headState.detail : Lists.wifiFacts(root.current).join(", ")
+      error: !!root.headState.warning
+
+      SettingsButton {
+        tab: true
+        enabled: !root.headBusy
+        text: "Disconnect"
+        onClicked: root.disconnect(root.current)
+        HoverHandler {
+          onHoveredChanged: SettingsState.hint = hovered ? Lists.line(Lists.wifiArgs(root.current, "disconnect")) : ""
+        }
+      }
+      SettingsButton {
+        tab: true
+        visible: !!root.current && !!root.current.known
+        enabled: !root.headBusy
+        text: "Forget"
+        onClicked: root.forget(root.current)
+        HoverHandler {
+          onHoveredChanged: SettingsState.hint = hovered ? Lists.line(Lists.wifiArgs(root.current, "forget")) : ""
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------- known
+  ListSection {
+    visible: root.wifiOn && root.known.length > 0
+    width: root.width
+    pageWidth: root.pageWidth
+    title: "Known"
   }
   Repeater {
-    model: ScriptModel { values: root.wifiOn ? root.sections.known : []; objectProp: "ssid" }
+    model: ScriptModel { values: root.wifiOn ? root.known : []; objectProp: "ssid" }
     delegate: lineDelegate
   }
 
@@ -200,21 +252,27 @@ Column {
     visible: root.wifiOn && root.showAllText !== ""
     width: root.width
     height: visible ? Theme.settings.listRowHeight : 0
+    activeFocusOnTab: visible
+    Keys.onSpacePressed: root.showAllAway = true
+    Keys.onReturnPressed: root.showAllAway = true
 
     Label {
       anchors.verticalCenter: parent.verticalCenter
       text: root.showAllText
+      font.pixelSize: Theme.settings.detailSize
       color: Theme.color.fgSubtle
     }
 
+    FocusRing { shown: parent.activeFocus }
     TapHandler { onTapped: root.showAllAway = true }
   }
 
   // ---------------------------------------------------------- available
-  ListHeading {
+  ListSection {
     visible: root.wifiOn && (root.sections.available.length > 0 || root.searching)
     width: root.width
-    text: "available"
+    pageWidth: root.pageWidth
+    title: "Available"
     busy: root.searching
     busyText: "searching…"
   }

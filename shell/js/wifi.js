@@ -45,3 +45,18 @@ function sections(list, opts) {
 function showAllText(s, showAll) {
   return !showAll && s.away > AWAY_SHOWN ? "Show all (" + s.away + ")" : ""
 }
+
+// ---- layout.connection headline (44c): the connected network on top, out of the list ----
+
+// the connected network of `list` (the first active one), or null. Same data as the list: the
+// headline only moves it
+function activeNetwork(list) {
+  return (list || []).find(n => n.active) || null
+}
+
+// whether the headline block is drawn (44c2): only once the first list arrived (the radio answer
+// comes first: "on" with no list yet used to draw an empty "Not connected" while searching) and
+// only with a connected network; nothing connected: no block, the panel starts at "known"
+function headlineShown(loaded, on, current) {
+  return !!loaded && !!on && !!current
+}

@@ -21,25 +21,32 @@ Item {
   property bool error: false
   property bool dimmed: false
   default property alias buttons: buttonRow.data
+  // a page's own sizes (Settings); the line under it and the room for it, the panel's
+  property int nameSize: Theme.applet.connectionSize
+  property int smallNameSize: Theme.applet.connectionSmallSize
+  property int nameHeight: Theme.applet.connectionHeight
+  property int stateSize: Theme.applet.secondarySize
+  property int buttonHeight: Theme.button.height
+  property bool footLine: true
 
   readonly property bool long: name.length >= Theme.applet.connectionLongName
   readonly property real natural: titleBox.height + stateLabel.implicitHeight + Theme.applet.itemGap / 6
-                                  + Theme.applet.itemGap + Theme.button.height + 2
+                                  + Theme.applet.itemGap + root.buttonHeight + 2
   property real held: 0
   onNaturalChanged: held = Math.max(held, natural)
 
   width: parent ? parent.width : 0
-  implicitHeight: held + 2 * Theme.applet.sectionGap + Theme.size.dividerWidth
+  implicitHeight: held + (footLine ? 2 * Theme.applet.sectionGap + Theme.size.dividerWidth : 0)
 
   Item {
     id: titleBox
     width: parent.width
-    height: Theme.applet.connectionHeight
+    height: root.nameHeight
 
     ValueText {
       anchors.verticalCenter: parent.verticalCenter
       text: root.name
-      pixelSize: root.long ? Theme.applet.connectionSmallSize : Theme.applet.connectionSize
+      pixelSize: root.long ? root.smallNameSize : root.nameSize
       maxWidth: parent.width
       topColor: !root.dimmed ? Theme.color.valueTop : Theme.color.valueMutedTop
       bottomColor: !root.dimmed ? Theme.color.valueBottom : Theme.color.valueMutedBottom
@@ -53,7 +60,7 @@ Item {
     width: parent.width
     elide: Text.ElideRight
     textFormat: Text.StyledText
-    font.pixelSize: Theme.applet.secondarySize
+    font.pixelSize: root.stateSize
     color: root.error ? Theme.color.warning : Theme.color.fgMuted
     text: root.lead + (root.strong !== "" ? "<font color=\"" + Theme.color.fgStrong + "\">" + root.strong + "</font>" : "") + root.tail
   }
@@ -66,6 +73,7 @@ Item {
   }
 
   Divider {
+    visible: root.footLine
     horizontal: true
     bleed: Theme.applet.paddingX
     width: parent.width

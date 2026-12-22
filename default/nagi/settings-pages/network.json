@@ -1,7 +1,7 @@
 {
   "id": "network",
   "title": "Network",
-  "kanji": "網",
+  "kanji": "\u7db2",
   "icon": "wifi",
   "tint": "blue",
   "group": "system",
@@ -12,7 +12,6 @@
   "sections": [
     {
       "id": "wifi",
-      "title": "Wi-Fi",
       "requires": [
         "nmcli"
       ],
@@ -28,8 +27,17 @@
     },
     {
       "id": "general",
-      "title": "General",
+      "title": "Other",
       "rows": [
+        {
+          "id": "wired",
+          "type": "info",
+          "label": "Wired",
+          "command": "nagi network info wired",
+          "requires": [
+            "nmcli"
+          ]
+        },
         {
           "id": "airplane",
           "type": "toggle",
@@ -39,15 +47,6 @@
           "detail": "Turns every radio off",
           "requires": [
             "rfkill"
-          ]
-        },
-        {
-          "id": "wired",
-          "type": "info",
-          "label": "Wired",
-          "command": "nagi network info wired",
-          "requires": [
-            "nmcli"
           ]
         }
       ]

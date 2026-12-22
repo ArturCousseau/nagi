@@ -71,12 +71,6 @@ function strength(n) {
   return n.signal >= 67 ? "Strong" : n.signal >= WEAK_SIGNAL ? "Fair" : "Weak"
 }
 
-// the connected network of `list` (the first active one), or null. Same data as the list: the
-// headline only moves it
-function activeNetwork(list) {
-  return (list || []).find(n => n.active) || null
-}
-
 // the headline's state line as { lead, strong, tail, error, busy, buttons }: "Strong, connected"
 // (strong: the highlighted word); the panel's own work ("disconnecting…") or a failure
 // replaces it; `login`: a captive portal asks for the login first. Nothing connected: empty (the block is not drawn).
@@ -87,11 +81,4 @@ function headlineState(n, ui) {
   if (st.meta !== "") return { lead: st.meta, strong: "", tail: "", error: st.error, busy: busy, buttons: true, login: false }
   return { lead: "", strong: strength(n), tail: st.portal ? ", sign-in needed" : ", connected", error: false,
     busy: false, buttons: true, login: st.portal }
-}
-
-// whether the headline block is drawn (44c2): only once the first list arrived (the radio answer
-// comes first: "on" with no list yet used to draw an empty "Not connected" while searching) and
-// only with a connected network; nothing connected: no block, the panel starts at "known"
-function headlineShown(loaded, on, current) {
-  return !!loaded && !!on && !!current
 }

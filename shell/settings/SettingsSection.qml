@@ -63,6 +63,7 @@ Column {
     source: root.extra
     onLoaded: {
       if (item.rows !== undefined) item.rows = Qt.binding(() => root.viewRows)
+      if (item.pageWidth !== undefined) item.pageWidth = Qt.binding(() => root.pageWidth)
       if (item.reveal !== undefined) item.reveal.connect(x => root.reveal(x))
     }
   }

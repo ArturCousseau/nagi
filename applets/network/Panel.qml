@@ -50,7 +50,7 @@ AppletPanel {
   readonly property var sections: Wifi.sections(on ? networks : [], { showAll: showAllAway, max: settings.maxAvailable ?? 6 })
   // layout.connection headline (44c): the connected network on top, out of the "known" list
   readonly property bool headlined: on && root.theme.layout.connection === "headline"
-  readonly property var current: headlined ? Rows.activeNetwork(networks) : null
+  readonly property var current: headlined ? Wifi.activeNetwork(networks) : null
   readonly property var headState: Rows.headlineState(current, current ? ui[current.ssid] : null)
   readonly property var knownRows: headlined ? sections.known.filter(n => !n.active) : sections.known
   readonly property string showAllText: Wifi.showAllText(sections, showAllAway)
@@ -211,7 +211,7 @@ AppletPanel {
 
   // ------------------------------------------------------------ headline: the connected one
   ConnectionHeadline {
-    visible: Rows.headlineShown(root.loaded, root.on, root.current)
+    visible: Wifi.headlineShown(root.loaded, root.on, root.current)
     name: root.current ? root.current.ssid : ""
     lead: root.headState.lead
     strong: root.headState.strong

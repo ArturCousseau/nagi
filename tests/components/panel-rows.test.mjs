@@ -6,6 +6,7 @@ import assert from "node:assert/strict"
 import { load, plain } from "../dock/load.mjs"
 
 const W = load("../applets/network/js/rows.js")
+const S = load("../shell/js/wifi.js")
 const B = load("../applets/bluetooth/js/rows.js")
 
 const net = (ssid, signal, o) => Object.assign({ ssid, signal, security: "WPA2", known: false, active: false, inRange: true, ip: null, portal: false }, o)
@@ -122,8 +123,8 @@ test("github pages only on github.com", () => {
 
 test("wifi headline: the connected network, its state in words, nothing connected", () => {
   const list = [net("Cafe", 50), net("Home", 82, { known: true, active: true })]
-  assert.equal(W.activeNetwork(list).ssid, "Home")
-  assert.equal(W.activeNetwork([net("Cafe", 50)]), null)
+  assert.equal(S.activeNetwork(list).ssid, "Home")
+  assert.equal(S.activeNetwork([net("Cafe", 50)]), null)
   assert.deepEqual(plain(W.headlineState(list[1], null)), { lead: "", strong: "Strong", tail: ", connected", error: false, busy: false, buttons: true, login: false })
   assert.equal(W.headlineState(net("Mid", 50, { active: true }), null).strong, "Fair")
   assert.equal(W.headlineState(net("Low", 20, { active: true }), null).strong, "Weak")
@@ -186,16 +187,16 @@ test("headline: nothing is drawn until the first list arrived, even with the pow
 
 test("headline: nothing connected, no block (Bluetooth and Wi-Fi); off, no block", () => {
   assert.equal(B.headlineShown(true, true, null), false)
-  assert.equal(W.headlineShown(true, true, W.activeNetwork([net("Cafe", 60, {})])), false)
-  assert.equal(W.headlineShown(true, false, net("Home", 80, { active: true })), false)
+  assert.equal(S.headlineShown(true, true, S.activeNetwork([net("Cafe", 60, {})])), false)
+  assert.equal(S.headlineShown(true, false, net("Home", 80, { active: true })), false)
 })
 
 test("wifi headline: the connected network is there as soon as the quick list arrives, a slow search never takes it away", () => {
   const home = net("Home", 80, { active: true })
   // quick list (what NetworkManager already has): the connected one
-  assert.equal(W.headlineShown(true, true, W.activeNetwork([home])), true)
+  assert.equal(S.headlineShown(true, true, S.activeNetwork([home])), true)
   // the search is running (loaded stays true; the list only changes when its answer arrives)
-  assert.equal(W.headlineShown(true, true, W.activeNetwork([home])), true)
+  assert.equal(S.headlineShown(true, true, S.activeNetwork([home])), true)
   // before the quick list: nothing
-  assert.equal(W.headlineShown(false, true, W.activeNetwork([])), false)
+  assert.equal(S.headlineShown(false, true, S.activeNetwork([])), false)
 })

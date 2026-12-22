@@ -11,14 +11,14 @@ const net = (ssid, signal, o) => Object.assign({ ssid, signal, security: "WPA2",
 test("wifi: a line's state", () => {
   const home = net("Home", 82, { known: true, active: true, ip: "10.0.0.23" })
   // the active one: Disconnect on hover, no ×
-  assert.deepEqual(plain(L.wifiRow(home, {})), { stamp: true, detail: "Connected · 10.0.0.23", warning: false, dim: false, locked: true, forget: false, disconnect: true })
+  assert.deepEqual(plain(L.wifiRow(home, {})), { stamp: true, detail: "Connected · WPA2 · 10.0.0.23", warning: false, dim: false, locked: true, forget: true, disconnect: true })
   const leaving = L.wifiRow(home, { busy: "disconnect" })
   assert.deepEqual([leaving.detail, leaving.disconnect], ["Disconnecting…", false])
   // after disconnecting: a saved one in range, "Saved", × on hover
   const saved = L.wifiRow(net("Home", 82, { known: true }), {})
   assert.deepEqual([saved.detail, saved.stamp, saved.forget, saved.disconnect], ["Saved", false, true, false])
   assert.equal(L.line(L.wifiArgs(home, "disconnect")), "nagi wifi disconnect")
-  assert.equal(L.wifiRow(net("Home", 82, { known: true, active: true }), {}).detail, "Connected")
+  assert.equal(L.wifiRow(net("Home", 82, { known: true, active: true }), {}).detail, "Connected · WPA2")
   const away = net("Hotspot", 0, { known: true, inRange: false })
   assert.equal(L.wifiRow(away, {}).detail, "Saved")
   assert.equal(L.wifiRow(away, {}).dim, true, "out of range: color off (41c)")

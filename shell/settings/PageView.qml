@@ -33,6 +33,10 @@ FocusScope {
     return false
   }
 
+  // whatever takes the focus is kept in view (a list's item, a button in a page's view)
+  readonly property Item focused: Window.activeFocusItem
+  onFocusedChanged: if (focused && focused !== root && _holds(focused)) Qt.callLater(() => { if (root.focused) root.reveal(root.focused) })
+
   // keep a focused control in view
   function reveal(item) {
     const p = item.mapToItem(flick.contentItem, 0, 0)
@@ -179,6 +183,7 @@ FocusScope {
         active: !root.searching && !!root.page && root.page.view === "displays"
         visible: active
         source: "DisplaysView.qml"
+        onLoaded: item.pageWidth = Qt.binding(() => root.width)
       }
 
       // ---------------------------------------------------------- placeholder
@@ -234,6 +239,8 @@ FocusScope {
   // a view among the page's rows
   function _viewFile(view) {
     return view === "network" ? "NetworkView.qml"
+      : view === "audio" ? "AudioView.qml"
+      : view === "battery" ? "BatteryView.qml"
       : view === "bluetooth" ? "BluetoothView.qml"
       : view === "wallpaper" ? "WallpaperView.qml" : ""
   }

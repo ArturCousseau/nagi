@@ -43,9 +43,13 @@ function wifiClick(n, ui) {
   return "password"
 }
 
+// what is known of the active network: state, security, IP (only what `nagi wifi` gives)
+function wifiFacts(n) {
+  return ["Connected", n.security || "", n.ip || ""].filter(x => x !== "")
+}
+
 // how a line stands: { stamp, detail, warning (the detail is an error), dim, locked, forget
-// (× on hover: a saved one, not the active one), disconnect (the Disconnect button on hover:
-// the active one) }
+// (×: a saved one, the active one too), disconnect (the Disconnect button: the active one) }
 function wifiRow(n, ui) {
   const busy = ui && ui.busy ? ui.busy : ""
   const error = ui && ui.error ? ui.error : ""
@@ -53,7 +57,7 @@ function wifiRow(n, ui) {
     : busy === "disconnect" ? "Disconnecting…"
     : busy === "forget" ? "Forgetting…"
     : error !== "" ? error
-    : n.active ? "Connected" + (n.ip ? " · " + n.ip : "")
+    : n.active ? wifiFacts(n).join(" · ")
     : n.known ? "Saved" : ""
   return {
     stamp: !!n.active,
@@ -61,7 +65,7 @@ function wifiRow(n, ui) {
     warning: busy === "" && error !== "",
     dim: !n.active && (n.inRange === false || isWeak(n)),
     locked: !!n.security,
-    forget: !!n.known && !n.active && busy === "",
+    forget: !!n.known && busy === "",
     disconnect: !!n.active && busy === ""
   }
 }
