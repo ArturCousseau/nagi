@@ -91,8 +91,11 @@ telas"), with `DisplaysArrangement`, `DisplayRow`, `KeepCard`; the rules are the
 - **Keep these settings?** (`KeepCard`): while `status.pending` is set, also for a preview
   started elsewhere. Keep → `nagi monitor keep`, Revert or Esc → `nagi monitor revert`, the end
   of the 15 s → the daemon. Closing the window changes nothing: the daemon reverts.
-- **Profiles**: click applies (a preview, the same card), × deletes after the Nagi dialog,
-  "Save as…" → `nagi monitor profile save <name>` (Enter; Esc closes).
+- **Order** (46b): the arrangement; the selected monitor's title with who made it under it
+  (`displayMake`, never the serial) and its rows; Identify / Undo / Apply; "Profiles".
+- **Profiles**: each with Apply (a preview, the same card; the one in use has the stamp) and ×
+  (deletes after the Nagi dialog); "Save current as…" → "Save as…" → `nagi monitor profile save
+  <name>` (Enter; Esc closes). Monitors in the arrangement take Tab (Space / Enter pick).
 - **Identify**: `nagi monitor identify`. Numbers: list order, the same as the overlay's.
 - **Outside nested** Apply, Keep, profile apply / save / delete need `NAGI_MONITOR_REAL=1`
   in the shell's environment (they then pass `--real`). `nagi-shell.service` sets it; a shell

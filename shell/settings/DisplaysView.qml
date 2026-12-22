@@ -47,6 +47,7 @@ Column {
                               : root.layoutErrors.length ? root.layoutErrors[0]
                               : root.error
 
+  property real pageWidth: width
   spacing: 0
 
   // ------------------------------------------------------------ reading
@@ -295,158 +296,30 @@ Column {
     onMoved: (i, x, y) => root.moveOutput(i, x, y)
   }
 
-  // ------------------------------------------------------------ profiles
-
-  Item { width: 1; height: Theme.displays.gap }
-
-  Flow {
-    width: parent.width
-    spacing: Theme.space.lg
-
-    Label {
-      height: Theme.settings.controlHeight
-      verticalAlignment: Text.AlignVCenter
-      text: "profile"
-      font.pixelSize: Theme.size.textSmall
-      color: Theme.color.off
-    }
-
-    Repeater {
-      model: root.profiles
-      Item {
-        id: prof
-        required property var modelData
-        readonly property bool active: !!root.status && root.status.active === modelData.name
-        implicitWidth: name.implicitWidth + (active ? Theme.settings.segmentMarkGap + Theme.settings.markSize : 0)
-                       + (profHover.hovered && root.allowed ? Theme.space.sm + Theme.size.icon : 0)
-        implicitHeight: Theme.settings.controlHeight
-
-        // the whole item, × included (a MouseArea's hover would drop over the ×)
-        HoverHandler { id: profHover }
-
-        Label {
-          id: name
-          anchors.verticalCenter: parent.verticalCenter
-          text: prof.modelData.name
-          color: !prof.modelData.usable ? Theme.color.off
-               : prof.active || profHover.hovered ? Theme.color.fg : Theme.color.fgMuted
-        }
-        Rectangle {
-          id: mark
-          visible: prof.active
-          anchors.left: name.right
-          anchors.leftMargin: Theme.settings.segmentMarkGap
-          anchors.verticalCenter: parent.verticalCenter
-          width: Theme.settings.markSize
-          height: Theme.settings.markSize
-          color: Theme.color.active
-        }
-        MouseArea {
-          id: profArea
-          anchors.fill: parent
-          hoverEnabled: true
-          cursorShape: prof.modelData.usable && root.allowed ? Qt.PointingHandCursor : Qt.ArrowCursor
-          onContainsMouseChanged: {
-            const h = "nagi monitor profile apply " + prof.modelData.name
-            if (containsMouse) SettingsState.hint = h
-            else if (SettingsState.hint === h) SettingsState.hint = ""
-          }
-          onClicked: root.applyProfile(prof.modelData)
-        }
-        // delete, while hovered
-        Icon {
-          visible: profHover.hovered && root.allowed
-          anchors.right: parent.right
-          anchors.verticalCenter: parent.verticalCenter
-          name: "close"
-          color: delArea.containsMouse ? Theme.color.fg : Theme.color.off
-          MouseArea {
-            id: delArea
-            anchors.fill: parent
-            anchors.margins: -Theme.space.xs
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.deleteProfile(prof.modelData)
-          }
-        }
-      }
-    }
-
-    Label {
-      visible: !root.saving && root.allowed
-      height: Theme.settings.controlHeight
-      verticalAlignment: Text.AlignVCenter
-      text: "Save as…"
-      font.pixelSize: Theme.size.textSmall
-      color: saveArea.containsMouse ? Theme.color.fg : Theme.color.off
-      MouseArea {
-        id: saveArea
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: {
-          root.saving = true
-          Qt.callLater(() => nameInput.forceActiveFocus())
-        }
-      }
-    }
-
-    // the new profile's name: Enter saves, Esc closes
-    Item {
-      visible: root.saving
-      width: Theme.settings.controlWidth
-      height: Theme.settings.controlHeight
-      Rectangle {
-        anchors.fill: parent
-        color: "transparent"
-        radius: Theme.radius.chip
-        border.width: Theme.button.border
-        border.color: nameInput.activeFocus ? Theme.color.fgSubtle : Theme.color.border
-      }
-      TextInput {
-        id: nameInput
-        anchors.fill: parent
-        anchors.leftMargin: Theme.settings.controlPaddingX
-        anchors.rightMargin: Theme.settings.controlPaddingX
-        verticalAlignment: TextInput.AlignVCenter
-        clip: true
-        maximumLength: 64
-        font.family: Theme.font.text
-        font.weight: Theme.font.textWeight
-        font.pixelSize: Theme.size.textSmall
-        color: Theme.color.fg
-        selectionColor: Theme.color.surfaceAlt
-        selectedTextColor: Theme.color.fg
-        renderType: Theme.font.renderType
-        onTextChanged: SettingsState.hint = "nagi monitor profile save " + (text || "<name>")
-        onAccepted: root.saveProfile(text.trim())
-        Keys.onEscapePressed: {
-          root.saving = false
-          text = ""
-        }
-        Label {
-          visible: nameInput.text === ""
-          anchors.verticalCenter: parent.verticalCenter
-          text: "profile name"
-          font.pixelSize: Theme.size.textSmall
-          color: Theme.color.offMuted
-        }
-      }
-    }
-  }
-
-  Item { width: 1; height: Theme.displays.gap }
-  Divider { horizontal: true; width: parent.width }
   Item { width: 1; height: Theme.displays.gap }
 
   // ------------------------------------------------------------ the selected monitor
 
-  Label {
+  Column {
     visible: !!root.current
-    height: Theme.settings.controlHeight
-    verticalAlignment: Text.AlignVCenter
-    text: root.current ? root.current.number + "  " + M.displayLabel(root.current) : ""
-    color: Theme.color.fg
+    width: parent.width
+    bottomPadding: Theme.settings.sectionTitleGap
+    spacing: Theme.settings.detailGap
+    Label {
+      width: parent.width
+      elide: Text.ElideRight
+      text: root.current ? root.current.number + "  " + M.displayLabel(root.current) : ""
+      font.pixelSize: Theme.settings.rowSize
+      color: Theme.color.label
+    }
+    Label {
+      width: parent.width
+      elide: Text.ElideRight
+      visible: text !== ""
+      text: root.current ? M.displayMake(root.current) : ""
+      font.pixelSize: Theme.settings.detailSize
+      color: Theme.layout.settings === "akane" ? Theme.color.off : Theme.color.fgSubtle
+    }
   }
 
   DisplayRow {
@@ -523,6 +396,9 @@ Column {
       Keys.onReturnPressed: root.change({ enabled: !root.current.enabled })
       PixelSwitch {
         id: pix
+        applet: true
+        wide: Theme.settings.switchWidth
+        tall: Theme.settings.switchHeight
         checked: !!root.current && root.current.enabled !== false
         onToggled: root.change({ enabled: !root.current.enabled })
       }
@@ -547,6 +423,9 @@ Column {
       Keys.onReturnPressed: root.setPrimary(root.current.name, !mainPix.checked)
       PixelSwitch {
         id: mainPix
+        applet: true
+        wide: Theme.settings.switchWidth
+        tall: Theme.settings.switchHeight
         checked: !!root.current && root.current.name === root.primaryPort
         onToggled: root.setPrimary(root.current.name, !checked)
       }
@@ -570,10 +449,11 @@ Column {
 
   Item {
     width: parent.width
-    height: Theme.button.height
+    height: Theme.settings.buttonHeight
 
-    Button {
+    SettingsButton {
       anchors.left: parent.left
+      tab: true
       text: "Identify"
       onClicked: root.identify()
       HoverHandler {
@@ -587,12 +467,14 @@ Column {
     Row {
       anchors.right: parent.right
       spacing: Theme.space.md
-      Button {
+      SettingsButton {
+        tab: true
         text: "Undo"
         enabled: root.dirty
         onClicked: root.undo()
       }
-      Button {
+      SettingsButton {
+        tab: true
         text: "Apply"
         variant: "primary"
         enabled: root.canApply
@@ -602,6 +484,113 @@ Column {
             const h = "nagi monitor apply '{…}'" + (root.nested ? "" : " --real")
             if (hovered) SettingsState.hint = h
             else if (SettingsState.hint === h) SettingsState.hint = ""
+          }
+        }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ profiles
+
+  ListSection {
+    visible: root.profiles.length > 0 || root.allowed
+    width: root.width
+    pageWidth: root.pageWidth
+    title: "Profiles"
+  }
+
+  Repeater {
+    model: root.profiles
+    ListItem {
+      id: prof
+      required property var modelData
+      readonly property bool usable: !!modelData.usable && root.allowed && !root.pending
+      width: root.width
+      text: modelData.name
+      stamp: !!root.status && root.status.active === modelData.name
+      dim: !modelData.usable
+      clickable: false
+      line: "nagi monitor profile apply " + modelData.name
+
+      SettingsButton {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: root.allowed
+        tab: true
+        text: "Apply"
+        enabled: prof.usable
+        onClicked: root.applyProfile(prof.modelData)
+      }
+      Item {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: root.allowed
+        width: Theme.size.icon
+        height: Theme.size.icon
+        IconAction {
+          icon: "close"
+          destructive: true
+          line: "nagi monitor profile delete " + prof.modelData.name
+          back: prof.line
+          onClicked: root.deleteProfile(prof.modelData)
+        }
+      }
+    }
+  }
+
+  // "Save current as…": the button opens the name's field (Enter saves, Esc closes)
+  DisplayRow {
+    visible: root.allowed
+    width: parent.width
+    label: "Save current as…"
+    hint: "nagi monitor profile save " + (nameInput.text || "<name>")
+
+    Row {
+      SettingsButton {
+        visible: !root.saving
+        tab: true
+        text: "Save as…"
+        onClicked: {
+          root.saving = true
+          Qt.callLater(() => nameInput.forceActiveFocus())
+        }
+      }
+
+      Item {
+        visible: root.saving
+        width: Theme.settings.controlWidth
+        height: Theme.settings.controlHeight
+        Rectangle {
+          anchors.fill: parent
+          color: "transparent"
+          radius: Theme.radius.chip
+          border.width: Theme.button.border
+          border.color: nameInput.activeFocus ? Theme.color.fgSubtle : Theme.color.border
+        }
+        TextInput {
+          id: nameInput
+          anchors.fill: parent
+          anchors.leftMargin: Theme.settings.controlPaddingX
+          anchors.rightMargin: Theme.settings.controlPaddingX
+          verticalAlignment: TextInput.AlignVCenter
+          clip: true
+          maximumLength: 64
+          font.family: Theme.font.text
+          font.weight: Theme.font.textWeight
+          font.pixelSize: Theme.size.textSmall
+          color: Theme.color.fg
+          selectionColor: Theme.color.surfaceAlt
+          selectedTextColor: Theme.color.fg
+          renderType: Theme.font.renderType
+          onAccepted: root.saveProfile(text.trim())
+          Keys.onEscapePressed: {
+            root.saving = false
+            text = ""
+          }
+          Label {
+            visible: nameInput.text === ""
+            anchors.verticalCenter: parent.verticalCenter
+            text: "profile name"
+            font.pixelSize: Theme.size.textSmall
+            color: Theme.color.offMuted
           }
         }
       }

@@ -351,6 +351,14 @@ function displayLabel(o) {
   return model && !/^0x[0-9a-f]+$/i.test(model) ? model + " · " + o.name : o.name
 }
 
+// who made it, for the line under a monitor's title; the model too when the title doesn't
+// have it (a built-in panel). Never the serial (it is only in `key`)
+function displayMake(o) {
+  const model = String(o.model || "").trim()
+  const shown = model && !/^0x[0-9a-f]+$/i.test(model) ? model : ""
+  return [String(o.make || "").trim(), displayLabel(o).indexOf(shown) === 0 ? "" : shown].filter(x => x !== "").join(" ")
+}
+
 // the sizes a monitor lists, largest first: [{ value: "2560x1600", label: "2560 × 1600" }]
 function resolutionOptions(modes) {
   const seen = []

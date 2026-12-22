@@ -56,6 +56,11 @@ Item {
       border.width: chosen ? Theme.displays.selectedBorder : Theme.displays.border
       border.color: chosen ? Theme.color.active : area.containsMouse ? Theme.color.fgSubtle : Theme.color.border
 
+      activeFocusOnTab: visible
+      Keys.onSpacePressed: root.picked(box.index)
+      Keys.onReturnPressed: root.picked(box.index)
+      FocusRing { shown: box.activeFocus }
+
       Column {
         anchors.centerIn: parent
         width: parent.width - 2 * Theme.space.sm
@@ -139,6 +144,10 @@ Item {
         required property var modelData
         implicitWidth: offLabel.implicitWidth
         implicitHeight: offLabel.implicitHeight
+        activeFocusOnTab: true
+        Keys.onSpacePressed: root.picked(off.modelData.number - 1)
+        Keys.onReturnPressed: root.picked(off.modelData.number - 1)
+        FocusRing { shown: off.activeFocus }
         Label {
           id: offLabel
           text: off.modelData.number + "  " + M.displayLabel(off.modelData) + " · off"
