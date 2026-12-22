@@ -838,6 +838,13 @@ nested_keys_verdict() {
             elif any($mapped[]; . as $n | any($passive[]; . == $n) | not)
             then "a layer that can take the keyboard is over it"
             else empty end
+          elif $target == "settings" then
+            # the settings window of the nested shell, focused, nothing over it
+            if ($w.class // "") != "nagi-settings" or ($w.title // "") != "Settings" or $shown != $nested
+            then "the focused window is not the nested settings window"
+            elif any($mapped[]; . as $n | any($passive[]; . == $n) | not)
+            then "a layer that can take the keyboard is over it"
+            else empty end
           elif ($target | startswith("layer:")) then
             ($target[6:]) as $want
             | if any($mapped[]; . == $want) | not then "no layer " + $want + " in the nested Hyprland"
@@ -882,14 +889,14 @@ nested_keys_check() {
 nested_keys() {
   local what=$1 target=terminal
   shift
-  local usage="usage: nagi-dev nested $what [--on terminal|greeter|greeter-window|lock|layer:<namespace>] $([[ $what == type ]] && echo '<text>' || echo '<combo>…')"
+  local usage="usage: nagi-dev nested $what [--on terminal|greeter|greeter-window|settings|lock|layer:<namespace>] $([[ $what == type ]] && echo '<text>' || echo '<combo>…')"
   if [[ ${1:-} == --on ]]; then
     target=${2:-}
     shift 2 || die "$usage"
   fi
   case $target in
     greeter) target=layer:nagi-greeter ;;
-    terminal | lock | greeter-window | layer:?*) ;;
+    terminal | lock | greeter-window | settings | layer:?*) ;;
     *) die "$usage" ;;
   esac
   command -v wtype >/dev/null || die "nested $what: needs wtype (sudo pacman -S wtype)"

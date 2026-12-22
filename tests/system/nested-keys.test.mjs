@@ -80,3 +80,11 @@ test("greeter-window: only the demo's window, focused, on the nested display", (
   assert.match(verdict({ target: "greeter-window", window: demo, shown: "wayland-1" }), /not the nested greeter demo/)
   assert.match(verdict({ target: "greeter-window", window: demo, on: layers("nagi-menu") }), /layer that can take the keyboard/)
 })
+
+test("settings: only the nested shell's settings window, focused, nothing over it", () => {
+  const win = { class: "nagi-settings", title: "Settings", pid: 1 }
+  assert.equal(verdict({ target: "settings", window: win, kind: "key" }), "")
+  assert.match(verdict({ target: "settings", window: foot }), /not the nested settings window/)
+  assert.match(verdict({ target: "settings", window: win, shown: "wayland-1" }), /not the nested settings window/)
+  assert.match(verdict({ target: "settings", window: win, on: layers("nagi-launcher") }), /layer that can take the keyboard/)
+})
