@@ -1,0 +1,118 @@
+import QtQuick
+import Quickshell.Io
+import qs
+import qs.components
+import "../wallpaper/js/source.js" as Source
+
+// A small drawing of a theme's desktop: its wallpaper, the bar, and a card with a number, a
+// meter and a line, in the colors and the arrangement (layout.headline) of its own
+// theme.json: a new theme needs nothing here. A theme.json that can't be read: only the frame.
+Item {
+  id: root
+
+  property string theme: ""
+
+  readonly property var spec: {
+    try { return JSON.parse(file.text()) } catch (e) { return null }
+  }
+  readonly property bool stacked: !!spec && !!spec.layout && spec.layout.headline === "stacked"
+
+  function tone(name) {
+    const c = root.spec ? root.spec.color : null
+    return c && typeof c[name] === "string" ? c[name] : "transparent"
+  }
+
+  FileView {
+    id: file
+    path: root.theme !== "" ? Theme.themesDir + root.theme + "/theme.json" : ""
+    blockLoading: true
+    printErrors: false
+  }
+
+  Rectangle {
+    anchors.fill: parent
+    color: root.tone("bg")
+    clip: true
+
+    Image {
+      anchors.fill: parent
+      source: root.spec && typeof root.spec.wallpaper === "string"
+        ? Source.url(Source.resolve(root.spec.wallpaper, Theme.themesDir + "../default/wallpapers"), "") : ""
+      sourceSize.height: height * 2
+      fillMode: Image.PreserveAspectCrop
+      asynchronous: true
+    }
+
+    Rectangle {
+      width: parent.width
+      height: Theme.settings.miniBar
+      color: root.tone("bg")
+      Rectangle {
+        anchors.bottom: parent.bottom
+        width: parent.width
+        height: Theme.size.dividerWidth
+        color: root.tone("barLine")
+      }
+    }
+
+    Rectangle {
+      x: Theme.settings.miniInset
+      y: Theme.settings.miniBar + Theme.settings.miniInset
+      width: Theme.settings.miniCard
+      height: lines.height + 2 * Theme.settings.miniInset
+      color: root.tone("bgAlt")
+      border.width: Theme.size.dividerWidth
+      border.color: root.tone("line")
+
+      Column {
+        id: lines
+        x: Theme.settings.miniInset
+        y: Theme.settings.miniInset
+        width: parent.width - 2 * x
+        spacing: Theme.settings.miniGap
+
+        Item {
+          width: parent.width
+          height: number.height + (root.stacked ? Theme.settings.miniGap / 2 + Theme.settings.miniMeter : 0)
+
+          Label {
+            id: number
+            height: Theme.settings.miniNumber
+            verticalAlignment: Text.AlignVCenter
+            text: "64"
+            font.family: Theme.font.display
+            font.weight: root.stacked ? Theme.font.displayBoldWeight : Theme.font.displayWeight
+            font.pixelSize: Theme.settings.miniNumber
+            color: root.tone("valueTop")
+          }
+
+          Rectangle {
+            x: root.stacked ? 0 : number.width + Theme.settings.miniGap
+            y: root.stacked ? number.height + Theme.settings.miniGap / 2 : (number.height - height) / 2
+            width: parent.width - x
+            height: Theme.settings.miniMeter
+            color: root.tone("border")
+            Rectangle {
+              width: parent.width * 0.64
+              height: parent.height
+              color: root.tone("fg")
+            }
+          }
+        }
+
+        Rectangle {
+          width: parent.width * 0.7
+          height: Theme.settings.miniLine
+          color: root.tone("offMuted")
+        }
+      }
+    }
+  }
+
+  Rectangle {
+    anchors.fill: parent
+    color: "transparent"
+    border.width: Theme.size.dividerWidth
+    border.color: Theme.color.line
+  }
+}

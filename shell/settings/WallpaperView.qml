@@ -6,10 +6,12 @@ import qs
 import qs.components
 import "../wallpaper/js/source.js" as Source
 
-// The Appearance page's pictures (`view: "wallpaper"`), under the Wallpaper row: a grid of
-// thumbnails from `nagi theme wallpaper --list --json`, the one in use with the stamp in its
-// corner, its name under it ("Horizon · Ocean" for Nagi's, which come first; the default has
-// a tag); the referenced folders; "Add image…" and "Add folder…" (the portal's pickers).
+// The Appearance page's Wallpaper section (`view: "wallpaper"`): its row (the picture in use, its
+// name, "Add image…" and "Add folder…", the portal's pickers); under it a grid: Theme default
+// (`nagi theme wallpaper default`: the theme's own picture, which follows the theme), Plain
+// color (`none`), then the pictures of `nagi theme wallpaper --list --json`. The choice in use
+// has the stamp in its corner; names under them ("Horizon · Ocean" for Nagi's, which come
+// first; the theme's has a tag). Last, the referenced folders.
 // A click (or Enter) on a picture runs `nagi theme wallpaper <file>`; the × of an entry of
 // the user's list (Delete with the keyboard) runs `--remove`, which never deletes the file.
 // A reference whose file is gone keeps its place, dashed and "Missing". The list shows at
@@ -20,6 +22,26 @@ Column {
 
   property var entries: []
   readonly property var pictures: root.entries.filter(e => !e.folder)
+  // the picture in use, and the theme's own
+  readonly property var used: root.pictures.find(p => p.current) || null
+  readonly property var standard: root.pictures.find(p => p.default) || null
+  readonly property bool chosen: Settings.wallpaperChosen
+  readonly property bool plain: root.chosen && Settings.wallpaper === ""
+  // the two choices that are no picture of the list (`word`: what the command takes)
+  readonly property var tiles: [
+    { word: "default", name: "Theme default", thumb: root.standard ? root.standard.thumb : "" },
+    { word: "none", name: "Plain color", thumb: "" }
+  ].map(t => Object.assign({ path: "", missing: false, removable: false, default: false }, t)).concat(root.pictures)
+
+  // the section's rows drawn here (SettingsSection): the Wallpaper row
+  property var rows: []
+  signal reveal(Item item)
+
+  // the command's word for a tile, and whether it is the choice in use
+  function wordOf(tile) { return tile.word || tile.path }
+  function inUse(tile) {
+    return tile.word === "default" ? !root.chosen : tile.word === "none" ? root.plain : root.chosen && tile.current
+  }
   readonly property var folders: root.entries.filter(e => e.folder)
   property bool loaded: false
   property bool _again: false
@@ -40,7 +62,7 @@ Column {
   }
 
   function choose(picture) {
-    if (!picture.missing) root.command(["theme", "wallpaper", picture.path])
+    if (!picture.missing) root.command(["theme", "wallpaper", root.wordOf(picture)])
   }
 
   function remove(entry) {
@@ -100,23 +122,58 @@ Column {
     onExited: root.load()
   }
 
-  Label {
-    visible: root.loaded && root.entries.length === 0
-    text: "No pictures yet: add an image or a folder."
-    font.pixelSize: Theme.size.textSmall
-    color: Theme.color.off
+  Repeater {
+    model: root.rows
+    SettingsRow {
+      required property var modelData
+      width: root.width
+      row: modelData
+      onReveal: item => root.reveal(item)
+      // " ": the line is there before the list is read
+      ownDetail: root.plain ? "Plain color"
+        : !root.used ? " " : root.used.name + (root.chosen ? "" : " · Theme default") + (root.used.missing ? " · Missing" : "")
+      lead: Rectangle {
+        implicitWidth: Theme.settings.leadWidth
+        implicitHeight: Theme.settings.leadHeight
+        color: Theme.color.bg
+        border.width: root.plain ? Theme.button.border : 0
+        border.color: Theme.color.border
+        Image {
+          anchors.fill: parent
+          visible: !root.plain
+          source: root.used ? Source.url(root.used.thumb, "") : ""
+          fillMode: Image.PreserveAspectCrop
+          asynchronous: true
+        }
+      }
+      own: Row {
+        spacing: Theme.settings.leadGap
+        SettingsButton {
+          text: "Add image…"
+          tab: true
+          onClicked: imageDialog.open()
+        }
+        SettingsButton {
+          text: "Add folder…"
+          tab: true
+          onClicked: folderDialog.open()
+        }
+      }
+    }
   }
 
   Flow {
-    visible: root.pictures.length > 0
+    visible: root.loaded
     width: parent.width
     spacing: Theme.settings.thumbGap
 
     Repeater {
-      model: root.pictures
+      // by number: another choice or theme changes what a tile shows, not the tiles (nor the focus)
+      model: root.tiles.length
       Item {
         id: tile
-        required property var modelData
+        required property int index
+        readonly property var modelData: root.tiles[index] || root.tiles[0]
         width: Theme.settings.thumbWidth
         height: Theme.settings.thumbHeight + Theme.space.xs + caption.implicitHeight
         activeFocusOnTab: true
@@ -124,7 +181,12 @@ Column {
         Keys.onEnterPressed: root.choose(tile.modelData)
         Keys.onSpacePressed: root.choose(tile.modelData)
         Keys.onDeletePressed: root.remove(tile.modelData)
-        onActiveFocusChanged: if (activeFocus) SettingsState.hint = "nagi theme wallpaper " + tile.modelData.path
+        readonly property bool here: root.inUse(tile.modelData)
+        onActiveFocusChanged: {
+          if (!activeFocus) return
+          SettingsState.hint = "nagi theme wallpaper " + root.wordOf(tile.modelData)
+          root.reveal(tile)
+        }
 
         Item {
           id: face
@@ -135,7 +197,10 @@ Column {
 
           Rectangle {
             anchors.fill: parent
-            color: Theme.color.surface
+            // the plain color is the theme's background, framed to be seen on the page
+            color: tile.modelData.word === "none" ? Theme.color.bg : Theme.color.surface
+            border.width: tile.modelData.word === "none" ? Theme.button.border : 0
+            border.color: Theme.color.border
             radius: Theme.radius.chip
           }
 
@@ -158,7 +223,7 @@ Column {
           Column {
             anchors.centerIn: parent
             width: parent.width - 2 * Theme.space.sm
-            visible: !tile.modelData.thumb
+            visible: !tile.modelData.thumb && !tile.modelData.word
             Label {
               width: parent.width
               horizontalAlignment: Text.AlignHCenter
@@ -178,7 +243,7 @@ Column {
           }
 
           StampMark {
-            visible: tile.modelData.current
+            visible: tile.here
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: Theme.space.sm
@@ -239,7 +304,7 @@ Column {
           elide: Text.ElideMiddle
           text: tile.modelData.name
           font.pixelSize: Theme.size.textSmall
-          color: tile.modelData.current ? Theme.color.fg : Theme.color.fgSubtle
+          color: tile.here ? Theme.color.fgStrong : Theme.color.fgMuted
         }
       }
     }
@@ -260,7 +325,11 @@ Column {
         height: Theme.button.height
         activeFocusOnTab: true
         Keys.onDeletePressed: root.remove(line.modelData)
-        onActiveFocusChanged: if (activeFocus) SettingsState.hint = "nagi theme wallpaper --remove " + line.modelData.path
+        onActiveFocusChanged: {
+          if (!activeFocus) return
+          SettingsState.hint = "nagi theme wallpaper --remove " + line.modelData.path
+          root.reveal(line)
+        }
 
         FocusRing { shown: line.activeFocus }
 
@@ -300,32 +369,6 @@ Column {
           onClicked: root.remove(line.modelData)
         }
       }
-    }
-  }
-
-  Row {
-    spacing: Theme.space.sm
-
-    Button {
-      id: addImage
-      text: "Add image…"
-      focused: addImage.activeFocus
-      activeFocusOnTab: true
-      onClicked: imageDialog.open()
-      Keys.onSpacePressed: imageDialog.open()
-      Keys.onReturnPressed: imageDialog.open()
-      Keys.onEnterPressed: imageDialog.open()
-    }
-
-    Button {
-      id: addFolder
-      text: "Add folder…"
-      focused: addFolder.activeFocus
-      activeFocusOnTab: true
-      onClicked: folderDialog.open()
-      Keys.onSpacePressed: folderDialog.open()
-      Keys.onReturnPressed: folderDialog.open()
-      Keys.onEnterPressed: folderDialog.open()
     }
   }
 
