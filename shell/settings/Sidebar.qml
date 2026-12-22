@@ -31,6 +31,7 @@ FocusScope {
 
   // the current page's item in view; the first one shows what is above it too
   function reveal() {
+    if (list.height <= 0) return
     const first = SettingsState.topLevel.length > 0 && SettingsState.topLevel[0].id === SettingsState.section
     for (let g = 0; g < groups.count; g++) {
       const group = groups.itemAt(g)
@@ -44,6 +45,12 @@ FocusScope {
         list.contentY = Math.min(max, y + item.height - list.height + Theme.settings.itemHeight)
       return
     }
+  }
+
+  // the window or the list took another size (opening too): from the top when the item fits there
+  function settle() {
+    list.contentY = 0
+    root.reveal()
   }
 
   activeFocusOnTab: true
@@ -152,8 +159,8 @@ FocusScope {
     contentHeight: body.height + Theme.settings.sidebarPaddingY
     boundsBehavior: Flickable.StopAtBounds
     clip: true
-    onHeightChanged: Qt.callLater(root.reveal)
-    onContentHeightChanged: Qt.callLater(root.reveal)
+    onHeightChanged: Qt.callLater(root.settle)
+    onContentHeightChanged: Qt.callLater(root.settle)
 
     Column {
       id: body

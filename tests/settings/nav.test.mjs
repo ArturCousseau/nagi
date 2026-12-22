@@ -101,6 +101,10 @@ test("key caps of a keys row", () => {
 })
 
 test("the window's side at opening", () => {
+  const m = { width: 1920, height: 1080, scale: 1.5, transform: 0, reserved: [0, 36, 0, 0] }
+  assert.deepEqual(plain(N.freeArea(m, 40)), { width: 1280, height: 684 })
+  assert.deepEqual(plain(N.freeArea({ ...m, transform: 1, reserved: undefined }, 40)), { width: 720, height: 1240 })
+  assert.deepEqual(plain(N.freeArea(undefined, 40)), { width: 0, height: 0 })
   assert.equal(N.fitSide(1040, 1280, 12), 1040)
   assert.equal(N.fitSide(820, 684, 12), 660)
   assert.equal(N.fitSide(820, 0, 12), 820)
