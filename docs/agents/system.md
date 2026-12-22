@@ -56,7 +56,7 @@ to it (`sys_js`). `nagi volume` and `nagi audio mute|volume|mic-mute` stay in ba
 | `nagi audio mute output\|input [on\|off\|toggle]` | wpctl | no state: `on\|off`. `nagi audio mute [toggle\|on\|off]` (the output) still works |
 | `nagi volume get [--input]` | `wpctl get-volume` | an integer 0–100 |
 | `nagi volume set <0-100> [--input]` | wpctl | the output: `nagi audio volume N` (the same `-l 1` cap) |
-| `nagi power profile [list [--json] \| <profile>]` | powerprofilesctl | labels Power saver, Balanced, Performance |
+| `nagi power profile [list [--json] \| <profile>]` | powerprofilesctl | labels Saver, Balanced, Performance |
 | `nagi battery info [percent\|state\|time\|health] [--json]` | `upower -e`, `-i` | the first `battery_*`; health = capacity %. `time`: "3 h 24 min left" / "… to full". None: "No battery" |
 | `nagi timezone [list [--json] \| <zone>]` | timedatectl | label: `_` as spaces |
 | `nagi locale [LANG\|LC_…] [--json]` | the environment | read only; an unset one: "Not set" |

@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
+import "../js/battery.js" as Words
 
 // Laptop battery (UPower display device) and power profiles (power-profiles-daemon),
 // shared by the battery applet and its panel so both read the same state.
@@ -30,16 +31,9 @@ Singleton {
     return present && !charging && percent <= threshold
   }
 
-  // Rounded to 10 min with "~": "~4 h 40 min", "~50 min", "~2 h"; under 10 min
-  // "< 10 min"; "" when unknown
+  // "~4 h 40 min"… (shell/js/battery.js)
   function duration(seconds) {
-    if (!(seconds > 0)) return ""
-    if (seconds < 600) return "< 10 min"
-    const total = Math.round(seconds / 600) * 10
-    const h = Math.floor(total / 60)
-    const m = total % 60
-    if (h === 0) return "~" + m + " min"
-    return "~" + (m === 0 ? h + " h" : h + " h " + m + " min")
+    return Words.duration(seconds)
   }
 
   // ------------------------------------------------------------ power profiles

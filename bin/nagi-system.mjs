@@ -570,7 +570,7 @@ function audioDevices(words) {
 
 // ── power profiles ──────────────────────────────────────────────────────
 
-const PROFILE_LABELS = { "power-saver": "Power saver", balanced: "Balanced", performance: "Performance" }
+const PROFILE_LABELS = { "power-saver": "Saver", balanced: "Balanced", performance: "Performance" }
 
 function profiles() {
   const list = []
@@ -578,7 +578,10 @@ function profiles() {
     const m = /^(\*?)\s*([a-z][a-z-]*):\s*$/.exec(line)
     if (m) list.push({ value: m[2], label: PROFILE_LABELS[m[2]] || m[2], active: m[1] === "*" })
   }
-  return list
+  // as the battery panel: Saver, Balanced, Performance (one it doesn't know comes last)
+  const order = Object.keys(PROFILE_LABELS)
+  const at = p => { const i = order.indexOf(p.value); return i < 0 ? order.length : i }
+  return list.sort((a, b) => at(a) - at(b))
 }
 
 function powerProfile(words) {

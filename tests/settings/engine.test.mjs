@@ -125,7 +125,7 @@ test("optionsCommand: options in values, the current value added, an empty list,
     sel("none", { optionsCommand: "nagi timezone list --json", get: "nagi timezone", set: "nagi timezone {value}" })] }])
   let v = JSON.parse(run("settings", "values", "mine").stdout)
   assert.deepEqual(v.profile, { value: "balanced", options: [
-    { value: "performance", label: "Performance" }, { value: "balanced", label: "Balanced" }, { value: "power-saver", label: "Power saver" }] })
+    { value: "power-saver", label: "Saver" }, { value: "balanced", label: "Balanced" }, { value: "performance", label: "Performance" }] })
   // the zone isn't in the list: an extra option
   run("timezone", "Asia/Tokyo")
   const st = JSON.parse(readFileSync(join(dir, "fake/state.json"), "utf8"))
@@ -140,7 +140,7 @@ test("optionsCommand: options in values, the current value added, an empty list,
   // set: only a listed value
   const bad = run("settings", "set", "mine.profile", "turbo")
   assert.equal(bad.status, 1)
-  assert.match(bad.stderr, /'turbo' is not one of performance, balanced, power-saver/)
+  assert.match(bad.stderr, /'turbo' is not one of power-saver, balanced, performance/)
   assert.equal(run("settings", "set", "mine.profile", "performance").status, 0)
   assert.equal(run("settings", "get", "mine.profile").stdout, "performance\n")
 })

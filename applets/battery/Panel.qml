@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell.Services.UPower
 import qs.components
 import qs.services
+import "../../shell/js/battery.js" as Words
 
 // Battery panel (35b: the panels' one grammar).
 //   header: "Battery" 電, no switch
@@ -25,18 +26,9 @@ AppletPanel {
   settingsLabel: "Power settings"
   settingsPage: "power"
 
-  readonly property string status: {
-    if (Battery.charging) {
-      const t = Battery.duration(Battery.timeToFull)
-      return t ? "charging · full in " + t.replace(/^~/, "") : "charging"
-    }
-    if (Battery.full) return "full"
-    if (Battery.discharging) {
-      const t = Battery.duration(Battery.timeToEmpty)
-      return t ? t.replace(/^~/, "") + " left" : "on battery"
-    }
-    return "plugged in"
-  }
+  readonly property string status: Words.status(Battery.charging ? "charging" : Battery.full ? "full"
+                                                : Battery.discharging ? "discharging" : "",
+                                                Battery.timeToEmpty, Battery.timeToFull)
 
   readonly property color tint: Battery.charging ? theme.color.charging : theme.color.fg
 

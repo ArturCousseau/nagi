@@ -228,7 +228,7 @@ test("audio: devices, default device, volume get/set, mute", t => {
 test("power profile and battery", t => {
   const { ok, no, calls, edit } = setup(t)
   assert.equal(ok(["power", "profile"]), "balanced")
-  assert.deepEqual(JSON.parse(ok(["power", "profile", "list", "--json"])).map(p => p.value), ["performance", "balanced", "power-saver"])
+  assert.deepEqual(JSON.parse(ok(["power", "profile", "list", "--json"])).map(p => p.value), ["power-saver", "balanced", "performance"])
   calls()
   ok(["power", "profile", "power-saver"])
   assert.deepEqual(writes(calls()), [{ tool: "powerprofilesctl", args: ["set", "power-saver"] }])

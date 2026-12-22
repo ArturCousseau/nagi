@@ -20,96 +20,14 @@
           "type": "info",
           "label": "Level",
           "command": "nagi battery info percent",
-          "options": [
-            {
-              "value": 0,
-              "label": "Never"
-            },
-            {
-              "value": 60,
-              "label": "1 min"
-            },
-            {
-              "value": 120,
-              "label": "2 min"
-            },
-            {
-              "value": 180,
-              "label": "3 min"
-            },
-            {
-              "value": 240,
-              "label": "4 min"
-            },
-            {
-              "value": 300,
-              "label": "5 min"
-            },
-            {
-              "value": 360,
-              "label": "6 min"
-            },
-            {
-              "value": 600,
-              "label": "10 min"
-            },
-            {
-              "value": 900,
-              "label": "15 min"
-            },
-            {
-              "value": 1800,
-              "label": "30 min"
-            }
-          ]
+          "inView": true
         },
         {
           "id": "state",
           "type": "info",
           "label": "State",
           "command": "nagi battery info state",
-          "options": [
-            {
-              "value": 0,
-              "label": "Never"
-            },
-            {
-              "value": 60,
-              "label": "1 min"
-            },
-            {
-              "value": 120,
-              "label": "2 min"
-            },
-            {
-              "value": 180,
-              "label": "3 min"
-            },
-            {
-              "value": 240,
-              "label": "4 min"
-            },
-            {
-              "value": 300,
-              "label": "5 min"
-            },
-            {
-              "value": 360,
-              "label": "6 min"
-            },
-            {
-              "value": 600,
-              "label": "10 min"
-            },
-            {
-              "value": 900,
-              "label": "15 min"
-            },
-            {
-              "value": 1800,
-              "label": "30 min"
-            }
-          ]
+          "inView": true
         },
         {
           "id": "health",
@@ -117,50 +35,10 @@
           "label": "Health",
           "command": "nagi battery info health",
           "detail": "Capacity left of the design capacity",
-          "options": [
-            {
-              "value": 0,
-              "label": "Never"
-            },
-            {
-              "value": 60,
-              "label": "1 min"
-            },
-            {
-              "value": 120,
-              "label": "2 min"
-            },
-            {
-              "value": 180,
-              "label": "3 min"
-            },
-            {
-              "value": 240,
-              "label": "4 min"
-            },
-            {
-              "value": 300,
-              "label": "5 min"
-            },
-            {
-              "value": 360,
-              "label": "6 min"
-            },
-            {
-              "value": 600,
-              "label": "10 min"
-            },
-            {
-              "value": 900,
-              "label": "15 min"
-            },
-            {
-              "value": 1800,
-              "label": "30 min"
-            }
-          ]
+          "inView": true
         }
-      ]
+      ],
+      "view": "battery"
     },
     {
       "id": "profile",
