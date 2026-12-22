@@ -66,8 +66,8 @@ test("set: an unknown id or a broken settings.json changes nothing", t => {
 
 test("the themes carry the layout tokens; Shizuka draws today's arrangement", () => {
   const read = id => JSON.parse(readFileSync(join(repo, "themes", id, "theme.json"), "utf8"))
-  assert.deepEqual(read("nagi-shizuka").layout, { headline: "inline", meter: "fixed", divider: "space", connection: "row", focus: "marker", feedback: "plain", dialog: "plain", lock: "plain", switcher: "plain", dock: "plain", capture: "plain", greeter: "plain", launcher: "plain" })
-  assert.deepEqual(read("nagi-akane").layout, { headline: "stacked", meter: "full", divider: "line", connection: "headline", focus: "square", feedback: "akane", dialog: "akane", lock: "akane", switcher: "akane", dock: "akane", capture: "akane", greeter: "akane", launcher: "akane" })
+  assert.deepEqual(read("nagi-shizuka").layout, { headline: "inline", meter: "fixed", divider: "space", connection: "row", focus: "marker", feedback: "plain", dialog: "plain", lock: "plain", switcher: "plain", dock: "plain", capture: "plain", greeter: "plain", launcher: "plain", settings: "plain" })
+  assert.deepEqual(read("nagi-akane").layout, { headline: "stacked", meter: "full", divider: "line", connection: "headline", focus: "square", feedback: "akane", dialog: "akane", lock: "akane", switcher: "akane", dock: "akane", capture: "akane", greeter: "akane", launcher: "akane", settings: "akane" })
   assert.equal(read("nagi-shizuka").name, "Nagi Shizuka")
   // every theme has the same tokens (Theme.qml warns on a missing one), each its own values
   const shape = v => v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shape(x)])) : typeof v
