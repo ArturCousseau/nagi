@@ -119,7 +119,7 @@ Rectangle {
           visible: row.focused && root.square
         }
 
-        LauncherKeys {
+        KeyCaps {
           id: keys
           anchors.right: parent.right
           anchors.rightMargin: Theme.launcher.panelPaddingX

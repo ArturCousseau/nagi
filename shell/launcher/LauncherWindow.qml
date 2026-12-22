@@ -464,7 +464,7 @@ LazyLoader {
             }
           }
 
-          LauncherKeys {
+          KeyCaps {
             anchors.verticalCenter: parent.verticalCenter
             visible: Launcher.undo !== null
             keys: ["Ctrl", "Z"]
@@ -495,7 +495,7 @@ LazyLoader {
                 color: Theme.color.fgMuted
               }
 
-              LauncherKeycap {
+              KeyCap {
                 text: "↵"
               }
             }
@@ -535,7 +535,7 @@ LazyLoader {
                 color: Launcher.panelOpen ? Theme.color.fgStrong : Theme.color.fgMuted
               }
 
-              LauncherKeys {
+              KeyCaps {
                 anchors.verticalCenter: parent.verticalCenter
                 keys: ["Ctrl", "K"]
               }

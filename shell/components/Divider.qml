@@ -16,9 +16,12 @@ Item {
   // arrangement of the horizontal one (Theme.layout.divider): space (as wide as the item) |
   // line (edge to edge: `bleed` px past each side, the owner's padding; PanelSection passes
   // applet.paddingX)
-  readonly property string layout: Theme.layout.divider
+  property string layout: Theme.layout.divider
   property real bleed: 0
+  property real bleedRight: bleed         // when the two sides differ (Settings' column)
+  property color tone: Theme.color.line
   readonly property real reach: horizontal && layout === "line" ? bleed : 0
+  readonly property real reachRight: horizontal && layout === "line" ? bleedRight : 0
 
   anchors.verticalCenter: !horizontal && parent ? parent.verticalCenter : undefined
   implicitWidth: horizontal ? 0 : Theme.size.dividerWidth
@@ -37,8 +40,8 @@ Item {
   Rectangle {
     x: root.horizontal ? -root.reach : root._offset("x")
     y: root.horizontal ? root._offset("y") : 0
-    width: root.horizontal ? root.width + 2 * root.reach : root.thickness
+    width: root.horizontal ? root.width + root.reach + root.reachRight : root.thickness
     height: root.horizontal ? root.thickness : root.height
-    color: Theme.color.line
+    color: root.tone
   }
 }

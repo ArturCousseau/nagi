@@ -22,21 +22,10 @@ Item {
   implicitWidth: size
   implicitHeight: size
 
-  Rectangle {
+  TileFace {
     anchors.fill: parent
     visible: root.akane && (root.kind === "glyph" || root.kind === "mark")
     radius: root.radius
-    gradient: Gradient {
-      GradientStop { position: 0; color: Theme.color.tileTop }
-      GradientStop { position: 1; color: Theme.color.tileBottom }
-    }
-
-    Rectangle {
-      x: root.radius
-      width: parent.width - 2 * root.radius
-      height: Theme.launcher.border
-      color: Theme.color.sheen
-    }
   }
 
   Icon {

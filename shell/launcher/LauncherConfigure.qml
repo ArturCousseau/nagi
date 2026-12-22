@@ -114,7 +114,7 @@ ListView {
         width: Math.max(keys.width, valueRow.width, toggle.width, edit.width)
         height: Theme.launcher.controlHeight
 
-        LauncherKeys {
+        KeyCaps {
           id: keys
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter

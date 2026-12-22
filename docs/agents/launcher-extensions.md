@@ -364,7 +364,7 @@ such property).
 - `shell/launcher/`: `Launcher` (state), `LauncherExtensions` (scan, preferences, runs),
   `LauncherRun`, `LauncherProcess`, `LauncherWindow`, `LauncherList`, `LauncherGrid`,
   `LauncherRow`, `LauncherTile`, `LauncherDetail`, `LauncherActions`, `LauncherIcon`,
-  `LauncherKeycap(s)`, `LauncherField`, `LauncherMarked`, `LauncherDragSource`,
+  `KeyCap(s)`, `LauncherField`, `LauncherMarked`, `LauncherDragSource`,
   `LauncherConfigure`, `LauncherHero`; `js/` pure: manifest, actions, items, search, nav, view, configure, favorites, frecency
   (tests: `tests/launcher/`).
   `bin/nagi-launcher.mjs` loads `js/manifest.js` too (one set of rules).

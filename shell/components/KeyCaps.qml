@@ -11,7 +11,7 @@ Row {
 
   Repeater {
     model: root.keys
-    LauncherKeycap {
+    KeyCap {
       required property string modelData
       text: modelData
     }

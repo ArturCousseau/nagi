@@ -17,11 +17,14 @@ Item {
   property bool checked: false
   property bool small: false
   property bool applet: false
+  // a size of its own (0: the ones above): Settings
+  property int wide: 0
+  property int tall: 0
   signal toggled()
 
-  readonly property int w: applet ? (small ? Theme.applet.switchSmallWidth : Theme.applet.switchWidth)
+  readonly property int w: wide > 0 ? wide : applet ? (small ? Theme.applet.switchSmallWidth : Theme.applet.switchWidth)
                          : small ? Theme.panel.switchSmallWidth : Theme.panel.switchWidth
-  readonly property int h: applet ? (small ? Theme.applet.switchSmallHeight : Theme.applet.switchHeight)
+  readonly property int h: tall > 0 ? tall : applet ? (small ? Theme.applet.switchSmallHeight : Theme.applet.switchHeight)
                          : small ? Theme.panel.switchSmallHeight : Theme.panel.switchHeight
 
   readonly property real dpr: QsWindow.window ? QsWindow.window.devicePixelRatio : 1

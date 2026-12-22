@@ -93,7 +93,7 @@ Item {
           color: Theme.color.off
         }
 
-        LauncherKeys {
+        KeyCaps {
           anchors.verticalCenter: parent.verticalCenter
           visible: acc.modelData.keys.length > 0
           keys: acc.modelData.keys

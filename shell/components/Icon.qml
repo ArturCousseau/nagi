@@ -12,6 +12,7 @@ Item {
   property string name
   property color color: Theme.color.fg
   property real size: Theme.size.icon
+  property real stroke: Theme.size.iconStroke   // in icon units
 
   implicitWidth: size
   implicitHeight: size
@@ -25,7 +26,7 @@ Item {
 
     ShapePath {
       strokeColor: root.color
-      strokeWidth: Theme.size.iconStroke
+      strokeWidth: root.stroke
       fillColor: "transparent"
       capStyle: ShapePath.RoundCap
       joinStyle: ShapePath.RoundJoin

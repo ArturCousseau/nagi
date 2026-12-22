@@ -1,8 +1,7 @@
 import QtQuick
 import qs
-import qs.components
 
-// One key cap: "↵", "Ctrl", "K", "HYPR". layout.launcher akane: filled with a vertical
+// One key cap (the launcher's and Settings'): "↵", "Ctrl", "K", "HYPR". layout.launcher akane: filled with a vertical
 // gradient (keyTop → keyBottom) and a light top edge; plain: an outline in color.border.
 Rectangle {
   id: root

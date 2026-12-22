@@ -30,6 +30,8 @@ Item {
   property real textSize: Theme.size.textSmall
   property real fixedHeight: -1
   property real paddingX: Theme.button.paddingX
+  // the border at rest (Settings: color.border, quieter)
+  property color restColor: Theme.color.off
   signal clicked()
 
   readonly property color borderColor: !enabled || dim ? Theme.color.border
@@ -37,7 +39,7 @@ Item {
                                      : variant === "warning" ? Theme.color.warning
                                      : variant === "primary" ? Theme.color.fg
                                      : area.containsMouse || focused ? Theme.color.fgSubtle
-                                     : Theme.color.off
+                                     : root.restColor
   readonly property color textColor: !enabled || dim ? Theme.color.off
                                    : variant === "destructive" ? Theme.color.activeText
                                    : variant === "warning" ? Theme.color.warning
