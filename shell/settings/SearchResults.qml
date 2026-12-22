@@ -3,11 +3,13 @@ import qs
 import qs.components
 
 // The search results (the sidebar's field, Ctrl+F): one line per row or page that has every
-// word typed: its label (fgMuted; the picked one fg on color.surfaceAlt with the stamp
-// square) and its place, "Appearance › Dock · Behaviour" (size.textSmall, off). A click,
+// word typed: its label and its place, "System › Appearance · Wallpaper". The picked one
+// has the stamp and fgStrong, on color.surfaceAlt in layout.settings plain. A click,
 // or Enter in the field, opens the page and flashes the row. None: "Nothing found."
 Column {
   id: root
+
+  readonly property bool akane: Theme.layout.settings === "akane"
 
   Label {
     visible: SettingsState.results.length === 0
@@ -23,46 +25,44 @@ Column {
       required property int index
       readonly property bool picked: index === SettingsState.picked
       width: root.width
-      height: Theme.settings.rowHeight
+      height: Theme.settings.resultHeight
 
       Rectangle {
         anchors.fill: parent
         anchors.leftMargin: -Theme.space.md
         anchors.rightMargin: -Theme.space.md
-        visible: line.picked
+        visible: line.picked && !root.akane
         color: Theme.color.surfaceAlt
         radius: Theme.radius.chip
       }
 
       Column {
-        anchors.left: parent.left
-        anchors.right: mark.left
-        anchors.rightMargin: Theme.space.md
+        id: texts
+        width: parent.width - Theme.settings.markGap - mark.width
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Theme.space.xs / 2
+        spacing: Theme.settings.detailGap
         Label {
-          width: parent.width
+          id: name
+          width: Math.min(implicitWidth, parent.width)
           elide: Text.ElideRight
           text: line.modelData.label
-          color: line.picked || area.containsMouse ? Theme.color.fg : Theme.color.fgMuted
+          font.pixelSize: Theme.settings.rowSize
+          color: line.picked || area.containsMouse ? Theme.color.fgStrong : Theme.color.label
         }
         Label {
           width: parent.width
           elide: Text.ElideRight
           text: line.modelData.path + (line.modelData.section ? " · " + line.modelData.section : "")
-          font.pixelSize: Theme.size.textSmall
-          color: Theme.color.off
+          font.pixelSize: Theme.settings.detailSize
+          color: root.akane ? Theme.color.off : Theme.color.fgSubtle
         }
       }
 
-      Rectangle {
+      StampMark {
         id: mark
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        width: Theme.settings.markSize
-        height: Theme.settings.markSize
+        x: root.akane ? name.width + Theme.settings.markGap : line.width - width
+        y: root.akane ? texts.y + (name.height - height) / 2 : (line.height - height) / 2
         visible: line.picked
-        color: Theme.color.active
       }
 
       MouseArea {

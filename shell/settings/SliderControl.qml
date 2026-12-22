@@ -4,7 +4,7 @@ import qs.components
 import "js/nav.js" as Nav
 
 // A slider row's control, settings.controlWidth wide: the value (font.display,
-// settings.segmentSize, fg; not set: "—" in off), then a track (size.dividerWidth,
+// settings.controlSize, fg; not set: "—" in off), then a track (size.dividerWidth,
 // color.border; the part up to the value fgSubtle) with a square knob (settings.sliderKnob,
 // fg). Drag or click: written on release. ←→ step (written after a pause).
 Item {
@@ -50,8 +50,8 @@ Item {
     horizontalAlignment: Text.AlignRight
     text: root.unset ? "—" : String(root.current)
     font.family: Theme.font.display
-    font.pixelSize: Theme.settings.segmentSize
-    color: root.unset ? Theme.color.off : Theme.color.fg
+    font.pixelSize: Theme.settings.controlSize
+    color: root.unset ? Theme.color.off : Theme.color.fgStrong
   }
 
   Item {

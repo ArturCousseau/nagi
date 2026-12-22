@@ -19,7 +19,7 @@ Item {
   Keys.onReturnPressed: SettingsState.activate(root.row)
   Keys.onEnterPressed: SettingsState.activate(root.row)
 
-  Button {
+  SettingsButton {
     id: button
     text: !root.row ? "Run"
       : root.row.buttonLabel ? root.row.buttonLabel

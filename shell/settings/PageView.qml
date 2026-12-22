@@ -7,8 +7,9 @@ import "js/nav.js" as Nav
 // parents' titles; the title, its kanji, and at the right the `nagi` line of the hovered or
 // focused row, else the page's), then one of: the search results, a page's own view
 // (`view: "bar"`, `"displays"`), the placeholder of a page with nothing yet, or its sections of rows and
-// "Reset to defaults". A view drawn among the rows (`"network"`, `"bluetooth"`) goes at the
-// end of the first section. Scrolls when taller than the window.
+// "Reset to defaults". A view drawn among the rows goes at the end of the first section (a
+// page's: `"network"`, `"bluetooth"`) or of its own (a section's: `"wallpaper"`). One column,
+// at most settings.columnWidth wide. Scrolls when taller than the window.
 // Keys: Tab moves through the controls; Esc on a sub-page goes to its parent, else back to
 // the sidebar (leave).
 FocusScope {
@@ -64,12 +65,12 @@ FocusScope {
       id: body
       x: Theme.settings.contentPaddingX
       y: Theme.settings.contentPaddingY
-      width: flick.width - 2 * Theme.settings.contentPaddingX
+      width: Math.min(Theme.settings.columnWidth, flick.width - 2 * Theme.settings.contentPaddingX)
 
       // ---------------------------------------------------------- header
       Item {
         width: parent.width
-        height: Math.max(title.implicitHeight, Theme.button.height)
+        height: Math.max(title.implicitHeight, Theme.settings.titleHeight)
 
         Row {
           id: titleRow
@@ -121,7 +122,8 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             text: root.searching ? "Search" : root.page ? root.page.title : ""
             font.pixelSize: Theme.settings.titleSize
-            color: Theme.color.fg
+            font.weight: Theme.font.textMediumWeight
+            color: Theme.color.fgStrong
           }
         }
 
@@ -132,8 +134,8 @@ FocusScope {
           visible: !root.searching && !!root.page && !!root.page.kanji && !root.page.symbol
           text: root.page && root.page.kanji ? root.page.kanji : ""
           font.family: Theme.font.display
-          font.pixelSize: Theme.panel.kanjiSize
-          color: Theme.color.off
+          font.pixelSize: Theme.settings.kanjiSize
+          color: Theme.color.fgSubtle
         }
 
         // a page with `symbol: true` (About) shows the Nagi symbol where the kanji would be
@@ -146,14 +148,14 @@ FocusScope {
         Label {
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-          width: Math.min(implicitWidth, parent.width - titleRow.width - Theme.settings.commandGap - Theme.panel.kanjiSize)
+          width: Math.min(implicitWidth, parent.width - titleRow.width - Theme.settings.commandGap - Theme.settings.kanjiSize)
           horizontalAlignment: Text.AlignRight
           elide: Text.ElideLeft
           visible: !root.searching && !!root.page
           text: SettingsState.hint || (root.page ? Nav.pageCommand(root.page) : "")
           font.family: Theme.font.monoSmall
           font.pixelSize: Theme.size.monoSmall
-          color: Theme.color.off
+          color: Theme.color.offMuted
         }
       }
 
@@ -205,7 +207,8 @@ FocusScope {
           width: body.width
           section: modelData
           first: index === 0
-          extra: index === 0 ? root._rowsView : ""
+          pageWidth: root.width
+          extra: root._viewFile(modelData.view || (index === 0 && root.page ? root.page.view : ""))
           onReveal: item => root.reveal(item)
         }
       }
@@ -214,18 +217,14 @@ FocusScope {
       Item {
         visible: !root.searching && SettingsState.canReset(root.page)
         width: parent.width
-        height: visible ? Theme.settings.footerGap + Theme.button.height : 0
-        Button {
+        height: visible ? Theme.settings.footerGap + Theme.settings.buttonHeight : 0
+        SettingsButton {
           id: resetButton
+          tab: true
           anchors.right: parent.right
           anchors.bottom: parent.bottom
           text: "Reset to defaults"
-          focused: activeFocus
-          activeFocusOnTab: true
           onClicked: SettingsState.askReset()
-          Keys.onReturnPressed: SettingsState.askReset()
-          Keys.onEnterPressed: SettingsState.askReset()
-          Keys.onSpacePressed: SettingsState.askReset()
           onActiveFocusChanged: if (activeFocus) root.reveal(resetButton)
         }
       }
@@ -233,14 +232,17 @@ FocusScope {
   }
 
   // a view among the page's rows
-  readonly property string _rowsView: !page ? ""
-    : page.view === "network" ? "NetworkView.qml"
-    : page.view === "bluetooth" ? "BluetoothView.qml"
-    : page.view === "wallpaper" ? "WallpaperView.qml" : ""
+  function _viewFile(view) {
+    return view === "network" ? "NetworkView.qml"
+      : view === "bluetooth" ? "BluetoothView.qml"
+      : view === "wallpaper" ? "WallpaperView.qml" : ""
+  }
 
   // a page with no rows and no own view: its placeholder (an unknown view too)
   readonly property bool _ownView: !!page && (page.view === "bar" || page.view === "displays")
   readonly property bool _empty: !!page && !_ownView && (!page.sections || page.sections.length === 0)
 
-  onPageChanged: flick.contentY = 0
+  // another page starts at its top (the same one read again keeps its scroll)
+  readonly property string pageId: page ? page.id : ""
+  onPageIdChanged: flick.contentY = 0
 }

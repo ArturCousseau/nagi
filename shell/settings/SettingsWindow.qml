@@ -17,9 +17,11 @@ FloatingWindow {
 
   title: "Settings"
   color: Theme.color.bg
-  implicitWidth: Theme.settings.width
-  implicitHeight: Theme.settings.height
-  minimumSize: Qt.size(Theme.settings.minWidth, Theme.settings.minHeight)
+  // the size it opens at: settings.width × height, less where the monitor has no room for it
+  // (SettingsState.command measures it, once: a resize by hand stays)
+  implicitWidth: SettingsState.windowSize.width
+  implicitHeight: SettingsState.windowSize.height
+  minimumSize: Qt.size(Math.min(Theme.settings.minWidth, implicitWidth), Math.min(Theme.settings.minHeight, implicitHeight))
   visible: true
 
   // where SelectBox puts its menu, above everything (QsWindow.window.overlay)
@@ -93,5 +95,5 @@ FloatingWindow {
     }
   }
 
-  Component.onCompleted: console.info("settings: window " + Theme.settings.width + "×" + Theme.settings.height)
+  Component.onCompleted: console.info("settings: window " + win.implicitWidth + "×" + win.implicitHeight)
 }

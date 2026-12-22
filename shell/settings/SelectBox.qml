@@ -4,11 +4,10 @@ import qs
 import qs.components
 import "js/nav.js" as Nav
 
-// A select with many or long options (Nav.selectStyle "menu"), as the canvas' Resolution
-// row: a box settings.controlWidth × controlHeight, border color.border (hover / focus
-// fgSubtle), the chosen label and › (off). Click, Space or Enter opens the menu under it
+// A select with many or long options (Nav.selectStyle "menu"): the chosen label (item; hover,
+// focus or open fgStrong), at most settings.controlWidth wide with its ⌄. Click, Space or Enter opens the menu under it
 // (SelectMenu, in the window's overlay): ↑↓ move, Enter picks, Esc closes. ←→ on the closed
-// box move the choice.
+// one move the choice.
 FocusScope {
   id: root
 
@@ -26,7 +25,10 @@ FocusScope {
   readonly property var chosen: row ? row.options.find(o => String(o.value) === String(value)) : null
   property Item menu: null
 
-  implicitWidth: Theme.settings.controlWidth
+  readonly property bool lit: area.containsMouse || activeFocus || menu !== null
+  readonly property real menuWidth: Math.max(width, Theme.settings.controlWidth)
+
+  implicitWidth: Math.min(Theme.settings.controlWidth, label.implicitWidth + Theme.settings.chevronGap + Theme.settings.chevronSize)
   implicitHeight: Theme.settings.controlHeight
   activeFocusOnTab: true
 
@@ -35,7 +37,7 @@ FocusScope {
     const overlay = QsWindow.window ? QsWindow.window.overlay : null
     if (!overlay) return
     const p = root.mapToItem(overlay, 0, root.height)
-    root.menu = menuComponent.createObject(overlay, { box: root, listX: p.x, listY: p.y })
+    root.menu = menuComponent.createObject(overlay, { box: root, listX: Math.max(0, p.x + root.width - root.menuWidth), listY: p.y })
     root.menu.forceActiveFocus()
   }
 
@@ -54,35 +56,30 @@ FocusScope {
 
   Component.onDestruction: if (root.menu) root.menu.destroy()
 
-  Rectangle {
-    anchors.fill: parent
-    color: "transparent"
-    radius: Theme.radius.chip
-    border.width: Theme.button.border
-    border.color: area.containsMouse || root.activeFocus || root.menu ? Theme.color.fgSubtle : Theme.color.border
-  }
-
   Label {
+    id: label
     anchors.left: parent.left
-    anchors.leftMargin: Theme.settings.controlPaddingX
     anchors.right: chevron.left
-    anchors.rightMargin: Theme.space.sm
+    anchors.rightMargin: Theme.settings.chevronGap
     anchors.verticalCenter: parent.verticalCenter
-    text: root.chosen ? root.chosen.label : root.value === null ? "" : String(root.value)
+    horizontalAlignment: Text.AlignRight
+    text: root.chosen ? root.chosen.label : root.value === null || root.value === "" ? "Not set" : String(root.value)
     elide: Text.ElideRight
-    font.pixelSize: Theme.size.textSmall
-    color: Theme.color.fg
+    font.pixelSize: Theme.settings.controlSize
+    color: root.lit ? Theme.color.fgStrong : !root.chosen && !root.value ? Theme.color.off : Theme.color.item
   }
 
   Icon {
     id: chevron
     anchors.right: parent.right
-    anchors.rightMargin: Theme.settings.controlPaddingX
     anchors.verticalCenter: parent.verticalCenter
-    name: "chevron-right"
-    size: Theme.size.icon * 0.75
-    color: Theme.color.off
+    name: "chevron-down"
+    size: Theme.settings.chevronSize
+    stroke: Theme.settings.chevronStroke
+    color: Theme.layout.settings === "akane" ? Theme.color.off : Theme.color.fgSubtle
   }
+
+  FocusRing { shown: root.activeFocus }
 
   MouseArea {
     id: area

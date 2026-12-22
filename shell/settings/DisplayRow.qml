@@ -30,7 +30,8 @@ Item {
     anchors.verticalCenter: parent.verticalCenter
     text: root.label
     elide: Text.ElideRight
-    color: Theme.color.fgMuted
+    font.pixelSize: Theme.settings.rowSize
+    color: Theme.color.label
   }
 
   Item {

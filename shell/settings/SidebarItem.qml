@@ -2,56 +2,58 @@ import QtQuick
 import qs
 import qs.components
 
-// One sidebar category: icon (off) and title (fgMuted), settings.itemHeight tall. The
-// current one: color.surfaceAlt behind, title fg, the stamp square (settings.markSize,
-// color.active) at the right. Hover: title fg.
+// One page in the sidebar: its icon (PageIcon) and title, settings.itemHeight tall.
+// layout.settings plain: title fg; the current one on color.surfaceAlt, the stamp square at
+// the right. akane: title fgMuted; the current one fgStrong with the glowing stamp after its
+// name, no band. Hover: the title as the current one's.
 Item {
   id: root
 
   property string icon: ""
+  property string tint: "neutral"
   property string text: ""
   property bool current: false
   signal clicked()
+
+  readonly property bool akane: Theme.layout.settings === "akane"
+  readonly property real room: width - label.x - Theme.settings.itemPaddingX - Theme.settings.markGap - stamp.width
 
   implicitHeight: Theme.settings.itemHeight
 
   Rectangle {
     anchors.fill: parent
-    visible: root.current
+    visible: root.current && !root.akane
     color: Theme.color.surfaceAlt
     radius: Theme.radius.chip
   }
 
-  Icon {
+  PageIcon {
     id: icon
     x: Theme.settings.itemPaddingX
     anchors.verticalCenter: parent.verticalCenter
     // a page without an icon: the place stays empty
     visible: root.icon !== ""
-    name: root.icon || "gear"
-    color: root.current ? Theme.color.fgSubtle : Theme.color.off
+    icon: root.icon
+    tint: root.tint
   }
 
   Label {
-    anchors.left: icon.right
-    anchors.leftMargin: Theme.settings.itemIconGap
-    anchors.right: mark.left
-    anchors.rightMargin: Theme.space.sm
+    id: label
+    x: icon.x + icon.width + Theme.settings.itemIconGap
+    width: Math.min(implicitWidth, root.room)
     anchors.verticalCenter: parent.verticalCenter
     text: root.text
     elide: Text.ElideRight
-    color: root.current || area.containsMouse ? Theme.color.fg : Theme.color.fgMuted
+    font.pixelSize: Theme.settings.itemSize
+    color: root.current || area.containsMouse ? Theme.color.fgStrong
+         : root.akane ? Theme.color.fgMuted : Theme.color.fg
   }
 
-  Rectangle {
-    id: mark
-    anchors.right: parent.right
-    anchors.rightMargin: Theme.settings.itemPaddingX
+  StampMark {
+    id: stamp
+    x: root.akane ? label.x + label.width + Theme.settings.markGap : root.width - Theme.settings.itemPaddingX - width
     anchors.verticalCenter: parent.verticalCenter
-    width: Theme.settings.markSize
-    height: Theme.settings.markSize
     visible: root.current
-    color: Theme.color.active
   }
 
   MouseArea {

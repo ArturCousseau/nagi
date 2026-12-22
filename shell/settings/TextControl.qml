@@ -52,7 +52,7 @@ FocusScope {
     maximumLength: root.row && typeof root.row.maxLength === "number" ? root.row.maxLength : 32767
     font.family: Theme.font.text
     font.weight: Theme.font.textWeight
-    font.pixelSize: Theme.size.textSmall
+    font.pixelSize: Theme.settings.controlSize
     color: Theme.color.fg
     selectionColor: Theme.color.surfaceAlt
     selectedTextColor: Theme.color.fg

@@ -44,19 +44,54 @@ Singleton {
   readonly property var path: Nav.pathOf(root.pages, root.page)
   readonly property string section: Nav.rootOf(root.pages, root.page)
   readonly property var topLevel: Nav.topLevel(root.pages)
-  readonly property var results: Nav.search(root.pages, root.search)
+  readonly property var groups: Nav.sidebar(root.pages, Pages.GROUPS)
+  readonly property var results: Nav.search(root.pages, root.search, 50, Pages.GROUPS)
+
+  // who is logged in and on which machine, read each time the window opens. Tests:
+  // NAGI_TEST_USER / NAGI_TEST_HOST (nested only), so that no shot has the real ones
+  readonly property bool _nested: Quickshell.env("NAGI_NESTED") === "1"
+  readonly property string user: (root._nested && Quickshell.env("NAGI_TEST_USER")) || Quickshell.env("USER") || Quickshell.env("LOGNAME") || ""
+  property string host: ""
+  // the window's size at opening, in the focused monitor's free area
+  property size windowSize: Qt.size(Theme.settings.width, Theme.settings.height)
 
   Component.onCompleted: root.loadPages()
+
+  Process {
+    id: hostProc
+    command: ["uname", "-n"]
+    stdout: StdioCollector { id: hostOut }
+    onExited: root.host = (root._nested && Quickshell.env("NAGI_TEST_HOST")) || hostOut.text.trim()
+  }
+
+  // measures, then shows the window
+  Process {
+    id: roomProc
+    command: ["hyprctl", "-j", "monitors"]
+    stdout: StdioCollector { id: roomOut }
+    onExited: {
+      let list = []
+      try { list = JSON.parse(roomOut.text) } catch (e) {}
+      const free = Nav.freeArea(list.find(m => m.focused), Theme.size.bar)
+      root.windowSize = Qt.size(Nav.fitSide(Theme.settings.width, free.width, Theme.settings.screenMargin),
+                                Nav.fitSide(Theme.settings.height, free.height, Theme.settings.screenMargin))
+      if (root._opening) root.open = true
+      root._opening = false
+    }
+  }
+  property bool _opening: false
 
   // ------------------------------------------------------------ commands
 
   function command(action, id) {
     if (action === "close") {
+      root._opening = false
       root.open = false
       return ""
     }
     if (action !== "open") return "unknown action '" + action + "' (open, close)"
     let warning = ""
+    if (id !== "" && !Nav.byId(root.pages, id)) id = Pages.resolveId(id)   // an old id
     if (id !== "") {
       if (root.pages.length === 0) root._wanted = id
       else if (Nav.byId(root.pages, id)) root.go(id)
@@ -64,7 +99,11 @@ Singleton {
     }
     if (root.page === "" && root.pages.length > 0) root.go(root.topLevel[0].id)
     if (root.open) root.raiseCount++
-    root.open = true
+    else {
+      root._opening = true
+      hostProc.running = true
+      roomProc.running = true
+    }
     root.loadPages()
     console.info("settings: open " + (root.page || id || "(loading)") + (warning ? " (" + warning + ")" : ""))
     return warning
@@ -82,6 +121,7 @@ Singleton {
   }
 
   function go(id) {
+    if (!Nav.byId(root.pages, id)) id = Pages.resolveId(id)
     if (!Nav.byId(root.pages, id)) return
     root.search = ""
     if (id === root.page) return
@@ -208,6 +248,7 @@ Singleton {
     pagesProc.running = true
   }
   property bool _pagesAgain: false
+  property string _pagesText: ""
 
   Process {
     id: pagesProc
@@ -219,7 +260,9 @@ Singleton {
       let list = null
       try { list = JSON.parse(pagesOut.text) } catch (e) {}
       if (code === 0 && Array.isArray(list)) {
-        root.pages = list
+        // the same pages: nothing is rebuilt
+        if (pagesOut.text !== root._pagesText) root.pages = list
+        root._pagesText = pagesOut.text
         const wanted = root._wanted
         root._wanted = ""
         if (wanted && Nav.byId(list, wanted)) root.go(wanted)
@@ -262,7 +305,10 @@ Singleton {
       else if (code === 0 && v && valuesProc.forPage === root.page) {
         root.values = v
         root.valuesLoaded = true
-      } else if (code !== 0) console.warn("settings: values of " + valuesProc.forPage + ": " + valuesErr.text.trim())
+      } else if (code !== 0) {
+        root.valuesLoaded = true
+        console.warn("settings: values of " + valuesProc.forPage + ": " + valuesErr.text.trim())
+      }
       if (root._valuesAgain || valuesProc.forPage !== root.page) {
         root._valuesAgain = false
         root.loadValues()

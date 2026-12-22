@@ -35,17 +35,13 @@ FocusScope {
     focus: true
   }
 
-  Button {
+  SettingsButton {
     id: choose
+    tab: true
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     text: "Choose…"
-    focused: activeFocus
-    activeFocusOnTab: true
     onClicked: dialog.open()
-    Keys.onSpacePressed: dialog.open()
-    Keys.onReturnPressed: dialog.open()
-    Keys.onEnterPressed: dialog.open()
   }
 
   FolderDialog {

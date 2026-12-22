@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.components
 
-// An info row's value: size.textSmall fgSubtle, right aligned, at most
+// An info row's value: settings.controlSize item, right aligned, at most
 // settings.controlWidth (elided); its command failing: "unavailable" in off.
 Item {
   id: root
@@ -24,7 +24,7 @@ Item {
     horizontalAlignment: Text.AlignRight
     elide: Text.ElideRight
     text: root.failed ? "unavailable" : root.value === null ? "" : String(root.value)
-    font.pixelSize: Theme.size.textSmall
-    color: root.failed ? Theme.color.off : Theme.color.fgSubtle
+    font.pixelSize: Theme.settings.controlSize
+    color: root.failed ? Theme.color.off : Theme.color.item
   }
 }

@@ -301,7 +301,7 @@ Column {
 
   Flow {
     width: parent.width
-    spacing: Theme.settings.segmentGap
+    spacing: Theme.space.lg
 
     Label {
       height: Theme.settings.controlHeight

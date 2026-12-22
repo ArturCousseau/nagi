@@ -2,14 +2,19 @@ import QtQuick
 import qs
 import qs.components
 
-// A section of a settings page: a divider above (not the first), its title (fg, medium),
-// then its rows (SettingsRow), then `extra` when set: a page's view drawn inside the page
-// (NetworkView, BluetoothView, WallpaperView: PageView puts it at the end of the first section).
+// A section of a settings page: a divider above (not the first; layout.settings akane: across
+// the whole page, `pageWidth`), its label, its rows (SettingsRow), then `extra` when set: a
+// view drawn inside the page (NetworkView, BluetoothView, WallpaperView). The rows marked
+// `inView` are drawn by that view, which gets them as its `rows`.
 Column {
   id: root
 
   property var section: null
   property bool first: false
+  property real pageWidth: width
+  readonly property bool akane: Theme.layout.settings === "akane"
+  readonly property var rows: section ? section.rows.filter(r => !r.inView) : []
+  readonly property var viewRows: section ? section.rows.filter(r => r.inView) : []
   property string extra: ""
   signal reveal(Item item)
 
@@ -19,6 +24,10 @@ Column {
     height: visible ? Theme.settings.sectionGap : 0
     Divider {
       horizontal: true
+      layout: root.akane ? "line" : "space"
+      bleed: Theme.settings.contentPaddingX
+      bleedRight: root.pageWidth - root.width - Theme.settings.contentPaddingX
+      tone: Theme.color.barLine
       width: parent.width
       anchors.verticalCenter: parent.verticalCenter
     }
@@ -27,18 +36,23 @@ Column {
   Label {
     visible: !!root.section && !!root.section.title
     text: root.section && root.section.title ? root.section.title : ""
-    font.weight: Theme.font.textMediumWeight
-    color: Theme.color.fg
+    font.pixelSize: Theme.settings.sectionTitleSize
+    color: root.akane ? Theme.color.off : Theme.color.fgSubtle
     bottomPadding: Theme.settings.sectionTitleGap
   }
 
-  Repeater {
-    model: root.section ? root.section.rows : []
-    SettingsRow {
-      required property var modelData
-      width: root.width
-      row: modelData
-      onReveal: item => root.reveal(item)
+  Column {
+    width: parent.width
+    spacing: Theme.settings.rowSpacing
+
+    Repeater {
+      model: root.rows
+      SettingsRow {
+        required property var modelData
+        width: root.width
+        row: modelData
+        onReveal: item => root.reveal(item)
+      }
     }
   }
 
@@ -47,5 +61,9 @@ Column {
     active: root.extra !== ""
     visible: active
     source: root.extra
+    onLoaded: {
+      if (item.rows !== undefined) item.rows = Qt.binding(() => root.viewRows)
+      if (item.reveal !== undefined) item.reveal.connect(x => root.reveal(x))
+    }
   }
 }

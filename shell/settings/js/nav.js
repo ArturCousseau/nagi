@@ -146,6 +146,11 @@ function moveIn(ids, current, dir) {
   return ids[Math.min(ids.length - 1, Math.max(0, i + dir))]
 }
 
+// the place dir away from i in a list of `count`, clamped
+function moveIndex(i, dir, count) {
+  return Math.max(0, Math.min(count - 1, i + dir))
+}
+
 // a list, also one QML hands over as a sequence (Array.isArray is false for those)
 function isList(v) {
   return v !== null && v !== undefined && typeof v === "object" && typeof v.length === "number"
@@ -184,6 +189,18 @@ function capsOf(value) {
     return isList(v) ? v.filter(isList) : []
   } catch (e) {
     return []
+  }
+}
+
+// the room a window has on a monitor (one of `hyprctl -j monitors`): logical px, without what
+// the bar and the dock reserve; `bar`: what to take off the top when nothing says → { width, height }
+function freeArea(m, bar) {
+  if (!m || !(m.scale > 0) || !(m.width > 0) || !(m.height > 0)) return { width: 0, height: 0 }
+  const turned = m.transform % 2 === 1
+  const r = isList(m.reserved) && m.reserved.length === 4 ? m.reserved : [0, bar, 0, 0]
+  return {
+    width: (turned ? m.height : m.width) / m.scale - r[0] - r[2],
+    height: (turned ? m.width : m.height) / m.scale - r[1] - r[3]
   }
 }
 

@@ -3,9 +3,11 @@ import qs
 import qs.components
 
 // SelectBox's menu, made in the window's overlay (fills it: a click outside the list closes
-// it). The list sits under the box (above it when there's no room), as wide, color.surface
-// with a color.border outline; rows settings.menuRowHeight, size.textSmall fgMuted; the
-// highlighted one (hover, ↑↓) color.surfaceAlt and fg; the chosen one has the stamp square.
+// it). The list sits under the box (above it when there's no room), ending where it ends,
+// SelectBox.menuWidth wide, color.raised with a color.border outline; rows
+// settings.menuRowHeight, fgMuted; the highlighted one (hover, ↑↓) fgStrong, on
+// color.surfaceAlt (layout.settings akane: no band). The chosen one has the stamp square: at
+// the right, akane after its name.
 // At most settings.menuMaxRows rows show; more scroll.
 FocusScope {
   id: root
@@ -14,6 +16,7 @@ FocusScope {
   property real listX: 0
   property real listY: 0
 
+  readonly property bool akane: Theme.layout.settings === "akane"
   readonly property var options: box && box.row ? box.row.options : []
   property int highlighted: Math.max(0, options.findIndex(o => box && String(o.value) === String(box.value)))
 
@@ -44,11 +47,11 @@ FocusScope {
     id: list
     readonly property int rows: Math.min(root.options.length, Theme.settings.menuMaxRows)
     x: root.listX
-    width: root.box ? root.box.width : 0
+    width: root.box ? root.box.menuWidth : 0
     height: rows * Theme.settings.menuRowHeight + 2 * Theme.button.border
     y: root.listY + Theme.space.xs + height <= root.height ? root.listY + Theme.space.xs
        : root.listY - (root.box ? root.box.height : 0) - Theme.space.xs - height
-    color: Theme.color.surface
+    color: Theme.color.raised
     radius: Theme.radius.chip
     border.width: Theme.button.border
     border.color: Theme.color.border
@@ -72,31 +75,26 @@ FocusScope {
 
         Rectangle {
           anchors.fill: parent
-          visible: item.lit
+          visible: item.lit && !root.akane
           color: Theme.color.surfaceAlt
         }
 
         Label {
-          anchors.left: parent.left
-          anchors.leftMargin: Theme.settings.controlPaddingX
-          anchors.right: mark.left
-          anchors.rightMargin: Theme.space.sm
+          id: name
+          x: Theme.settings.controlPaddingX
+          width: Math.min(implicitWidth, item.width - 2 * x - Theme.settings.markGap - mark.width)
           anchors.verticalCenter: parent.verticalCenter
           text: item.modelData.label
           elide: Text.ElideRight
-          font.pixelSize: Theme.size.textSmall
-          color: item.lit ? Theme.color.fg : Theme.color.fgMuted
+          font.pixelSize: Theme.settings.controlSize
+          color: item.lit || (root.akane && item.chosen) ? Theme.color.fgStrong : Theme.color.fgMuted
         }
 
-        Rectangle {
+        StampMark {
           id: mark
-          anchors.right: parent.right
-          anchors.rightMargin: Theme.settings.controlPaddingX
+          x: root.akane ? name.x + name.width + Theme.settings.markGap : item.width - Theme.settings.controlPaddingX - width
           anchors.verticalCenter: parent.verticalCenter
-          width: Theme.settings.markSize
-          height: Theme.settings.markSize
           visible: item.chosen
-          color: Theme.color.active
         }
 
         MouseArea {

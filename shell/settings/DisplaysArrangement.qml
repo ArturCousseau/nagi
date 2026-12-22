@@ -131,7 +131,7 @@ Item {
     anchors.left: parent.left
     anchors.bottom: parent.bottom
     anchors.margins: Theme.space.md
-    spacing: Theme.settings.segmentGap
+    spacing: Theme.space.lg
     Repeater {
       model: root.draft.filter(o => o.enabled === false)
       Item {

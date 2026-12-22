@@ -12,7 +12,7 @@ Item {
   property var entry: undefined
 
   implicitWidth: Theme.size.icon
-  implicitHeight: Theme.size.icon
+  implicitHeight: Theme.settings.controlHeight
   activeFocusOnTab: true
   Keys.onSpacePressed: SettingsState.activate(root.row)
   Keys.onReturnPressed: SettingsState.activate(root.row)
@@ -22,7 +22,7 @@ Item {
   Icon {
     anchors.centerIn: parent
     name: "chevron-right"
-    color: root.activeFocus ? Theme.color.fg : Theme.color.off
+    color: root.activeFocus ? Theme.color.fgStrong : Theme.color.off
   }
 
   FocusRing { shown: root.activeFocus }

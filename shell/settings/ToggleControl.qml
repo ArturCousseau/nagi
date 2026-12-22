@@ -26,6 +26,9 @@ Item {
 
   PixelSwitch {
     id: sw
+    applet: true
+    wide: Theme.settings.switchWidth
+    tall: Theme.settings.switchHeight
     checked: root.on
     opacity: root.entry && root.entry.error ? 0.5 : 1
     // the focus ring only comes with the keyboard (Tab): a click doesn't take focus

@@ -3,7 +3,7 @@ import Quickshell.Io
 import qs
 import qs.components
 
-// The Bar page (`view: "bar"`, a sub-page of Appearance): one row per applet that can leave
+// The Bar page (`view: "bar"`): one row per applet that can leave
 // the bar (`nagi applet list --json`, the fixed ones are left out), with the pixel switch.
 // On: `nagi applet enable <id> <its manifest's section>`; off: `nagi applet disable <id>`.
 // Detail: the section it sits in, or why it can't load. Reloads when bar.json changes.
@@ -45,8 +45,8 @@ Column {
 
   Label {
     text: "Applets"
-    font.weight: Theme.font.textMediumWeight
-    color: Theme.color.fg
+    font.pixelSize: Theme.settings.sectionTitleSize
+    color: Theme.layout.settings === "akane" ? Theme.color.off : Theme.color.fgSubtle
     bottomPadding: Theme.settings.sectionTitleGap
   }
 
@@ -60,7 +60,7 @@ Column {
                                      : modelData.wip ? "Work in progress"
                                      : on ? modelData.section.charAt(0).toUpperCase() + modelData.section.slice(1) : ""
       width: root.width
-      height: Math.max(Theme.settings.rowHeight, labels.implicitHeight + Theme.settings.rowGap)
+      height: Math.max(Theme.settings.rowHeight, labels.implicitHeight + Theme.settings.rowGap + Theme.settings.rowSpacing)
 
       HoverHandler {
         onHoveredChanged: SettingsState.hint = hovered
@@ -74,20 +74,21 @@ Column {
         anchors.right: sw.left
         anchors.rightMargin: Theme.space.lg
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Theme.space.xs / 2
+        spacing: Theme.settings.detailGap
         Label {
           width: parent.width
           elide: Text.ElideRight
           text: line.modelData.name
-          color: Theme.color.fgMuted
+          font.pixelSize: Theme.settings.rowSize
+          color: Theme.color.label
         }
         Label {
           width: parent.width
           visible: text !== ""
           elide: Text.ElideRight
           text: line.detail
-          font.pixelSize: Theme.size.textSmall
-          color: line.modelData.status === "requires" || line.modelData.status === "error" ? Theme.color.warning : Theme.color.off
+          font.pixelSize: Theme.settings.detailSize
+          color: line.modelData.status === "requires" || line.modelData.status === "error" ? Theme.color.warning : Theme.layout.settings === "akane" ? Theme.color.off : Theme.color.fgSubtle
         }
       }
 
@@ -106,6 +107,9 @@ Column {
 
         PixelSwitch {
           id: pix
+          applet: true
+          wide: Theme.settings.switchWidth
+          tall: Theme.settings.switchHeight
           checked: line.on
           onToggled: root.toggle(line.modelData)
         }
