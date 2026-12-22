@@ -22,7 +22,8 @@
           "emptyLabel": "No output",
           "requires": [
             "pactl"
-          ]
+          ],
+          "inView": true
         },
         {
           "id": "outputVolume",
@@ -35,7 +36,8 @@
           "set": "nagi volume set {value}",
           "requires": [
             "wpctl"
-          ]
+          ],
+          "inView": true
         },
         {
           "id": "outputMute",
@@ -45,9 +47,11 @@
           "set": "nagi audio mute output {value}",
           "requires": [
             "wpctl"
-          ]
+          ],
+          "inView": true
         }
-      ]
+      ],
+      "view": "audio"
     },
     {
       "id": "input",
@@ -63,7 +67,8 @@
           "emptyLabel": "No input",
           "requires": [
             "pactl"
-          ]
+          ],
+          "inView": true
         },
         {
           "id": "inputVolume",
@@ -76,7 +81,8 @@
           "set": "nagi volume set {value} --input",
           "requires": [
             "wpctl"
-          ]
+          ],
+          "inView": true
         },
         {
           "id": "inputMute",
@@ -86,9 +92,11 @@
           "set": "nagi audio mute input {value}",
           "requires": [
             "wpctl"
-          ]
+          ],
+          "inView": true
         }
-      ]
+      ],
+      "view": "audio"
     }
   ]
 }

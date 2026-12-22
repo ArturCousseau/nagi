@@ -21,11 +21,22 @@ import qs
 //            (blocks applet.headlineBlockSize; secondary: blockSize). The owner hides the label
 //            or line it shows as the caption (PanelSection.labelInHeadline; battery's status).
 // Theme.layout.meter full: the meter takes the whole width (BlockMeter).
+// Settings › Sound uses the same line with its own sizes (arrangement, numberSize, meterSize,
+// meterWidth, numberColumn) and a third arrangement, `beside`: the big number (ValueText) in
+// a column, the meter beside it, the caption after the meter. `released`: a click or a drag
+// on the meter ended.
 Item {
   id: root
 
-  readonly property string headline: Theme.layout.headline
-  readonly property bool stacked: headline === "stacked"
+  property string arrangement: Theme.layout.headline
+  readonly property bool stacked: arrangement === "stacked"
+  readonly property bool beside: arrangement === "beside"
+  // inline / beside: the number's size; 0: the panel's
+  property int numberSize: 0
+  property int meterSize: 0
+  property real meterWidth: 0     // 0: what the parent has left
+  property real numberColumn: 0   // beside: the number's column
+  property int captionSize: Theme.applet.secondarySize
   // stacked: the text at the number's right ("output", "3 h 40 min left")
   property string caption: ""
   property color captionColor: Theme.color.off
@@ -38,6 +49,7 @@ Item {
   property bool aligned: true
   property color meterColor: Theme.color.fg
   signal setRequested(real fraction)
+  signal released()
   signal stepRequested(int direction)
 
   readonly property real dpr: QsWindow.window ? QsWindow.window.devicePixelRatio : 1
@@ -46,8 +58,14 @@ Item {
                                                  : number.implicitWidth + unitLabel.implicitWidth) * dpr) / dpr
   readonly property real gap: Theme.applet.valueGap
 
-  implicitWidth: stacked ? (parent ? parent.width : big.implicitWidth) : numberWidth + gap + meter.width
-  implicitHeight: stacked ? big.baselineOffset + gap + meter.height : Math.max(number.implicitHeight, meter.height)
+  readonly property real besideX: Math.ceil(Math.max(numberColumn, big.implicitWidth + gap) * dpr) / dpr
+
+  implicitWidth: stacked ? (parent ? parent.width : big.implicitWidth)
+               : beside ? besideX + meter.width + (besideCaption.visible ? gap + besideCaption.implicitWidth : 0)
+               : numberWidth + gap + meter.width
+  implicitHeight: stacked ? big.baselineOffset + gap + meter.height
+                : beside ? Math.max(big.implicitHeight, meter.height)
+                : Math.max(number.implicitHeight, meter.height)
 
   TextMetrics {
     id: widest
@@ -58,13 +76,14 @@ Item {
   // ---------------------------------------------------------------- stacked
   Row {
     id: big
-    visible: root.stacked
+    visible: root.stacked || root.beside
     baselineOffset: bigNumber.baselineOffset
 
     ValueText {
       id: bigNumber
       text: Math.round(root.value * 100)
-      pixelSize: root.secondary ? Theme.applet.headlineSmallSize : Theme.applet.headlineSize
+      pixelSize: root.numberSize > 0 ? root.numberSize
+               : root.secondary ? Theme.applet.headlineSmallSize : Theme.applet.headlineSize
       topColor: root.muted ? Theme.color.valueMutedTop : Theme.color.valueTop
       bottomColor: root.muted ? Theme.color.valueMutedBottom : Theme.color.valueBottom
     }
@@ -92,21 +111,31 @@ Item {
     color: root.captionColor
   }
 
+  Label {
+    id: besideCaption
+    visible: root.beside && root.caption !== ""
+    x: meter.x + meter.width + root.gap
+    anchors.verticalCenter: meter.verticalCenter
+    text: root.caption
+    font.pixelSize: root.captionSize
+    color: root.captionColor
+  }
+
   // ---------------------------------------------------------------- inline
   Label {
     id: number
-    visible: !root.stacked
+    visible: !root.stacked && !root.beside
     anchors.verticalCenter: parent.verticalCenter
     text: Math.round(root.value * 100)
     font.family: Theme.font.display
     font.weight: Theme.font.displayWeight
-    font.pixelSize: Theme.applet.valueSize
+    font.pixelSize: root.numberSize > 0 ? root.numberSize : Theme.applet.valueSize
     color: root.muted ? Theme.color.offMuted : Theme.color.fg
   }
 
   Label {
     id: unitLabel
-    visible: !root.stacked && root.unit !== ""
+    visible: !root.stacked && !root.beside && root.unit !== ""
     x: number.implicitWidth
     anchors.baseline: number.baseline
     text: root.unit
@@ -118,14 +147,15 @@ Item {
 
   BlockMeter {
     id: meter
-    x: root.stacked ? 0 : root.numberWidth + root.gap
+    x: root.stacked ? 0 : root.beside ? root.besideX : root.numberWidth + root.gap
     // whole physical px, so the glyph grid starts on a pixel boundary
     y: Math.round((root.stacked ? big.baselineOffset + root.gap : (root.height - height) / 2) * root.dpr) / root.dpr
     value: root.value
-    targetSize: root.stacked && !root.secondary ? Theme.applet.headlineBlockSize : Theme.applet.blockSize
+    targetSize: root.meterSize > 0 ? root.meterSize
+              : root.stacked && !root.secondary ? Theme.applet.headlineBlockSize : Theme.applet.blockSize
     // what is left of the panel's content after the number (the widest one, so the count
     // doesn't change with the value); stacked: the whole width
-    maxWidth: !root.parent ? 0 : root.stacked ? root.parent.width
+    maxWidth: root.meterWidth > 0 ? root.meterWidth : !root.parent ? 0 : root.stacked ? root.parent.width
             : root.parent.width - Math.ceil((widest.advanceWidth + (root.unit !== "" ? unitLabel.implicitWidth : 0)) * root.dpr) / root.dpr - root.gap
     fillColor: root.muted ? Theme.color.offDim : root.meterColor
 
@@ -134,6 +164,9 @@ Item {
       enabled: root.interactive
       visible: root.interactive
       cursorShape: Qt.PointingHandCursor
+      preventStealing: true
+      onReleased: root.released()
+      onCanceled: root.released()
       property real acc: 0
       function setFrom(x) {
         const k = Math.max(1, Math.min(meter.count, Math.ceil(x / width * meter.count)))
