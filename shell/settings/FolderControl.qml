@@ -4,18 +4,15 @@ import Quickshell
 import qs
 import qs.components
 
-// A folder row's control: the path in a text box (TextControl: empty = the default, which the
-// row's detail shows) and "Choose…", the system's folder picker (the portal's, through the Qt
-// platform theme). A picked folder is written at once, home as "~".
-FocusScope {
+// A folder row's control: "Change…", the system's folder picker (the portal's, through the Qt
+// platform theme). A picked folder is written at once, home as "~". The path is the row's
+// detail (SettingsRow), with a warning while the folder isn't there.
+SettingsButton {
   id: root
 
   property var row: null
   property var value: null
   property var entry: undefined
-
-  implicitWidth: field.implicitWidth + Theme.space.sm + choose.implicitWidth
-  implicitHeight: Math.max(field.implicitHeight, choose.implicitHeight)
 
   readonly property string home: Quickshell.env("HOME")
 
@@ -26,23 +23,9 @@ FocusScope {
     SettingsState.set(root.row, path)
   }
 
-  TextControl {
-    id: field
-    anchors.verticalCenter: parent.verticalCenter
-    row: root.row
-    value: root.value
-    entry: root.entry
-    focus: true
-  }
-
-  SettingsButton {
-    id: choose
-    tab: true
-    anchors.right: parent.right
-    anchors.verticalCenter: parent.verticalCenter
-    text: "Choose…"
-    onClicked: dialog.open()
-  }
+  tab: true
+  text: "Change…"
+  onClicked: dialog.open()
 
   FolderDialog {
     id: dialog

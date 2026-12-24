@@ -72,7 +72,13 @@
           "label": "Camera",
           "key": "settings.capture.cameraDevice",
           "optionsCommand": "nagi capture camera options",
-          "emptyLabel": "No camera found"
+          "emptyLabel": "No camera found",
+          "when": {
+            "row": "camera",
+            "is": [
+              "on"
+            ]
+          }
         },
         {
           "id": "camera-corner",
@@ -97,7 +103,13 @@
               "value": "bottom-right",
               "label": "Bottom right"
             }
-          ]
+          ],
+          "when": {
+            "row": "camera",
+            "is": [
+              "on"
+            ]
+          }
         },
         {
           "id": "camera-size",
@@ -114,13 +126,25 @@
               "value": "medium",
               "label": "Medium"
             }
-          ]
+          ],
+          "when": {
+            "row": "camera",
+            "is": [
+              "on"
+            ]
+          }
         },
         {
           "id": "camera-mirror",
           "type": "toggle",
           "label": "Mirror",
-          "key": "settings.capture.cameraMirror"
+          "key": "settings.capture.cameraMirror",
+          "when": {
+            "row": "camera",
+            "is": [
+              "on"
+            ]
+          }
         }
       ]
     }
