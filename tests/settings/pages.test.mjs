@@ -23,7 +23,7 @@ test("the shipped pages: no warnings, in order, every key's default valid", () =
   const { pages, warnings } = build(shipped())
   assert.deepEqual(warnings, [])
   assert.deepEqual(pages.map(p => p.id), ["general", "appearance", "shortcuts", "input", "displays", "network", "bluetooth", "sound", "power",
-    "datetime", "default-apps", "notifications", "bar", "workspaces", "dock", "capture", "about"])
+    "datetime", "default-apps", "notifications", "bar", "workspaces", "dock", "capture", "advanced", "about"])
   for (const p of pages)
     for (const row of P.rowsOf(p)) {
       if (row.type === "link" && row.page) assert.ok(pages.some(q => q.id === row.page), row.page)
@@ -169,4 +169,29 @@ test("the shipped pages: section ids and row ids unique in each file (a twin wou
     const rows = (p.sections || []).flatMap(s => s.rows.map(r => r.id))
     assert.equal(new Set(rows).size, rows.length, p.id + ": " + rows)
   }
+})
+
+test("when, optional, prompt and detached are checked", () => {
+  const button = extra => ({ id: "b", type: "button", label: "b", command: "nagi x {value}", ...extra })
+  const bad = [
+    toggle("a", { when: "b" }), toggle("a", { when: { row: "b", is: [] } }), toggle("a", { optional: true }),
+    button({ prompt: {} }), button({ prompt: { placeholder: "Text" }, command: "nagi x" }), button({ detached: "yes" })
+  ]
+  for (const row of bad) {
+    const { pages, warnings } = build(page([row]))
+    assert.equal(warnings.length, 1, JSON.stringify(row))
+    assert.equal(P.rowsOf(pages[0]).length, 0)
+  }
+  const good = [toggle("a", { when: { row: "b", is: ["on"] } }), button({ prompt: { placeholder: "Text" }, detached: true, requires: ["sh"], optional: true })]
+  assert.deepEqual(build(page(good)).warnings, [])
+})
+
+test("every `when` of the shipped pages names a row of its page and values it can have", () => {
+  for (const p of build(shipped()).pages)
+    for (const item of [...p.sections, ...P.rowsOf(p)].filter(x => x.when)) {
+      const by = P.rowsOf(p).find(r => r.id === item.when.row)
+      assert.ok(by, p.id + ": " + item.when.row)
+      const can = by.type === "toggle" ? ["on", "off"] : by.options.map(o => String(o.value ?? o))
+      for (const v of item.when.is) assert.ok(can.includes(String(v)), p.id + "." + item.id + ": " + v)
+    }
 })

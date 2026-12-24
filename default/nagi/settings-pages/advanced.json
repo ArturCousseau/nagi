@@ -1,0 +1,81 @@
+{
+  "id": "advanced",
+  "title": "Advanced",
+  "kanji": "詳",
+  "icon": "gear",
+  "tint": "neutral",
+  "group": "nagi",
+  "order": 300,
+  "keywords": [
+    "btrfs",
+    "journal",
+    "troubleshooting"
+  ],
+  "sections": [
+    {
+      "id": "shell",
+      "title": "Shell",
+      "rows": [
+        {
+          "id": "restart",
+          "type": "button",
+          "label": "Restart the shell",
+          "detail": "The bar, the dock and this window start again; your apps stay open",
+          "command": "nagi shell restart --settings advanced",
+          "detached": true,
+          "buttonLabel": "Restart…",
+          "confirm": {
+            "title": "Restart the shell?",
+            "button": "Restart",
+            "detail": "The bar and the dock are gone for a moment. This window closes and opens again on this page."
+          }
+        }
+      ]
+    },
+    {
+      "id": "snapshots",
+      "title": "Snapshots",
+      "rows": [
+        {
+          "id": "create",
+          "type": "button",
+          "label": "Create snapshot",
+          "detail": "Of the system, not your files. Asks for your password in a terminal",
+          "detailCommand": "nagi snapshot last",
+          "command": "nagi snapshot --terminal {value}",
+          "prompt": {
+            "placeholder": "Description",
+            "maxLength": 60
+          },
+          "buttonLabel": "Create"
+        },
+        {
+          "id": "assistant",
+          "type": "button",
+          "label": "Btrfs Assistant",
+          "detail": "To see and restore them; or, at boot, Limine's Snapshots menu",
+          "command": "nagi app launch btrfs-assistant",
+          "buttonLabel": "Open",
+          "requires": [
+            "btrfs-assistant"
+          ],
+          "optional": true
+        }
+      ]
+    },
+    {
+      "id": "logs",
+      "title": "Logs",
+      "rows": [
+        {
+          "id": "log",
+          "type": "button",
+          "label": "Shell log",
+          "detail": "What the shell writes, live, in a terminal",
+          "command": "nagi shell log --terminal",
+          "buttonLabel": "Open"
+        }
+      ]
+    }
+  ]
+}

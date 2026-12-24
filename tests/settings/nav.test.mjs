@@ -18,7 +18,7 @@ test("sidebar: the groups and their pages, in order", () => {
     ["System", ["general", "appearance", "shortcuts", "input", "displays", "network", "bluetooth", "sound", "power", "datetime",
       "default-apps", "notifications"]],
     ["Shell", ["bar", "workspaces", "dock", "capture"]],
-    ["", ["about"]]])
+    ["", ["advanced", "about"]]])
   assert.deepEqual(plain(N.sidebar([{ id: "a", group: "shell" }], G)).map(g => g.id), ["shell"])
   assert.deepEqual(plain(N.topLevel(shipped()).map(p => p.id)), plain(N.sidebar(shipped(), G)).flatMap(g => g.pages.map(p => p.id)))
 })
@@ -115,4 +115,35 @@ test("sidebar keys", () => {
   assert.equal(N.moveIn(["a", "b", "c"], "c", 1), "c")
   assert.equal(N.moveIn(["a", "b", "c"], "a", -1), "a")
   assert.equal(N.moveIn(["a", "b"], "x", 1), "a")
+})
+
+test("a row or section with `when`: hidden, and search lands on the row that shows it", () => {
+  const page = { id: "p", sections: [
+    { id: "s", rows: [{ id: "camera" }, { id: "size", when: { row: "camera", is: ["on"] } }] },
+    { id: "labels", when: { row: "style", is: ["custom"] }, rows: [{ id: "label1" }] }] }
+  const v = (camera, style) => ({ camera: { value: camera }, style: { value: style } })
+  const size = page.sections[0].rows[1]
+  assert.equal(N.shows({}, null), true)
+  assert.equal(N.shows(size, null), false)
+  assert.equal(N.shows(size, v("off")), false)
+  assert.equal(N.shows(size, v("on")), true)
+  assert.equal(N.landing(page, "size", v("off", "kanji")), "camera")
+  assert.equal(N.landing(page, "size", v("on", "kanji")), "size")
+  assert.equal(N.landing(page, "label1", v("on", "kanji")), "style")
+  assert.equal(N.landing(page, "label1", v("on", "custom")), "label1")
+})
+
+test("a prompt's line names what is asked", () => {
+  assert.equal(N.rowCommand({ id: "p" }, { type: "button", command: "nagi snapshot --terminal {value}", prompt: { placeholder: "Description" } }),
+    "nagi snapshot --terminal <description>")
+})
+
+test("search finds every row of the shipped pages by its label", () => {
+  const pages = shipped()
+  for (const p of pages)
+    for (const s of p.sections || [])
+      for (const r of s.rows || []) {
+        if (!r.label || r.search === false) continue
+        assert.ok(N.search(pages, r.label, 500, G).some(x => x.page === p.id && x.row === r.id), p.id + "." + r.id)
+      }
 })
