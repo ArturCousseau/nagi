@@ -6,6 +6,8 @@
 // ║      the described binds of the running Hyprland (or the defaults)   ║
 // ║  list [--json]      every shortcut: Nagi's, the launcher's, user.lua ║
 // ║  set <id> <keys|none> · on|off <id> · reset <id|--all>               ║
+// ║  who <keys>         what uses a combination ("": free)               ║
+// ║  opens <id>…        "Opens with <keys>" of the ones that are on      ║
 // ║  apply              writes <config>/hypr/keys.lua from keys.json     ║
 // ║  check [--json]     what `nagi doctor` says                          ║
 // ║  Format: docs/agents/hypr.md, "The user's keys".                     ║
@@ -388,7 +390,7 @@ function described(args) {
   const defaults = args[0] === "--markdown" && args[1] === "--defaults"
   if (one ? args.length !== 2 : defaults ? args.length !== 2
     : args.length > 1 || (args.length === 1 && args[0] !== "--json" && args[0] !== "--markdown"))
-    fail("usage: nagi keys [--json|--markdown [--defaults]|--caps <description>] | list|set|on|off|reset|apply|check")
+    fail("usage: nagi keys [--json|--markdown [--defaults]|--caps <description>] | list|set|on|off|reset|who|opens|apply|check")
   let binds
   if (defaults) binds = registry().map(b => {
     const c = readComb(b.keys)
@@ -426,7 +428,16 @@ if (verb === "list") {
   }
 } else if (verb === "set" && a && b !== undefined) change("set", a, args.slice(2).join(" "))
 else if ((verb === "on" || verb === "off" || verb === "reset") && a && args.length === 2) change(verb, a)
-else if (verb === "apply" && !a) {
+else if (verb === "who" && a) {
+  const spec = args.slice(1).join(" ")
+  const why = ctx.problem(readComb(spec))
+  if (why) fail(`${spec}: ${why}`)
+  const held = ctx.holder(readComb(spec), taken(state(), ""))
+  if (held) console.log(held.name)
+} else if (verb === "opens" && a) {
+  const list = rows(state()).filter(r => args.indexOf(r.id) > 0 && r.enabled && r.keys)
+  if (list.length) console.log("Opens with " + list.map(r => Array.from(r.caps).join(" + ").replace("↵", "Return")).join(" or "))
+} else if (verb === "apply" && !a) {
   const u = readUser()
   const problems = u.problems.concat(apply(u.entries))
   for (const p of problems) console.error("warning: " + p)

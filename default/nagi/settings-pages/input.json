@@ -8,28 +8,61 @@
   "order": 40,
   "sections": [
     {
-      "id": "keyboard",
-      "title": "Keyboard",
+      "id": "layouts",
+      "title": "Layouts",
+      "view": "layouts",
       "rows": [
         {
           "id": "layout",
           "type": "text",
-          "label": "Layout",
+          "label": "Layouts",
           "detail": "XKB layouts, comma separated (us,br)",
           "key": "hypr.input.kb_layout",
           "pattern": "[a-z0-9_-]+(,[a-z0-9_-]+)*",
-          "maxLength": 64
+          "maxLength": 64,
+          "detailCommand": "nagi keyboard list --json",
+          "inView": true
         },
         {
           "id": "variant",
           "type": "text",
-          "label": "Variant",
+          "label": "Layout variants",
           "detail": "One per layout, comma separated",
           "key": "hypr.input.kb_variant",
           "pattern": "[A-Za-z0-9_-]*(,[A-Za-z0-9_-]*)*",
           "maxLength": 64,
-          "allowEmpty": true
+          "allowEmpty": true,
+          "inView": true,
+          "search": false
         },
+        {
+          "id": "options",
+          "type": "text",
+          "label": "Keyboard options",
+          "detail": "XKB options, comma separated",
+          "key": "hypr.input.kb_options",
+          "pattern": "[A-Za-z0-9_:()+-]*(,[A-Za-z0-9_:()+-]*)*",
+          "maxLength": 256,
+          "allowEmpty": true,
+          "inView": true,
+          "search": false
+        },
+        {
+          "id": "switchKey",
+          "type": "select",
+          "label": "Switch layout",
+          "get": "nagi keyboard switch-key",
+          "set": "nagi keyboard switch-key {value}",
+          "optionsCommand": "nagi keyboard switch-key --list --json",
+          "style": "menu",
+          "inView": true
+        }
+      ]
+    },
+    {
+      "id": "keyboard",
+      "title": "Keyboard",
+      "rows": [
         {
           "id": "repeatRate",
           "type": "slider",
@@ -118,5 +151,6 @@
         }
       ]
     }
-  ]
+  ],
+  "keywords": ["variant", "xkb"]
 }

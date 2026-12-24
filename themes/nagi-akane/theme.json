@@ -627,6 +627,7 @@
     "sliderValueGap": 12,
     "menuRowHeight": 30,
     "menuMaxRows": 8,
+    "pickerWidth": 360,
     "placeholderGap": 8,
     "footerGap": 24,
     "flash": 1200,

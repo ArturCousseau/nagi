@@ -191,7 +191,7 @@ test("hypr keys: Hyprland's live value until set; reset takes the key out", t =>
   let v = JSON.parse(run("settings", "values", "input").stdout)
   assert.deepEqual(v.naturalScroll, { value: "off" })
   assert.deepEqual(v.sensitivity, { value: "-0.2" })
-  assert.deepEqual(v.layout, { value: "us" })
+  assert.equal(v.layout.value, "us")
   assert.deepEqual(v.acceleration, { value: "" })
   assert.deepEqual(v.repeatRate, { value: null }, "an option Hyprland doesn't answer: not set")
   assert.equal(run("settings", "get", "hypr.input.touchpad.natural_scroll").stdout, "off\n")

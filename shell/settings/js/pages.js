@@ -271,7 +271,8 @@ function rowError(r) {
       if (why) return why
     }
   }
-  if (r.style !== undefined && !(r.style === "themes" && r.type === "select")) return "style is \"themes\", on a select"
+  if (r.style !== undefined && !((r.style === "themes" || r.style === "menu") && r.type === "select")) return "style is \"themes\" or \"menu\", on a select"
+  if (r.search !== undefined && typeof r.search !== "boolean") return "search is not true or false"
   if (r.inView !== undefined && typeof r.inView !== "boolean") return "inView is not true or false"
   if (r.emptyLabel !== undefined && !isText(r.emptyLabel)) return "emptyLabel must be text"
   if (r.requires !== undefined && requiresError(r.requires)) return requiresError(r.requires)

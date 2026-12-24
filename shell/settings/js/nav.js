@@ -65,8 +65,10 @@ function pageCommand(page) {
   return page.command || "nagi settings open " + page.id
 }
 
-// a select as a row of choices (few, short options) or as a box with a menu
+// a select as a row of choices (few, short options) or as a box with a menu (`style: "menu"`:
+// always)
 function selectStyle(row) {
+  if (row.style === "menu") return "menu"
   const opts = row.options || []
   const chars = opts.reduce((n, o) => n + String(o.label).length, 0)
   return opts.length <= 4 && chars <= 24 ? "segments" : "menu"
@@ -131,6 +133,7 @@ function search(pages, query, limit, groups) {
     if (has(path + " " + (page.keywords || []).join(" "))) out.push({ page: page.id, row: null, section: "", path: place, label: page.title })
     for (const s of page.sections || [])
       for (const row of s.rows) {
+        if (row.search === false) continue
         const text = [path, s.title || "", row.label, row.detail || ""].join(" ")
         if (has(text)) out.push({ page: page.id, row: row.id, section: s.title || "", path: place, label: row.label })
       }

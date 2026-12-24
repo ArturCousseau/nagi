@@ -97,6 +97,12 @@
 #                                                 "br"); next / prev / n (0 = first): switch
 #                                                 every keyboard (the bar's layout toggle)
 #   nagi keyboard layouts [--json]                the layouts, in order, and the active one
+#   nagi keyboard list [--json]                   the layouts by name, the first is the default
+#   nagi keyboard available [--json]              every layout and variant XKB has
+#   nagi keyboard add|remove <layout> [variant]   at most 4, never none
+#   nagi keyboard move <layout> [variant] up|down
+#   nagi keyboard switch-key [none|alt+alt|super+space]   the key that changes the layout
+#                                                 (--list [--json]: what can be chosen)
 #   nagi window list [--json] [--mru] [--workspace <ws>]
 #                                                 the windows (--mru: last focused first;
 #                                                 <ws>: an id, name:<name> or current; the
@@ -328,6 +334,8 @@
 #   nagi keys list [--json]                       every shortcut: Nagi's, the launcher's, user.lua's
 #   nagi keys set <id> <keys|none>                change a key (a taken one is refused)
 #   nagi keys on|off <id> | reset <id|--all>      turn a shortcut on or off, back to the default
+#   nagi keys who <keys>                          what uses a combination (nothing: it is free)
+#   nagi keys opens <id>…                         "Opens with <keys>", the ones that are on
 #   nagi keys apply | check [--json]              write <config>/hypr/keys.lua / what doctor says
 #   nagi toggle nightlight                        not implemented yet
 #   nagi wallpaper [set <file>|clear]             the older name of `nagi theme wallpaper`
@@ -1498,9 +1506,14 @@ keyboard_state() {
 }
 
 cmd_keyboard() {
-  local usage="usage: nagi keyboard layout [next|prev|<n>] | layouts [--json]"
+  local usage="usage: nagi keyboard layout [next|prev|<n>] | layouts [--json] | list | available | add | remove | move | switch-key"
   local state
   case ${1:-} in
+    # which layouts there are, in what order (hypr.json): with the settings' files
+    list | available | add | remove | move | switch-key)
+      command -v node >/dev/null || die "needs 'node' (not in PATH; package: nodejs)"
+      if [[ $1 != list && $1 != available ]]; then settings_lock; fi
+      env NAGI_PATH="$NAGI_PATH" NAGI_CONFIG_DIR="$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-settings.mjs" keyboard "$@" ;;
     layouts)
       [[ $# -le 2 && ( -z ${2:-} || ${2:-} == --json ) ]] || die "$usage"
       state=$(keyboard_state)
@@ -1515,7 +1528,7 @@ cmd_keyboard() {
       if (($# == 1)); then jq -r .active <<<"$state"; return; fi
       local arg=$2 out
       [[ $arg == next || $arg == prev || $arg =~ ^[0-9]$ ]] || die "$usage"
-      (( $(jq '.layouts | length' <<<"$state") > 1 )) || die "only one layout ($(jq -r .active <<<"$state")): add one in Settings › Input"
+      (( $(jq '.layouts | length' <<<"$state") > 1 )) || die "only one layout ($(jq -r .active <<<"$state")): add one in Settings › Keyboard & input"
       out=$(hyprctl switchxkblayout all "$arg" 2>&1) || die "hyprctl: $out"
       [[ $out == ok ]] || die "hyprctl: $out"
       echo "nagi: keyboard layout $(keyboard_state | jq -r .active)"
@@ -3543,6 +3556,16 @@ cmd_keys() {
 
 # ------------------------------------------------------------------ settings, about
 
+# one writer of the user's settings files at a time, until this process ends
+settings_lock() {
+  # already held by the `nagi settings set` this one was started by
+  [[ -z ${NAGI_SETTINGS_LOCKED:-} ]] || return 0
+  need flock
+  exec 8>"${XDG_RUNTIME_DIR:-/tmp}/nagi-settings.lock"
+  flock -w 20 8 || die "settings: another change is still running"
+  export NAGI_SETTINGS_LOCKED=1
+}
+
 # the files and the checks are in bin/nagi-settings.mjs (docs/agents/settings.md)
 cmd_settings() {
   command -v node >/dev/null || die "needs 'node' (not in PATH; package: nodejs)"
@@ -3569,11 +3592,7 @@ cmd_settings() {
       return 0 ;;
   esac
   # one writer at a time (the window will call this too)
-  if [[ $verb == set || $verb == reset ]]; then
-    need flock
-    exec 8>"${XDG_RUNTIME_DIR:-/tmp}/nagi-settings.lock"
-    flock -w 20 8 || die "settings: another change is still running"
-  fi
+  if [[ $verb == set || $verb == reset ]]; then settings_lock; fi
   env NAGI_PATH="$NAGI_PATH" NAGI_CONFIG_DIR="$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-settings.mjs" "$verb" "$@"
 }
 

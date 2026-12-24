@@ -18,6 +18,7 @@ Item {
   property bool dim: false
   property bool warning: false
   property bool clickable: true
+  property bool wrap: false          // a long name takes more lines instead of being cut
   property string line: ""
   default property alias trailing: trail.data
   signal activated()
@@ -77,7 +78,8 @@ Item {
       Label {
         id: name
         width: Math.min(implicitWidth, parent.width - (root.stamp ? Theme.settings.markGap + mark.width : 0))
-        elide: Text.ElideRight
+        elide: root.wrap ? Text.ElideNone : Text.ElideRight
+        wrapMode: root.wrap ? Text.WordWrap : Text.NoWrap
         text: root.text
         font.pixelSize: Theme.settings.rowSize
         color: root.dim ? Theme.color.off

@@ -251,6 +251,7 @@ FocusScope {
     return view === "network" ? "NetworkView.qml"
       : view === "audio" ? "AudioView.qml"
       : view === "battery" ? "BatteryView.qml"
+      : view === "layouts" ? "LayoutsView.qml"
       : view === "bluetooth" ? "BluetoothView.qml"
       : view === "wallpaper" ? "WallpaperView.qml" : ""
   }

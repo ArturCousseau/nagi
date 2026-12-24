@@ -23,6 +23,7 @@ const Values = load("settings/js/values.js")
 const Merge = load("js/merge.js")
 const Command = load("js/command.js")
 const Monitors = load("js/monitors.js")
+const Xkb = load("settings/js/xkb.js")
 
 const warn = m => console.error("nagi: settings: " + m)
 function die(m) {
@@ -101,8 +102,12 @@ function userOf(name, forWrite) {
 }
 
 function writeUser(name, object) {
+  // a new keymap starts on its first layout: the one in use before is put back
+  const kb = o => ["kb_layout", "kb_variant", "kb_options"].map(k => Values.getPath(o || {}, ["input", k])).join("\n")
+  const before = name === "hypr" && reloads() && kb(readObject(userFile(name))) !== kb(object) ? mainKeyboard() : null
   writeAtomic(userFile(name), JSON.stringify(object, null, 2) + "\n")
   if (name === "hypr" || name === "settings") writeHypr(name, object)
+  if (before) keepLayout(before)
 }
 
 // <config>/hypr/settings.lua from hypr.json and settings.json's workspaces; `name` is the
@@ -124,9 +129,13 @@ function writeHypr(name, object) {
     if (old === null ? Values.workspaceRules(merged.workspaces) + Values.displayRules(merged.displays) === "" : old === text) return
   }
   writeAtomic(file, text)
-  // reload only a Hyprland that loads the file: Nagi's base config (NAGI_HYPR, set by
-  // default/hypr/env.lua) or the nested session
-  if (process.env.NAGI_HYPR === "1" || process.env.NAGI_NESTED === "1") spawnSync("hyprctl", ["reload"], { stdio: "ignore" })
+  if (reloads()) spawnSync("hyprctl", ["reload"], { stdio: "ignore" })
+}
+
+// reload only a Hyprland that loads the file: Nagi's base config (NAGI_HYPR, set by
+// default/hypr/env.lua) or the nested session
+function reloads() {
+  return process.env.NAGI_HYPR === "1" || process.env.NAGI_NESTED === "1"
 }
 
 // ── pages ───────────────────────────────────────────────────────────────
@@ -224,6 +233,155 @@ function hyprLiveAsync(row, key) {
     (err, stdout) => done(err ? undefined : hyprParse(row, stdout))))
 }
 
+// ── keyboard layouts (js/xkb.js) ────────────────────────────────────────
+
+const KB = { layout: ["input", "kb_layout"], variant: ["input", "kb_variant"], options: ["input", "kb_options"] }
+// tests: NAGI_XKB_DIR (rules/evdev.lst, symbols/), NAGI_GREETER_SHARE (the installed greeter)
+const xkbDir = process.env.NAGI_XKB_DIR || "/usr/share/X11/xkb"
+const greeterDir = process.env.NAGI_GREETER_SHARE || "/usr/local/share/nagi-greeter"
+
+function tryRead(file) {
+  try { return fs.readFileSync(file, "utf8") } catch (e) { return "" }
+}
+
+const xkbRules = () => Xkb.parseRules(tryRead(path.join(xkbDir, "rules", "evdev.lst")))
+
+// { pairs, index } of the main keyboard as it is now, or null
+function mainKeyboard() {
+  const r = spawnSync("hyprctl", ["devices", "-j"], { encoding: "utf8", timeout: 5000 })
+  try {
+    const all = JSON.parse(r.stdout).keyboards
+    const k = all.find(k => k.main) || all[0]
+    return { pairs: Xkb.pairsOf(k.layout, k.variant), index: k.active_layout_index || 0 }
+  } catch (e) { return null }
+}
+
+// after a reload: the layout that was in use, wherever it is now
+function keepLayout(before) {
+  const now = mainKeyboard()
+  if (!now) return
+  const index = Xkb.follow(before.pairs, before.index, now.pairs)
+  if (index !== now.index) spawnSync("hyprctl", ["switchxkblayout", "all", String(index)], { stdio: "ignore" })
+}
+
+// an input.kb_* string as it applies: hypr.json's, else Hyprland's (user.lua's); null: neither
+function kbValue(p) {
+  const v = effective({ file: "hypr", path: p }, { type: "text" })
+  return typeof v === "string" ? v : null
+}
+
+function kbPairs() {
+  const layout = kbValue(KB.layout)
+  if (layout === null) die("keyboard: can't read the layouts (no Hyprland answers)")
+  return Xkb.pairsOf(layout, kbValue(KB.variant) || "")
+}
+
+// both keys in one write, always as many variants as layouts
+function writePairs(pairs) {
+  const text = Xkb.written(pairs)
+  let object = userOf("hypr", true)
+  for (const k of ["layout", "variant"]) {
+    const next = Values.setPath(object, KB[k], text[k])
+    if (next.error) die(userFile("hypr") + ": " + next.error)
+    object = next.object
+  }
+  writeUser("hypr", object)
+}
+
+// the greeter keeps the keyboard it was installed with: a line when it isn't today's
+function greeterNote(pairs) {
+  const line = tryRead(path.join(greeterDir, "machine.lua")).split("\n").find(l => l.indexOf("kb_layout") >= 0) || ""
+  const field = k => (new RegExp(k + '\\s*=\\s*"([^"]*)"').exec(line) || ["", ""])[1]
+  if (field("kb_layout") === "") return ""
+  const same = (a, b) => JSON.stringify(Xkb.written(a)) === JSON.stringify(Xkb.written(b))
+  return same(Xkb.pairsOf(field("kb_layout"), field("kb_variant")), pairs) ? ""
+    : "The login screen keeps its old layouts until you reinstall the greeter: nagi greeter install"
+}
+
+// layout and variant exist: in the rules, or as a section of the layout's symbols file
+// (br's abnt2 is only there); without either file nothing can be said, so yes
+function xkbHas(rules, layout, variant) {
+  if (Xkb.knows(rules, layout, variant)) return true
+  const symbols = tryRead(path.join(xkbDir, "symbols", layout))
+  if (symbols === "") return Object.keys(rules.layouts).length === 0
+  return !variant || symbols.indexOf('xkb_symbols "' + variant + '"') >= 0
+}
+
+// { layout: the section it is without a variant } ("br": "abnt2"), for the search
+function defaultSections(rules) {
+  const out = {}
+  for (const l of Object.keys(rules.layouts)) {
+    const m = /^\s*default\s+(?:\w+\s+)*xkb_symbols\s+"([^"]+)"/m.exec(tryRead(path.join(xkbDir, "symbols", l)))
+    if (m && m[1] !== "basic") out[l] = m[1]
+  }
+  return out
+}
+
+// the shortcut that uses Super + Space, or ""
+function spaceHolder() {
+  const r = spawnSync(path.join(root, "bin", "nagi"), ["keys", "who", "SUPER + SPACE"], { encoding: "utf8" })
+  return r.status === 0 ? r.stdout.trim() : ""
+}
+
+const KEYBOARD_USAGE = "usage: nagi keyboard list [--json] | available [--json] | add <layout> [variant] | remove <layout> [variant]"
+  + " | move <layout> [variant] up|down | switch-key [none|alt+alt|super+space] | switch-key --list [--json]"
+
+function cmdKeyboard(args) {
+  const json = args[args.length - 1] === "--json"
+  const [verb, ...rest] = json ? args.slice(0, -1) : args
+  const usage = () => die(KEYBOARD_USAGE)
+  if (json && !(["list", "available"].includes(verb) || (verb === "switch-key" && rest[0] === "--list"))) usage()
+  const rules = xkbRules()
+  const named = p => Object.assign({ name: Xkb.nameOf(rules, p.layout, p.variant) }, p)
+  const lines = list => list.map(p => (p.layout + (p.variant ? " " + p.variant : "")).padEnd(24) + p.name).join("\n")
+
+  if (verb === "list" && rest.length === 0) {
+    const pairs = kbPairs()
+    const list = pairs.map(named)
+    const note = greeterNote(pairs)
+    if (json) return console.log(JSON.stringify({ layouts: list, max: Xkb.MAX, note: note }))
+    console.log(lines(list))
+    if (note) console.error("nagi: " + note)
+    return
+  }
+  if (verb === "available" && rest.length === 0) {
+    const list = Xkb.available(rules, defaultSections(rules))
+    return console.log(json ? JSON.stringify(list) : lines(list))
+  }
+  if (verb === "add" || verb === "remove" || verb === "move") {
+    const dir = verb === "move" ? rest.pop() : ""
+    if (rest.length < 1 || rest.length > 2 || (verb === "move" && dir !== "up" && dir !== "down")) usage()
+    const [layout, variant] = rest
+    if (!rest.every((w, i) => /^[A-Za-z0-9_-]+$/.test(w) || (i === 1 && w === ""))) usage()
+    const pairs = kbPairs()
+    if (verb === "add" && !xkbHas(rules, layout, variant))
+      die("keyboard: no layout '" + layout + (variant ? " " + variant : "") + "' (nagi keyboard available)")
+    const next = verb === "add" ? Xkb.added(pairs, layout, variant)
+      : verb === "remove" ? Xkb.removed(pairs, layout, variant) : Xkb.moved(pairs, layout, variant, dir)
+    if (next.error) die("keyboard: " + next.error)
+    writePairs(next.pairs)
+    return console.log("nagi: keyboard layouts " + next.pairs.map(p => named(p).name).join(" · "))
+  }
+  if (verb !== "switch-key" || rest.length > 1) usage()
+  const options = kbValue(KB.options)
+  if (options === null) die("keyboard: can't read the options (no Hyprland answers)")
+  if (rest.length === 0) return console.log(Xkb.switchKey(options))
+  if (rest[0] === "--list") {
+    const list = Xkb.switchChoices(rules, options, spaceHolder() !== "")
+    return console.log(json ? JSON.stringify(list) : list.map(o => o.value.padEnd(24) + o.label).join("\n"))
+  }
+  const word = rest[0]
+  if (word !== Xkb.switchKey(options)) {
+    if (!Xkb.SWITCH.some(s => s.value === word)) die("keyboard: '" + word + "' is not one of " + Xkb.SWITCH.map(s => s.value).join(", "))
+    const holder = word === "super+space" ? spaceHolder() : ""
+    if (holder) die("keyboard: Super + Space is used by " + holder)
+    const next = Values.setPath(userOf("hypr", true), KB.options, Xkb.withSwitchKey(options, word))
+    if (next.error) die(userFile("hypr") + ": " + next.error)
+    writeUser("hypr", next.object)
+  }
+  console.log("nagi: keyboard switch key " + word)
+}
+
 // ── get, set, reset ─────────────────────────────────────────────────────
 
 // the value as it applies: the user's over the repo's; a hypr key nobody set: Hyprland's own
@@ -269,6 +427,16 @@ function cmdSet(name, text) {
   const shown = Values.formatValue(row, parsed.value)
   if (row.key) {
     const key = Pages.parseKey(row.key)
+    // layouts and variants are pairs: setting one writes both
+    const kb = key.file === "hypr" ? key.path.join(".") : ""
+    if (kb === "input.kb_layout" || kb === "input.kb_variant") {
+      const pairs = kbPairs()
+      const next = kb === "input.kb_layout" ? Xkb.withLayouts(pairs, parsed.value) : Xkb.withVariants(pairs, parsed.value)
+      if (next.error) die(name + ": " + next.error)
+      writePairs(next.pairs)
+      console.log("nagi: " + name + " = " + (Xkb.written(next.pairs)[kb === "input.kb_layout" ? "layout" : "variant"] || "\"\""))
+      return
+    }
     const next = Values.setPath(userOf(key.file, true), key.path, parsed.value)
     if (next.error) die(userFile(key.file) + ": " + next.error)
     if (key.file === "settings") {
@@ -292,11 +460,17 @@ function resetRows(rows) {
       const key = Pages.parseKey(row.key)
       if (!files[key.file]) files[key.file] = { object: userOf(key.file, true), changed: false }
       const f = files[key.file]
-      const r = Values.unsetPath(f.object, key.path)
-      if (!r.changed) continue
-      f.object = r.object
-      f.changed = true
-      done.push(row.key)
+      // the layouts and their variants go together
+      const paths = [key.path]
+      if (row.key === "hypr.input.kb_layout") paths.push(KB.variant)
+      if (row.key === "hypr.input.kb_variant") paths.push(KB.layout)
+      for (const p of paths) {
+        const r = Values.unsetPath(f.object, p)
+        if (!r.changed) continue
+        f.object = r.object
+        f.changed = true
+        done.push([key.file].concat(p).join("."))
+      }
     }
   }
   for (const name of Object.keys(files))
@@ -442,6 +616,10 @@ function cmdPrimary(args) {
 const [verb, ...rest] = process.argv.slice(2)
 if (verb === "primary") {
   cmdPrimary(rest)
+  process.exit(0)
+}
+if (verb === "keyboard") {
+  cmdKeyboard(rest)
   process.exit(0)
 }
 const arity = { pages: [0, 1], values: [1, 1], get: [1, 1], set: [2, 2], reset: [1, 1] }

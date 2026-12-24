@@ -1100,6 +1100,7 @@ Singleton {
     readonly property int sliderValueGap: root._num("settings", "sliderValueGap")
     readonly property int menuRowHeight: root._num("settings", "menuRowHeight")
     readonly property int menuMaxRows: root._num("settings", "menuMaxRows")
+    readonly property int pickerWidth: root._num("settings", "pickerWidth")   // LayoutPicker
     readonly property int placeholderGap: root._num("settings", "placeholderGap")
     readonly property int footerGap: root._num("settings", "footerGap")
     readonly property int flash: root._num("settings", "flash")
