@@ -339,7 +339,7 @@ Singleton {
     id: debounce
     interval: 150
     onTriggered: {
-      for (const f of [settingsFile, dockFile, hyprFile, barFile, themeFile]) f.reload()
+      for (const f of [settingsFile, dockFile, hyprFile, barFile, themeFile, keysFile, launcherFile]) f.reload()
       root.changes++
       root.loadValues()
     }
@@ -362,6 +362,8 @@ Singleton {
   Watched { id: hyprFile; path: root.configDir + "/hypr.json" }
   Watched { id: barFile; path: root.configDir + "/bar.json" }
   Watched { id: themeFile; path: root.configDir + "/theme.json" }
+  Watched { id: keysFile; path: root.configDir + "/keys.json" }
+  Watched { id: launcherFile; path: root.configDir + "/launcher.json" }
   // a file that doesn't exist yet: its folder shows it appear
   Watched { path: root.configDir }
   FileView {

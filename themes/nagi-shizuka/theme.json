@@ -711,7 +711,17 @@
     "miniNumber": 22,
     "miniMeter": 8,
     "miniLine": 4,
-    "miniGap": 8
+    "miniGap": 8,
+    "offOpacity": 0.5,
+    "checkSize": 14,
+    "tableRowHeight": 40,
+    "tableHeadHeight": 28,
+    "tableGap": 12,
+    "tableStackBelow": 560,
+    "aliasWidth": 96,
+    "aliasNarrowWidth": 68,
+    "hotkeyWidth": 190,
+    "hotkeyNarrowWidth": 168
   },
   "identify": {
     "size": 220,

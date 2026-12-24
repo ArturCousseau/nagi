@@ -1,0 +1,17 @@
+{
+  "id": "shortcuts",
+  "title": "Shortcuts",
+  "kanji": "捷",
+  "icon": "terminal",
+  "tint": "blue",
+  "group": "system",
+  "order": 30,
+  "view": "shortcuts",
+  "command": "nagi keys list",
+  "keywords": [
+    "hotkeys",
+    "keybinds",
+    "keys",
+    "alias"
+  ]
+}

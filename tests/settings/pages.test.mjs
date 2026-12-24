@@ -22,7 +22,7 @@ const toggle = (id, extra = {}) => ({ id, type: "toggle", label: id, key: "dock.
 test("the shipped pages: no warnings, in order, every key's default valid", () => {
   const { pages, warnings } = build(shipped())
   assert.deepEqual(warnings, [])
-  assert.deepEqual(pages.map(p => p.id), ["general", "appearance", "input", "displays", "network", "bluetooth", "sound", "power",
+  assert.deepEqual(pages.map(p => p.id), ["general", "appearance", "shortcuts", "input", "displays", "network", "bluetooth", "sound", "power",
     "datetime", "default-apps", "notifications", "bar", "workspaces", "dock", "capture", "about"])
   for (const p of pages)
     for (const row of P.rowsOf(p)) {

@@ -6,7 +6,7 @@ import "js/nav.js" as Nav
 // The right side of the settings window (color.bgAlt): the header (a sub-page: ← and its
 // parents' titles; the title, its kanji, and at the right the `nagi` line of the hovered or
 // focused row, else the page's), then one of: the search results, a page's own view
-// (`view: "bar"`, `"displays"`), the placeholder of a page with nothing yet, or its sections of rows and
+// (`view: "bar"`, `"displays"`, `"shortcuts"`), the placeholder of a page with nothing yet, or its sections of rows and
 // "Reset to defaults". A view drawn among the rows goes at the end of the first section (a
 // page's: `"network"`, `"bluetooth"`) or of its own (a section's: `"wallpaper"`). One column,
 // at most settings.columnWidth wide. Scrolls when taller than the window.
@@ -61,7 +61,7 @@ FocusScope {
     id: flick
     anchors.fill: parent
     contentWidth: width
-    contentHeight: body.height + 2 * Theme.settings.contentPaddingY
+    contentHeight: table.active ? height : body.height + 2 * Theme.settings.contentPaddingY
     boundsBehavior: Flickable.StopAtBounds
     clip: true
 
@@ -186,6 +186,16 @@ FocusScope {
         onLoaded: item.pageWidth = Qt.binding(() => root.width)
       }
 
+      // the Shortcuts table scrolls itself: it takes the rest of the page's height
+      Loader {
+        id: table
+        width: parent.width
+        active: !root.searching && !!root.page && root.page.view === "shortcuts"
+        visible: active
+        height: active ? Math.max(0, flick.height - y - 2 * Theme.settings.contentPaddingY) : 0
+        source: "ShortcutsView.qml"
+      }
+
       // ---------------------------------------------------------- placeholder
       Column {
         width: parent.width
@@ -246,7 +256,7 @@ FocusScope {
   }
 
   // a page with no rows and no own view: its placeholder (an unknown view too)
-  readonly property bool _ownView: !!page && (page.view === "bar" || page.view === "displays")
+  readonly property bool _ownView: !!page && (page.view === "bar" || page.view === "displays" || page.view === "shortcuts")
   readonly property bool _empty: !!page && !_ownView && (!page.sections || page.sections.length === 0)
 
   // another page starts at its top (the same one read again keeps its scroll)

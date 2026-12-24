@@ -36,11 +36,14 @@ Item {
   // a select with the options `nagi settings values` gave
   readonly property var shownRow: Nav.withOptions(row, entry)
   readonly property string rowState: Nav.rowState(row, entry)
-  readonly property string error: row && SettingsState.errors[row.id] ? SettingsState.errors[row.id] : ""
+  // a keys row with `bind` edits that shortcut (HotkeyControl)
+  readonly property var bound: row && row.bind ? Shortcuts.byId[row.bind] || null : null
+  readonly property string error: row && row.bind && Shortcuts.messages[row.bind] ? Shortcuts.messages[row.bind]
+    : row && SettingsState.errors[row.id] ? SettingsState.errors[row.id] : ""
   readonly property string control: !row || own !== null || rowState !== "" || Nav.waitsForOptions(row, entry) ? ""
     : row.type === "toggle" ? "ToggleControl.qml"
     : row.style === "themes" ? "ThemesControl.qml"
-    : row.type === "keys" ? "KeysControl.qml"
+    : row.type === "keys" ? (row.bind ? "HotkeyControl.qml" : "KeysControl.qml")
     : row.type === "select" ? (Nav.selectStyle(shownRow) === "segments" ? "SelectSegments.qml" : "SelectBox.qml")
     : row.type === "slider" ? "SliderControl.qml"
     : row.type === "text" ? "TextControl.qml"
@@ -131,6 +134,7 @@ Item {
       text: root.error !== "" ? root.error
         : root.rowState === "unavailable" ? "Needs " + root.entry.unavailable
         : root.ownDetail !== "" ? root.ownDetail
+        : root.bound && root.bound.reason !== "" ? root.bound.reason
         : root.entry && root.entry.detail ? root.entry.detail
         : root.row && root.row.detail ? root.row.detail
         : root.row && root.row.detailCommand && !root.entry ? " " : ""

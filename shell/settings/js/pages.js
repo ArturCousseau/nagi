@@ -290,6 +290,7 @@ function rowError(r) {
       return "confirm needs title and button"
   }
   if (r.type === "keys" && r.command === undefined) return "no command"
+  if (r.bind !== undefined && !(r.type === "keys" && isText(r.bind))) return "bind is a keys row's shortcut id"
   if (r.type === "info" && (r.command !== undefined) === (r.key !== undefined)) return "needs either command or key"
   return ""
 }

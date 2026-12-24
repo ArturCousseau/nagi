@@ -15,7 +15,7 @@ const G = plain(P.GROUPS)
 
 test("sidebar: the groups and their pages, in order", () => {
   assert.deepEqual(plain(N.sidebar(shipped(), G)).map(g => [g.title, g.pages.map(p => p.id)]), [
-    ["System", ["general", "appearance", "input", "displays", "network", "bluetooth", "sound", "power", "datetime",
+    ["System", ["general", "appearance", "shortcuts", "input", "displays", "network", "bluetooth", "sound", "power", "datetime",
       "default-apps", "notifications"]],
     ["Shell", ["bar", "workspaces", "dock", "capture"]],
     ["", ["about"]]])

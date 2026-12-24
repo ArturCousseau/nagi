@@ -20,20 +20,29 @@
           "type": "keys",
           "label": "Launcher",
           "detail": "Opens the root search",
-          "command": "nagi keys --caps Launcher"
+          "command": "nagi keys --caps Launcher",
+          "bind": "launcher"
         },
         {
           "id": "nagiMenu",
           "type": "keys",
           "label": "Nagi menu",
           "detail": "Opens the Nagi menu directly",
-          "command": "nagi keys --caps 'Nagi menu'"
+          "command": "nagi keys --caps 'Nagi menu'",
+          "bind": "nagi-menu"
         },
         {
           "id": "settings",
           "type": "keys",
           "label": "Settings",
-          "command": "nagi keys --caps Settings"
+          "command": "nagi keys --caps Settings",
+          "bind": "settings"
+        },
+        {
+          "id": "all",
+          "type": "link",
+          "label": "All shortcuts",
+          "page": "shortcuts"
         }
       ]
     },
