@@ -294,16 +294,8 @@ test("Configure rows: Hotkey and Alias, then the preferences, filtered by the se
   assert.equal(C.rows({ id: "a", name: "A", preferences: [] }, {}, {}, "", [], {}, "").filter(r => r.type === "section").length, 1)
 })
 
-test("the key recorder: HYPR, modifiers needed, keys Hyprland knows", () => {
-  assert.equal(C.recorded(true, true, true, true, 0x44).combo, "HYPR + SHIFT + D")
-  assert.equal(C.recorded(true, true, true, false, 0x56).combo, "HYPR + V")
-  assert.equal(C.recorded(false, true, false, false, 0x20).combo, "ALT + SPACE")
-  assert.equal(C.recorded(true, false, true, false, 0x01000030).combo, "CTRL + SUPER + F1")
-  assert.equal(C.recorded(true, true, true, true, 0x21).combo, "HYPR + SHIFT + 1")
-  assert.match(C.recorded(false, false, false, true, 0x44).error, /Hold HYPR/)
-  assert.match(C.recorded(true, false, false, false, 0x01000020).error, /can't/)
-  assert.equal(C.isModifier(0x01000021), true)
-  assert.equal(C.isModifier(0x44), false)
+test("the key recorder: what it records is what `nagi launcher` accepts", () => {
+  const C = load("js/combo.js")
   // what it records is what `nagi launcher` accepts
   const w = world()
   const r = spawnSync(join(repo, "bin/nagi"), ["launcher", "shortcuts", "set", "downloads", C.recorded(true, true, true, true, 0x44).combo, "--json"], { env: env(w), encoding: "utf8" })

@@ -4,7 +4,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { load, plain } from "../dock/load.mjs"
 
-const K = load("services/js/keys.js")
+const K = load("services/js/keys.js", ["js/combo.js"])
 const bind = (modmask, key, description, more) => Object.assign({ modmask, key, keycode: 0, submap: "", description }, more)
 
 test("combos: modifiers in order, mouse names, binds by key code", () => {

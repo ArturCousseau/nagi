@@ -3,8 +3,9 @@
 import { readFileSync } from "node:fs"
 import vm from "node:vm"
 
-export function load(rel) {
+export function load(rel, before = []) {
   const ctx = vm.createContext({ console })
+  for (const b of before) vm.runInContext(readFileSync(new URL("../../shell/" + b, import.meta.url), "utf8"), ctx, { filename: b })
   vm.runInContext(readFileSync(new URL("../../shell/" + rel, import.meta.url), "utf8"), ctx, { filename: rel })
   return ctx
 }

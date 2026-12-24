@@ -1,9 +1,10 @@
 // `hyprctl binds -j` → the binds `nagi keys` lists: only the described ones, in the order
 // they were bound. Plain JS, no Qt globals, no imports (tests/services/keys.test.mjs).
+// The key caps are shell/js/combo.js's, loaded before this file (the same context).
 // bin/nagi-keys.mjs reads Hyprland.
 
 // Hyprland's modmask bits, in the order a combo is written
-var MODS = [[64, "SUPER"], [1, "SHIFT"], [4, "CTRL"], [8, "ALT"]]
+var BIND_MODS = [[64, "SUPER"], [1, "SHIFT"], [4, "CTRL"], [8, "ALT"]]
 
 var KEY_NAMES = {
   "mouse:272": "left button", "mouse:273": "right button", "mouse:274": "middle button",
@@ -15,10 +16,10 @@ var KEY_NAMES = {
 var UNNAMED = "(by key code)"
 
 function mods(mask) {
-  return MODS.filter(m => (mask & m[0]) !== 0).map(m => m[1])
+  return BIND_MODS.filter(m => (mask & m[0]) !== 0).map(m => m[1])
 }
 
-function keyName(b) {
+function bindKey(b) {
   if (typeof b.key === "string" && b.key !== "") return KEY_NAMES[b.key] || b.key
   if (b.keycode > 0) return "code:" + b.keycode
   return UNNAMED
@@ -26,7 +27,7 @@ function keyName(b) {
 
 function entry(b) {
   const m = mods(b.modmask || 0)
-  const key = keyName(b)
+  const key = bindKey(b)
   return {
     keys: m.concat([key]).join(" + "), mods: m, key: key, description: b.description,
     submap: b.submap || "", locked: !!b.locked, repeat: !!b.repeat, release: !!b.release,
@@ -40,20 +41,10 @@ function list(binds) {
     .map(entry)
 }
 
-var CAP_NAMES = { SUPER: "Super", SHIFT: "Shift", CTRL: "Ctrl", ALT: "Alt", ESCAPE: "Esc", RETURN: "↵", SPACE: "Space",
-  TAB: "Tab", comma: ",", period: ".", slash: "/", semicolon: ";", minus: "-", equal: "=" }
-
-// one bind as key caps: ["HYPR", "Space"]. CTRL + ALT + SUPER together are one key, HYPR
-function caps(e) {
-  const hypr = ["CTRL", "ALT", "SUPER"].every(m => e.mods.indexOf(m) >= 0)
-  const held = hypr ? ["HYPR"].concat(e.mods.filter(m => m === "SHIFT")) : e.mods
-  const key = CAP_NAMES[e.key] || CAP_NAMES[e.key.toUpperCase()] || (e.key.length === 1 ? e.key.toUpperCase() : e.key)
-  return held.map(m => CAP_NAMES[m] || m).concat([key])
-}
-
 // the key caps of every bind with this description (outside a submap), as bound
 function capsOf(entries, description) {
-  return entries.filter(e => e.description === description && e.submap === "").map(caps)
+  return entries.filter(e => e.description === description && e.submap === "")
+    .map(e => caps(BIND_MODS.reduce((mask, m) => e.mods.indexOf(m[1]) >= 0 ? mask | m[0] : mask, 0), e.key))
 }
 
 // combos bound more than once (same keys, submap and press / release) with different

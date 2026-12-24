@@ -5,6 +5,7 @@ import Quickshell.Io
 import qs
 import qs.dialogs
 import qs.lock
+import qs.services
 import "js/items.js" as Items
 import "js/actions.js" as Actions
 import "js/search.js" as Search
@@ -68,7 +69,7 @@ Singleton {
   // what the footer's "Undo" does while its notice shows: { key, id, item }
   property var undo: null
   // the Configure page (45b): recording a hotkey, editing a text or number row
-  property bool recording: false
+  readonly property bool recording: KeyRecorder.owner === "launcher"
   property string editing: ""
   property string editText: ""
   property string hotkeyMessage: ""
@@ -313,7 +314,10 @@ Singleton {
   }
 
   onNavChanged: Qt.callLater(root._sync)
-  onOpenChanged: Qt.callLater(root._sync)
+  onOpenChanged: {
+    if (!root.open) KeyRecorder.stop("launcher")
+    Qt.callLater(root._sync)
+  }
   Connections {
     target: LauncherExtensions
     function onListChanged() { Qt.callLater(root._sync) }
@@ -531,7 +535,7 @@ Singleton {
 
   function pressEscape() {
     if (root.recording) {
-      root.recording = false
+      KeyRecorder.stop("launcher")
       return
     }
     if (root.editing !== "") {
@@ -566,7 +570,7 @@ Singleton {
   }
 
   function stopConfigInput() {
-    root.recording = false
+    KeyRecorder.stop("launcher")
     root.editing = ""
     root.editText = ""
     root.aliasTarget = null
@@ -576,14 +580,6 @@ Singleton {
     LauncherExtensions.setPref(root.configFound.ext.id, row.pref, value, err => {
       if (err !== "") root._say(err)
     })
-  }
-
-  // recording a hotkey: Hyprland in an empty submap, so a key it binds reaches this window
-  // (nagi launcher submap hold leaves it when stopped, when the shell dies, after 60 s)
-  Process {
-    id: recordHold
-    command: [root.nagi, "launcher", "submap", "hold", "60"]
-    running: root.recording && root.open
   }
 
   // a button row of the Configure page (Clipboard: Clear history): the backend's action, after
@@ -611,7 +607,7 @@ Singleton {
     if (row.kind === "hotkey") {
       root.hotkeyMessage = ""
       root.hotkeyWarn = false
-      root.recording = true
+      KeyRecorder.start("launcher")
     } else if (row.kind === "alias" || row.kind === "text" || row.kind === "number") {
       root.editText = row.value === undefined ? "" : String(row.value)
       root.editing = row.id
@@ -659,29 +655,18 @@ Singleton {
 
   // a key while recording the hotkey (ctrl, alt, meta = super, shift, Qt's key code)
   function recordKey(ctrl, alt, meta, shift, code) {
-    if (Configure.isModifier(code)) return
+    const r = KeyRecorder.read(ctrl, alt, meta, shift, code)
+    if (r.wait) return
     const key = root.configFound ? root.configFound.cmd.key : ""
-    if (code === Qt.Key_Escape && !ctrl && !alt && !meta) {
-      root.recording = false
-      return
-    }
-    if ((code === Qt.Key_Backspace || code === Qt.Key_Delete) && !ctrl && !alt && !meta) {
-      root.recording = false
-      LauncherExtensions.setHotkey(key, "", r => {
-        root.hotkeyMessage = r.ok ? "Hotkey removed" : r.reason
-        root.hotkeyWarn = !r.ok
-      })
-      return
-    }
-    const r = Configure.recorded(ctrl, alt, meta, shift, code)
     if (r.error) {
       root.hotkeyMessage = r.error
       root.hotkeyWarn = true
       return
     }
-    root.recording = false
-    LauncherExtensions.setHotkey(key, r.combo, res => {
-      root.hotkeyMessage = res.ok ? "Saved: " + res.caps.join(" + ") : res.reason
+    KeyRecorder.stop("launcher")
+    if (r.cancel) return
+    LauncherExtensions.setHotkey(key, r.remove ? "" : r.combo, res => {
+      root.hotkeyMessage = !res.ok ? res.reason : r.remove ? "Hotkey removed" : "Saved: " + res.caps.join(" + ")
       root.hotkeyWarn = !res.ok
     })
   }
