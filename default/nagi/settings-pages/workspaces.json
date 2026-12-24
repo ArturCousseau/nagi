@@ -56,7 +56,13 @@
           "key": "settings.workspaces.shown",
           "min": 1,
           "max": 10,
-          "step": 1
+          "step": 1,
+          "when": {
+            "row": "layout",
+            "is": [
+              "list"
+            ]
+          }
         }
       ]
     },
@@ -71,7 +77,7 @@
           "key": "settings.workspaces.labels.1",
           "allowEmpty": true,
           "maxLength": 32,
-          "detail": "Empty: its number"
+          "inView": true
         },
         {
           "id": "label2",
@@ -79,7 +85,8 @@
           "label": "Workspace 2",
           "key": "settings.workspaces.labels.2",
           "allowEmpty": true,
-          "maxLength": 32
+          "maxLength": 32,
+          "inView": true
         },
         {
           "id": "label3",
@@ -87,7 +94,8 @@
           "label": "Workspace 3",
           "key": "settings.workspaces.labels.3",
           "allowEmpty": true,
-          "maxLength": 32
+          "maxLength": 32,
+          "inView": true
         },
         {
           "id": "label4",
@@ -95,7 +103,8 @@
           "label": "Workspace 4",
           "key": "settings.workspaces.labels.4",
           "allowEmpty": true,
-          "maxLength": 32
+          "maxLength": 32,
+          "inView": true
         },
         {
           "id": "label5",
@@ -103,7 +112,8 @@
           "label": "Workspace 5",
           "key": "settings.workspaces.labels.5",
           "allowEmpty": true,
-          "maxLength": 32
+          "maxLength": 32,
+          "inView": true
         },
         {
           "id": "label6",
@@ -111,7 +121,8 @@
           "label": "Workspace 6",
           "key": "settings.workspaces.labels.6",
           "allowEmpty": true,
-          "maxLength": 32
+          "maxLength": 32,
+          "inView": true
         },
         {
           "id": "label7",
@@ -119,7 +130,8 @@
           "label": "Workspace 7",
           "key": "settings.workspaces.labels.7",
           "allowEmpty": true,
-          "maxLength": 32
+          "maxLength": 32,
+          "inView": true
         },
         {
           "id": "label8",
@@ -127,7 +139,8 @@
           "label": "Workspace 8",
           "key": "settings.workspaces.labels.8",
           "allowEmpty": true,
-          "maxLength": 32
+          "maxLength": 32,
+          "inView": true
         },
         {
           "id": "label9",
@@ -135,7 +148,8 @@
           "label": "Workspace 9",
           "key": "settings.workspaces.labels.9",
           "allowEmpty": true,
-          "maxLength": 32
+          "maxLength": 32,
+          "inView": true
         },
         {
           "id": "label10",
@@ -143,9 +157,17 @@
           "label": "Workspace 10",
           "key": "settings.workspaces.labels.10",
           "allowEmpty": true,
-          "maxLength": 32
+          "maxLength": 32,
+          "inView": true
         }
-      ]
+      ],
+      "view": "labels",
+      "when": {
+        "row": "style",
+        "is": [
+          "custom"
+        ]
+      }
     }
   ]
 }
