@@ -39,9 +39,13 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
   session bus), so nested launches use the shell's path.
 
 - The installed session (`install.md`): `nagi shell status|restart|stop|run`
-  (`nagi-shell.service`), `nagi doctor [--json]`.
+  (`nagi-shell.service`), `nagi doctor [--json]`. `nagi shell restart --settings <page>`: then opens the
+  settings on that page (Advanced); `nagi shell log [--terminal]`: follows the log, here or in a new terminal.
 - Snapshots and the system update (`system.md`): `nagi snapshot [--json] <description>`,
-  `nagi snapshot list [--json]`, `nagi update` = `nagi-update`.
+  `nagi snapshot list [--json]`, `nagi update` = `nagi-update`. `--terminal` (`nagi snapshot --terminal
+  <description>`, `nagi update --terminal`): the same in a new terminal, which waits for Enter at the
+  end. `nagi snapshot last` / `nagi update last`: one line about the last one, or why not (exit 1; snapper
+  answers without a password only when its config allows the user).
 - Which layouts there are (46d): `nagi keyboard list|available|add|remove|move|switch-key`
   (`system.md`). `nagi notify count`: how many the history holds. `nagi keys who <keys>`: what uses a
   combination (nothing: free); `nagi keys opens <id>…`: "Opens with Super + Return".
@@ -52,7 +56,7 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
   `nagi media play-pause|next|previous`, `nagi record toggle`, `nagi keys [--json|--markdown|--caps <description>]`.
 - `nagi settings open [page]|close|status [--json]|pages|values|get|set|reset` (`settings.md`;
   `open`, `close`, `status` go to the shell over IPC: `settings`, `settingsStatus`).
-  `nagi about [version|quickshell|os|kernel|hyprland]`.
+  `nagi about [version|commit|license|quickshell|os|kernel|hyprland|repository]` (`repository` opens it in the browser).
 - The menu is the launcher's `nagi` extension: `nagi launcher open nagi` (`nagi menu [open|close|toggle]
   [capture|toggle]` is a short way in; `launcher-extensions.md`). `nagi trash put <path>`, `nagi open --editor|--folder <path>`,
   `nagi app path <id>|paths`. `nagi toggle|

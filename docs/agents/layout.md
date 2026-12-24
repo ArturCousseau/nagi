@@ -55,7 +55,7 @@ shell/
                          #   Sidebar, PageView, SettingsRow + one control file per row type, BarView,
                          #   DisplaysView (+ DisplaysArrangement, DisplayRow, KeepCard), NetworkView
                          #   (+ NetworkLine, SignalIcon), BluetoothView (+ DeviceLine), ListHeading, Spinner
-  settings/js/           # pages.js, values.js, nav.js, lists.js: pages, values, sidebar / search / keys,
+  settings/js/           # pages.js, values.js, nav.js, lists.js, applets.js: pages, values, sidebar / search / keys,
                          #   the Network and Bluetooth lists (pure, tests/settings/)
   js/                    # merge.js: the deep merge Settings, DockConfig and MenuConfig share;
                          #   monitors.js: the rules of `nagi monitor` (tests/monitors/)

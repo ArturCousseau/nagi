@@ -6,8 +6,8 @@
 emblem, wordmark).
 
 - **Symbol** `branding/symbol.svg` (stroke, `currentColor`): in the shell it is `components/NagiSymbol.qml`, drawn from the
-  same path data in `Theme.color.fg` at `Theme.size.symbol` (16). Used by the bar's left end (`applets/system`) and the
-  About page (`"symbol": true` in the page JSON). `tests/components/branding.test.mjs` fails if the QML and the SVG
+  same path data in `Theme.color.fg` at `Theme.size.symbol` (16). Used by the bar's left end (`applets/system`) the top
+  of the About page (`shell/settings/AboutView.qml`, `settings.heroSymbol` in `fgStrong`). `tests/components/branding.test.mjs` fails if the QML and the SVG
   paths differ: change both. Never the old blue.
 - **Emblem** `branding/emblem.svg`: the greeter's blurred decoration (`shell/greeter/GreeterEmblem.qml`, tokens
   `greeter.emblem*`). The greeter's copy in `/usr/local/share/nagi-greeter` carries `branding/`

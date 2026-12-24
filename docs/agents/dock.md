@@ -13,7 +13,7 @@ default, as `nagi applet` does with `bar.json`); the shell never writes it.
 
 | Key | Default | Use |
 |---|---|---|
-| `monitor` | `""` | output the dock lives on; `""` or not connected = the first screen. It lists the windows of every monitor |
+| `monitor` | `""` | output the dock lives on; `""` or not connected = the first screen. It lists the windows of every monitor. `nagi dock monitors [--json]` lists the choices (the first screen, then port · model of the connected ones; never the serial number); `nagi settings set dock.monitor` takes only those, and Settings shows one that isn't connected as current |
 | `pinned` | ghostty, chromium, zed, nautilus | desktop entry ids, in order. A pin with no desktop entry and no window isn't shown (one warning) |
 | `folders` | `~/Downloads` (modified, grid), `trash` (modified, list) | folder tiles after the apps, in order: `{ path, sort, view }`; path `~/…`, absolute, or `trash`; sort `name|kind|modified|size`, view `grid|list`. Written by `nagi dock pin-folder|unpin-folder` (and the popover's sort / view) |
 | `minimized` | `true` | the minimized windows' section (between open apps and folders). `false`: no section; minimizing still works. Not true/false: warning, `true` |
@@ -66,7 +66,7 @@ default, as `nagi applet` does with `bar.json`); the shell never writes it.
   presence, hovered, tracking).
 - `nagi dock list [--json]` (pinned, open: windows, mark, badge; minimized windows; `config`
   = the user file, the pin list, `minimized`, `restoreTo`), `nagi dock pin <app-id> [n]` (the app's desktop entry id; n from 1,
-  default last), `nagi dock unpin <app-id>`, `nagi dock move <app-id> <n>`, `nagi dock reload`.
+  default last), `nagi dock unpin <app-id>`, `nagi dock move <app-id> <n>`, `nagi dock reload`. Settings › Dock › Pinned runs the same commands.
   The order is worked out by the shell (`js/pins.js` `apply`, IPC `dockPin`), so they need it
   running; `bin/nagi` writes the file. Tests: `nested run nagi dock …` writes the nested
   test config (`nested run` sets `NAGI_CONFIG_DIR` to it, see `nested.md`); another

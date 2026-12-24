@@ -53,6 +53,7 @@ pages exist: nothing of it is copied.
 | `shell/js/battery.js` | the battery's words, the panel's and the Power page's (pure, `tests/shell/battery.test.mjs`) |
 | `shell/settings/js/xkb.js` | the keyboard layouts: `evdev.lst`, pairs, the `grp:` option, the picker's search (pure, `tests/settings/xkb.test.mjs`) |
 | `shell/settings/js/lists.js` | the Network and Bluetooth lists: order, a line's state, its commands (pure, `tests/settings/lists.test.mjs`) |
+| `shell/settings/js/applets.js` | the Bar page's lists: order, where an applet can go, why one doesn't load (pure, `tests/settings/applets.test.mjs`) |
 | `shell/settings/*.qml` | the window (below) |
 | `bin/nagi-settings.mjs` | files and commands behind `nagi settings` (needs node) |
 
@@ -99,27 +100,31 @@ commands, `<page>.<row>` (`notifications.dnd`).
 | `id` | lowercase letters, digits, `-`; the file's name when missing |
 | `title` | required, English |
 | `kanji` | optional, decoration only |
-| `symbol` | `true`: the Nagi symbol (`components/NagiSymbol`) after the title instead of a kanji (About) |
+| `symbol` | `true`: no title header; the page's first section draws the Nagi symbol and the name (About, `view: "about"`) |
 | `icon` | an icon name of the shell (as in `menu.json`), or `mark:<character>` (About's 凪) |
 | `tint` | the icon's color: `neutral` (default), `blue`, `cyan`, `purple`, `green`, `orange`, `yellow` (`color.tint*`). No red: that is "active" |
 | `group` | the sidebar's group: `system`, `shell`, `nagi` (last, after a line, no label). Missing: the end of System. A sub-page is in its parent's |
 | `order` | number, ascending, inside the group (missing: 1000; ties by title) |
 | `parent` | optional: the page it sits under (unknown: top level, a warning). No shipped page has one since 46a; a user's still works |
 | `keywords` | optional list: more words the search finds the page by (its older names) |
-| `view` | a page with its own UI: `"bar"` (BarView), `"displays"` (DisplaysView, `monitors.md`). An unknown view shows the placeholder. `"network"`, `"bluetooth"` (27e-b): the page's sections stay, the view is drawn at the end of the first one (below). A **section** can have `"view"`: `"wallpaper"` (Appearance), `"audio"` (Sound), `"battery"` (Power), `"layouts"` (Keyboard & input): drawn at its end; it gets the section's rows marked `inView: true` and draws them itself (their ids still answer `get` / `set`) |
-| `placeholder` | a page with nothing yet: the line under "Not here yet." |
+| `view` | a page with its own UI: `"bar"` (BarView), `"displays"` (DisplaysView, `monitors.md`). A page with an unknown view and no rows says "This page has nothing to show." `"network"`, `"bluetooth"` (27e-b): the page's sections stay, the view is drawn at the end of the first one (below). A **section** can have `"view"`: `"wallpaper"` (Appearance), `"audio"` (Sound), `"battery"` (Power), `"layouts"` (Keyboard & input), and since 46e `"labels"` (Workspaces), `"pinned"` (Dock), `"about"` and `"doctor"` (About): drawn at its end; it gets the section's rows marked `inView: true` and draws them itself (their ids still answer `get` / `set`) |
 | `command` | the `nagi` line shown in the header (default `nagi settings open <id>`) |
-| `sections` | `[{ id, title?, requires?, rows }]`; a section without usable rows isn't shown. Section ids are unique in a file (a twin merges into the first). `requires` goes onto each of its rows |
+| `sections` | `[{ id, title?, requires?, when?, rows }]` (`when`: as a row's, below); a section without usable rows isn't shown. Section ids are unique in a file (a twin merges into the first). `requires` goes onto each of its rows |
 | `refresh` | optional, seconds > 0: while the page is shown, the window reads its values again this often (stops on another page or when closed; skipped while a change is being written). Sound 2, Power 10, Network 5, Bluetooth 5 (their lists too) |
 
 The sidebar (46a): **System** General 10, Appearance 20, Shortcuts 30, Keyboard & input, Displays, Network,
 Bluetooth, Sound, Power, Date & time, Default apps, Notifications · **Shell** Bar & applets,
-Workspaces, Dock, Capture · a line · About. A page without rows is not shipped.
+Workspaces, Dock, Capture · a line · Advanced, About. A page without rows is not shipped.
 There is no System page. Since 27e-a every page has rows; their commands are in `system.md`:
 
 | Page | Sections and rows |
 |---|---|
-| Capture | Screenshots: Folder, Also copy to clipboard, Freeze the screen · Recordings: Folder, Also copy to clipboard, Camera in the video, Camera (optionsCommand), Corner, Size, Mirror (`settings.capture.*`, `capture.md`) |
+| Bar & applets (`bar`, view bar) | the applets by part of the bar (BarView, below) |
+| Workspaces | On the bar: Labels, Layout, Always in the list (`when` layout = list) · Custom labels (`when` style = custom; view `labels`): `label1`–`label10` |
+| Dock | Behaviour: Autohide, Magnification, Magnification size (`when` on), Monitor (`nagi dock monitors`) · Minimized windows · Pinned (view `pinned`; no rows) |
+| Capture | Screenshots: Folder, Also copy to clipboard, Freeze the screen · Recordings: Folder, Also copy to clipboard, Camera window, and `when` it is on Camera (optionsCommand), First corner, Size, Mirror (`settings.capture.*`, `capture.md`) |
+| Advanced (46e) | Shell: Restart the shell · Snapshots: Create snapshot (`prompt`), Btrfs Assistant (`optional`) · Logs: Shell log |
+| About | Version, Commit, License (view `about`) · System: Quickshell, Operating system, Kernel, Hyprland · Diagnostics (view `doctor`) · Updates: `nagi update last`, Update now · Links: Repository |
 | Network (view network, refresh 5) | (requires nmcli): Wi-Fi toggle, then the list (NetworkView) · Other: Wired, Airplane mode (rfkill). Header: `nagi wifi list` |
 | Bluetooth (view bluetooth, refresh 5) | (requires bluetoothctl): Bluetooth, Discoverable (detail from `nagi bluetooth visible-as`), then Connected / Paired / Available (BluetoothView). Header: `nagi bluetooth devices` |
 | Sound (refresh 2) | Output / Input (view audio, `AudioView`): Volume 0–100 step 5, then Device as a list (optionsCommand, pactl), then Mute (wpctl) |
@@ -137,7 +142,11 @@ There is no System page. Since 27e-a every page has rows; their commands are in 
 Every row: `id` (unique in its page), `type`, `label`; optional `detail`, `detailCommand` (a
 `nagi …` line: its output replaces `detail` in the window; failing or empty: `detail`), and `requires:
 ["cmd", …]` (commands that must be in `PATH`; one missing: the row shows, off, detail
-"Needs <cmd>", no control; `values` gives `{ unavailable }`, `get` / `set` refuse it).
+"Needs <cmd>", no control; `values` gives `{ unavailable }`, `get` / `set` refuse it). With
+`optional: true` a row whose command is missing isn't on the page at all (Btrfs Assistant).
+`when: { row: "<id>", is: [<value>…] }` (46e, a row or a section): shown only while that row of the
+page has one of those values. Hidden isn't gone: `get` / `set` take it, its value stays, and search
+finds it: it lands on the row that would show it (`Nav.shows`, `Nav.landing`).
 
 | `type` | Holds a value | Fields |
 |---|---|---|
@@ -145,9 +154,9 @@ Every row: `id` (unique in its page), `type`, `label`; optional `detail`, `detai
 | `select` | yes | the same, and `options: [{ value, label }]` (string, number or boolean), or `optionsCommand`: a `nagi …` line printing that list as JSON (read with the values; `set` checks against it). Optional `emptyLabel`: shown when the list is empty (the row is off). `style: "themes"`: drawn as miniatures (ThemesControl); `"menu"`: always a box with a menu. An option of an `optionsCommand` may have an `icon` (icon theme name or path, "" = the generic one): shown before its label (`AppIcon` through `AppIcons`, as the dock) |
 | `slider` | yes | the same, and `min`, `max`, `step` (a value must be a step from `min`) |
 | `text` | yes | the same, and optional `allowEmpty`, `maxLength`, `pattern` (whole value) |
-| `folder` | yes | as `text`; the control adds "Choose…", the system's folder picker (FolderControl) |
+| `folder` | yes | as `text`; drawn as its path in the detail (`~` for the home folder) and "Change…", the system's folder picker (FolderControl). `values` gives the path as `detail`, and `absent: true` when the folder isn't there (`warning`: "not there yet, it is made when first used") |
 | `link` | no | `page` (a page id) or `command` |
-| `button` | no | `command`; optional `buttonLabel`, and `confirm: { title, button, detail? }`: the window asks first. Anything destructive has one. `count: { command, none, one, many }` (46d): `command` prints how many things it acts on; the detail says it (`{count}` in `many`), at 0 the row is dimmed and the button does nothing |
+| `button` | no | `command`; optional `buttonLabel`, and `confirm: { title, button, detail? }`: the window asks first. Anything destructive has one. `count: { command, none, one, many }` (46d): `command` prints how many things it acts on; the detail says it (`{count}` in `many`), at 0 the row is dimmed and the button does nothing. `prompt: { placeholder, maxLength? }` (46e): a text box before the button; what is written is the command's `{value}` word, one argument; empty: the button is dimmed. `detached: true`: the command ends the shell, so the window doesn't wait for it |
 | `keys` | read only | `command` (`nagi keys --caps <description>`: the binds with that description as lists of caps, `[["HYPR","Space"]]`; HYPR is one key). None: "Not bound" With `bind: "<id>"` (46c): the control records that shortcut (`nagi keys`). |
 | `info` | read only | `command` (its output) or `key` |
 
@@ -277,7 +286,7 @@ rules in `js/xkb.js`; commands in `system.md`).
   row of choices (`SelectSegments`) when it has ≤ 4 options of ≤ 24
   characters in all, else the value with ⌄ that opens a menu (`SelectBox`; no value: "Not set").
   keys: the launcher's caps (`components/KeyCaps`). slider: value + track + square
-  knob, written on release (keys: after 400 ms). text: a box, written on Enter or leaving
+  knob, written on release (keys: after 400 ms). text: a box (`EntryBox`), written on Enter or leaving
   it; Esc puts the saved value back. link: the whole row, ›. button: outline Button
   labelled with `buttonLabel`, else `confirm.button`, else "Run"; `confirm` asks in the Nagi dialog
   (`Dialogs.ask`). info: the value, `item`; a failing command: "unavailable".
@@ -295,8 +304,27 @@ rules in `js/xkb.js`; commands in `system.md`).
   through the controls (and back to the sidebar); Space / Enter use one; ←→ change a select
   or slider; Esc: a menu closes, a sub-page goes to its parent, the page goes back to the
   sidebar, the sidebar closes the window. In search: ↑↓ pick, Enter opens, Esc clears.
-- **Bar** (`view: "bar"`): `nagi applet list --json` (the fixed applets left out); the switch
-  runs `nagi applet enable <id> <manifest section>` / `disable <id>`. Reloads on `bar.json`.
+- **Bar** (`view: "bar"`, `BarView`, `js/applets.js`): `nagi applet list --json` in the groups Left,
+  Center, Right and, last, Extras (`status: "wip"`), in the bar's order; the ones that are off last, in
+  the part they would go to. Not listed: the fixed ones and `example`. Each: icon (`PageIcon`, the manifest's
+  `icon` and `tint`), name, description (or, `warning`, why it can't load), the switch (`nagi applet
+  enable <id> <manifest section>` / `disable <id>`). Order: `nagi applet move`, inside the group only; in
+  Right the collapsible ones (left of ‹) are first and move among themselves. Reloads on `bar.json`.
+- **Reordering** (46e): `ReorderList`, one piece for the Bar page and the dock's Pinned: drag a line (the
+  others make room, `motion.dockDrag`; it stops at the ends of where it can go; a change from outside ends
+  the drag), or `MoveButtons` (Move up / Move down, shown while the line is hovered or has the focus, in
+  the Tab chain always; the focus follows the line, and goes to the other button at an end).
+- **Workspaces' labels** (`view: "labels"`, `LabelsView`): a line per label with a text; "Add label…" lists the
+  numbers left and opens an empty line. Erased, or left empty: the line goes. Another style keeps them.
+- **Pinned** (`view: "pinned"`, `PinnedView`): the dock's pins (`DockConfig.pinned`): icon, name, Unpin (no
+  dialog), order. One with no desktop entry shows its id and "Not installed: the dock leaves it out".
+  "Reset to defaults" doesn't touch them.
+- **Restart the shell** (Advanced): after the dialog, `nagi shell restart --settings advanced`: the new
+  shell opens the window again on that page.
+- **About**: `AboutView` (symbol, name, version · commit · license); `DoctorView` runs `nagi doctor --json`
+  when the page is shown and by "Run again", in the background: the counts, then each failure and
+  warning with its fix. `NAGI_TEST_DOCTOR` (a file with the answer) and `NAGI_TEST_ABOUT` (the versions and the
+  commit), nested only: shots that are the same everywhere.
 - **Displays** (`view: "displays"`, 27d): its own state and commands, all in
   `monitors.md` ("The Displays page"). It has an Apply button, unlike every other page: a
   monitor change is a preview the daemon reverts unless kept. `SelectBox` / `SelectSegments`
@@ -315,8 +343,6 @@ rules in `js/xkb.js`; commands in `system.md`).
   kept). Read only, with the reason: `user.lua`'s binds, the mouse, alt-tab, the grouped
   workspace and arrow binds. One Tab stop: ↑↓ rows, ←→ cells, Enter / Space use one. Recording
   (`services/KeyRecorder`) ends on a key, Esc, focus lost, another page or the window closed.
-- **Placeholder**: a page without sections or with an unknown view: "Not here yet." and
-  its `placeholder`.
 - **Focus ring**: a button (a row's, a device's) and a toggle show it only when reached with
   the keyboard (Tab); a click doesn't give them focus (27e-c: after a click the ring looked like a
   double border).
