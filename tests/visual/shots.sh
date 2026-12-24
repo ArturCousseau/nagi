@@ -8,6 +8,7 @@
 #   tests/visual/shots.sh <out-dir>     then   tests/visual/compare.sh <dir-a> <dir-b>
 #   FROM=nagi-akane tests/visual/shots.sh <out-dir>   (or: tests/visual/compare.sh --switch <out-dir>)
 #   ONLY=settings tests/visual/shots.sh <out-dir>     the settings window's pages alone
+#   ONLY=settings PAGES="bar dock" SETTLE=1 …          only those pages, a shorter wait before each shot
 # Never touches the real session: every command goes through `nested run` / `nested shot`.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -121,7 +122,10 @@ run nagi notify clear >/dev/null
 run hyprctl eval 'hl.bind("CTRL + ALT + SUPER + SPACE", hl.dsp.exec_cmd("true"), { description = "Launcher" }); hl.bind("CTRL + ALT + SUPER + SHIFT + SPACE", hl.dsp.exec_cmd("true"), { description = "Nagi menu" }); hl.bind("SUPER + I", hl.dsp.exec_cmd("true"), { description = "Settings" })' >/dev/null
 for t in shizuka akane; do
   run env NAGI_CONFIG_DIR="$cfg" nagi theme set "nagi-$t" >/dev/null; sleep 2
-  for p in general appearance shortcuts network bluetooth sound power displays input default-apps notifications; do run nagi settings open "$p" >/dev/null; shot "settings-$p-$t"; done
+  for p in ${PAGES:-general appearance shortcuts network bluetooth sound power displays input default-apps notifications}; do
+    run nagi settings open "$p" >/dev/null; shot "settings-$p-$t"
+    run nagi settings close >/dev/null; sleep 0.3   # 46e: a new window for each page: the stamp glow, the gradient numbers and the switch keep pixels of what the window showed before
+  done
   run nagi settings close >/dev/null; sleep 0.5
 done
 run env NAGI_CONFIG_DIR="$cfg" nagi theme set nagi-shizuka >/dev/null
