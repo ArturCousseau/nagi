@@ -1,15 +1,14 @@
 # Nagi keybinds
 
 The binds of Nagi's base config (`default/hypr/bindings.lua`). Generated, don't edit by hand:
-`nagi keys --markdown` in a Hyprland running the base config (`dev/bin/nagi-dev nested start
---base`, then `nested run nagi keys --markdown`, dropping the dev's own "Restart the Nagi
-shell"). On a running system `nagi keys` lists yours, `~/.config/hypr/user.lua`'s included.
+`nagi keys --markdown --defaults` (from the file itself: your own changes never go in here).
+On a running system `nagi keys` lists yours, `~/.config/hypr/user.lua`'s included, and
+Settings > Shortcuts (or `nagi keys set`) changes them.
 
 "HYPR" is `CTRL + ALT + SUPER` held together (a remapped Caps Lock): the table spells it
 out. `~/.config/hypr/user.lua` loads after these; the Settings pages' file loads after it.
 
-"(by key code)": bound by the physical key (`code:49`), which Hyprland 0.56.2 doesn't
-report back. "also locked": works on the lock screen too.
+"code:49": bound by the physical key (left of 1). "also locked": works on the lock screen too.
 
 | Keys | Does | Notes |
 |---|---|---|
@@ -18,7 +17,7 @@ report back. "also locked": works on the lock screen too.
 | `SUPER + SHIFT + B` | Browser |  |
 | `SUPER + SHIFT + F` | File manager |  |
 | `SUPER + SHIFT + N` | Editor |  |
-| `SUPER + CTRL + ALT + SPACE` | Launcher (root) |  |
+| `SUPER + CTRL + ALT + SPACE` | Launcher |  |
 | `SUPER + SHIFT + CTRL + ALT + SPACE` | Nagi menu |  |
 | `SUPER + CTRL + C` | Capture menu |  |
 | `SUPER + ESCAPE` | Power menu |  |
@@ -58,8 +57,8 @@ report back. "also locked": works on the lock screen too.
 | `SUPER + right button` | Resize window (drag) |  |
 | `ALT + TAB` | Next window |  |
 | `SHIFT + ALT + TAB` | Previous window |  |
-| `ALT + (by key code)` | Next window of this app (key left of 1) |  |
-| `SHIFT + ALT + (by key code)` | Previous window of this app (key left of 1) |  |
+| `ALT + code:49` | Next window of this app (key left of 1) |  |
+| `SHIFT + ALT + code:49` | Previous window of this app (key left of 1) |  |
 | `SUPER + TAB` | Overview |  |
 | `SUPER + 1` | Workspace 1 |  |
 | `SUPER + SHIFT + 1` | Move window to workspace 1 |  |

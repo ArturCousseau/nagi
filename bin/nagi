@@ -322,8 +322,13 @@
 #   nagi <command> …                              not one of the above: an extra's command
 #                                                 (extras/<id>/bin/nagi-<command>, extras/README.md)
 #   nagi media play-pause|next|previous           the media player that is playing (MPRIS)
-#   nagi keys [--json|--markdown|--caps <name>]   the running Hyprland's binds that have a
-#                                                 description (docs/keys.md)
+#   nagi keys [--json|--markdown [--defaults]|--caps <name>]
+#                                                 the running Hyprland's binds that have a
+#                                                 description (--defaults: Nagi's, docs/keys.md)
+#   nagi keys list [--json]                       every shortcut: Nagi's, the launcher's, user.lua's
+#   nagi keys set <id> <keys|none>                change a key (a taken one is refused)
+#   nagi keys on|off <id> | reset <id|--all>      turn a shortcut on or off, back to the default
+#   nagi keys apply | check [--json]              write <config>/hypr/keys.lua / what doctor says
 #   nagi toggle nightlight                        not implemented yet
 #   nagi wallpaper [set <file>|clear]             the older name of `nagi theme wallpaper`
 #   nagi style theme|font                         not implemented yet

@@ -228,6 +228,22 @@ check_launcher_shortcuts() {
   check launcher-shortcuts warn "launcher shortcuts: $problems" "$fix"
 }
 
+# the user's keys (keys.json → <config>/hypr/keys.lua): a bad file or id (the defaults are
+# used), a file not written since, a key user.lua binds on top of Nagi's
+check_keys() {
+  command -v node >/dev/null || return 0
+  command -v jq >/dev/null || return 0
+  command -v lua >/dev/null || return 0
+  local out
+  out=$("$REPO/bin/nagi" keys check --json 2>/dev/null) || true
+  [[ -n $out ]] || return 0
+  if [[ $(jq -r '.ok' <<<"$out") == true ]]; then
+    check keys ok "keys: $(jq -r 'if .checked then "no conflicts" else "written (Hyprland not asked)" end' <<<"$out")"
+    return
+  fi
+  check keys warn "keys: $(jq -r '.problems | join("; ")' <<<"$out")" "$(jq -r '.fix' <<<"$out")"
+}
+
 # the clipboard history (45c): the service that feeds cliphist; it works without it (the
 # launcher's Clipboard says how to install it): cliphist itself is a package, packages.txt
 # reports it; here, the service that feeds it
@@ -608,6 +624,7 @@ check_icon_theme
 check_icon_overlay
 check_theme_apps
 check_wallpaper
+check_keys
 check_launcher_shortcuts
 check_clipboard
 check_emoji_font

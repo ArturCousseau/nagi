@@ -26,6 +26,7 @@ wl-clip-persist           # the clipboard outlives the app that copied (autostar
 bash                      # bin/nagi, applet backends
 nodejs                    # nagi settings / monitor / keys / capture / record / system commands
 jq                        # bin/nagi, applet and menu backends
+lua                       # nagi keys: reads default/hypr/bindings.lua (Hyprland links it already)
 util-linux                # flock (settings writes), setpriv (nagi-logind), rfkill (airplane)
 iproute2                  # ss (tailscale: the connections switching off would cut)
 glib2                     # gio (open, trash), gdbus (nagi-logind)
