@@ -1,5 +1,6 @@
 [Desktop Entry]
 Type=Application
+Icon=web-browser
 Name=Test Browser
 Exec=test-browser %U
 MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;

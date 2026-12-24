@@ -266,7 +266,7 @@ test("default apps: roles, lists, get and set by xdg-mime / xdg-settings / setti
   const { ok, no, calls, state, dir } = setup(t)
   assert.deepEqual(ok(["default-app", "roles"]).split("\n"), ["browser", "files", "editor", "image", "video", "audio", "pdf", "mail", "terminal"])
   assert.deepEqual(JSON.parse(ok(["default-app", "list", "editor", "--json"])), [
-    { value: "test-editor.desktop", label: "Test Editor" }, { value: "test-notes.desktop", label: "Test Notes" }], "hidden entries left out")
+    { value: "test-editor.desktop", label: "Test Editor", icon: "" }, { value: "test-notes.desktop", label: "Test Notes", icon: "text-editor" }], "hidden entries left out")
   assert.deepEqual(JSON.parse(ok(["default-app", "list", "terminal", "--json"])).map(a => a.value), ["test-terminal-2.desktop", "test-terminal.desktop"])
   assert.equal(ok(["default-app", "editor"]), "test-editor.desktop")
   assert.equal(ok(["default-app", "browser"]), "test-browser.desktop")
@@ -301,7 +301,7 @@ test("nagi settings values of the seven pages, against the fake system", t => {
   assert.deepEqual(sound.outputDevice.options.map(o => o.value), ["test.sink.speakers", "test.sink.hdmi"])
   assert.deepEqual([sound.outputDevice.value, sound.outputVolume.value, sound.outputMute.value, sound.inputVolume.value], ["test.sink.speakers", "50", "off", "70"])
   const input = v("input")
-  assert.deepEqual(Object.keys(input).sort(), ["acceleration", "disableWhileTyping", "layout", "middleClickPaste", "naturalScroll", "repeatDelay", "repeatRate", "sensitivity", "tapToClick", "variant"])
+  assert.deepEqual(Object.keys(input).sort(), ["acceleration", "disableWhileTyping", "layout", "middleClickPaste", "naturalScroll", "options", "repeatDelay", "repeatRate", "sensitivity", "switchKey", "tapToClick", "variant"])
   const power = v("power")
   assert.deepEqual([power.level.value, power.state.value, power.health.value, power.profile.value], ["76%", "Discharging", "91%", "balanced"])
   assert.deepEqual([power.acDim.value, power.acLock.value, power.batterySuspend.value], ["240", "300", "600"])
@@ -311,6 +311,8 @@ test("nagi settings values of the seven pages, against the fake system", t => {
   const apps = v("default-apps")
   assert.deepEqual(Object.keys(apps).sort(), ["audio", "browser", "editor", "files", "image", "mail", "pdf", "terminal", "video"])
   assert.equal(apps.editor.value, "test-editor.desktop")
+  assert.deepEqual(apps.editor.options.map(o => o.icon), ["", "text-editor"], "the apps' icons reach the window")
+  assert.equal(apps.browser.detail, "Opens with Super + Shift + Return or Super + Shift + B")
   // reading the pages changes nothing
   assert.equal(writes(calls()).length, 0)
   for (const tool of new Set(calls().map(c => c.tool))) assert.ok(TOOLS.includes(tool))

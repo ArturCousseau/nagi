@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.components
+import qs.services
 
 // SelectBox's menu, made in the window's overlay (fills it: a click outside the list closes
 // it). The list sits under the box (above it when there's no room), ending where it ends,
@@ -8,6 +9,7 @@ import qs.components
 // settings.menuRowHeight, fgMuted; the highlighted one (hover, ↑↓) fgStrong, on
 // color.surfaceAlt (layout.settings akane: no band). The chosen one has the stamp square: at
 // the right, akane after its name.
+// An option with an `icon` (an app) shows it before its name.
 // At most settings.menuMaxRows rows show; more scroll.
 FocusScope {
   id: root
@@ -79,10 +81,21 @@ FocusScope {
           color: Theme.color.surfaceAlt
         }
 
+        AppIcon {
+          id: picture
+          visible: item.modelData.icon !== undefined
+          x: Theme.settings.controlPaddingX
+          anchors.verticalCenter: parent.verticalCenter
+          size: Theme.settings.appIcon
+          source: visible ? AppIcons.url(item.modelData.icon) : ""
+          backing: false
+          fallbackIcon: ""
+        }
+
         Label {
           id: name
-          x: Theme.settings.controlPaddingX
-          width: Math.min(implicitWidth, item.width - 2 * x - Theme.settings.markGap - mark.width)
+          x: Theme.settings.controlPaddingX + (picture.visible ? picture.width + Theme.space.sm : 0)
+          width: Math.min(implicitWidth, item.width - x - Theme.settings.controlPaddingX - Theme.settings.markGap - mark.width)
           anchors.verticalCenter: parent.verticalCenter
           text: item.modelData.label
           elide: Text.ElideRight

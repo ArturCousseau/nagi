@@ -744,7 +744,7 @@ function parseDesktop(file, id) {
   }
   const list = s => (s || "").split(";").map(x => x.trim()).filter(Boolean)
   return { id, name: kv.Name || id.replace(/\.desktop$/, ""), type: kv.Type, hidden: kv.Hidden === "true",
-    mime: list(kv.MimeType), categories: list(kv.Categories), exec: kv.Exec || "" }
+    mime: list(kv.MimeType), categories: list(kv.Categories), exec: kv.Exec || "", icon: kv.Icon || "" }
 }
 
 function role(name) {
@@ -757,7 +757,7 @@ function handlers(r) {
   const fits = r === "terminal" ? e => e.categories.indexOf("TerminalEmulator") >= 0
     : r === "browser" ? e => e.mime.indexOf("x-scheme-handler/http") >= 0 || e.mime.indexOf("x-scheme-handler/https") >= 0
     : e => e.mime.indexOf(ROLES[r][0]) >= 0
-  return entries.filter(fits).map(e => ({ value: e.id, label: e.name, mime: e.mime, exec: e.exec }))
+  return entries.filter(fits).map(e => ({ value: e.id, label: e.name, mime: e.mime, exec: e.exec, icon: e.icon }))
     .sort((a, b) => a.label.localeCompare(b.label) || a.value.localeCompare(b.value))
 }
 
@@ -780,7 +780,7 @@ function defaultApp(words) {
     return print(json ? list : list.map(r => r.value).join("\n"))
   }
   if (verb === "list" && args.length === 1) {
-    const list = handlers(role(args[0])).map(h => ({ value: h.value, label: h.label }))
+    const list = handlers(role(args[0])).map(h => ({ value: h.value, label: h.label, icon: h.icon }))
     return print(json ? list : list.map(h => h.value + "  " + h.label).join("\n"))
   }
   if (verb === "set" && args.length === 2) {

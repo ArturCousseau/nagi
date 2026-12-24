@@ -199,7 +199,7 @@ function parseOptions(text) {
   let list
   try { list = JSON.parse(text) } catch (e) { return { error: "the options are not JSON" } }
   const why = Pages.optionsError(list)
-  return why ? { error: why } : { options: list.map(o => ({ value: o.value, label: o.label })) }
+  return why ? { error: why } : { options: list.map(o => Object.assign({ value: o.value, label: o.label }, typeof o.icon === "string" ? { icon: o.icon } : {})) }
 }
 
 // a select's options with the current value added when it isn't one of them

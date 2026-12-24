@@ -21,7 +21,20 @@
           "emptyLabel": "No app installed",
           "requires": [
             "xdg-settings"
-          ]
+          ],
+          "style": "menu",
+          "detailCommand": "nagi keys opens browser browser-alt"
+        },
+        {
+          "id": "terminal",
+          "type": "select",
+          "label": "Terminal",
+          "key": "settings.apps.terminal",
+          "optionsCommand": "nagi default-app list terminal --json",
+          "emptyLabel": "No terminal installed",
+          "detail": "Used by nagi to open editors in",
+          "style": "menu",
+          "detailCommand": "nagi keys opens terminal"
         },
         {
           "id": "files",
@@ -33,7 +46,9 @@
           "emptyLabel": "No app installed",
           "requires": [
             "xdg-mime"
-          ]
+          ],
+          "style": "menu",
+          "detailCommand": "nagi keys opens files"
         },
         {
           "id": "editor",
@@ -45,7 +60,9 @@
           "emptyLabel": "No app installed",
           "requires": [
             "xdg-mime"
-          ]
+          ],
+          "style": "menu",
+          "detailCommand": "nagi keys opens editor"
         },
         {
           "id": "image",
@@ -57,7 +74,8 @@
           "emptyLabel": "No app installed",
           "requires": [
             "xdg-mime"
-          ]
+          ],
+          "style": "menu"
         },
         {
           "id": "video",
@@ -69,7 +87,8 @@
           "emptyLabel": "No app installed",
           "requires": [
             "xdg-mime"
-          ]
+          ],
+          "style": "menu"
         },
         {
           "id": "audio",
@@ -81,7 +100,8 @@
           "emptyLabel": "No app installed",
           "requires": [
             "xdg-mime"
-          ]
+          ],
+          "style": "menu"
         },
         {
           "id": "pdf",
@@ -93,7 +113,8 @@
           "emptyLabel": "No app installed",
           "requires": [
             "xdg-mime"
-          ]
+          ],
+          "style": "menu"
         },
         {
           "id": "mail",
@@ -105,16 +126,8 @@
           "emptyLabel": "No app installed",
           "requires": [
             "xdg-mime"
-          ]
-        },
-        {
-          "id": "terminal",
-          "type": "select",
-          "label": "Terminal",
-          "key": "settings.apps.terminal",
-          "optionsCommand": "nagi default-app list terminal --json",
-          "emptyLabel": "No terminal installed",
-          "detail": "Used by nagi to open editors in"
+          ],
+          "style": "menu"
         }
       ]
     }

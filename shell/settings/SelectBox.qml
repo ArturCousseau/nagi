@@ -2,12 +2,14 @@ import QtQuick
 import Quickshell
 import qs
 import qs.components
+import qs.services
 import "js/nav.js" as Nav
 
 // A select with many or long options (Nav.selectStyle "menu"): the chosen label (item; hover,
 // focus or open fgStrong), at most settings.controlWidth wide with its ⌄. Click, Space or Enter opens the menu under it
 // (SelectMenu, in the window's overlay): ↑↓ move, Enter picks, Esc closes. ←→ on the closed
-// one move the choice.
+// one move the choice. An option with an `icon` (a name of the icon theme or a path, "" too: an
+// app) shows it before its label, resolved as the dock's (AppIcons).
 FocusScope {
   id: root
 
@@ -28,7 +30,10 @@ FocusScope {
   readonly property bool lit: area.containsMouse || activeFocus || menu !== null
   readonly property real menuWidth: Math.max(width, Theme.settings.controlWidth)
 
-  implicitWidth: Math.min(Theme.settings.controlWidth, label.implicitWidth + Theme.settings.chevronGap + Theme.settings.chevronSize)
+  readonly property bool pictured: !!chosen && chosen.icon !== undefined
+  readonly property real pictureWidth: pictured ? Theme.settings.appIcon + Theme.space.sm : 0
+
+  implicitWidth: Math.min(Theme.settings.controlWidth, pictureWidth + label.implicitWidth + Theme.settings.chevronGap + Theme.settings.chevronSize)
   implicitHeight: Theme.settings.controlHeight
   activeFocusOnTab: true
 
@@ -56,9 +61,20 @@ FocusScope {
 
   Component.onDestruction: if (root.menu) root.menu.destroy()
 
+  AppIcon {
+    visible: root.pictured
+    x: label.x + label.width - Math.min(label.implicitWidth, label.width) - root.pictureWidth
+    anchors.verticalCenter: parent.verticalCenter
+    size: Theme.settings.appIcon
+    source: root.pictured ? AppIcons.url(root.chosen.icon) : ""
+    backing: false
+    fallbackIcon: ""
+  }
+
   Label {
     id: label
     anchors.left: parent.left
+    anchors.leftMargin: root.pictureWidth
     anchors.right: chevron.left
     anchors.rightMargin: Theme.settings.chevronGap
     anchors.verticalCenter: parent.verticalCenter

@@ -1,5 +1,6 @@
 [Desktop Entry]
 Type=Application
+Icon=text-editor
 Name=Test Notes
 Exec=test-notes %U
 MimeType=text/plain;
