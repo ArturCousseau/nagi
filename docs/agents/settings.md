@@ -326,19 +326,3 @@ empty `input.accel_profile` ("Default") is left out of `settings.lua`. Its Point
   switches; one unplugged leaves the list at the next reading), then Mute.
 - **Power** battery (`BatteryView`): "82% · 3 h 40 min left · health 91%" from `nagi battery
   info --json`, the battery panel's words, only what there is.
-
-  "My devices" (paired; connected first):
-  the type's icon (`headphones`, `keyboard`, `mouse`, `phone`, `speaker`, else `bluetooth`),
-  name, stamp, "Connected · 80%" / "Not connected"; Connect / Disconnect (`nagi bluetooth
-  connect|disconnect`; while it runs "Connecting…", the button greyed); × on hover = Forget
-  after the dialog. "Other devices" (not paired; nameless last: "Unknown device", the short
-  address, all greyed): Pair runs `nagi bluetooth pair` in its own process; its "nagi: code
-  N" line shows "Pairing… confirm the code 482 913 on the device" and the button becomes
-  Cancel (SIGTERM to that process: the pairing is cancelled). Its "nagi: paired" line moves
-  the device up to My devices as "Connecting…"; then "Connected" (27e-c: `pair` connects).
-  A failure (a connection after pairing too) shows its reason as the detail, `warning`, for
-  `settings.noticeHold` ms, then the line's state ("Not connected"). While the page is shown,
-  Bluetooth is on and no change is being written, `nagi bluetooth scan 20` runs again and
-  again ("↻ scanning…" by "Other devices"); leaving the page, closing the window or turning
-  Bluetooth off sends it SIGTERM. Devices read when the page opens and every `refresh`
-  seconds. Bluetooth off: "Bluetooth is off".
