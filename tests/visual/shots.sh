@@ -2,7 +2,7 @@
 # The screens that must not change when only the arrangement of a theme does (44a):
 # the top bar, the audio / Wi-Fi / Bluetooth / battery / notifications panels, the Nagi menu,
 # the volume OSD, the shut down dialog, the lock screen and (44e) the dock, alt-tab, the overview and
-# the capture's mode bar (shot and record), (46a, 46b) the settings' General, Appearance, Network, Bluetooth, Sound, Power and Displays in both themes, one PNG each, from the nested
+# the capture's mode bar (shot and record), (46a, 46b) the settings' General, Appearance, Shortcuts (46c), Network, Bluetooth, Sound, Power and Displays in both themes, one PNG each, from the nested
 # session of THIS checkout (`dev/bin/nagi-dev nested start --fake-system` first: fake
 # Wi-Fi, Bluetooth, audio and battery, so both runs show the same things).
 #   tests/visual/shots.sh <out-dir>     then   tests/visual/compare.sh <dir-a> <dir-b>
@@ -110,7 +110,7 @@ run bash -c 'for a in $(hyprctl clients -j | jq -r ".[] | select(.title | starts
 run hyprctl eval 'hl.bind("CTRL + ALT + SUPER + SPACE", hl.dsp.exec_cmd("true"), { description = "Launcher" }); hl.bind("CTRL + ALT + SUPER + SHIFT + SPACE", hl.dsp.exec_cmd("true"), { description = "Nagi menu" }); hl.bind("SUPER + I", hl.dsp.exec_cmd("true"), { description = "Settings" })' >/dev/null
 for t in shizuka akane; do
   run env NAGI_CONFIG_DIR="$cfg" nagi theme set "nagi-$t" >/dev/null; sleep 2
-  for p in general appearance network bluetooth sound power displays; do run nagi settings open "$p" >/dev/null; shot "settings-$p-$t"; done
+  for p in general appearance shortcuts network bluetooth sound power displays; do run nagi settings open "$p" >/dev/null; shot "settings-$p-$t"; done
   run nagi settings close >/dev/null; sleep 0.5
 done
 run env NAGI_CONFIG_DIR="$cfg" nagi theme set nagi-shizuka >/dev/null

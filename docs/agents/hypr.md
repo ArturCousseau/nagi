@@ -67,10 +67,10 @@ Started once, by `autostart.lua`:
 `local HYPR`. `HYPR + SPACE`: `nagi launcher toggle` (the launcher's root, 45d; Vicinae has no bind);
 `HYPR + SHIFT + SPACE`: the Nagi menu (`launcher toggle nagi`), `SUPER + CTRL + C` its Capture list; `SUPER + TAB`: overview; `ALT + TAB`: alt-tab.
 
-`docs/keys.md` is generated (its header says how): regenerate it after changing a
-description or a bind. `nagi keys [--json|--markdown|--caps <description>]` reads `hyprctl binds -j`
+`docs/keys.md` is generated from the defaults (`nagi keys --markdown --defaults`; a test
+compares them): regenerate it after changing a description or a bind. `nagi keys [--json|--markdown|--caps <description>]` reads `hyprctl binds -j`
 (`shell/services/js/keys.js`, `bin/nagi-keys.mjs`). Binds by `code:` come back from
-Hyprland 0.56.2 without key or code: the description must name the key. Digits are bound by
+Hyprland with a `keycode` and no key (0.56.2: neither): the description must name the key. Digits are bound by
 keysym (`SUPER + 1`) so they show.
 
 Commands the binds use that exist for them: `nagi launch terminal|browser|files|editor|apps`,
@@ -89,6 +89,27 @@ Dark by default (task 31): `env.lua` sets `QT_QPA_PLATFORMTHEME=qt6ct` (passed t
 systemd by `autostart.lua`, and set by `nagi shell run` without it); GTK comes from gsettings
 and `~/.config/gtk-*` (`install.md`). `input.accel_profile` is never set to `""`: Hyprland
 rejects it (`HYPR_UNSET_WHEN_EMPTY`, `shell/settings/js/values.js`).
+
+## The user's keys (46c)
+
+Every bind of `bindings.lua` goes through `bind(id, keys, action, opts)`: the action is written
+there only. An id (`launcher`, `window.close`, `volume.up`) is stable: never rename one, a
+user's `keys.json` names it. `false` as id: read only (mouse, alt-tab, the grouped workspaces
+and arrows). A new editable bind: a new id, a description, under its `category`.
+
+- `<config>/keys.json`: `{ "<id>": { "keys": "SUPER + X" | "" (none), "on": false } }`. Only what
+  differs from the default.
+- `nagi keys set|on|off|reset|apply` writes `<config>/hypr/keys.lua` (`return { [id] = { keys, off } }`)
+  and reloads Hyprland (only with `NAGI_HYPR=1` or `NAGI_NESTED=1`), then applies the launcher's
+  shortcuts again if they changed. `bindings.lua` reads it **before** binding (no `unbind`), in
+  an empty environment. A missing or broken file, a wrong entry or an unknown id: the default is
+  bound, `nagi doctor` (`keys`) says so.
+- `nagi keys list [--json]`: Nagi's binds, the launcher's commands and `user.lua`'s binds, as
+  they really are (`hyprctl binds -j`): a bind `user.lua` removed or replaced shows so, read only.
+- Defaults as data: `lua bin/nagi-binds.lua <repo>` runs `bindings.lua` with a stand-in `hl`.
+- Conflicts look at all three sources; combinations are `shell/js/combo.js` (one rule: a letter,
+  digit or common key needs HYPR, Ctrl, Alt or Super; F1–F24, Print, XF86 may stand alone).
+- The repo never writes `user.lua`.
 
 ## Workspace names (35a)
 

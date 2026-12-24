@@ -426,3 +426,9 @@ arrangement still Shizuka's (to be redone): the launcher (Nagi menu) and Setting
 - `Divider` draws a whole number of physical pixels starting on one (fractional scales).
 - **Battery charging, on the bar: the bolt stays inside the icon** (the maintainer's decision;
   replaces "no bolt" wherever it is written).
+
+**Settings › Shortcuts** (46c, `settings.*`): `tableRowHeight`, `tableHeadHeight`, `tableGap`,
+`tableStackBelow` (narrower: the category goes under the name), `aliasWidth` /
+`aliasNarrowWidth`, `hotkeyWidth` / `hotkeyNarrowWidth`, `checkSize` (the on / off square),
+`offOpacity` (a key that is off or read only). `layout.settings` akane: lines between rows, the
+search on a line; plain: a filled field and a band under the cursor.

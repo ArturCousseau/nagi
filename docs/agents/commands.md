@@ -65,3 +65,11 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
 
 `nagi greeter demo`: the login screen with a pretend greetd; `nagi greeter
 install|uninstall` only print the sudo command (`greeter.md`).
+
+## `nagi keys` (46c)
+
+`nagi keys [--json|--markdown [--defaults]|--caps <description>]` (the described binds) ·
+`list [--json]` (`{ id, name, category, origin: nagi|launcher|user, keys, caps, default,
+defaultCaps, enabled, changed, editable, reason, alias }`) · `set <id> <keys|none>` · `on|off <id>` ·
+`reset <id|--all>` (`--all`: Nagi's binds only) · `apply` · `check [--json]`. An id with `/` is a
+launcher command. A taken key is refused with who holds it; the old one stays. Details: hypr.md.

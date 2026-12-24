@@ -60,7 +60,9 @@ systemd user manager are the real ones.
 - `nested polkit [one|two|cancel|caps|long]`: the polkit window with the pretend polkit
   (`polkit.md`).
 - `nested greeter [stop] [--window]`: the greeter's demo over the nested desktop, or in a window (`greeter.md`).
-- `nested type` / `nested key`: synthetic keys, checked (below).
+- `nested type` / `nested key`: synthetic keys, checked (below). `key` (wtype) has a keymap of
+  its own, so it does **not** trigger Hyprland binds as typed (SUPER+Tab opened the power menu,
+  46c): to test a bind, `nested press +super tab -super` (real key events).
 - `nested monitord start | stop | status | log`: a test hyprmoncfgd (`monitors.md`). The
   nested Hyprland's root config is a generated wrapper of `dev/nested/hyprland.lua`.
 - Test config (task 18b): `nested start` writes `$XDG_RUNTIME_DIR/nagi-dev/nested/config/dock.json`

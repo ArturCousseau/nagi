@@ -111,7 +111,7 @@ commands, `<page>.<row>` (`notifications.dnd`).
 | `sections` | `[{ id, title?, requires?, rows }]`; a section without usable rows isn't shown. Section ids are unique in a file (a twin merges into the first). `requires` goes onto each of its rows |
 | `refresh` | optional, seconds > 0: while the page is shown, the window reads its values again this often (stops on another page or when closed; skipped while a change is being written). Sound 2, Power 10, Network 5, Bluetooth 5 (their lists too) |
 
-The sidebar (46a): **System** General 10, Appearance 20, Keyboard & input, Displays, Network,
+The sidebar (46a): **System** General 10, Appearance 20, Shortcuts 30, Keyboard & input, Displays, Network,
 Bluetooth, Sound, Power, Date & time, Default apps, Notifications · **Shell** Bar & applets,
 Workspaces, Dock, Capture · a line · About. A page without rows is not shipped.
 There is no System page. Since 27e-a every page has rows; their commands are in `system.md`:
@@ -124,7 +124,8 @@ There is no System page. Since 27e-a every page has rows; their commands are in 
 | Sound (refresh 2) | Output / Input (view audio, `AudioView`): Volume 0–100 step 5, then Device as a list (optionsCommand, pactl), then Mute (wpctl) |
 | Keyboard & input (`input`) | Keyboard: Layout, Variant (text), Repeat rate 10–100/5, Repeat delay 150–1000/50 · Touchpad: Natural scroll, Tap to click, Disable while typing · Pointer: Sensitivity −1–1/0.1, Acceleration (Default "" / Adaptive / Flat). All `hypr.input.*` |
 | Power (refresh 10) | Battery (requires upower; view battery, `BatteryView`): Level, State, Health drawn as one row · Profile: Power profile (optionsCommand, powerprofilesctl) · On power / On battery: Dim, Lock, Screen off, Suspend (`settings.idle.ac\|battery.*`: Never, 1, 2, 3, 4, 5, 6, 10, 15, 30 min) |
-| General | Hotkeys: Launcher, Nagi menu, Settings (`keys`, the binds in use) · Language: Language (LANG) · Session: Lock screen after (link to Power, detail `nagi idle lock-after`) |
+| Shortcuts (`view: "shortcuts"`) | the table of every shortcut (below) |
+| General | Hotkeys: Launcher, Nagi menu, Settings (`keys` with `bind`: record, ↺), All shortcuts (link) · Language: Language (LANG) · Session: Lock screen after (link to Power, detail `nagi idle lock-after`) |
 | Appearance | Theme: the themes (`style: "themes"`), Apply Nagi colors to apps, Icon theme, Folder color, Surface borders · Wallpaper: WallpaperView |
 | Date & time (`datetime`) | Time zone (optionsCommand, timedatectl), Clock, First day of week (`settings.clock.*`) |
 | Default apps | Apps: Web browser, Files, Text editor, Images, Video, Music, PDF, Mail (optionsCommand + `nagi default-app`), Terminal (`settings.apps.terminal`, optionsCommand) |
@@ -145,7 +146,7 @@ Every row: `id` (unique in its page), `type`, `label`; optional `detail`, `detai
 | `folder` | yes | as `text`; the control adds "Choose…", the system's folder picker (FolderControl) |
 | `link` | no | `page` (a page id) or `command` |
 | `button` | no | `command`; optional `buttonLabel`, and `confirm: { title, button, detail? }`: the window asks first. Anything destructive has one |
-| `keys` | read only | `command` (`nagi keys --caps <description>`: the binds with that description as lists of caps, `[["HYPR","Space"]]`; HYPR is one key). None: "Not bound" |
+| `keys` | read only | `command` (`nagi keys --caps <description>`: the binds with that description as lists of caps, `[["HYPR","Space"]]`; HYPR is one key). None: "Not bound" With `bind: "<id>"` (46c): the control records that shortcut (`nagi keys`). |
 | `info` | read only | `command` (its output) or `key` |
 
 - `key`: `<file>.<name>[.<name>…]` (a name may be a number), file `settings`, `dock` or `hypr`
@@ -280,6 +281,14 @@ empty `input.accel_profile` ("Default") is left out of `settings.lua`. Its Point
 - **Wallpaper** (section `view: "wallpaper"`, 40b, `WallpaperView`): the row (the picture in use, its name,
   "Add image…" / "Add folder…"), then the grid: "Theme default" (`nagi theme wallpaper default`),
   "Plain color" (`none`), the pictures, the referenced folders (`theme.md`). One stamp: on the choice in use.
+- **Shortcuts** (46c, `ShortcutsView`, `Shortcuts.qml`, `js/shortcuts.js`): search and category
+  filter, a fixed head, then the rows of `nagi keys list --json` scrolled under it, "Reset to
+  defaults" last (`nagi keys reset --all`, after the dialog: Nagi's binds only). Alias on launcher
+  commands (`nagi launcher config alias`); the key (`HotkeyControl`: click / Enter records,
+  Backspace removes, Esc cancels, ↺ when changed); the square turns it on or off (the key is
+  kept). Read only, with the reason: `user.lua`'s binds, the mouse, alt-tab, the grouped
+  workspace and arrow binds. One Tab stop: ↑↓ rows, ←→ cells, Enter / Space use one. Recording
+  (`services/KeyRecorder`) ends on a key, Esc, focus lost, another page or the window closed.
 - **Placeholder**: a page without sections or with an unknown view: "Not here yet." and
   its `placeholder`.
 - **Focus ring**: a button (a row's, a device's) and a toggle show it only when reached with

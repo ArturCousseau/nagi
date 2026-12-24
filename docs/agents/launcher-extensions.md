@@ -209,7 +209,11 @@ it logs each drop).
 binds is left out and `nagi doctor` says so. The root is not a command: `HYPR + SPACE` (`launcher toggle`), `HYPR + SHIFT + SPACE`
 (the Nagi menu, `launcher toggle nagi`) and `SUPER + CTRL + C` (its Capture list) are in `default/hypr/bindings.lua`.
 `HYPR + A` stays: it opens Applications alone.
-`aliases` and `extensions.<id>.preferences` live in the same file (Configure, above).
+`aliases` and `extensions.<id>.preferences` live in the same file (Configure, above), as does
+`shortcutsOff` `{ "ext/cmd": true }` (46c): the key is kept, not bound (state `off`).
+`shortcuts on|off|reset <cmd>` and `shortcuts table --json` (what `nagi keys list` reads);
+`apply --if-changed`. Combinations: `shell/js/combo.js`, as `nagi keys` (hypr.md): a bare
+letter or digit is refused. Settings > Shortcuts edits the same file.
 
 `nagi launcher shortcuts apply` writes `<config>/hypr/launcher.lua` (loaded by
 `default/hypr/hyprland.lua` after `user.lua`, before `settings.lua`; never `~/dotfiles`):
@@ -229,7 +233,8 @@ items → "Configure…" (an action the launcher adds; not an extension's). A wh
 (`LauncherConfigure`, `js/configure.js`), made from the manifest:
 - **Command**: *Hotkey* (↵ records: Hyprland is put in an empty submap meanwhile (`nagi-record`, defined in
   `default/hypr/bindings.lua`; `nagi launcher submap hold`, a process the launcher runs only while it records:
-  it leaves the submap on a TERM, when the shell is gone, or after 60 s), so a key Hyprland binds reaches the
+  it leaves the submap on a TERM, when the shell is gone, or after 60 s; the recorder itself is
+  `shell/services/KeyRecorder`, shared with Settings), so a key Hyprland binds reaches the
   launcher and the check below names it; the next key with HYPR / Ctrl / Alt / Super held is the
   combination, Esc cancels, Backspace removes it; `nagi launcher shortcuts set <cmd> <keys>`
   checks it first, as the shortcuts' doctor does, so a key Hyprland already binds, or another
