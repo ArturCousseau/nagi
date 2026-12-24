@@ -1,6 +1,9 @@
 {
   "id": "media",
   "name": "Removable media",
+  "description": "Removable disks: mount and eject",
+  "icon": "usb",
+  "tint": "neutral",
   "version": "0.1.0",
   "requires": [
     "udisksctl",

@@ -545,11 +545,20 @@ cmd_list() {
       --arg detail "$detail" --arg source "$source" --arg dir "$dir" \
       '{id: $id, name: (.name // $id), section: (if $section == "" then null else $section end),
         defaultSection: (.section // "right"), fixed: (.fixed == true), wip: $wip, status: $status,
-        detail: $detail, source: $source, dir: $dir}' "$dir/manifest.json")")
+        detail: $detail, source: $source, dir: $dir,
+        description: (.description // ""), icon: (.icon // "apps"), tint: (.tint // "neutral"),
+        collapsible: (.collapsible == true), position: null}' "$dir/manifest.json")")
   done < <(all_ids)
 
   if [[ $json == yes ]]; then
-    printf '%s\n' "${rows[@]}" | jq -s .
+    # position: the place in its bar.json section (1 = first); collapsible: bar.json's over the manifest's
+    printf '%s\n' "${rows[@]}" | jq -s --argjson bar "$(bar_json)" '
+      def key: if type == "string" then . else .id end;
+      map(. as $a | if .section == null or .fixed then . else
+        ($bar[.section] // []) as $l | ($l | map(key) | index($a.id)) as $i
+        | if $i == null then . else .position = $i + 1
+          | ($l[$i] | if type == "object" then .collapsible else null end) as $c
+          | if ($c | type) == "boolean" then .collapsible = $c else . end end end)'
   else
     printf '%-16s %-8s %-12s %-6s %s\n' ID SECTION STATUS SOURCE DETAIL
     printf '%s\n' "${rows[@]}" | jq -r '[.id, (.section // "-"), .status, .source, .detail] | @tsv' |
@@ -948,6 +957,26 @@ snapshot_list() {
     jq -r '.[] | [(.number | tostring), .date, .description] | @tsv' <<<"$out" \
       | awk -F'\t' '{ printf "%5s  %-19s  %s\n", $1, $2, $3 }'
   fi
+}
+
+# the last Nagi snapshot in a line, only when snapper answers this user without a password
+snapshot_last() {
+  local out date
+  command -v snapper >/dev/null || die "snapshot last: snapper is not installed"
+  need jq
+  out=$(snapper --iso --jsonout -c root list --columns number,date,description,userdata 2>/dev/null) \
+    || die "snapshot last: snapper needs a password here (nagi snapshot list)"
+  out=$(jq -c '[.root[] | select(.userdata.nagi? == "1")] | last // empty' <<<"$out" 2>/dev/null) || out=""
+  [[ -n $out ]] || die "snapshot last: no Nagi snapshots"
+  date=$(short_date "$(jq -r .date <<<"$out")") || die "snapshot last: no readable date"
+  jq -r --arg d "$date" '"Last: #\(.number) · \($d) · \(.description | ltrimstr("nagi: "))"' <<<"$out"
+}
+
+# 5 Dec, or 5 Dec 2025 when it isn't this year's
+short_date() {
+  local at
+  at=$(LC_ALL=C date -d "$1" +'%-d %b %Y' 2>/dev/null) || return 1
+  echo "${at% "$(date +%Y)"}"
 }
 
 cmd_snapshot() {

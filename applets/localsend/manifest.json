@@ -1,6 +1,9 @@
 {
   "id": "localsend",
   "name": "LocalSend",
+  "description": "Send files to nearby devices",
+  "icon": "send",
+  "tint": "cyan",
   "version": "0.1.0",
   "requires": [
     "localsend",

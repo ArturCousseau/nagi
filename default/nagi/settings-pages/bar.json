@@ -10,6 +10,9 @@
   "command": "nagi applet list",
   "keywords": [
     "applets",
-    "top bar"
+    "top bar",
+    "reorder",
+    "workspaces clock toggles audio battery bluetooth network notifications",
+    "extras docker tailscale github localsend agents removable media"
   ]
 }

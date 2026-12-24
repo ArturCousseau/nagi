@@ -1,6 +1,9 @@
 {
   "id": "system",
   "name": "System",
+  "description": "The Nagi panel",
+  "icon": "info",
+  "tint": "neutral",
   "version": "0.1.0",
   "requires": [],
   "mode": "none",

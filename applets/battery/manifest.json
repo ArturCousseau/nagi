@@ -1,6 +1,9 @@
 {
   "id": "battery",
   "name": "Battery",
+  "description": "Charge, time left and power profile",
+  "icon": "battery",
+  "tint": "green",
   "version": "0.1.0",
   "requires": [],
   "mode": "none",

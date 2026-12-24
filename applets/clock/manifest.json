@@ -1,6 +1,9 @@
 {
   "id": "clock",
   "name": "Clock",
+  "description": "The date, the time and a calendar",
+  "icon": "clock",
+  "tint": "neutral",
   "version": "0.2.0",
   "requires": [],
   "mode": "none",

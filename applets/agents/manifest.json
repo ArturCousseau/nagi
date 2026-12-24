@@ -1,6 +1,9 @@
 {
   "id": "agents",
   "name": "Agents",
+  "description": "Coding agents' usage",
+  "icon": "agent",
+  "tint": "orange",
   "version": "0.1.0",
   "requires": [
     "claude",

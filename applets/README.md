@@ -37,6 +37,8 @@ collapsible applets always sit together left of `‹`, keeping their relative or
 |---|---|
 | `id` | same as the folder name |
 | `name`, `version` | for humans |
+| `description` | one short line, for Settings › Bar & applets |
+| `icon`, `tint` | its icon there: a name of `shell/icons/icons.json` and a `color.tint*` (`neutral`, `blue`, `cyan`, `purple`, `green`, `orange`, `yellow`; never red). Missing: a plain one |
 | `requires` | commands that must be in `PATH` (the shell also looks in `~/.local/bin`). If one is missing, the applet doesn't load (INFO in the log, `requires` in `nagi applet list`) |
 | `mode` | `none` (no backend), `poll` or `stream` |
 | `interval` | seconds between runs, `poll` only |
@@ -46,7 +48,7 @@ collapsible applets always sit together left of `‹`, keeping their relative or
 | `status` | optional, `"wip"`: work in progress. `nagi applet list` and Settings say so; `enable` warns. The extra applets are `wip` and not in the default `bar.json` |
 | `settings` | default settings, merged under the `bar.json` entry's own settings (`{}` with none) |
 
-Every manifest has the same fields: `id`, `name`, `version`, `requires`, `mode`, `section`,
+Every manifest has the same fields: `id`, `name`, `description`, `icon`, `tint`, `version`, `requires`, `mode`, `section`,
 `collapsible`, `settings`; `interval` with `poll` only, `fixed` only when true
 (`tests/components/applets.test.mjs`).
 
@@ -182,7 +184,7 @@ notifications: `"hasNew": true`, `"dnd": true`.
 
 ```
 nagi applet list [--json]                     id, section, state (loaded / error / requires / missing / backend-dead / disabled)
-                                              (--json also: name, defaultSection, fixed, detail, source, dir)
+                                              (--json also: name, description, icon, tint, defaultSection, position, collapsible, fixed, wip, detail, source, dir)
 nagi applet enable <id> <left|center|right>   add it at the end of the section (keeps its settings)
 nagi applet move <id> <left|center|right> [n] move it to position n (1 = first; default: last)
 nagi applet disable <id>                      take it off the bar

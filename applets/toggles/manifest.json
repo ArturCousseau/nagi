@@ -1,6 +1,9 @@
 {
   "id": "toggles",
   "name": "Toggles",
+  "description": "Do not disturb, stay awake, microphone and keyboard layout",
+  "icon": "moon",
+  "tint": "yellow",
   "version": "0.2.0",
   "requires": [],
   "mode": "none",

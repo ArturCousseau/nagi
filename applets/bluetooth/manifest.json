@@ -1,6 +1,9 @@
 {
   "id": "bluetooth",
   "name": "Bluetooth",
+  "description": "Connected devices",
+  "icon": "bluetooth",
+  "tint": "blue",
   "version": "0.1.0",
   "requires": [],
   "mode": "none",

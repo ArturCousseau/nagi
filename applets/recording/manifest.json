@@ -1,6 +1,9 @@
 {
   "id": "recording",
   "name": "Recording",
+  "description": "Shown while the screen is recorded",
+  "icon": "record",
+  "tint": "neutral",
   "version": "0.1.0",
   "requires": [],
   "mode": "none",

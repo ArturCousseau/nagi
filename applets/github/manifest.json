@@ -1,6 +1,9 @@
 {
   "id": "github",
   "name": "GitHub",
+  "description": "Notifications and pull requests",
+  "icon": "branch",
+  "tint": "neutral",
   "version": "0.1.0",
   "requires": [
     "gh",

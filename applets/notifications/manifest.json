@@ -1,6 +1,9 @@
 {
   "id": "notifications",
   "name": "Notifications",
+  "description": "What came while you were away",
+  "icon": "bell",
+  "tint": "yellow",
   "version": "0.1.0",
   "requires": [],
   "mode": "none",

@@ -7,6 +7,7 @@ import { readFileSync, readdirSync, existsSync } from "node:fs"
 const repo = new URL("../../", import.meta.url)
 const read = rel => readFileSync(new URL(rel, repo), "utf8")
 const ids = readdirSync(new URL("applets/", repo), { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name)
+const icons = JSON.parse(read("shell/icons/icons.json"))
 const pages = readdirSync(new URL("default/nagi/settings-pages/", repo)).map(n => n.replace(/\.json$/, ""))
 const props = /^\s*property \w+ (backendData|settings|theme|screen|panelOpen)\b/m
 
@@ -14,7 +15,8 @@ test("every manifest has the same fields", () => {
   for (const id of ids) {
     const m = JSON.parse(read(`applets/${id}/manifest.json`))
     const keys = Object.keys(m).filter(k => k !== "fixed" && k !== "interval" && k !== "status").sort()
-    assert.deepEqual(keys, ["collapsible", "id", "mode", "name", "requires", "section", "settings", "version"], id)
+    assert.deepEqual(keys, ["collapsible", "description", "icon", "id", "mode", "name", "requires", "section", "settings", "tint", "version"], id)
+    assert.ok(icons[m.icon], id + ": " + m.icon)
     assert.equal(m.id, id)
     assert.equal("interval" in m, m.mode === "poll", id)
   }

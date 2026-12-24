@@ -1,6 +1,9 @@
 {
   "id": "workspaces",
   "name": "Workspaces",
+  "description": "Your workspaces and their labels",
+  "icon": "apps",
+  "tint": "cyan",
   "version": "0.1.0",
   "requires": [],
   "mode": "none",

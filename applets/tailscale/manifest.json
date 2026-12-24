@@ -1,6 +1,9 @@
 {
   "id": "tailscale",
   "name": "Tailscale",
+  "description": "Your tailnet and its machines",
+  "icon": "tailscale",
+  "tint": "neutral",
   "version": "0.1.0",
   "requires": [
     "tailscale",

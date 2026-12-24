@@ -1,6 +1,9 @@
 {
   "id": "network",
   "name": "Network",
+  "description": "Wi-Fi and wired network",
+  "icon": "wifi",
+  "tint": "blue",
   "version": "0.1.0",
   "requires": [],
   "mode": "none",

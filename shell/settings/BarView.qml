@@ -2,26 +2,52 @@ import QtQuick
 import Quickshell.Io
 import qs
 import qs.components
+import "js/applets.js" as Applets
 
-// The Bar page (`view: "bar"`): one row per applet that can leave
-// the bar (`nagi applet list --json`, the fixed ones are left out), with the pixel switch.
-// On: `nagi applet enable <id> <its manifest's section>`; off: `nagi applet disable <id>`.
-// Detail: the section it sits in, or why it can't load. Reloads when bar.json changes.
+// The Bar page (`view: "bar"`): the applets that can leave the bar, in a list per part of it
+// (Left, Center, Right), in the bar's order; the ones that are off last, in the part they would
+// go to; the extras (work in progress) in their own list, last (js/applets.js). The switch runs
+// `nagi applet enable <id> <its manifest's section>` / `disable <id>`; dragging an applet, or its
+// Move up / Move down, `nagi applet move <id> <section> <n>`. Its line: what it is, or why it
+// can't load. Read from `nagi applet list --json`, again when bar.json changes.
 Column {
   id: root
 
+  property real pageWidth: width
+  signal reveal(Item item)
+
   property var applets: []
+  property int pending: 0           // changes not written yet: a list read now is an old one
+  property string message: ""       // why the last change was refused
+  readonly property var groups: Applets.groups(applets)
 
   function load() {
-    if (!listProc.running) listProc.running = true
+    if (root.pending === 0 && !listProc.running) listProc.running = true
   }
 
+  // `next`: the list as it will be, shown at once; the one read after the command says how it went
+  function change(args, next) {
+    root.message = ""
+    root.applets = next
+    root.pending++
+    SettingsState.run(["applet"].concat(args), (code, out) => {
+      root.pending--
+      if (code !== 0) root.message = out.replace(/^nagi: /, "")
+      root.load()
+    })
+  }
+
+  function toggleArgs(a) {
+    return a.section ? ["disable", a.id] : ["enable", a.id, a.defaultSection]
+  }
   function toggle(a) {
-    const args = a.section ? ["applet", "disable", a.id] : ["applet", "enable", a.id, a.defaultSection]
-    SettingsState.hint = "nagi " + args.join(" ")
-    // shown at once; the list read after the command says how it went
-    root.applets = root.applets.map(x => x.id === a.id ? Object.assign({}, x, { section: a.section ? null : a.defaultSection }) : x)
-    SettingsState.run(args, () => root.load())
+    root.change(root.toggleArgs(a), Applets.toggled(root.applets, a.id))
+  }
+
+  function reorder(items, id, to) {
+    const position = Applets.positionFor(items, id, to)
+    const a = items.find(x => x.id === id)
+    if (position > 0) root.change(["move", id, a.section, String(position)], Applets.moved(root.applets, id, position))
   }
 
   Component.onCompleted: root.load()
@@ -36,84 +62,92 @@ Column {
     command: [SettingsState.nagi, "applet", "list", "--json"]
     stdout: StdioCollector { id: listOut }
     onExited: code => {
+      if (root.pending > 0) return   // read again when it is written
       let list = null
       try { list = JSON.parse(listOut.text) } catch (e) {}
-      if (code === 0 && Array.isArray(list)) root.applets = list.filter(a => !a.fixed)
+      if (code === 0 && Array.isArray(list)) root.applets = list
       else console.warn("settings: `nagi applet list --json` failed (" + code + ")")
     }
   }
 
   Label {
-    text: "Applets"
-    font.pixelSize: Theme.settings.sectionTitleSize
-    color: Theme.layout.settings === "akane" ? Theme.color.off : Theme.color.fgSubtle
+    visible: text !== ""
+    width: parent.width
+    wrapMode: Text.WordWrap
     bottomPadding: Theme.settings.sectionTitleGap
+    text: root.message
+    font.pixelSize: Theme.settings.detailSize
+    color: Theme.color.warning
   }
 
   Repeater {
-    model: root.applets
-    Item {
-      id: line
+    model: Applets.PARTS.concat([{ id: "extras", title: "Extras" }])
+
+    Column {
+      id: part
       required property var modelData
-      readonly property bool on: !!modelData.section
-      readonly property string detail: modelData.status === "requires" || modelData.status === "error" ? modelData.detail
-                                     : modelData.wip ? "Work in progress"
-                                     : on ? modelData.section.charAt(0).toUpperCase() + modelData.section.slice(1) : ""
+      readonly property var items: {
+        const g = root.groups.find(g => g.id === modelData.id)
+        return g ? g.items : []
+      }
       width: root.width
-      height: Math.max(Theme.settings.rowHeight, labels.implicitHeight + Theme.settings.rowGap + Theme.settings.rowSpacing)
+      visible: items.length > 0
 
-      HoverHandler {
-        onHoveredChanged: SettingsState.hint = hovered
-          ? "nagi applet " + (line.on ? "disable " + line.modelData.id : "enable " + line.modelData.id + " " + line.modelData.defaultSection)
-          : ""
+      ListSection {
+        width: parent.width
+        pageWidth: root.pageWidth
+        title: part.modelData.title
+        first: root.groups.length > 0 && root.groups[0].id === part.modelData.id
       }
 
-      Column {
-        id: labels
-        anchors.left: parent.left
-        anchors.right: sw.left
-        anchors.rightMargin: Theme.space.lg
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: Theme.settings.detailGap
-        Label {
-          width: parent.width
-          elide: Text.ElideRight
-          text: line.modelData.name
-          font.pixelSize: Theme.settings.rowSize
-          color: Theme.color.label
-        }
-        Label {
-          width: parent.width
-          visible: text !== ""
-          elide: Text.ElideRight
-          text: line.detail
-          font.pixelSize: Theme.settings.detailSize
-          color: line.modelData.status === "requires" || line.modelData.status === "error" ? Theme.color.warning : Theme.layout.settings === "akane" ? Theme.color.off : Theme.color.fgSubtle
-        }
-      }
+      ReorderList {
+        width: parent.width
+        spacing: 0     // two lines each: they stand apart by themselves
+        entries: part.items
+        onMoved: (id, to) => root.reorder(part.items, id, to)
+        onReveal: item => root.reveal(item)
+        row: ListItem {
+          id: tile
+          property var entry: ({ id: "", name: "", section: null, lo: 0, hi: 0 })
+          property int at: 0
+          readonly property bool on: !!entry.section
 
-      Item {
-        id: sw
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        implicitWidth: pix.implicitWidth
-        implicitHeight: pix.implicitHeight
-        width: implicitWidth
-        height: implicitHeight
-        activeFocusOnTab: true
-        Keys.onSpacePressed: root.toggle(line.modelData)
-        Keys.onReturnPressed: root.toggle(line.modelData)
-        Keys.onEnterPressed: root.toggle(line.modelData)
+          clickable: false
+          text: entry.name
+          detail: Applets.detail(entry)
+          warning: Applets.trouble(entry) !== ""
+          line: "nagi applet " + root.toggleArgs(entry).join(" ")
+          lead: PageIcon {
+            icon: tile.entry.icon || "apps"
+            tint: tile.entry.tint || "neutral"
+          }
 
-        PixelSwitch {
-          id: pix
-          applet: true
-          wide: Theme.settings.switchWidth
-          tall: Theme.settings.switchHeight
-          checked: line.on
-          onToggled: root.toggle(line.modelData)
+          MoveButtons {
+            anchors.verticalCenter: parent.verticalCenter
+            at: tile.at
+            lo: tile.entry.lo
+            hi: tile.entry.hi
+            shown: tile.engaged
+            command: "nagi applet move " + tile.entry.id + " " + tile.entry.section
+            position: to => Applets.positionFor(part.items, tile.entry.id, to)
+            onMoveTo: to => root.reorder(part.items, tile.entry.id, to)
+          }
+
+          PixelSwitch {
+            anchors.verticalCenter: parent.verticalCenter
+            applet: true
+            wide: Theme.settings.switchWidth
+            tall: Theme.settings.switchHeight
+            checked: tile.on
+            activeFocusOnTab: true
+            onActiveFocusChanged: activeFocus ? tile.showHint() : tile.hideHint()
+            Keys.onSpacePressed: root.toggle(tile.entry)
+            Keys.onReturnPressed: root.toggle(tile.entry)
+            Keys.onEnterPressed: root.toggle(tile.entry)
+            onToggled: root.toggle(tile.entry)
+            FocusRing { shown: parent.activeFocus }
+          }
         }
-        FocusRing { shown: sw.activeFocus }
       }
     }
   }

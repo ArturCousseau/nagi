@@ -1,6 +1,9 @@
 {
   "id": "audio",
   "name": "Audio",
+  "description": "Volume, outputs and inputs",
+  "icon": "volume",
+  "tint": "purple",
   "version": "0.1.0",
   "requires": [],
   "mode": "none",

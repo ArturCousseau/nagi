@@ -1,6 +1,9 @@
 {
   "id": "example",
   "name": "Example",
+  "description": "A template for your own applet",
+  "icon": "apps",
+  "tint": "neutral",
   "version": "0.1.0",
   "requires": [
     "awk"

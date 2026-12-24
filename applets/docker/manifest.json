@@ -1,6 +1,9 @@
 {
   "id": "docker",
   "name": "Docker",
+  "description": "Containers: start, stop, logs",
+  "icon": "container",
+  "tint": "blue",
   "version": "0.1.0",
   "requires": [
     "docker",
