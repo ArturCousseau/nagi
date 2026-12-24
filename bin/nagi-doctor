@@ -3,7 +3,8 @@
 # and how to fix it. Read only. Exit 1 when something fails. Bash only, on purpose: it has
 # to run when node or jq are what is missing. docs/agents/install.md.
 #
-# Tests only: NAGI_SYSROOT, put in front of the system files it reads (/etc, /usr/lib).
+# Tests only: NAGI_SYSROOT, put in front of the system files it reads (/etc, /usr/lib);
+# NAGI_TEST_DOCTOR (in the nested session only), a file with the answer of --json.
 
 set -uo pipefail
 
@@ -28,6 +29,9 @@ case "$#:${1:-}" in
   1:--json) JSON=1 ;;
   *) echo "usage: nagi doctor [--json]" >&2; exit 2 ;;
 esac
+if ((JSON)) && [[ ${NAGI_NESTED:-} == 1 && -n ${NAGI_TEST_DOCTOR:-} ]]; then
+  exec cat "$NAGI_TEST_DOCTOR"
+fi
 
 IDS=() STATES=() TEXTS=() FIXES=()
 FAILS=0 WARNS=0

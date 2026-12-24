@@ -313,9 +313,10 @@
 #   nagi settings set <key> <value>               checked against the page's row, written to
 #                                                 ~/.config/nagi/<file>.json (the rest kept)
 #   nagi settings reset <key|page>                take it out of the user's file: the default
-#   nagi about [version|quickshell|os|kernel|hyprland]
+#   nagi about [version|commit|license|quickshell|os|kernel|hyprland]
 #                                                 one fact about the system (no argument: the
 #                                                 About page of the settings)
+#   nagi about repository                         open Nagi's repository in the browser
 #   nagi launch terminal|browser|files|editor     the default app of that role (terminal, none
 #                                                 chosen: the first found)
 #   nagi launch apps                              the launcher's root (HYPR + SPACE)
@@ -875,7 +876,7 @@ cmd_shell() {
         || die "shell stop: no $SHELL_UNIT here, the shell runs outside systemd (nested: dev/bin/nagi-dev nested stop)"
       systemctl --user stop "$SHELL_UNIT" || die "shell stop: systemctl failed (journalctl --user -u $SHELL_UNIT)"
       echo "nagi: shell: stop done" ;;
-    *) die "usage: nagi shell status|restart|stop|run" ;;
+    *) die "$usage_line" ;;
   esac
 }
 
@@ -3785,7 +3786,14 @@ cmd_extras() {
   esac
 }
 
+REPOSITORY=https://github.com/ArturCousseau/nagi
+
 cmd_about() {
+  # tests, in the nested session only: a value that is the same in every checkout and machine
+  if [[ ${NAGI_NESTED:-} == 1 && -n ${NAGI_TEST_ABOUT:-} && ${1:-} =~ ^(commit|quickshell|os|kernel|hyprland)$ ]]; then
+    echo "$NAGI_TEST_ABOUT"
+    return
+  fi
   case ${1:-} in
     '') cmd_settings open about ;;
     version) nagi_version ;;
@@ -3800,7 +3808,11 @@ cmd_about() {
       need hyprctl
       need jq
       hyprctl version -j | jq -r '.version // .tag | ltrimstr("v")' ;;
-    *) die "usage: nagi about [version|quickshell|os|kernel|hyprland]" ;;
+    commit) git -C "$NAGI_PATH" rev-parse --short HEAD 2>/dev/null || die "about: no commit (not a git checkout)" ;;
+    license) awk 'NR == 1 { print $1 }' "$NAGI_PATH/LICENSE" ;;
+    repository)
+      launch_detached "$REPOSITORY" xdg-open "$REPOSITORY" ;;
+    *) die "usage: nagi about [version|commit|license|quickshell|os|kernel|hyprland|repository]" ;;
   esac
 }
 

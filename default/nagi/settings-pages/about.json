@@ -9,26 +9,41 @@
   "sections": [
     {
       "id": "nagi",
-      "title": "Nagi",
       "rows": [
         {
           "id": "version",
           "type": "info",
           "label": "Version",
-          "command": "nagi about version"
+          "command": "nagi about version",
+          "inView": true
         },
         {
-          "id": "quickshell",
+          "id": "commit",
           "type": "info",
-          "label": "Quickshell",
-          "command": "nagi about quickshell"
+          "label": "Commit",
+          "command": "nagi about commit",
+          "inView": true
+        },
+        {
+          "id": "license",
+          "type": "info",
+          "label": "License",
+          "command": "nagi about license",
+          "inView": true
         }
-      ]
+      ],
+      "view": "about"
     },
     {
       "id": "system",
       "title": "System",
       "rows": [
+        {
+          "id": "quickshell",
+          "type": "info",
+          "label": "Quickshell",
+          "command": "nagi about quickshell"
+        },
         {
           "id": "os",
           "type": "info",
@@ -48,6 +63,57 @@
           "command": "nagi about hyprland"
         }
       ]
+    },
+    {
+      "id": "diagnostics",
+      "title": "Diagnostics",
+      "view": "doctor",
+      "rows": [
+        {
+          "id": "doctor",
+          "type": "button",
+          "label": "Diagnostics",
+          "command": "nagi doctor",
+          "buttonLabel": "Run again",
+          "inView": true
+        }
+      ]
+    },
+    {
+      "id": "updates",
+      "title": "Updates",
+      "rows": [
+        {
+          "id": "update",
+          "type": "button",
+          "label": "System and Nagi",
+          "detail": "No update recorded yet",
+          "detailCommand": "nagi update last",
+          "command": "nagi update --terminal",
+          "buttonLabel": "Update now"
+        }
+      ]
+    },
+    {
+      "id": "links",
+      "title": "Links",
+      "rows": [
+        {
+          "id": "repository",
+          "type": "button",
+          "label": "Repository",
+          "detail": "github.com/ArturCousseau/nagi",
+          "command": "nagi about repository",
+          "buttonLabel": "Open"
+        }
+      ]
     }
+  ],
+  "keywords": [
+    "doctor",
+    "checks",
+    "warnings",
+    "update",
+    "github"
   ]
 }
