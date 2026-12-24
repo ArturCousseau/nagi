@@ -2,7 +2,7 @@
 # The screens that must not change when only the arrangement of a theme does (44a):
 # the top bar, the audio / Wi-Fi / Bluetooth / battery / notifications panels, the Nagi menu,
 # the volume OSD, the shut down dialog, the lock screen and (44e) the dock, alt-tab, the overview and
-# the capture's mode bar (shot and record), (46a, 46b) the settings' General, Appearance, Shortcuts (46c), Network, Bluetooth, Sound, Power, Displays, Keyboard & input, Default apps and Notifications (46d) in both themes, one PNG each, from the nested
+# the capture's mode bar (shot and record), (46a, 46b) the settings' General, Appearance, Shortcuts (46c), Network, Bluetooth, Sound, Power, Displays, Keyboard & input, Default apps and Notifications (46d), Bar & applets, Workspaces, Dock, Capture, Advanced and About (46e) in both themes, one PNG each, from the nested
 # session of THIS checkout (`dev/bin/nagi-dev nested start --fake-system` first: fake
 # Wi-Fi, Bluetooth, audio and battery, so both runs show the same things).
 #   tests/visual/shots.sh <out-dir>     then   tests/visual/compare.sh <dir-a> <dir-b>
@@ -29,6 +29,11 @@ settings "${FROM:-nagi-shizuka}"
 # a test dock: foot pinned (the solid windows below), a test folder, always shown
 mkdir -p "$cfg/files"
 jq -n --arg f "$cfg/files" '{ pinned: ["foot", "com.mitchellh.ghostty"], folders: [{ path: $f, sort: "name", view: "grid" }], autohide: "off", magnify: false }' > "$cfg/dock.json"
+# About's diagnostics: a made-up answer of `nagi doctor --json`
+jq -n '{ fail: 1, warn: 1, checks: [
+  { id: "a", status: "ok", text: "packages.txt: all installed", fix: "" },
+  { id: "b", status: "warn", text: "the last nagi-update was 40 days ago", fix: "nagi-update" },
+  { id: "c", status: "fail", text: "package foot is not installed (packages.txt)", fix: "sudo pacman -S --needed foot" }] }' > "$cfg/doctor.json"
 # the capture layer opens with this region selected (logical px of the 1280x720 output)
 echo '{ "mode": "region", "record": false, "region": { "x": 210, "y": 150, "w": 520, "h": 300 } }' > "$state/capture.json"
 "$nd" nested run bash -c 'for a in $(hyprctl clients -j | jq -r ".[].address"); do hyprctl dispatch "hl.dsp.window.close({ window = \"address:$a\" })" >/dev/null; done'
@@ -40,7 +45,8 @@ test_pipewire_start "$pw" >/dev/null || exit 1
 trap 'test_pipewire_stop "$pw"; rm -rf "$cfg" "$state" "$pw"' EXIT
 # NAGI_FIXED_TIME: the bar's and the lock screen's clock show this time (44d), so no shot depends on the width of the time
 "$nd" nested shell-restart NAGI_CONFIG_DIR="$cfg" NAGI_STATE_DIR="$state" PIPEWIRE_REMOTE="$pw/pipewire-0" NAGI_FIXED_TIME=2026-12-16T19:37:00 \
-  NAGI_TEST_USER=user NAGI_TEST_HOST=machine NAGI_GREETER_SHARE="$cfg/no-greeter" >/dev/null   # 46a: a made-up name in the settings' sidebar; 46d: no installed greeter
+  NAGI_TEST_USER=user NAGI_TEST_HOST=machine NAGI_GREETER_SHARE="$cfg/no-greeter" \
+  NAGI_TEST_ABOUT=0.0.0 NAGI_TEST_DOCTOR="$cfg/doctor.json" >/dev/null   # 46a: a made-up name in the settings' sidebar; 46d: no installed greeter; 46e: About the same in every checkout
 sleep 4
 # one shell only: a `nested start` just before leaves its own shell starting after this restart
 # (44e: two bars and two docks in every shot). Start shots.sh once the nested session has settled.
@@ -120,10 +126,19 @@ echo '{ "input": { "kb_layout": "br,us", "kb_variant": "abnt2,intl", "kb_options
 run nagi notify clear >/dev/null
 # 46a: the settings window, Shizuka then Akane (the binds: a nested session without --base has none)
 run hyprctl eval 'hl.bind("CTRL + ALT + SUPER + SPACE", hl.dsp.exec_cmd("true"), { description = "Launcher" }); hl.bind("CTRL + ALT + SUPER + SHIFT + SPACE", hl.dsp.exec_cmd("true"), { description = "Nagi menu" }); hl.bind("SUPER + I", hl.dsp.exec_cmd("true"), { description = "Settings" })' >/dev/null
+# the Workspaces page with everything it can show; the bar goes back after it
+custom_labels() {
+  local kv
+  for kv in style=custom layout=list label6=Q label7=W; do
+    run env NAGI_CONFIG_DIR="$cfg" nagi settings set "workspaces.${kv%%=*}" "${kv#*=}" >/dev/null
+  done
+}
 for t in shizuka akane; do
   run env NAGI_CONFIG_DIR="$cfg" nagi theme set "nagi-$t" >/dev/null; sleep 2
-  for p in ${PAGES:-general appearance shortcuts network bluetooth sound power displays input default-apps notifications}; do
+  for p in ${PAGES:-general appearance shortcuts network bluetooth sound power displays input default-apps notifications bar workspaces dock capture advanced about}; do
+    [[ $p != workspaces ]] || custom_labels
     run nagi settings open "$p" >/dev/null; shot "settings-$p-$t"
+    [[ $p != workspaces ]] || run env NAGI_CONFIG_DIR="$cfg" nagi settings reset workspaces >/dev/null
     run nagi settings close >/dev/null; sleep 0.3   # 46e: a new window for each page: the stamp glow, the gradient numbers and the switch keep pixels of what the window showed before
   done
   run nagi settings close >/dev/null; sleep 0.5
