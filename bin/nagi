@@ -145,6 +145,7 @@
 #   nagi pkg remove <desktop-id>                  not implemented yet
 #   nagi dock list [--json]                       the dock's apps: pinned, then open (windows,
 #                                                 mark, badge), then minimized windows
+#   nagi dock monitors [--json]                   where the dock can live (dock.json monitor)
 #   nagi dock pin <app-id> [n]                    pin an app (its desktop entry) at position n
 #                                                 (1 = first; default: last)
 #   nagi dock unpin <app-id>                      unpin it (every spelling of it)
@@ -1865,6 +1866,18 @@ cmd_dock_list() {
     | column -t -s $'\t' -N SECTION,POS,ID,NAME,WINDOWS,MARK,BADGE
 }
 
+# where the dock can live: "" (the first screen), then the connected monitors by port and
+# model (never the serial number, which is in hyprctl's description)
+cmd_dock_monitors() {
+  local list
+  need jq
+  list=$(hyprctl -j monitors 2>/dev/null | jq -c '[.[] | { value: .name, label: (.name + (if (.model // "") != "" then " · " + .model else "" end)) }]' 2>/dev/null) || list=""
+  list=$(jq -c '[{ value: "", label: "First screen" }] + .' <<<"${list:-[]}")
+  if [[ ${1:-} == --json ]]; then echo "$list"
+  else jq -r '.[] | [(if .value == "" then "\"\"" else .value end), .label] | @tsv' <<<"$list" | column -t -s $'\t'
+  fi
+}
+
 # pin|unpin|move: the shell works out the new list (js/pins.js), this writes it
 cmd_dock_pins() {
   local op=$1 id=${2:-} pos=${3:-} out list tmp
@@ -2029,6 +2042,7 @@ cmd_dock() {
   local out
   case ${1:-} in
     list) cmd_dock_list "${2:-}" ;;
+    monitors) cmd_dock_monitors "${2:-}" ;;
     pin | unpin | move) cmd_dock_pins "$1" "${2:-}" "${3:-}" ;;
     pin-folder) shift; cmd_dock_folders pin "$@" ;;
     unpin-folder) shift; cmd_dock_folders unpin "$@" ;;
@@ -2047,7 +2061,7 @@ cmd_dock() {
       out=$(dock_ipc dockReload)
       [[ -z $out ]] || die "$out"
       echo "nagi: dock.json reloaded" ;;
-    *) die "usage: nagi dock list [--json] | pin <app-id> [n] | unpin <app-id> | move <app-id> <n> | reload | pin-folder <path|trash> [--sort …] [--view …] | unpin-folder <path|trash> | move-folder <path|trash> <n> | open-folder <path|trash> | overflow [open|close] | autohide [off|always|smart] | magnify [on|off|toggle] | minimize-animation [fade|none]" ;;
+    *) die "usage: nagi dock list [--json] | monitors [--json] | pin <app-id> [n] | unpin <app-id> | move <app-id> <n> | reload | pin-folder <path|trash> [--sort …] [--view …] | unpin-folder <path|trash> | move-folder <path|trash> <n> | open-folder <path|trash> | overflow [open|close] | autohide [off|always|smart] | magnify [on|off|toggle] | minimize-animation [fade|none]" ;;
   esac
 }
 

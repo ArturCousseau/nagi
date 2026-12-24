@@ -81,7 +81,29 @@ test("values: a page's rows at once (key rows only, no commands)", t => {
   assert.deepEqual(v.magnify, { value: "on" })
   assert.deepEqual(v.autohide, { value: "smart" })
   assert.deepEqual(v["magnify-scale"], { value: null })
-  assert.deepEqual(v.monitor, { value: "" })
+  assert.equal(v.monitor.value, "")
+  assert.deepEqual(v.monitor.options[0], { value: "", label: "First screen" })   // the others: the connected ones
   assert.equal(run("values", "nope").status, 1)
   assert.deepEqual(JSON.parse(run("values", "displays").stdout), {})
+})
+
+test("values: a folder's path as its detail, absent when it isn't there", t => {
+  const { dir, run } = setup(t)
+  mkdirSync(join(dir, "shots"))
+  writeFileSync(join(dir, "settings.json"), JSON.stringify({ capture: { folder: "~/shots" } }))
+  const rows = () => JSON.parse(run("values", "capture").stdout)
+  const folder = Object.values(rows()).find(r => r.detail === "~/shots")
+  assert.ok(folder && !folder.absent)
+  rmSync(join(dir, "shots"), { recursive: true })
+  assert.equal(Object.values(rows()).find(r => r.detail === "~/shots").absent, true)
+})
+
+test("pages: an optional row is left out while its tool is missing", t => {
+  const { dir, run } = setup(t)
+  mkdirSync(join(dir, "settings-pages"))
+  const row = (id, tool, extra) => ({ id, type: "button", label: id, command: "nagi about", requires: [tool], ...extra })
+  writeFileSync(join(dir, "settings-pages", "mine.json"), JSON.stringify({ title: "Mine", sections: [{ id: "s", rows: [
+    row("gone", "nagi-no-such-tool", { optional: true }), row("kept", "nagi-no-such-tool"), row("there", "sh", { optional: true })] }] }))
+  const page = JSON.parse(run("pages", "--json").stdout).find(p => p.id === "mine")
+  assert.deepEqual(page.sections[0].rows.map(r => r.id), ["kept", "there"])
 })
