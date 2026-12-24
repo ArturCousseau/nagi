@@ -9,12 +9,14 @@ Column {
   id: root
 
   property string title: ""
+  property bool first: false      // the first thing on its page: no line above
   property bool busy: false
   property string busyText: ""
   property real pageWidth: width
   readonly property bool akane: Theme.layout.settings === "akane"
 
   Item {
+    visible: !root.first
     width: parent.width
     height: Theme.settings.sectionGap
     Divider {

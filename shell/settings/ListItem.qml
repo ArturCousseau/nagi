@@ -20,6 +20,7 @@ Item {
   property bool clickable: true
   property bool wrap: false          // a long name takes more lines instead of being cut
   property string line: ""
+  property Component lead: null      // something before the name (a page's tile, an app's icon)
   default property alias trailing: trail.data
   signal activated()
 
@@ -38,8 +39,14 @@ Item {
   Keys.onReturnPressed: if (root.clickable) root.activated()
   Keys.onEnterPressed: if (root.clickable) root.activated()
 
-  function showHint() { SettingsState.hint = root.line }
-  function hideHint() { if (SettingsState.hint === root.line) SettingsState.hint = "" }
+  property string hinted: ""       // the line it put in the header
+  function showHint() { SettingsState.hint = root.hinted = root.line }
+  function hideHint() {
+    if (SettingsState.hint === root.hinted) SettingsState.hint = ""
+    root.hinted = ""
+  }
+  // the switch of the item was used: what it runs now is the other way
+  onLineChanged: if (hinted !== "" && SettingsState.hint === hinted) showHint()
   onActiveFocusChanged: activeFocus ? showHint() : hideHint()
 
   HoverHandler {
@@ -63,9 +70,16 @@ Item {
     onClicked: root.activated()
   }
 
+  Loader {
+    id: before
+    anchors.verticalCenter: parent.verticalCenter
+    sourceComponent: root.lead
+  }
+
   Column {
     id: texts
     anchors.left: parent.left
+    anchors.leftMargin: root.lead ? before.width + Theme.settings.leadGap : 0
     anchors.right: trail.left
     anchors.rightMargin: Theme.space.lg
     anchors.verticalCenter: parent.verticalCenter

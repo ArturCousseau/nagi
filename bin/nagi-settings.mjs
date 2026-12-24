@@ -500,8 +500,18 @@ function cmdReset(name) {
   console.log(done.length ? "nagi: reset " + done.join(", ") : "nagi: " + name + ": already the default")
 }
 
+// a folder row's path as shown: home as "~"
+function tilde(p) {
+  return home && (p === home || p.startsWith(home + "/")) ? "~" + p.slice(home.length) : p
+}
+function isFolder(p) {
+  try { return fs.statSync(p.replace(/^~(?=\/|$)/, home)).isDirectory() } catch (e) { return false }
+}
+
 function cmdPages(json) {
   const all = pages()
+  // an `optional` row whose tool isn't here is not on the page (a page read by the window)
+  for (const p of all) for (const s of p.sections) s.rows = s.rows.filter(r => !(r.optional && missing(r)))
   if (json) {
     console.log(JSON.stringify(all, null, 2))
     return
@@ -559,6 +569,11 @@ async function cmdValues(id) {
     jobs.push(Promise.all([job, opts, detail, count]).then(([r, o, d, n]) => {
       if (n && /^\d+$/.test(n.value)) r = Object.assign({}, r, { count: Number(n.value) })
       if (d && d.value) r = Object.assign({}, r, { detail: d.value.split("\n")[0] })
+      // a folder: where it is (its detailCommand's output, else the value), and whether it is there
+      if (row.type === "folder" && r.error === undefined) {
+        const at = r.detail || r.value || ""
+        if (at) r = Object.assign({}, r, { detail: tilde(at) }, isFolder(at) ? {} : { absent: true })
+      }
       if (o && o.error) r = Object.assign({}, r, { optionsError: o.error, options: [] })
       else if (o && r.error === undefined) {
         // an empty list stays empty: the row is off with its emptyLabel

@@ -40,6 +40,7 @@ Item {
   readonly property var bound: row && row.bind ? Shortcuts.byId[row.bind] || null : null
   readonly property string error: row && row.bind && Shortcuts.messages[row.bind] ? Shortcuts.messages[row.bind]
     : row && SettingsState.errors[row.id] ? SettingsState.errors[row.id] : ""
+  readonly property bool absent: !!entry && entry.absent === true   // a folder that isn't there
   readonly property string control: !row || own !== null || rowState !== "" || Nav.waitsForOptions(row, entry) ? ""
     : row.type === "toggle" ? "ToggleControl.qml"
     : row.style === "themes" ? "ThemesControl.qml"
@@ -54,6 +55,11 @@ Item {
 
   implicitHeight: across ? Math.max(ctl.height, Theme.settings.themeHeight) + (labels.visible ? labels.implicitHeight : 0) + 2 * Theme.settings.rowGap
                 : Math.max(Theme.settings.rowHeight, labels.implicitHeight + Theme.settings.rowGap)
+
+  readonly property bool controlFocused: !!ctl.item && ctl.item.activeFocus
+  function focusControl() {
+    if (ctl.item) ctl.item.forceActiveFocus()
+  }
 
   // the `nagi` line in the header while the row is hovered or its control focused
   function showHint() {
@@ -91,8 +97,9 @@ Item {
     function onFlashRowChanged() { root._flash() }
   }
   Component.onCompleted: root._flash()
+  onVisibleChanged: root._flash()
   function _flash() {
-    if (!root.row || SettingsState.flashRow !== root.row.id) return
+    if (!root.visible || !root.row || SettingsState.flashRow !== root.row.id) return
     flash.opacity = 1
     flashTimer.restart()
     Qt.callLater(() => root.reveal(root))
@@ -134,6 +141,7 @@ Item {
       text: root.error !== "" ? root.error
         : root.rowState === "unavailable" ? "Needs " + root.entry.unavailable
         : root.ownDetail !== "" ? root.ownDetail
+        : root.absent ? root.entry.detail + " · not there yet, it is made when first used"
         : root.bound && root.bound.reason !== "" ? root.bound.reason
         : root.entry && root.entry.detail ? root.entry.detail
         : Nav.countText(root.row, root.entry) !== "" ? Nav.countText(root.row, root.entry)
@@ -142,7 +150,7 @@ Item {
       wrapMode: Text.WordWrap
       font.pixelSize: Theme.settings.detailSize
       // a missing tool too, as the Bar page's applets that need one
-      color: root.error !== "" || root.rowState === "unavailable" ? Theme.color.warning
+      color: root.error !== "" || root.rowState === "unavailable" || root.absent ? Theme.color.warning
            : root.akane ? Theme.color.off : Theme.color.fgSubtle
     }
   }

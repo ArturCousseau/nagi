@@ -179,18 +179,43 @@ Singleton {
     })
   }
 
-  function activate(row) {
+  // `text`: what is written in the row's box (`prompt`), its command's {value}
+  function activate(row, text) {
     if (row.type === "link" && row.page) {
       root.go(row.page)
       return
     }
     const words = Command.split(row.command || "")
     if (!words || words[0] !== "nagi") return
-    const go = () => root.run(words.slice(1), () => root.loadValues())
+    const args = words.slice(1).map(w => w === "{value}" ? String(text || "") : w)
+    const go = () => {
+      root._setError(row, "")
+      // one that ends the shell (`detached`) is not its child to wait for
+      if (row.detached) Quickshell.execDetached([root.nagi].concat(args))
+      else root.run(args, (code, out) => {
+        if (code !== 0) root._setError(row, out.replace(/^nagi: /, ""))
+        root.loadValues()
+      })
+    }
     if (row.type === "button" && row.confirm) {
       const err = Dialogs.ask({ title: row.confirm.title, button: row.confirm.button, detail: row.confirm.detail || "" }, go)
       if (err) console.warn("settings: " + err)
     } else go()
+  }
+
+  function _setError(row, why) {
+    if (why === "" && root.errors[row.id] === undefined) return
+    const e = Object.assign({}, root.errors)
+    if (why === "") delete e[row.id]
+    else e[row.id] = why
+    root.errors = e
+  }
+
+  // a search result that isn't shown now (`when`): the row that would show it
+  onFlashRowChanged: root._land()
+  onValuesLoadedChanged: root._land()
+  function _land() {
+    if (root.flashRow !== "" && root.valuesLoaded && root.current) root.flashRow = Nav.landing(root.current, root.flashRow, root.values)
   }
 
   // a page with something to reset: a key, or a command row with a default

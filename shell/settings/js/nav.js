@@ -55,6 +55,8 @@ function rowCommand(page, row, value) {
   if (["toggle", "select", "slider", "text", "folder"].indexOf(row.type) >= 0)
     return "nagi settings set " + rowName(page, row) + " " + quote(value === undefined || value === null ? "" : value)
   if (row.type === "link") return row.page ? "nagi settings open " + row.page : row.command
+  if (row.type === "button" && row.prompt)
+    return row.command.replace("{value}", "<" + row.prompt.placeholder.toLowerCase() + ">")
   if (row.type === "button" || row.type === "keys") return row.command
   if (row.type === "info") return row.command || "nagi settings get " + row.key
   return ""
@@ -182,6 +184,26 @@ function rowState(row, entry) {
   if (row && row.type === "select" && row.optionsCommand && entry && isList(entry.options) && entry.options.length === 0)
     return "empty"
   return ""
+}
+
+// a row or a section with `when` shows only while the row it names has one of its values
+// (`values`: what `nagi settings values` gave; not read yet: hidden)
+function shows(item, values) {
+  const w = item ? item.when : undefined
+  if (!w) return true
+  const entry = values ? values[w.row] : undefined
+  if (!entry || entry.value === undefined || entry.value === null) return false
+  for (let i = 0; i < w.is.length; i++)
+    if (String(w.is[i]) === String(entry.value)) return true
+  return false
+}
+
+// the row to point at for `id`: itself, or the row that would make it show
+function landing(page, id, values) {
+  for (const s of page.sections || [])
+    for (const r of s.rows)
+      if (r.id === id) return !shows(s, values) ? s.when.row : !shows(r, values) ? r.when.row : id
+  return id
 }
 
 // how many things a button acts on (its `count.command`, entry.count) → its detail, "" while

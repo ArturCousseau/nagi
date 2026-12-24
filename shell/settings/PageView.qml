@@ -6,7 +6,7 @@ import "js/nav.js" as Nav
 // The right side of the settings window (color.bgAlt): the header (a sub-page: ← and its
 // parents' titles; the title, its kanji, and at the right the `nagi` line of the hovered or
 // focused row, else the page's), then one of: the search results, a page's own view
-// (`view: "bar"`, `"displays"`, `"shortcuts"`), the placeholder of a page with nothing yet, or its sections of rows and
+// (`view: "bar"`, `"displays"`, `"shortcuts"`), or its sections of rows and
 // "Reset to defaults". A view drawn among the rows goes at the end of the first section (a
 // page's: `"network"`, `"bluetooth"`) or of its own (a section's: `"wallpaper"`). One column,
 // at most settings.columnWidth wide. Scrolls when taller than the window.
@@ -121,8 +121,10 @@ FocusScope {
             }
           }
 
+          // a page with `symbol: true` (About) has the symbol and its name in the middle instead
           Label {
             id: title
+            visible: root.searching || !root.page || !root.page.symbol
             anchors.verticalCenter: parent.verticalCenter
             text: root.searching ? "Search" : root.page ? root.page.title : ""
             font.pixelSize: Theme.settings.titleSize
@@ -135,18 +137,11 @@ FocusScope {
         Label {
           x: titleRow.x + titleRow.width + Theme.space.xs
           y: titleRow.y + title.y
-          visible: !root.searching && !!root.page && !!root.page.kanji && !root.page.symbol
+          visible: !root.searching && !!root.page && !!root.page.kanji
           text: root.page && root.page.kanji ? root.page.kanji : ""
           font.family: Theme.font.display
           font.pixelSize: Theme.settings.kanjiSize
           color: Theme.color.fgSubtle
-        }
-
-        // a page with `symbol: true` (About) shows the Nagi symbol where the kanji would be
-        NagiSymbol {
-          x: titleRow.x + titleRow.width + Theme.space.sm
-          anchors.verticalCenter: titleRow.verticalCenter
-          visible: !root.searching && !!root.page && !!root.page.symbol
         }
 
         Label {
@@ -163,7 +158,7 @@ FocusScope {
         }
       }
 
-      Item { width: 1; height: Theme.settings.titleGap }
+      Item { width: 1; height: root.page && root.page.symbol && !root.searching ? 0 : Theme.settings.titleGap }
 
       // ---------------------------------------------------------- search results
       SearchResults {
@@ -177,6 +172,10 @@ FocusScope {
         active: !root.searching && !!root.page && root.page.view === "bar"
         visible: active
         source: "BarView.qml"
+        onLoaded: {
+          item.pageWidth = Qt.binding(() => root.width)
+          item.reveal.connect(x => root.reveal(x))
+        }
       }
       Loader {
         width: parent.width
@@ -196,21 +195,13 @@ FocusScope {
         source: "ShortcutsView.qml"
       }
 
-      // ---------------------------------------------------------- placeholder
-      Column {
+      // a page file with no rows (none of Nagi's), or with a view this shell doesn't know
+      Label {
+        visible: !root.searching && root._empty
         width: parent.width
-        spacing: Theme.settings.placeholderGap
-        visible: !root.searching && !!root.page && root._empty
-        Label {
-          text: "Not here yet."
-          color: Theme.color.fg
-        }
-        Label {
-          width: parent.width
-          wrapMode: Text.WordWrap
-          text: root.page && root.page.placeholder ? root.page.placeholder : "This page has nothing to show."
-          color: Theme.color.off
-        }
+        wrapMode: Text.WordWrap
+        text: "This page has nothing to show."
+        color: Theme.color.off
       }
 
       // ---------------------------------------------------------- sections
@@ -252,11 +243,15 @@ FocusScope {
       : view === "audio" ? "AudioView.qml"
       : view === "battery" ? "BatteryView.qml"
       : view === "layouts" ? "LayoutsView.qml"
+      : view === "labels" ? "LabelsView.qml"
+      : view === "pinned" ? "PinnedView.qml"
+      : view === "about" ? "AboutView.qml"
+      : view === "doctor" ? "DoctorView.qml"
       : view === "bluetooth" ? "BluetoothView.qml"
       : view === "wallpaper" ? "WallpaperView.qml" : ""
   }
 
-  // a page with no rows and no own view: its placeholder (an unknown view too)
+  // a page with no rows and no own view (an unknown view too)
   readonly property bool _ownView: !!page && (page.view === "bar" || page.view === "displays" || page.view === "shortcuts")
   readonly property bool _empty: !!page && !_ownView && (!page.sections || page.sections.length === 0)
 

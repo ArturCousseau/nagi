@@ -248,6 +248,12 @@ function requiresError(list) {
   return ""
 }
 
+// `when` of a row or a section: { row: <id of another row of the page>, is: [values] }
+function whenError(w) {
+  return isObject(w) && isText(w.row) && Array.isArray(w.is) && w.is.length > 0
+    && w.is.every(v => ["string", "number", "boolean"].indexOf(typeof v) >= 0) ? "" : "when is { row, is: [values] }"
+}
+
 // why a row can't be used, or ""
 function rowError(r) {
   if (TYPES.indexOf(r.type) < 0) return "type is not one of " + TYPES.join(", ")
@@ -276,6 +282,8 @@ function rowError(r) {
   if (r.inView !== undefined && typeof r.inView !== "boolean") return "inView is not true or false"
   if (r.emptyLabel !== undefined && !isText(r.emptyLabel)) return "emptyLabel must be text"
   if (r.requires !== undefined && requiresError(r.requires)) return requiresError(r.requires)
+  if (r.when !== undefined && whenError(r.when)) return whenError(r.when)
+  if (r.optional !== undefined && !(typeof r.optional === "boolean" && r.requires !== undefined)) return "optional is true or false, on a row with requires"
   if (r.type === "slider") {
     if (![r.min, r.max, r.step].every(v => typeof v === "number" && isFinite(v))) return "needs min, max and step"
     if (!(r.min < r.max) || !(r.step > 0)) return "needs min < max and step > 0"
@@ -289,6 +297,9 @@ function rowError(r) {
     if (r.buttonLabel !== undefined && !isText(r.buttonLabel)) return "buttonLabel must be text"
     if (r.confirm !== undefined && !(isObject(r.confirm) && isText(r.confirm.title) && isText(r.confirm.button)))
       return "confirm needs title and button"
+    if (r.detached !== undefined && typeof r.detached !== "boolean") return "detached is not true or false"
+    if (r.prompt !== undefined && !(isObject(r.prompt) && isText(r.prompt.placeholder) && /(^|\s)\{value\}(\s|$)/.test(r.command)))
+      return "prompt needs a placeholder, and command a {value} word"
   }
   if (r.count !== undefined && !(r.type === "button" && isObject(r.count) && isNagi(r.count.command) && isText(r.count.none) && isText(r.count.one) && isText(r.count.many)))
     return "count is a button's { command, none, one, many }"
@@ -308,7 +319,7 @@ function checkPages(pages, warn) {
     if (!isText(p.title)) { say("page '" + p.id + "': no title (ignored)"); continue }
     const page = copy(p)
     if (typeof page.order !== "number") page.order = 1000
-    for (const k of ["placeholder", "view", "kanji", "icon"])
+    for (const k of ["view", "kanji", "icon"])
       if (page[k] !== undefined && !isText(page[k])) { say("page '" + p.id + "': " + k + " is not text (ignored)"); delete page[k] }
     if (page.group !== undefined && !GROUPS.some(g => g.id === page.group)) { say("page '" + p.id + "': group is one of " + GROUPS.map(g => g.id).join(", ") + " (ignored)"); delete page.group }
     if (page.tint !== undefined && TINTS.indexOf(page.tint) < 0) { say("page '" + p.id + "': tint is one of " + TINTS.join(", ") + " (ignored)"); delete page.tint }
@@ -329,6 +340,10 @@ function checkPages(pages, warn) {
         if (requiresError(section.requires)) say("section '" + page.id + "." + section.id + "': requires is a list of command names (ignored)")
         else needs = section.requires
         delete section.requires
+      }
+      if (section.when !== undefined && whenError(section.when)) {
+        say("section '" + page.id + "." + section.id + "': " + whenError(section.when) + " (ignored)")
+        delete section.when
       }
       section.rows = (Array.isArray(s.rows) ? s.rows : []).filter(r => {
         const at = "row '" + page.id + "." + (r && r.id) + "'"

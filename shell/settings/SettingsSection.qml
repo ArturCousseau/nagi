@@ -1,11 +1,13 @@
 import QtQuick
 import qs
 import qs.components
+import "js/nav.js" as Nav
 
 // A section of a settings page: a divider above (not the first; layout.settings akane: across
 // the whole page, `pageWidth`), its label, its rows (SettingsRow), then `extra` when set: a
 // view drawn inside the page (NetworkView, BluetoothView, WallpaperView). The rows marked
-// `inView` are drawn by that view, which gets them as its `rows`.
+// `inView` are drawn by that view, which gets them as its `rows`. A section or a row with `when`
+// shows only while the row it names has one of its values (Nav.shows).
 Column {
   id: root
 
@@ -17,6 +19,7 @@ Column {
   readonly property var viewRows: section ? section.rows.filter(r => r.inView) : []
   property string extra: ""
   signal reveal(Item item)
+  visible: Nav.shows(section, SettingsState.values)
 
   Item {
     visible: !root.first
@@ -50,6 +53,7 @@ Column {
       SettingsRow {
         required property var modelData
         width: root.width
+        visible: Nav.shows(modelData, SettingsState.values)
         row: modelData
         onReveal: item => root.reveal(item)
       }
