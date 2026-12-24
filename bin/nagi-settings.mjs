@@ -533,7 +533,8 @@ async function cmdValues(id) {
   const jobs = []
   for (const row of Pages.rowsOf(page)) {
     // a button or a link with a detailCommand shows a state beside its action
-    const button = (row.type === "button" || row.type === "link") && row.detailCommand
+    // (its detail, or how many things it acts on)
+    const button = (row.type === "button" || row.type === "link") && (row.detailCommand || row.count)
     if (Pages.VALUE_TYPES.indexOf(row.type) < 0 && row.type !== "info" && row.type !== "keys" && !button) continue
     const cmd = missing(row)
     if (cmd) {
@@ -554,7 +555,9 @@ async function cmdValues(id) {
       : Promise.resolve(row.type === "select" ? { options: row.options } : null)
     // detailCommand: its output is the row's detail (failing or empty: the static detail)
     const detail = row.detailCommand ? runNagiAsync(row.detailCommand) : Promise.resolve(null)
-    jobs.push(Promise.all([job, opts, detail]).then(([r, o, d]) => {
+    const count = row.count ? runNagiAsync(row.count.command) : Promise.resolve(null)
+    jobs.push(Promise.all([job, opts, detail, count]).then(([r, o, d, n]) => {
+      if (n && /^\d+$/.test(n.value)) r = Object.assign({}, r, { count: Number(n.value) })
       if (d && d.value) r = Object.assign({}, r, { detail: d.value.split("\n")[0] })
       if (o && o.error) r = Object.assign({}, r, { optionsError: o.error, options: [] })
       else if (o && r.error === undefined) {

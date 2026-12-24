@@ -279,6 +279,7 @@
 #                                                 grouped as the radios' are (one OSD per action)
 #   nagi notify list [--json]                     the history: notifications received and kept
 #                                                 (id, urgency, toast, read, time, app, title)
+#   nagi notify count                             how many the history holds
 #   nagi notify dismiss <id>|--all                dismiss one / every notification
 #   nagi notify clear                             empty the history (as the panel's "Clear all")
 #   nagi notify dnd [on|off|toggle]               Do not disturb (no argument: print on|off)
@@ -2546,6 +2547,10 @@ cmd_notify() {
   local action=${1:-} out
   case $action in
     list) cmd_notify_list "${2:-}" ;;
+    count)
+      need jq
+      out=$(notify_ipc notifyList)
+      jq length <<<"$out" ;;
     dismiss)
       case ${2:-} in
         --all) notify_ipc notifyDismissAll >/dev/null ;;
@@ -2568,7 +2573,7 @@ cmd_notify() {
       [[ $out == on || $out == off ]] || die "${out#error: }"
       if [[ -z ${2:-} ]]; then echo "$out"; else echo "nagi: do not disturb $out"; fi ;;
     test) shift; cmd_notify_test "$@" ;;
-    *) die "usage: nagi notify list [--json] | dismiss <id>|--all | clear | dnd [on|off|toggle] | action <id> [action] | test [normal|critical|actions|long|burst] [--app <desktop-id>]" ;;
+    *) die "usage: nagi notify list [--json] | count | dismiss <id>|--all | clear | dnd [on|off|toggle] | action <id> [action] | test [normal|critical|actions|long|burst] [--app <desktop-id>]" ;;
   esac
 }
 

@@ -125,7 +125,7 @@ Item {
       text: root.row ? root.row.label : ""
       elide: Text.ElideRight
       font.pixelSize: Theme.settings.rowSize
-      color: root.rowState !== "" ? Theme.color.off : Theme.color.label
+      color: root.rowState !== "" || Nav.isIdle(root.row, root.entry) ? Theme.color.off : Theme.color.label
     }
 
     Label {
@@ -136,8 +136,9 @@ Item {
         : root.ownDetail !== "" ? root.ownDetail
         : root.bound && root.bound.reason !== "" ? root.bound.reason
         : root.entry && root.entry.detail ? root.entry.detail
+        : Nav.countText(root.row, root.entry) !== "" ? Nav.countText(root.row, root.entry)
         : root.row && root.row.detail ? root.row.detail
-        : root.row && root.row.detailCommand && !root.entry ? " " : ""
+        : root.row && (root.row.detailCommand || root.row.count) && !root.entry ? " " : ""
       wrapMode: Text.WordWrap
       font.pixelSize: Theme.settings.detailSize
       // a missing tool too, as the Bar page's applets that need one

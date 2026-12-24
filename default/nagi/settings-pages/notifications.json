@@ -6,6 +6,7 @@
   "tint": "yellow",
   "group": "system",
   "order": 120,
+  "refresh": 5,
   "sections": [
     {
       "id": "general",
@@ -41,6 +42,12 @@
           "confirm": {
             "title": "Clear the notification history?",
             "button": "Clear"
+          },
+          "count": {
+            "command": "nagi notify count",
+            "none": "No notifications",
+            "one": "1 notification",
+            "many": "{count} notifications"
           }
         }
       ]

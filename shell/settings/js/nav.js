@@ -184,6 +184,19 @@ function rowState(row, entry) {
   return ""
 }
 
+// how many things a button acts on (its `count.command`, entry.count) → its detail, "" while
+// not known
+function countText(row, entry) {
+  const n = row && row.count && entry ? entry.count : undefined
+  if (typeof n !== "number") return ""
+  return n === 0 ? row.count.none : n === 1 ? row.count.one : row.count.many.replace("{count}", n)
+}
+
+// a button with nothing to act on
+function isIdle(row, entry) {
+  return !!row && !!row.count && !!entry && entry.count === 0
+}
+
 // the lines `nagi keys --caps` printed (a `keys` row's value) → [["HYPR", "Space"], …], [] when
 // nothing is bound
 function capsOf(value) {

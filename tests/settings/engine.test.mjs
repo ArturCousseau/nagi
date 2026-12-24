@@ -241,3 +241,21 @@ test("nav: lists QML hands over as sequences count as lists; an optionsCommand s
   assert.equal(N.waitsForOptions(row, { value: "a", options: [] }), false)
   assert.equal(N.waitsForOptions(fixed, undefined), false)
 })
+
+test("a button's count: its words, idle at zero; a bad one drops the row", () => {
+  const count = { command: "nagi notify count", none: "None", one: "1 thing", many: "{count} things" }
+  const row = { id: "x", type: "button", label: "X", command: "nagi a", count }
+  assert.deepEqual(build(one([row])).warnings, [])
+  assert.match(build(one([{ ...row, count: { command: "ls" } }])).warnings[0], /count is a button's/)
+  assert.deepEqual([0, 1, 7].map(n => N.countText(row, { value: null, count: n })), ["None", "1 thing", "7 things"])
+  assert.equal(N.countText(row, { value: null }), "")
+  assert.deepEqual([N.isIdle(row, { count: 0 }), N.isIdle(row, { count: 1 }), N.isIdle(row, undefined)], [true, false, false])
+})
+
+test("style menu: always a box; search: false keeps a row out of the results", () => {
+  const sel = { id: "x", type: "select", label: "Quince", key: "dock.x", options: [{ value: 1, label: "A" }], style: "menu", search: false }
+  const { pages, warnings } = build(one([sel]))
+  assert.deepEqual(warnings, [])
+  assert.equal(N.selectStyle(sel), "menu")
+  assert.deepEqual(plain(N.search(pages, "quince", 9, [])), [])
+})

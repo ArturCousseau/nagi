@@ -290,6 +290,8 @@ function rowError(r) {
     if (r.confirm !== undefined && !(isObject(r.confirm) && isText(r.confirm.title) && isText(r.confirm.button)))
       return "confirm needs title and button"
   }
+  if (r.count !== undefined && !(r.type === "button" && isObject(r.count) && isNagi(r.count.command) && isText(r.count.none) && isText(r.count.one) && isText(r.count.many)))
+    return "count is a button's { command, none, one, many }"
   if (r.type === "keys" && r.command === undefined) return "no command"
   if (r.bind !== undefined && !(r.type === "keys" && isText(r.bind))) return "bind is a keys row's shortcut id"
   if (r.type === "info" && (r.command !== undefined) === (r.key !== undefined)) return "needs either command or key"

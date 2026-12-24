@@ -1,10 +1,12 @@
 import QtQuick
 import qs
 import qs.components
+import "js/nav.js" as Nav
 
 // A button row's control: the panels' outline Button, labelled with the row's
 // buttonLabel, else its confirm button ("Clear"), else "Run". A row with `confirm` asks in the Nagi dialog first
-// (SettingsState.activate). Space or Enter press it.
+// (SettingsState.activate). Space or Enter press it. A row whose `count` is 0 (Nav.isIdle)
+// has nothing to act on: the button is dimmed and does nothing.
 Item {
   id: root
 
@@ -14,10 +16,14 @@ Item {
 
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
-  activeFocusOnTab: true
-  Keys.onSpacePressed: SettingsState.activate(root.row)
-  Keys.onReturnPressed: SettingsState.activate(root.row)
-  Keys.onEnterPressed: SettingsState.activate(root.row)
+  readonly property bool idle: Nav.isIdle(row, entry)
+  function press() {
+    if (!root.idle) SettingsState.activate(root.row)
+  }
+  activeFocusOnTab: !idle || activeFocus    // the focus stays when it empties under it
+  Keys.onSpacePressed: root.press()
+  Keys.onReturnPressed: root.press()
+  Keys.onEnterPressed: root.press()
 
   SettingsButton {
     id: button
@@ -26,6 +32,7 @@ Item {
       : root.row.confirm ? root.row.confirm.button : "Run"
     // the focus ring only comes with the keyboard (Tab): a click doesn't take focus
     focused: root.activeFocus
-    onClicked: SettingsState.activate(root.row)
+    enabled: !root.idle
+    onClicked: root.press()
   }
 }
