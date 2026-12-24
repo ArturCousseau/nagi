@@ -142,11 +142,13 @@ function classify(live, eff) {
       if (i < 0) continue
       if (!out.claimed.has(r)) out.claimed.set(r, [])
       out.claimed.get(r).push(rest.splice(i, 1)[0])
-      out.loaded = true
       break
     }
   }
   out.user = rest
+  // Hyprland runs Nagi's config: most of its binds are there (a few bound by hand, as the
+  // visual shots do, are not)
+  out.loaded = out.claimed.size > registry().length / 2
   return out
 }
 

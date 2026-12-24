@@ -77,6 +77,7 @@ for p in audio network bluetooth battery notifications; do
   run nagi panel open "$p"; shot "panel-$p"; run nagi panel close "$p"; sleep 0.5
 done
 run nagi launcher open nagi; shot menu; run nagi launcher close; sleep 0.5
+run nagi launcher open; shot launcher; run nagi launcher close; sleep 0.5
 run nagi osd volume 60; sleep 0.9; "$nd" nested shot "$out/osd-volume.png"; sleep 2   # 0.9 s: the meter has finished its animation (blockMax 520 ms) and the card has not faded (1.5 s)
 run nagi power confirm poweroff; shot dialog-poweroff
 sleep 0.5
