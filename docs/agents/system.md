@@ -60,8 +60,12 @@ to it (`sys_js`). `nagi volume` and `nagi audio mute|volume|mic-mute` stay in ba
 | `nagi battery info [percent\|state\|time\|health] [--json]` | `upower -e`, `-i` | the first `battery_*`; health = capacity %. `time`: "3 h 24 min left" / "… to full". None: "No battery" |
 | `nagi timezone [list [--json] \| <zone>]` | timedatectl | label: `_` as spaces |
 | `nagi locale [LANG\|LC_…] [--json]` | the environment | read only; an unset one: "Not set" |
+| `nagi keyboard list [--json]` | hypr.json, `hyprctl getoption` | the layouts by name, in order (`settings.md`, "Keyboard layouts"); `{ layouts, max, note }`, `note`: the login screen has others |
+| `nagi keyboard available [--json]` | `evdev.lst` | every layout and variant XKB has |
+| `nagi keyboard add\|remove <layout> [variant]`, `move <layout> [variant] up\|down` | hypr.json, `hyprctl reload`, `switchxkblayout` | both keys in one write; `remove` / `move` without a variant take the plain layout, else the only one of that code |
+| `nagi keyboard switch-key [none\|alt+alt\|super+space]`, `--list [--json]` | the same | the `grp:` option |
 | `nagi default-app roles [--json]` | | browser, files, editor, image, video, audio, pdf, mail, terminal |
-| `nagi default-app list <role> [--json]` | desktop entries | the apps that can take the role (below); `value` = desktop id, `label` = Name |
+| `nagi default-app list <role> [--json]` | desktop entries | the apps that can take the role (below); `value` = desktop id, `label` = Name, `icon` = Icon ("" when none) |
 | `nagi default-app <role>` | xdg-mime / xdg-settings / settings.json | the desktop id ("" when none) |
 | `nagi default-app set <role> <desktop-id>` | the same | only an app of `list <role>` |
 

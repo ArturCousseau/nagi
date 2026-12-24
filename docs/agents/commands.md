@@ -42,6 +42,9 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
   (`nagi-shell.service`), `nagi doctor [--json]`.
 - Snapshots and the system update (`system.md`): `nagi snapshot [--json] <description>`,
   `nagi snapshot list [--json]`, `nagi update` = `nagi-update`.
+- Which layouts there are (46d): `nagi keyboard list|available|add|remove|move|switch-key`
+  (`system.md`). `nagi notify count`: how many the history holds. `nagi keys who <keys>`: what uses a
+  combination (nothing: free); `nagi keys opens <id>…`: "Opens with Super + Return".
 - The keyboard layout (the bar's layout toggle, 35b): `nagi keyboard layout [next|prev|<n>]`
   (no argument: the active one, "br"), `nagi keyboard layouts [--json]`: the main keyboard's,
   from `hyprctl devices -j`; switching is `hyprctl switchxkblayout all …`; one layout: refused.

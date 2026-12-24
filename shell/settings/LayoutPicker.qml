@@ -37,6 +37,12 @@ FocusScope {
     highlighted = Math.max(0, Math.min(shown.length - 1, highlighted + dir))
     view.positionViewAtIndex(highlighted, ListView.Contain)
   }
+  // the list moving under a still pointer (typing, a menu that opens there) picks nothing
+  property var pointer: null
+  function hover(p, i) {
+    if (pointer && (pointer.x !== p.x || pointer.y !== p.y)) highlighted = i
+    pointer = p
+  }
   function pick(i) {
     if (shown[i]) root.picked(shown[i])
   }
@@ -192,7 +198,7 @@ FocusScope {
           anchors.fill: parent
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onPositionChanged: root.highlighted = item.index
+          onPositionChanged: mouse => root.hover(mapToItem(root, mouse.x, mouse.y), item.index)
           onClicked: root.pick(item.index)
         }
       }

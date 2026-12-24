@@ -36,7 +36,7 @@ The dock's `dock.json` (same merge) is in `dock.md`.
 
 ## The settings app
 
-QML inside the shell, written from scratch (task 27a: the base; 27b the window; 27c monitors' data and commands; 27d the Displays page; 27e-a the system pages; 27e-b the Network and Bluetooth lists; 46a the redesign: grouped sidebar, the common pieces, General, Appearance, Date & time; 46b Network, Bluetooth, Sound, Power, Displays). omarchy-settings-manager is only a reference for which
+QML inside the shell, written from scratch (task 27a: the base; 27b the window; 27c monitors' data and commands; 27d the Displays page; 27e-a the system pages; 27e-b the Network and Bluetooth lists; 46a the redesign: grouped sidebar, the common pieces, General, Appearance, Date & time; 46b Network, Bluetooth, Sound, Power, Displays; 46c Shortcuts; 46d Keyboard & input, Default apps, Notifications). omarchy-settings-manager is only a reference for which
 pages exist: nothing of it is copied.
 
 ### Files
@@ -51,6 +51,7 @@ pages exist: nothing of it is copied.
 | `shell/js/wifi.js` | the Wi-Fi model shared by this page and the bar's Wi-Fi panel (41c): sections, order, 5 saved out of range + "Show all (N)", the headline's network (pure, `tests/shell/wifi.test.mjs`) |
 | `shell/js/bluetooth.js` | the same for Bluetooth: groups, a device's state, the headline's device (pure, `tests/components/panel-rows.test.mjs`) |
 | `shell/js/battery.js` | the battery's words, the panel's and the Power page's (pure, `tests/shell/battery.test.mjs`) |
+| `shell/settings/js/xkb.js` | the keyboard layouts: `evdev.lst`, pairs, the `grp:` option, the picker's search (pure, `tests/settings/xkb.test.mjs`) |
 | `shell/settings/js/lists.js` | the Network and Bluetooth lists: order, a line's state, its commands (pure, `tests/settings/lists.test.mjs`) |
 | `shell/settings/*.qml` | the window (below) |
 | `bin/nagi-settings.mjs` | files and commands behind `nagi settings` (needs node) |
@@ -105,7 +106,7 @@ commands, `<page>.<row>` (`notifications.dnd`).
 | `order` | number, ascending, inside the group (missing: 1000; ties by title) |
 | `parent` | optional: the page it sits under (unknown: top level, a warning). No shipped page has one since 46a; a user's still works |
 | `keywords` | optional list: more words the search finds the page by (its older names) |
-| `view` | a page with its own UI: `"bar"` (BarView), `"displays"` (DisplaysView, `monitors.md`). An unknown view shows the placeholder. `"network"`, `"bluetooth"` (27e-b): the page's sections stay, the view is drawn at the end of the first one (below). A **section** can have `"view"`: `"wallpaper"` (Appearance), `"audio"` (Sound), `"battery"` (Power): drawn at its end; it gets the section's rows marked `inView: true` and draws them itself (their ids still answer `get` / `set`) |
+| `view` | a page with its own UI: `"bar"` (BarView), `"displays"` (DisplaysView, `monitors.md`). An unknown view shows the placeholder. `"network"`, `"bluetooth"` (27e-b): the page's sections stay, the view is drawn at the end of the first one (below). A **section** can have `"view"`: `"wallpaper"` (Appearance), `"audio"` (Sound), `"battery"` (Power), `"layouts"` (Keyboard & input): drawn at its end; it gets the section's rows marked `inView: true` and draws them itself (their ids still answer `get` / `set`) |
 | `placeholder` | a page with nothing yet: the line under "Not here yet." |
 | `command` | the `nagi` line shown in the header (default `nagi settings open <id>`) |
 | `sections` | `[{ id, title?, requires?, rows }]`; a section without usable rows isn't shown. Section ids are unique in a file (a twin merges into the first). `requires` goes onto each of its rows |
@@ -122,13 +123,14 @@ There is no System page. Since 27e-a every page has rows; their commands are in 
 | Network (view network, refresh 5) | (requires nmcli): Wi-Fi toggle, then the list (NetworkView) · Other: Wired, Airplane mode (rfkill). Header: `nagi wifi list` |
 | Bluetooth (view bluetooth, refresh 5) | (requires bluetoothctl): Bluetooth, Discoverable (detail from `nagi bluetooth visible-as`), then Connected / Paired / Available (BluetoothView). Header: `nagi bluetooth devices` |
 | Sound (refresh 2) | Output / Input (view audio, `AudioView`): Volume 0–100 step 5, then Device as a list (optionsCommand, pactl), then Mute (wpctl) |
-| Keyboard & input (`input`) | Keyboard: Layout, Variant (text), Repeat rate 10–100/5, Repeat delay 150–1000/50 · Touchpad: Natural scroll, Tap to click, Disable while typing · Pointer: Sensitivity −1–1/0.1, Acceleration (Default "" / Adaptive / Flat). All `hypr.input.*` |
+| Keyboard & input (`input`) | Layouts (view layouts, `LayoutsView`; "Keyboard layouts" below): Layouts and Layout variants (text, `kb_layout` / `kb_variant`), Keyboard options (`kb_options`; not drawn), Switch layout (`nagi keyboard switch-key`) · Keyboard: Repeat rate 10–100/5, Repeat delay 150–1000/50 · Touchpad: Natural scroll, Tap to click, Disable while typing · Pointer: Sensitivity −1–1/0.1, Acceleration (Default "" / Adaptive / Flat), Middle-click paste. All `hypr.input.*` but the last (`hypr.misc.*`) |
 | Power (refresh 10) | Battery (requires upower; view battery, `BatteryView`): Level, State, Health drawn as one row · Profile: Power profile (optionsCommand, powerprofilesctl) · On power / On battery: Dim, Lock, Screen off, Suspend (`settings.idle.ac\|battery.*`: Never, 1, 2, 3, 4, 5, 6, 10, 15, 30 min) |
 | Shortcuts (`view: "shortcuts"`) | the table of every shortcut (below) |
 | General | Hotkeys: Launcher, Nagi menu, Settings (`keys` with `bind`: record, ↺), All shortcuts (link) · Language: Language (LANG) · Session: Lock screen after (link to Power, detail `nagi idle lock-after`) |
 | Appearance | Theme: the themes (`style: "themes"`), Apply Nagi colors to apps, Icon theme, Folder color, Surface borders · Wallpaper: WallpaperView |
 | Date & time (`datetime`) | Time zone (optionsCommand, timedatectl), Clock, First day of week (`settings.clock.*`) |
-| Default apps | Apps: Web browser, Files, Text editor, Images, Video, Music, PDF, Mail (optionsCommand + `nagi default-app`), Terminal (`settings.apps.terminal`, optionsCommand) |
+| Default apps | Apps: Web browser, Terminal (`settings.apps.terminal`), Files, Text editor, Images, Video, Music, PDF, Mail (optionsCommand + `nagi default-app`), all `style: "menu"` with the apps' icons; the first four's detail is the key in use (`nagi keys opens <id>…`) |
+| Notifications (refresh 5) | General: Do not disturb · History: Send a test notification, Clear history (`count`: `nagi notify count`) |
 
 ### Rows
 
@@ -140,15 +142,16 @@ Every row: `id` (unique in its page), `type`, `label`; optional `detail`, `detai
 | `type` | Holds a value | Fields |
 |---|---|---|
 | `toggle` | yes | `key`, or `get` + `set`. Takes `on|off|true|false` |
-| `select` | yes | the same, and `options: [{ value, label }]` (string, number or boolean), or `optionsCommand`: a `nagi …` line printing that list as JSON (read with the values; `set` checks against it). Optional `emptyLabel`: shown when the list is empty (the row is off). `style: "themes"`: drawn as miniatures (ThemesControl) |
+| `select` | yes | the same, and `options: [{ value, label }]` (string, number or boolean), or `optionsCommand`: a `nagi …` line printing that list as JSON (read with the values; `set` checks against it). Optional `emptyLabel`: shown when the list is empty (the row is off). `style: "themes"`: drawn as miniatures (ThemesControl); `"menu"`: always a box with a menu. An option of an `optionsCommand` may have an `icon` (icon theme name or path, "" = the generic one): shown before its label (`AppIcon` through `AppIcons`, as the dock) |
 | `slider` | yes | the same, and `min`, `max`, `step` (a value must be a step from `min`) |
 | `text` | yes | the same, and optional `allowEmpty`, `maxLength`, `pattern` (whole value) |
 | `folder` | yes | as `text`; the control adds "Choose…", the system's folder picker (FolderControl) |
 | `link` | no | `page` (a page id) or `command` |
-| `button` | no | `command`; optional `buttonLabel`, and `confirm: { title, button, detail? }`: the window asks first. Anything destructive has one |
+| `button` | no | `command`; optional `buttonLabel`, and `confirm: { title, button, detail? }`: the window asks first. Anything destructive has one. `count: { command, none, one, many }` (46d): `command` prints how many things it acts on; the detail says it (`{count}` in `many`), at 0 the row is dimmed and the button does nothing |
 | `keys` | read only | `command` (`nagi keys --caps <description>`: the binds with that description as lists of caps, `[["HYPR","Space"]]`; HYPR is one key). None: "Not bound" With `bind: "<id>"` (46c): the control records that shortcut (`nagi keys`). |
 | `info` | read only | `command` (its output) or `key` |
 
+- `search: false`: the row isn't a search result (one its view doesn't draw).
 - `key`: `<file>.<name>[.<name>…]` (a name may be a number), file `settings`, `dock` or `hypr`
   (`<config>/<file>.json` over `default/nagi/<file>.json`).
 - `get` / `set` / `command`: a `nagi …` line, nothing else. Words and quotes, no shell.
@@ -206,6 +209,29 @@ values for Hyprland in the repo. The Input page (27e-a) is the first with `hypr`
 empty `input.accel_profile` ("Default") is left out of `settings.lua`. Its Pointer section has
 "Middle-click paste" (`hypr.misc.middle_click_paste`, 35b): off in the base config
 (`default/hypr/input.lua`, and nested's own), on only when the user turns it on here.
+
+### Keyboard layouts (46d)
+
+`nagi keyboard list|available|add|remove|move|switch-key` (`cmdKeyboard` in `nagi-settings.mjs`,
+rules in `js/xkb.js`; commands in `system.md`).
+
+- **Pairs**: `kb_layout` and `kb_variant` are always written together, one write, as many
+  variants as layouts (`us,br` + `intl,`). So `nagi settings set` of either one writes both:
+  new layouts keep the variant they had; more variants than layouts is refused. `reset` of
+  either takes both out of `hypr.json` (then `user.lua` applies). At most 4 (XKB), never none.
+- **Names**: `/usr/share/X11/xkb/rules/evdev.lst`. A variant it lacks (`br abnt2`, only in
+  `symbols/br`): "Portuguese (Brazil), ABNT2"; an unknown layout, or no file: the codes.
+  `add` takes what is in the rules or is a section of `symbols/<layout>`.
+- **Switch key**: only the `grp:` part of `kb_options` changes, in its place. Words `none`,
+  `alt+alt`, `super+space`; another `grp:` in use is offered too, by XKB's name.
+  `super+space` is offered only when `nagi keys who "SUPER + SPACE"` finds nothing.
+- **The layout in use stays in use**: a new keymap starts Hyprland on its first layout, so
+  after the reload `hyprctl switchxkblayout all <n>` goes back to the pair that was active
+  (removed: the first).
+- **Login screen**: the greeter keeps the keyboard of its installation
+  (`/usr/local/share/nagi-greeter/machine.lua`); layouts different from it: one line on the page
+  with `nagi greeter install` (it prints the sudo command).
+- Tests: `NAGI_XKB_DIR` (`rules/evdev.lst`, `symbols/`), `NAGI_GREETER_SHARE`.
 
 ## The window
 
@@ -333,5 +359,10 @@ empty `input.accel_profile` ("Default") is left out of `settings.lua`. Its Point
   the label), written on release (scroll, ←→: after 400 ms) so the 2 s reading never pulls a
   drag back; muted: greyed. Then the devices (the one in use with the stamp; a click or Enter
   switches; one unplugged leaves the list at the next reading), then Mute.
+- **Keyboard & input** (`view: "layouts"`, `LayoutsView`): the layouts by name, the first
+  "Default", with Move up / Move down / Remove (none on the only one left; no dialog); the
+  keyboard focus follows the layout moved. "Add layout…" opens `LayoutPicker` in the window's overlay
+  (search, ↑↓, Enter, Esc; the ones in use left out). The list is the `layout` row's
+  `detailCommand` (`nagi keyboard list --json`), so it comes with the page's values.
 - **Power** battery (`BatteryView`): "82% · 3 h 40 min left · health 91%" from `nagi battery
   info --json`, the battery panel's words, only what there is.

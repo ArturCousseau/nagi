@@ -19,10 +19,10 @@ Column {
   readonly property var layout: rows.find(r => r.id === "layout") || null
   readonly property var switchRow: rows.find(r => r.id === "switchKey") || null
   readonly property var entry: layout ? SettingsState.values[layout.id] : undefined
-  readonly property var state: {
+  readonly property var info: {
     try { return JSON.parse(entry.detail) } catch (e) { return null }
   }
-  readonly property var layouts: state ? state.layouts.map(l => Object.assign({ id: l.layout + ":" + l.variant }, l)) : []
+  readonly property var layouts: info ? info.layouts.map(l => Object.assign({ id: l.layout + ":" + l.variant }, l)) : []
   property string message: ""        // why the last change was refused
   property bool acting: false        // a change is being written
   property var focusOn: null         // { id, action }: the button the focus goes to after a change
@@ -55,7 +55,7 @@ Column {
     const at = root.layouts.findIndex(l => l.id === want.id)
     const item = at >= 0 ? list.itemAt(at) : null
     if (item && item.focusButton(want.action)) return
-    if (add.visible) add.forceActiveFocus()
+    if (addButton.visible) addButton.forceActiveFocus()
     else if (list.count > 0) list.itemAt(list.count - 1).focusButton("up")
   }
 
@@ -89,7 +89,7 @@ Column {
         spacing: Theme.space.sm
         SettingsButton {
           id: up
-          tab: visible
+          tab: true
           visible: item.index > 0
           text: "Move up"
           line: "nagi keyboard move " + root.words(item.modelData).join(" ") + " up"
@@ -97,7 +97,7 @@ Column {
         }
         SettingsButton {
           id: down
-          tab: visible
+          tab: true
           visible: item.index < item.count - 1
           text: "Move down"
           line: "nagi keyboard move " + root.words(item.modelData).join(" ") + " down"
@@ -105,7 +105,7 @@ Column {
         }
         SettingsButton {
           id: remove
-          tab: visible
+          tab: true
           visible: item.count > 1
           text: "Remove"
           line: "nagi keyboard remove " + root.words(item.modelData).join(" ")
@@ -138,18 +138,18 @@ Column {
     height: Theme.settings.listRowHeight
 
     SettingsButton {
-      id: add
+      id: addButton
       anchors.verticalCenter: parent.verticalCenter
-      tab: visible
-      visible: !!root.state && root.layouts.length < root.state.max
+      tab: true
+      visible: !!root.info && root.layouts.length < root.info.max
       text: "Add layout…"
       line: "nagi keyboard add <layout> [variant]"
       onClicked: root.openPicker()
     }
     Label {
       anchors.verticalCenter: parent.verticalCenter
-      visible: !!root.state && !add.visible
-      text: root.state ? "At most " + root.state.max + " layouts" : ""
+      visible: !!root.info && !addButton.visible
+      text: root.info ? "At most " + root.info.max + " layouts" : ""
       font.pixelSize: Theme.settings.detailSize
       color: Theme.color.off
     }
@@ -170,7 +170,7 @@ Column {
     width: parent.width
     wrapMode: Text.WordWrap
     bottomPadding: Theme.settings.rowGap
-    text: root.state ? root.state.note : ""
+    text: root.info ? root.info.note : ""
     font.pixelSize: Theme.settings.detailSize
     color: Theme.layout.settings === "akane" ? Theme.color.off : Theme.color.fgSubtle
   }
@@ -188,8 +188,8 @@ Column {
   function openPicker() {
     const overlay = QsWindow.window ? QsWindow.window.overlay : null
     if (root.picker || !overlay) return
-    const p = add.mapToItem(overlay, 0, add.height)
-    root.picker = pickerComponent.createObject(overlay, { listX: p.x, listY: p.y, boxHeight: add.height, pairs: root.layouts })
+    const p = addButton.mapToItem(overlay, 0, addButton.height)
+    root.picker = pickerComponent.createObject(overlay, { listX: p.x, listY: p.y, boxHeight: addButton.height, pairs: root.layouts })
     root.picker.focusField()
   }
 
@@ -197,7 +197,7 @@ Column {
     if (!root.picker) return
     root.picker.destroy()
     root.picker = null
-    add.forceActiveFocus()
+    addButton.forceActiveFocus()
   }
 
   Component.onDestruction: if (root.picker) root.picker.destroy()

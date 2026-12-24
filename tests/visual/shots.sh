@@ -7,6 +7,7 @@
 # Wi-Fi, Bluetooth, audio and battery, so both runs show the same things).
 #   tests/visual/shots.sh <out-dir>     then   tests/visual/compare.sh <dir-a> <dir-b>
 #   FROM=nagi-akane tests/visual/shots.sh <out-dir>   (or: tests/visual/compare.sh --switch <out-dir>)
+#   ONLY=settings tests/visual/shots.sh <out-dir>     the settings window's pages alone
 # Never touches the real session: every command goes through `nested run` / `nested shot`.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -72,6 +73,10 @@ if [[ -n ${FROM:-} ]]; then
   run nagi notify dismiss --all >/dev/null; run nagi notify clear >/dev/null; sleep 2
 fi
 
+# 46d: the pointer out of every window: a row under it is highlighted and names its command in the header
+"$nd" nested pointer move 2 700 >/dev/null
+
+if [[ ${ONLY:-} != settings ]]; then
 shot topbar
 for p in audio network bluetooth battery notifications; do
   run nagi panel open "$p"; shot "panel-$p"; run nagi panel close "$p"; sleep 0.5
@@ -107,6 +112,8 @@ run nagi overview open; shot overview; run nagi overview close; sleep 1
 run nagi capture ui region; shot capture-bar; capture_esc
 run nagi capture ui region --record; shot capture-bar-record; capture_esc
 run bash -c 'for a in $(hyprctl clients -j | jq -r ".[] | select(.title | startswith(\"solid-\")) | .address"); do hyprctl dispatch "hl.dsp.window.close({ window = \"address:$a\" })" >/dev/null; done'
+fi   # ONLY=settings
+
 # 46d: two layouts, whatever this machine has (hypr.json of the test config; the nested Hyprland isn't reloaded)
 echo '{ "input": { "kb_layout": "br,us", "kb_variant": "abnt2,intl", "kb_options": "grp:alts_toggle" } }' > "$cfg/hypr.json"
 run nagi notify clear >/dev/null
