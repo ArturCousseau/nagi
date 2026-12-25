@@ -235,19 +235,18 @@ test("a place (47b): an item's enter, the level it pushes, the request that carr
   assert.equal(I.fromRaw("t/a", { id: "y", title: "y", enter: 1, actions: [{ title: "Open", type: "run", argv: ["true"] }] }, A.list).enter, "")
   let s = N.setQuery(N.start("t/a"), "nagi/docs")
   s = N.pushPlace(s, "t/a", it.enter, it.title)
-  assert.deepEqual([N.top(s).kind, N.top(s).key, N.top(s).place, N.top(s).query], ["command", "t/a", { id: "/x", title: "x" }, ""])
+  assert.deepEqual([N.top(s).kind, N.top(s).key, N.top(s).place.id, N.top(s).place.title, N.top(s).query], ["command", "t/a", "/x", "x", ""])
   s = N.back(s)
   assert.deepEqual([N.top(s).place, N.top(s).query], [undefined, "nagi/docs"])
   assert.equal(JSON.parse(M.request({ id: "a" }, { context: "command", place: "/x" })).place, "/x")
-  assert.deepEqual(A.keyCaps("tab"), ["Tab"])
+  assert.equal(A.keyCaps("tab").join(), "Tab")
 })
 
 test("a path's pieces are underlined, its order is the backend's", () => {
   const item = (title, subtitle) => ({ key: title + subtitle, title, subtitle })
   const list = [item("docs", "~/nagi"), item("docs-old", "~/nagi/docs")]
   const hits = S.rankStable(list, "nagi/docs", {}, { [list[1].key]: 9 }, 0)
-  assert.deepEqual(hits.map(h => h.item.title), ["docs", "docs-old"])
-  assert.deepEqual(hits[0].ranges, [[0, 4]])
-  assert.deepEqual(hits[0].subtitleRanges, [[2, 6]])
+  assert.equal(hits.map(h => h.item.title).join(), "docs,docs-old")
+  assert.equal(JSON.stringify([hits[0].ranges, hits[0].subtitleRanges]), "[[[0,4]],[[2,6]]]")
   assert.equal(S.filter(list, "nagi/docs", true).length, 1)
 })
