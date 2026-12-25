@@ -1,7 +1,6 @@
-// Clipboard and Math (45c): `nagi clipboard store` (what is never kept), the Clipboard backend
+// Clipboard (45c; Math: math.test.mjs): `nagi clipboard store` (what is never kept), the Clipboard backend
 // over a fake cliphist (tests/launcher/fakes: no real history, no real clipboard, no real
-// Hyprland), its actions, Math over the real qalc (skipped when it isn't installed), and the
-// engine's new pieces: hero rows, the GNOME file list in a drag, button preferences, an
+// Hyprland), its actions, and the engine's new pieces: hero rows, the GNOME file list in a drag, button preferences, an
 // answer's `error`, `rootTop`, the key recorder's submap.
 import "../env-guard.mjs"
 import { test, after } from "node:test"
@@ -29,7 +28,7 @@ writeFileSync(join(bin, "wl-copy"), `#!/bin/sh\necho "$*" > "${temp}/copy.args"\
 let n = 0
 function world() {
   const w = join(temp, "w" + n++)
-  for (const d of ["clip", "cache", "config", "state", "home", "data", "qdata"]) mkdirSync(join(w, d), { recursive: true })
+  for (const d of ["clip", "cache", "config", "state", "home", "data"]) mkdirSync(join(w, d), { recursive: true })
   writeFileSync(join(w, "hypr.log"), "")
   return w
 }
@@ -38,7 +37,6 @@ function env(w, more = {}) {
     PATH: [fakes, bin, process.env.PATH].join(":"), HOME: join(w, "home"),
     // every folder the launcher writes to is the test's own (tests/env-guard.mjs turns the guard on)
     NAGI_STATE_DIR: join(w, "state"), XDG_STATE_HOME: join(w, "state"), XDG_CACHE_HOME: join(w, "cache"), XDG_DATA_HOME: join(w, "data"),
-    NAGI_QALC_DATA: join(w, "qdata"),
     NAGI_CLIPBOARD_DIR: join(w, "clip"), NAGI_CLIPBOARD_CACHE: join(w, "cache"), NAGI_CONFIG_DIR: join(w, "config"),
     NAGI_NOW: String(NOW), TZ: "UTC", FAKE_HYPR_LOG: join(w, "hypr.log"),
     FAKE_CLASS: "com.mitchellh.ghostty", CLIPBOARD_STATE: "data", FAKE_TYPES: "", FAKE_HINT: "" }, more)
@@ -194,60 +192,6 @@ test("Clipboard: cliphist missing says how to install it", () => {
   const r = spawnSync(join(repo, "shell/launcher/extensions/clipboard/backend.mjs"), [JSON.stringify({ context: "command", query: "" })],
     { env: Object.assign(env(w), { PATH: join(w, "only-node") }), encoding: "utf8" })
   assert.match(JSON.parse(r.stdout).error, /sudo pacman -S --needed cliphist/)
-})
-
-// ---- Math
-const qalc = spawnSync("qalc", ["-t", "1+1"], { encoding: "utf8" }).status === 0
-const math = (w, req, more) => ext(w, "math", Object.assign({ command: "math", context: "command", query: "", preferences: {} }, req), more)
-const q = { skip: qalc ? false : "qalc is not installed" }
-
-test("Math: sums, units, a conversion", q, () => {
-  const w = world()
-  const a = math(w, { query: "2+2", context: "root" }).items[0]
-  assert.equal(a.title, "4")
-  assert.deepEqual(a.hero.to, { value: "4", unit: "", unitFirst: false, label: "" })
-  assert.equal(a.section, "Calculator")
-  const k = math(w, { query: "100 km/h to m/s" }).items[0]
-  assert.equal(k.hero.to.unit, "m/s")
-  assert.ok(k.hero.to.value.startsWith("27.77"))
-  assert.equal(k.hero.from.value, "100")
-  const c = math(w, { query: "20 usd to brl", context: "root" }).items[0]
-  assert.equal(c.hero.to.unit, "BRL")
-  assert.ok(c.actions.some(x => x.id === "update-rates"))
-})
-
-test("Math: the root answers only to what looks like a calculation; invalid ones answer nothing", q, () => {
-  const w = world()
-  for (const t of ["hello world", "nagi workspace label 6 Q", "foo bar 3", "42", "firefox", "2+", "1/0", "5 apples + 2"]) {
-    assert.deepEqual(math(w, { query: t, context: "root" }).items, [], t)
-  }
-  // in the command the same garbage says why
-  assert.match(math(w, { query: "hello world" }).error, /can't read/)
-  assert.equal(math(w, { query: "sqrt(16)", context: "root" }).items[0].title, "4")
-  assert.equal(math(w, { query: "1e3*2", context: "root" }).items[0].title, "2000")
-})
-
-test("Math: the rates' date, and ↵ copies the answer and remembers it (short history)", q, () => {
-  const w = world()
-  const sys = join(w, "sys")
-  mkdirSync(sys)
-  writeFileSync(join(sys, "eurofxref-daily.xml"), "<Cube time='2026-12-17'>")
-  const more = { NAGI_QALC_SYSTEM: sys, NAGI_QALC_DATA: join(w, "nodata") }
-  const c = math(w, { query: "10 eur to usd", context: "root" }, more).items[0]
-  assert.match(c.hero.note, /^Exchange rates from 17 Dec 2026 \(2 days old\)/)
-  assert.equal(math(w, { query: "3*3", context: "root" }, more).items[0].hero.note, "")
-  assert.equal(math(w, {}, more).items.length, 0)
-  assert.equal(math(w, { context: "action", action: "copy", item: "calc:3*3" }).notice, "Copied")
-  assert.equal(readFileSync(join(temp, "copy.data"), "utf8"), "9")
-  math(w, { context: "action", action: "copy-both", item: "calc:2^10" })
-  assert.equal(readFileSync(join(temp, "copy.data"), "utf8"), "2^10 = 1024")
-  const h = math(w, {}).items
-  assert.deepEqual(h.map(i => [i.title, i.subtitle]), [["1024", "2^10"], ["9", "3*3"]])
-  assert.equal(math(w, { context: "action", action: "clear", item: "hist:3*3" }).notice, "History cleared")
-  assert.deepEqual(math(w, {}).items, [])
-  // never more than ten
-  for (let i = 1; i <= 12; i++) math(w, { context: "action", action: "copy", item: "calc:" + i + "+1" })
-  assert.equal(math(w, {}).items.length, 10)
 })
 
 // ---- the engine's pieces

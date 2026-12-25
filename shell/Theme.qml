@@ -765,6 +765,7 @@ Singleton {
     readonly property int inputWidth: root._num("launcher", "inputWidth")
     readonly property int heroHeight: root._num("launcher", "heroHeight")
     readonly property int heroSize: root._num("launcher", "heroSize")
+    readonly property int heroMinSize: root._num("launcher", "heroMinSize")
     readonly property int heroLabelSize: root._num("launcher", "heroLabelSize")
     readonly property int heroNoteSize: root._num("launcher", "heroNoteSize")
     readonly property int heroArrowSize: root._num("launcher", "heroArrowSize")

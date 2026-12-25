@@ -261,7 +261,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `launcher.noticeSize` | 13 | "Searching…", "No results", a command's error (`warning`) |
 | `launcher.configRowHeight` / `configGap` / `configValueSize` / `groupGap` | 52 / 20 / 14 / 8 | the Configure page (45b): a row's height, the gap between its text and its control, the value's text (`item`), the space round a group's line |
 | `launcher.controlHeight` / `selectGap` / `inputWidth` | 28 / 9 / 220 | the control at a row's right: its height, a select's value → chevron gap, the widest a value gets; a toggle is the applets' `PixelSwitch` |
-| `launcher.heroHeight` / `heroSize` / `heroLabelSize` / `heroNoteSize` / `heroArrowSize` | 150 / 40 / 13 / 12 / 14 | a `hero` row (Math's answer, `LauncherHero`): the box (`bg`, a `line` down its middle), the value in the display font (`fgStrong`, its unit `fgMuted`), the label under it and the note under the box (`off`), the arrow |
+| `launcher.heroHeight` / `heroSize` / `heroMinSize` / `heroLabelSize` / `heroNoteSize` / `heroArrowSize` | 150 / 40 / 18 / 13 / 12 / 14 | a `hero` row (Math's answer, `LauncherHero`): the box (`bg`, a `line` down its middle), the value in the display font (`fgStrong`, its unit `fgMuted`), smaller when long down to `heroMinSize`, then wrapped, the label under it and the note under the box (`off`), the arrow |
 | `color.raised` | `#24283b` / `#171823` | the launcher's ctrl K panel |
 | `color.keyTop` / `keyBottom` / `sheen` | Akane `#2c2e40` / `#1a1b27` / `#38c0caf5` (Shizuka: not drawn) | layout.launcher akane: a key cap (gradient top → bottom) and its light top edge |
 

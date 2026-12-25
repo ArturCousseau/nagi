@@ -119,7 +119,7 @@ A backend that returns `total` > `limit` items is paged this way; sorting must b
 | `detail` | `{ text, mono, image: "/abs", metadata: [{ label, value }] }` (the side panel, a detail view) |
 | `image` | a grid tile's picture (`/abs`) |
 | `glyph` | a grid tile's text, drawn big (`launcher.emojiSize`) in the system's emoji font: Emoji |
-| `hero` | the item as a big answer row instead of a line (45c, Math): `{ from?: side, to: side, note }`, `side = { value, unit, unitFirst, label }`: two values (display font) with an arrow and a line between, `to` alone is centred, the note under. Selected and run like any row. Tokens `launcher.hero*` |
+| `hero` | the item as a big answer row instead of a line (45c, Math): `{ from?: side, to: side, note }`, `side = { value, unit, unitFirst, label }`: two values (display font; a long one shrinks, then wraps) with an arrow and a line between, `to` alone is centred, the note under. Selected and run like any row. Tokens `launcher.hero*` |
 
 **Actions** (`js/actions.js`): `{ title, type, key?, icon?, confirm?, id? }` (`icon`: a name of
 `icons.json` for the ctrl K panel; a default by type)
@@ -381,7 +381,7 @@ such property).
   `LauncherRun`, `LauncherProcess`, `LauncherWindow`, `LauncherList`, `LauncherGrid`,
   `LauncherRow`, `LauncherTile`, `LauncherDetail`, `LauncherActions`, `LauncherIcon`,
   `KeyCap(s)`, `LauncherField`, `LauncherMarked`, `LauncherDragSource`,
-  `LauncherConfigure`, `LauncherHero`; `js/` pure: manifest, actions, items, search, nav, view, configure, favorites, frecency
+  `LauncherConfigure`, `LauncherHero`, `LauncherHeroSide`; `js/` pure: manifest, actions, items, search, nav, view, configure, favorites, frecency
   (tests: `tests/launcher/`).
   `bin/nagi-launcher.mjs` loads `js/manifest.js` too (one set of rules).
 - `extensions/apps/`: Apps (builtin): DesktopEntries minus NoDisplay and Hidden, the first

@@ -59,15 +59,27 @@ offers, so Dolphin, Thunar, Nautilus and Strata all take it. Not tested against 
 
 ## Math (`math/math`, root, no key by default)
 
-`qalc` (`libqalculate`). `rootTop`: at the root its answer comes in a section of its own *above*
-"Results", only when `looksLikeMath` says so (a digit, and an operator, a function call or a unit after
-a number; several plain words with no "to"/"in" are text; qalc may not warn or fail; the answer
-may not be the input): typing "firefox" or "42" shows nothing, "2+2" or "20 usd to brl" an answer.
-In the command the same text that isn't a calculation says so (`error`). The answer is a `hero`
-row (two values, an arrow, a note). ↵ copies the answer and remembers it; ctrl shift C copies
-"expression = answer"; the field empty lists the last 10 copied (`~/.local/state/nagi/math/history.json`,
-`NAGI_MATH_DIR`). Currencies: qalc's rates come with the package (`/usr/share/qalculate`) and
-`qalc -e` (Actions > Update Exchange Rates, the one thing that uses the network) puts newer ones
-in `~/.local/share/qalculate`; the answer's note says their date and age.
+`qalc` (`libqalculate`). `rootTop`: at the root its answer comes in a section of its own *above* "Results".
 
-Tests: `tests/launcher/clipboard.test.mjs`.
+**What was typed is understood first** (47b, `parse.mjs`, pure; `units.mjs`: the units, their names in English and
+Portuguese, their dimensions): `qalc` only gets an expression Math wrote itself, never the text. Not understood: nothing at the
+root ("firefox", "42", a date, "1920x1080"), a short reason in the command (`error`).
+- **Conversions**: `in`, `to`, `as`, `into`, `em`, `para`, `=`, `->` or nothing between two units ("50 usd brl"), always sent as
+  `to -<unit>` (the `-`: no mixed units, "62 mi + 241 yd"). "in" is the inch only where a unit is ("10 in to cm", "10 in in cm"). The
+  two sides must measure the same thing, and qalc's answer must be in the unit asked for, else it isn't shown. A name that is two
+  things ("pounds") is what the other side is. A sum with units answers in its first unit. A new unit: a line in `units.mjs`.
+- **Numbers**: "1,5" = "1.5"; a thousands separator only where it can't be decimal ("1.234,56", "1,234,567"), or in money ("1.500 reais").
+- **Percentages**: "20% of 350", "350 + 10%" (ten percent of 350), "15% off 80".
+- **Shown**: at the left the question tidied up, at the right the answer: 6 significant digits (a whole number whole, below 10^15),
+  money with 2 decimals the way of its currency ("R$ 270,00", "$1,234.50"); a fraction of a cent and a bitcoin keep their digits.
+  A `hero` row: the text shrinks from `launcher.heroSize` to `heroMinSize`, then wraps, then "…" (`LauncherHeroSide`).
+- ↵ copies what is shown and remembers it; ctrl ↵ the full value; ctrl shift C "expression = answer". The field empty lists the last
+  10 copied (`~/.local/state/nagi/math/history.json`, `NAGI_MATH_DIR`).
+
+**Exchange rates**: qalc's come with the package (`/usr/share/qalculate`, root's: only a package update changes them); `qalc -e`
+downloads newer ones into `~/.local/share/qalculate`, which win. A currency answer with rates older than a day starts that in the
+background (never waits for it), at most once every 6 hours (`math/rates-try`, also when it failed); the note says their date.
+Update Exchange Rates (ctrl U) does it at once. Nested never uses the network by itself and keeps rates in its own state. qalc
+runs with a settings folder of Math's own: the user's `qalc.cfg` can't change how an answer is read.
+
+Tests: `tests/launcher/math.test.mjs` (the table, over the real qalc with fixed rates).
