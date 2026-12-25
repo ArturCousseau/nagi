@@ -48,7 +48,7 @@ pages exist: nothing of it is copied.
 | `shell/settings/js/pages.js` | merge, checks, lookup (pure, `tests/settings/`) |
 | `shell/settings/js/values.js` | values, key paths, the Hyprland file (pure) |
 | `shell/settings/js/nav.js` | sidebar, page path, search, keys, a row's `nagi` line (pure) |
-| `shell/js/wifi.js` | the Wi-Fi model shared by this page and the bar's Wi-Fi panel (41c): sections, order, 5 saved out of range + "Show all (N)", the headline's network (pure, `tests/shell/wifi.test.mjs`) |
+| `shell/js/wifi.js` | the rules of the Wi-Fi model (`services/Wifi.qml`) shared by this page and the bar's Wi-Fi panel (41c, 47a): the live network over the last list, sections, order, 5 saved out of range + "Show all (N)", the headline's network (pure, `tests/shell/wifi.test.mjs`) |
 | `shell/js/bluetooth.js` | the same for Bluetooth: groups, a device's state, the headline's device (pure, `tests/components/panel-rows.test.mjs`) |
 | `shell/js/battery.js` | the battery's words, the panel's and the Power page's (pure, `tests/shell/battery.test.mjs`) |
 | `shell/settings/js/xkb.js` | the keyboard layouts: `evdev.lst`, pairs, the `grp:` option, the picker's search (pure, `tests/settings/xkb.test.mjs`) |
@@ -306,12 +306,15 @@ rules in `js/xkb.js`; commands in `system.md`).
   sidebar, the sidebar closes the window. In search: ↑↓ pick, Enter opens, Esc clears.
 - **Bar** (`view: "bar"`, `BarView`, `js/applets.js`): `nagi applet list --json` in the groups Left,
   Center, Right and, last, Extras (`status: "wip"`), in the bar's order; the ones that are off last, in
-  the part they would go to. Not listed: the fixed ones and `example`. Each: icon (`PageIcon`, the manifest's
+  the part they would go to. A part with nothing on it stays, with "No applets: drag one here". Not listed: the fixed ones and `example`. Each: icon (`PageIcon`, the manifest's
   `icon` and `tint`), name, description (or, `warning`, why it can't load), the switch (`nagi applet
-  enable <id> <manifest section>` / `disable <id>`). Order: `nagi applet move`, inside the group only; in
-  Right the collapsible ones (left of ‹) are first and move among themselves. Reloads on `bar.json`.
+  enable <id> <manifest section>` / `disable <id>`). Order: `nagi applet move`, by dragging
+  or Move up / Move down, also into another part (47a: at the end of one, the next one). In
+  Right the collapsible ones (left of ‹) are first and stay on their side. An extra moves among the extras beside
+  it, one that is off doesn't move. The page is one `ReorderList` (`Applets.lines`: heads and applets, each with
+  the `places` it can take). Reloads on `bar.json`.
 - **Reordering** (46e): `ReorderList`, one piece for the Bar page and the dock's Pinned: drag a line (the
-  others make room, `motion.dockDrag`; it stops at the ends of where it can go; a change from outside ends
+  others make room, `motion.dockDrag`; it goes to the nearest of its `places`; a change from outside ends
   the drag), or `MoveButtons` (Move up / Move down, shown while the line is hovered or has the focus, in
   the Tab chain always; the focus follows the line, and goes to the other button at an end).
 - **Workspaces' labels** (`view: "labels"`, `LabelsView`): a line per label with a text; "Add label…" lists the
@@ -351,8 +354,7 @@ rules in `js/xkb.js`; commands in `system.md`).
   running or queued.
 - **Lists** (46b): `ListSection` (the line, a title, "↻ …") and `ListItem` (name, stamp,
   description under it, things at the right; Tab, Space / Enter, click), `IconAction` (× and
-  the pair icon, always shown, in the Tab chain). Used by Network, Bluetooth, Sound's devices
-  and Displays' profiles. Whatever takes the focus in a page is scrolled into view.
+  the pair icon, always shown, in the Tab chain). Used by Network, Bluetooth and Sound's devices. Whatever takes the focus in a page is scrolled into view.
 - **Network** (`view: "network"`, `NetworkView`): under the Wi-Fi toggle, "Known" (the active
   network: stamp, "Connected · <security> · <IP>"; the saved ones by signal; saved and out of
   range: "Saved") and "Available" (by signal). At the right: Disconnect (the active one, while
@@ -364,10 +366,15 @@ rules in `js/xkb.js`; commands in `system.md`).
   under it (dots; Enter = Connect (red), Esc = Cancel). The password goes from the field to
   the stdin of `nagi wifi connect <ssid> --password-stdin` when the process has started, the
   field is emptied: never an argument, a property kept, or a log line. A refusal stays as the
-  description ("Wrong password", `warning`), the field open. Reading: `nagi wifi list --json`
-  when the page opens, then `--rescan` ("↻ searching…" by "Available"; again when Wi-Fi comes
-  on), then every `refresh` seconds while shown. 5 saved out of range, then "Show all (N)".
-  Wi-Fi off: "Wi-Fi is off".
+  description ("Wrong password", `warning`), the field open. 5 saved out of range (the signal icon
+  empty, `border`: never a hole in the column, 47a), then "Show all (N)". Wi-Fi off: "Wi-Fi is off".
+- **One Wi-Fi model** (47a, `services/Wifi.qml`; this page and the bar's panel): the current network
+  (name, signal, security), the radio, the cable and the portal are live from `Quickshell.Networking`, so
+  they are there in the first frame. The rest is the last `nagi wifi list`, kept in memory while the shell
+  runs; it never says which network is current (`merge` in `js/wifi.js`), and its IP goes when the current one
+  changes. Opening: `--no-rescan` (what NetworkManager has), then `--rescan` ("↻ searching…"); then every
+  `refresh` seconds (the panel: `applet.poll`), a silent `--rescan` when the last is older than
+  `applet.scan`. No list yet: the current network and "searching…".
 - **Bluetooth** (`view: "bluetooth"`, `BluetoothView`): the panel's groups
   (`shell/js/bluetooth.js`): "Connected", "Paired", "Available" (unpaired with a name; a
   nameless one is not listed). Description: type · battery. A click or Enter on the line
@@ -382,7 +389,7 @@ rules in `js/xkb.js`; commands in `system.md`).
   SIGTERM. Bluetooth off: "Bluetooth is off".
 - **Sound** (`view: "audio"` per section, `AudioView` + `LevelControl`): the audio panel's
   `VolumeRow` (plain: the label, then number and blocks; akane: the big number, the blocks,
-  the label), written on release (scroll, ←→: after 400 ms) so the 2 s reading never pulls a
+  the label; output and input the same size), written on release (scroll, ←→: after 400 ms) so the 2 s reading never pulls a
   drag back; muted: greyed. Then the devices (the one in use with the stamp; a click or Enter
   switches; one unplugged leaves the list at the next reading), then Mute.
 - **Keyboard & input** (`view: "layouts"`, `LayoutsView`): the layouts by name, the first

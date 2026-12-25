@@ -48,8 +48,8 @@ Gruvbox Plus only, with no root and no script: a user theme **`Nagi-Gruvbox`** i
 
 ## Apps' colors (`nagi theme apps`)
 
-**What Nagi themes (rule, 40b2):** the toolkits (GTK 3 and 4, Qt) and Vicinae. **Never an individual app**
-(Ghostty, a browser, an editor, any other): each keeps its own theme. No target, token or Settings row for one.
+**What Nagi themes (rule, 40b2):** the toolkits (GTK 3 and 4, Qt). **Never an individual app**
+(Ghostty, Vicinae, a browser, an editor, any other): each keeps its own theme. No target, token or Settings row for one.
 
 `bin/nagi-theme-apps.mjs`. One source: `themes/nagi-shizuka/theme.json` (`color.*` and `ansi.*`). No color is written
 in the code. `nagi theme apps` generates and applies; `--reset` takes out; `status [--json|--line]` reads.
@@ -59,21 +59,21 @@ in the code. `nagi theme apps` generates and applies; `--reset` takes out; `stat
 | GTK 3 | `~/.config/gtk-3.0/nagi.css` | `@import` at the top of `gtk.css`; `gtk-theme(-name)=adw-gtk3-dark` |
 | GTK 4 | `~/.config/gtk-4.0/nagi.css` (named colors and libadwaita's variables) | `@import` at the top of `gtk.css`; `color-scheme prefer-dark` |
 | Qt | `~/.config/qt6ct/colors/nagi.conf` | `color_scheme_path`, `custom_palette=true` in `qt6ct.conf` |
-| Vicinae | `~/.local/share/vicinae/themes/nagi.toml`, `~/.config/vicinae/nagi-theme.json` | `"nagi-theme.json"` in `imports` of `settings.json` |
 
 - Beside each app on purpose: the include is relative, so a config kept in a dotfiles repo gets no machine path.
 - Every generated file starts with `gerado por nagi theme apps — não edite`; a file without it is never replaced
   (`blocked`).
 - `theme.json` `apps.edits` records exactly what was inserted or replaced: `--reset` gives the user's files back
   byte for byte. What the user changed since stays.
-- Writes go **through links**: with `~/dotfiles`, Vicinae's line shows there as a change.
+- Writes go **through links**: a config kept in `~/dotfiles` stays a link, the line shows there as a change.
 - **40b's Ghostty theme is taken out** by `apps` and `apps --reset`: `~/.config/ghostty/nagi-theme` (only with
   Nagi's header) and the `config-file = ?nagi-theme` line, byte for byte with the record. A `nagi-theme` of the
   user's own (no header, no record) stays, and so does its line.
 - Accent, destructive and error are `color.active` (the stamp red, the only one).
-- Vicinae: the format of `vicinae theme template` (0.31). A `theme` key in the main `settings.json` wins over the
-  import: state `overridden` (`vicinae theme set nagi`).
-- States: `applied`, `off`, `outdated` (tokens changed), `incomplete` (the line is gone), `overridden`,
+- **Vicinae's theme is taken out** the same way (47a; Nagi themed it until then): `vicinae/themes/nagi.toml`,
+  `vicinae/nagi-theme.json` and the entry in `imports` of its `settings.json`. A `settings.json` that is a
+  link isn't written: the command names the entry to take out by hand.
+- States: `applied`, `off`, `outdated` (tokens changed), `incomplete` (the line is gone),
   `blocked`, `unavailable`. `nagi doctor` `theme-apps` warns about any but `applied` once it was applied.
 
 ## Wallpaper (`nagi theme wallpaper`)

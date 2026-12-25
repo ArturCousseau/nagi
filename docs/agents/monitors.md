@@ -76,9 +76,9 @@ window that asked is gone. One at a time: a second change, `save` or `delete` is
 telas"), with `DisplaysArrangement`, `DisplayRow`, `KeepCard`; the rules are the pure ones of
 `shell/js/monitors.js` ("the Displays page" part, `tests/monitors/displays.test.mjs`).
 
-- **Reads** `nagi monitor list --json`, `status --json`, `profile list --json`, again on
+- **Reads** `nagi monitor list --json` and `status --json`, again on
   Hyprland's `monitoradded*` / `monitorremoved*` / `configreloaded` (the daemon reloads on
-  every apply, revert and profile switch) and when the profiles folder changes.
+  every apply, revert and profile switch).
 - **Draft**: every change (drag, resolution, refresh rate, scale, rotation, on/off) stays in
   the page until Apply. A drag snaps to the nearest free edge of another monitor that is on
   (`snapPosition`: no overlap, no monitor left apart, ends and centre within
@@ -92,12 +92,12 @@ telas"), with `DisplaysArrangement`, `DisplayRow`, `KeepCard`; the rules are the
   started elsewhere. Keep → `nagi monitor keep`, Revert or Esc → `nagi monitor revert`, the end
   of the 15 s → the daemon. Closing the window changes nothing: the daemon reverts.
 - **Order** (46b): the arrangement; the selected monitor's title with who made it under it
-  (`displayMake`, never the serial) and its rows; Identify / Undo / Apply; "Profiles".
-- **Profiles**: each with Apply (a preview, the same card; the one in use has the stamp) and ×
-  (deletes after the Nagi dialog); "Save current as…" → "Save as…" → `nagi monitor profile save
-  <name>` (Enter; Esc closes). Monitors in the arrangement take Tab (Space / Enter pick).
+  (`displayMake`, never the serial) and its rows; Identify / Undo / Apply.
+  Monitors in the arrangement take Tab (Space / Enter pick).
+- **Profiles** aren't on the page (47a): the daemon switches them by itself, a kept Apply is saved into
+  the current one, and by hand it is `nagi monitor profile …`.
 - **Identify**: `nagi monitor identify`. Numbers: list order, the same as the overlay's.
-- **Outside nested** Apply, Keep, profile apply / save / delete need `NAGI_MONITOR_REAL=1`
+- **Outside nested** Apply and Keep need `NAGI_MONITOR_REAL=1`
   in the shell's environment (they then pass `--real`). `nagi-shell.service` sets it; a shell
   started without it only reads (a line says so, those controls are off). Revert and Identify
   always work.
@@ -133,7 +133,7 @@ monitor's Hyprland description (`desc:<make model serial>`, `primarySelector`), 
 (a headless output, which has none: the port). `--json` shows `{ primary: { port, make, model,
 active } | null, workspaces }`, never the serial.
 
-It decides three things; the OSD, the launcher, dialogs and notifications keep the old rule.
+It decides four things; the OSD, the launcher, dialogs and notifications keep the old rule.
 
 - **The main workspaces** (`displays.primaryWorkspaces`, repo default 1–4). `settings.lua`
   (`displayRules`) gets one persistent `hl.workspace_rule` per main workspace on the main
@@ -144,6 +144,8 @@ It decides three things; the OSD, the launcher, dialogs and notifications keep t
   to the main display when it is on and not a closed built-in panel, else to the next monitor
   on (lowest id), without forgetting the choice; back when it returns.
 - **The first focus at login**: `hyprland.start` focuses the main display.
+- **The dock**, unless `dock.json` names a connected monitor (47a): `services/MainDisplay.qml`
+  (`mainPort`, the same choice as `displays.lua`, live).
 - **The greeter's form** (`greeter.md`): `install/greeter.sh` copies the choice to the copy's
   `display.json`; `nagi doctor` (`greeter-display`) says when it changed since.
 

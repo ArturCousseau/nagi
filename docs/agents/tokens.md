@@ -24,7 +24,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `color.warning` | `#e0af68` | network needs login, Caps Lock |
 | `color.charging` | `#9ece6a` | charging |
 | `color.scrim` | `#000000` | screen behind system dialogs and the power menu, at `dialog.scrimOpacity` |
-| `ansi.blue` / `magenta` / `cyan` | `#7aa2f7` / `#bb9af7` / `#7dcfff` | only outside the shell (`nagi theme apps`: Qt's links, Vicinae's accents); the rest of that palette is `color.*`. Not in `Theme`. No token is for one app's theme (`theme.md`) |
+| `ansi.blue` / `magenta` | `#7aa2f7` / `#bb9af7` | only outside the shell (`nagi theme apps`: Qt's links); the rest of that palette is `color.*`. Not in `Theme`. No token is for one app's theme (`theme.md`) |
 | `settings.thumbWidth` / `thumbHeight` / `thumbGap` | 151 / 85 / 12 | the wallpaper grid (Appearance): four across, the current one with the stamp in its corner |
 | `font.display` | Shippori Mincho 500/700 | numbers, kanji, date/time |
 | `font.text` | Zen Kaku Gothic New 400/500 | text |
@@ -204,7 +204,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `settings.width` / `height` / `minWidth` / `minHeight` / `screenMargin` | 1040 / 820 / 760 / 480 / 12 | the settings window (46a; `a` · `b` below: Shizuka · Akane): the size it opens at, smallest it can be made, least space to the free area's edges. Background `bg` |
 | `settings.sidebarWidth` / `sidebarPaddingX` / `sidebarPaddingY` | 248 / 12 · 20 / 18 | the sidebar (on `bg`; akane: a `line` at its right) |
 | `settings.itemHeight` / `itemPaddingX` / `itemIconGap` / `itemGap` / `itemSize` / `markGap` | 32 / 12 · 0 / 12 / 2 · 0 / 13 · 14 / 10 | a page: PageIcon + title. plain `fg`, current on `surfaceAlt` with the stamp at the right; akane `fgMuted`, current `fgStrong` with the stamp `markGap` after its name |
-| `settings.tileSize` / `tileRadius` / `tileGlyph` / `tileStroke` / `tileEdge` | 18 · 20 / 5 / 10 · 11 / 2 · 1.8 / 0 · 0.4 | PageIcon. plain: filled with the tint, glyph `bg`; akane: `TileFace`, glyph in the tint, right and bottom edge the tint at `tileEdge` |
+| `settings.tileSize` / `tileRadius` / `tileGlyph` / `tileStroke` | 18 · 20 / 5 / 10 · 11 / 2 · 1.8 | PageIcon: filled with the tint, glyph `bg`, in every theme (47a) |
 | `settings.searchHeight` / `searchPaddingX` / `searchGap` / `searchIcon` | 32 · 34 / 12 · 0 / 8 · 10 / 14 · 15 | plain a `surfaceAlt` box, akane a line under it (`border`, focused `fieldLine`) |
 | `settings.userTop` / `userBottom` / `userGap` / `avatarSize` / `avatarGlyph` / `userSize` / `hostSize` | 14 · 18 / 6 · 4 / 12 / 30 / 16 / 13 · 26 / 11 · 13 | user and machine: plain a square with the initial and two lines; akane the name in `font.display`, the machine after it |
 | `settings.groupSize` / `groupTop` / `groupBottom` / `dividerGap` | 11 · 12 / 12 / 4 · 5 / 10 | a group's label (`fgSubtle` · `off`); around the line before About |
@@ -226,13 +226,13 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `settings.heroTop` / `heroSymbol` / `heroSize` / `heroGap` / `heroBottom` | 0 / 52 · 72 / 22 · 44 / 10 · 8 / 26 · 30 | the top of About: `NagiSymbol` in `fgStrong` (never the stamp red), "Nagi" (`font.display`), version, commit and license (`controlSize`, `fgSubtle` · `off`), centred (akane: across the page) |
 | `settings.listRowHeight` / `listPad` / `spin` | 38 / 6 / 1200 | a list's item (`ListItem`, 46b): least height, space above and below its two lines; name `rowSize` `label` (dim: `off`) with the stamp, description `detailSize`; hover `surfaceAlt` (akane: the name `fgStrong`). "↻ searching…" turns once per `spin` ms when `motion.enabled` |
 | `settings.headlineTop` / `headlineSize` / `headlineSmallSize` / `headlineHeight` | 0 · 20 / 22 · 44 / 16 · 30 / 30 · 54 | `layout.connection` headline on Network and Bluetooth (Akane only draws it) |
-| `settings.levelNumberSize` / `levelSmallNumberSize` / `levelBlockSize` / `levelSmallBlockSize` / `levelMeterWidth` / `levelSmallMeterWidth` / `levelColumn` | 22 · 56 / 22 · 38 / 22 · 33 / 22 / 200 · 296 / 200 · 196 / 0 · 104 | Sound's levels (`LevelControl`; `a` · `b`: Shizuka · Akane): the number, the blocks, the meter's width, Akane's number column; "small": the input |
+| `settings.levelNumberSize` / `levelBlockSize` / `levelMeterWidth` / `levelColumn` | 22 · 56 / 22 · 33 / 200 · 296 / 0 · 104 | Sound's levels, output and input alike (`LevelControl`; `a` · `b`: Shizuka · Akane): the number, the blocks, the meter's width, Akane's number column |
 | `settings.noticeHold` | 5000 | ms a Bluetooth device's failure (its reason as the detail, `warning`) stays before the line goes back to its state (27e-c) |
 | `displays.arrangeHeight` / `arrangePadding` | 200 / 24 | Displays page (27d): the arrangement box (`bg`), the least space around the group of monitors (fitted, centred) |
 | `displays.border` / `selectedBorder` / `numberSize` | 1 / 2 / 22 | a monitor's rectangle: border `border` (hover `fgSubtle`); selected `surfaceAlt` with a `selectedBorder` `active` border; its number `font.display` `numberSize` `fg` over its label (`textSmall`, `fgMuted`). Monitors that are off: "2 HDMI-A-1 · off" (`textSmall`, `off`) in the box's corner |
 | `displays.snap` | 12 | screen px within which a dragged monitor snaps to a neighbour's ends or centre; the place it would go shows as a dashed outline (`DashedFrame`, `fgSubtle`) |
-| `displays.gap` | 20 | around the profile line and its divider. Profiles: "profile" `textSmall` `off`, names `fgMuted` (hover `fg`; the active one `fg` + stamp; one that fits none of the monitors `off`), × (`off`, hover `fg`) while hovered, "Save as…" `textSmall` `off` → a text box like `TextControl`'s |
-| `displays.keepPoll` / `reloadDelay` | 1000 / 300 ms | `nagi monitor status` read this often while a change waits; wait after a Hyprland monitor event or a profiles-folder change before reading again |
+| `displays.gap` | 20 | between the arrangement and the selected monitor |
+| `displays.keepPoll` / `reloadDelay` | 1000 / 300 ms | `nagi monitor status` read this often while a change waits; wait after a Hyprland monitor event before reading again |
 | keep card | — | "Keep these settings?" 保: the dialogs' card (`PanelBody`, `dialog.width`) over the dialogs' scrim, in the settings window; the time left as a `BlockMeter` (of 15 s); Revert outline, Keep `primary` |
 | `identify.size` / `numberSize` / `duration` | 220 / 120 / 2000 ms | `nagi monitor identify`: on each screen a square `bg` (no border) with the number (`font.display`, `fg`) and the port (`textSmall`, `off`), for `duration` |
 | countdown | — | the delay's countdown takes the OSD's sizes (`osd.*`): timer icon, "Capture in" `fg`, the seconds `font.display` `osd.valueSize`, an `esc` key hint (`CaptureHint`) |

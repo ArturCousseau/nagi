@@ -37,7 +37,7 @@ to it (`sys_js`). `nagi volume` and `nagi audio mute|volume|mic-mute` stay in ba
 | Command | Tool | Notes |
 |---|---|---|
 | `nagi wifi radio [on\|off]` | `nmcli radio wifi` | |
-| `nagi wifi list [--rescan] [--json]` | `nmcli -t … device wifi list [--rescan yes]`, `connection show`, `device show`, `networking connectivity` | `ssid, signal, security, known, active, inRange, ip, portal`; `portal`: the active one is behind a captive portal (NetworkManager's connectivity "portal"; the fake: state `connectivity`); one entry per SSID in range (the strongest), active first, then signal; then the saved ones out of range (`inRange: false`, signal 0, security from the profile's key-mgmt). `ip`: the active one's (IPv4, no prefix), else null. `--rescan`: nmcli scans first and waits |
+| `nagi wifi list [--rescan \| --no-rescan] [--json]` | five `nmcli` calls, run together where they can: `connection show`, the saved ones' details (one call for all), `device wifi list`, `device show`, `networking connectivity` | `ssid, signal, security, known, active, inRange, ip, portal`; `portal`: the active one is behind a captive portal (NetworkManager's connectivity "portal"; the fake: state `connectivity`); one entry per SSID in range (the strongest), active first, then signal; then the saved ones out of range (`inRange: false`, signal 0, security from the profile's key-mgmt). `ip`: the active one's (IPv4, no prefix), else null. `--rescan`: nmcli scans first and waits (seconds); `--no-rescan`: what NetworkManager has now; neither: nmcli scans, and waits, when its list is over 30 s old |
 | `nagi wifi connect <ssid> [--password-stdin]` | nmcli | a saved network: `connection up uuid …`; an open one: `device wifi connect`; a secured new one: `connection add` (key-mgmt `wpa-psk`, `sae` when WPA3 only) then `connection up … passwd-file /dev/stdin`; a failure deletes the profile it just added. 802.1X: refused |
 | `nagi wifi disconnect` | `nmcli device disconnect` | not connected: says so, exit 0 |
 | `nagi wifi login [--print]` | `busctl` (NetworkManager's `ConnectivityCheckUri`), `nagi open` | the captive portal's login page (the portal redirects the check URI); no URI: `http://neverssl.com`. The Wi-Fi panel's login icon (35b) |
@@ -158,7 +158,7 @@ file and appends `{ tool, args }` to a log (stdin, where a password goes, is nev
   `connectFails`, and a nameless one); two sinks and a
   mic, three power profiles, a battery at 76 %, six time zones), `calls.log`.
 - Slow on purpose (ms, in the state, to see the in-between states): `wifi.scanMs` (1500, a
-  `--rescan`), a device's `connectMs`, `bluetooth.pairMs` (4000, after the code is
+  `--rescan`), `wifi.slowMs` (every nmcli call), a device's `connectMs`, `bluetooth.pairMs` (4000, after the code is
   confirmed). bluetoothctl's `--timeout N scan on` adds `nearby` to the devices after 1 s and
   lasts N s; its end goes into calls.log as `{ tool, event: "scan ended", by: "SIGTERM" |
   "timeout" }`. bluetoothctl without arguments is its interactive mode: each stdin command
@@ -178,7 +178,8 @@ file and appends `{ tool, args }` to a log (stdin, where a password goes, is nev
   and `NAGI_APP_DIRS`. The shell's own services (PipeWire volume in the bar, UPower,
   Bluetooth applet) still read the real system: only what goes through `nagi` is fake. The
   Wi-Fi and Bluetooth PANELS (35b) read and act only through `nagi wifi` / `nagi bluetooth`,
-  so in nested with `--fake-system` they show and change the fake state; their bar icons
+  so in nested with `--fake-system` they show and change the fake state (the Wi-Fi model's live part,
+  `services/Wifi.qml`, reads the fake's `state.json` there: edit it to drop the connection); their bar icons
   still read the real one (draw a state with `settings.simulate`, `applets/README.md`).
 - `tests/fake-session/`: qs, quickshell, hyprctl, uwsm, app2unit, for `nagi shell restart`
   and `nagi-update` (`assertSessionFakes`). Apart from `fake-bin`: a nested session needs
