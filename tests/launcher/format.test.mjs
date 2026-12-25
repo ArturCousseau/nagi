@@ -214,3 +214,17 @@ test("view: root sections, list sections, the panel", () => {
   assert.equal(V.primaryLabel(list[1].item), "Go")
   assert.deepEqual(plain(V.panel(list[1].item, "cop").map(p => p.index)), [1])
 })
+
+test("tint: the item's, else its command's, else its extension's; an unknown one is ignored", () => {
+  const { ext, warnings } = ok({ name: "X", tint: "blue", commands: [{ id: "a", name: "A" }, { id: "b", name: "B", tint: "green" }, { id: "c", name: "C", tint: "red" }] })
+  assert.deepEqual(plain(ext.commands.map(c => c.tint)), ["blue", "green", "blue"])
+  assert.equal(warnings.length, 1)
+  assert.equal(ok({ name: "X", commands: [{ id: "a", name: "A" }] }).ext.commands[0].tint, "neutral")
+  assert.equal(I.fromCommand(ext, ext.commands[1], []).icon.tint, "green")
+  const actions = [{ title: "C", type: "copy", text: "c" }]
+  const warn = []
+  const items = I.fromRaws("x/b", [{ id: "1", title: "1", actions }, { id: "2", title: "2", tint: "purple", actions }, { id: "3", title: "3", tint: "red", actions }],
+    A.list, m => warn.push(m), "green")
+  assert.deepEqual(plain(items.map(i => i.icon.tint)), ["green", "purple", "green"])
+  assert.equal(warn.length, 1)
+})

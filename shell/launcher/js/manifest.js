@@ -8,6 +8,8 @@ var MODES = ["list", "grid", "detail", "action"]
 var SEARCH = ["local", "backend"]
 var PREF_TYPES = ["text", "number", "toggle", "select", "button"]
 var BUILTINS = ["apps"]
+// the color of an icon's square (47b): the settings pages' names (theme.json color.tint*), never red
+var TINTS = ["neutral", "blue", "cyan", "purple", "green", "orange", "yellow"]
 var LIMIT = 200
 // the most items one run may be asked for (more come as the list is scrolled)
 var MAX_LIMIT = 2000
@@ -35,6 +37,14 @@ function strings(v) {
 // "token" → "NAGI_SECRET_TOKEN" (the variable the backend reads)
 function secretVar(id) {
   return "NAGI_SECRET_" + String(id).toUpperCase().replace(/-/g, "_")
+}
+
+// a known tint, else the one it inherits (and a warning)
+function tint(v, inherited, say) {
+  if (v === undefined) return inherited
+  if (TINTS.indexOf(v) >= 0) return v
+  say("tint is one of " + TINTS.join(", ") + " (ignored)")
+  return inherited
 }
 
 function command(raw, ext, warn) {
@@ -65,7 +75,7 @@ function command(raw, ext, warn) {
   }
   return {
     id: raw.id, key: ext.id + "/" + raw.id, name: raw.name,
-    icon: str(raw.icon) || ext.icon, subtitle: str(raw.subtitle) || ext.name,
+    icon: str(raw.icon) || ext.icon, tint: tint(raw.tint, ext.tint, say), subtitle: str(raw.subtitle) || ext.name,
     mode: mode, search: search, keywords: strings(raw.keywords),
     debounceMs: int(raw.debounceMs, 150, 0, 2000),
     timeoutMs: int(raw.timeoutMs, 3000, 100, 30000),
@@ -142,7 +152,7 @@ function parse(entry) {
     backend = entry.dir + "/" + backend
   }
   const ext = {
-    id: entry.id, name: m.name, icon: str(m.icon) || "apps", version: str(m.version) || "0.0.0",
+    id: entry.id, name: m.name, icon: str(m.icon) || "apps", tint: tint(m.tint, "neutral", warn), version: str(m.version) || "0.0.0",
     description: str(m.description), source: str(entry.source) || "user", dir: str(entry.dir),
     overrides: str(entry.overrides), backend: backend, builtin: builtin,
     commands: [], preferences: [], secrets: [],

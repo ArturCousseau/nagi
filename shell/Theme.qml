@@ -187,11 +187,9 @@ Singleton {
     readonly property color selection: root._color("selection")
     // the greeter's password field's border with the focus in layout.greeter akane (44f)
     readonly property color fieldLine: root._color("fieldLine")
-    // the launcher (shell/launcher): its action panel; layout.launcher akane: an icon's
-    // tile and a key cap (vertical gradients, top → bottom) and their light top edge
+    // the launcher (shell/launcher): its action panel; layout.launcher akane: a key
+    // cap (vertical gradient, top → bottom) and its light top edge
     readonly property color raised: root._color("raised")
-    readonly property color tileTop: root._color("tileTop")
-    readonly property color tileBottom: root._color("tileBottom")
     readonly property color keyTop: root._color("keyTop")
     readonly property color keyBottom: root._color("keyBottom")
     readonly property color sheen: root._color("sheen")
@@ -727,6 +725,7 @@ Singleton {
     readonly property int footerTextSize: root._num("launcher", "footerTextSize")
     readonly property int footerTile: root._num("launcher", "footerTile")
     readonly property int footerTileRadius: root._num("launcher", "footerTileRadius")
+    readonly property int footerGlyph: root._num("launcher", "footerGlyph")
     readonly property int footerIconGap: root._num("launcher", "footerIconGap")
     readonly property int footerKeyGap: root._num("launcher", "footerKeyGap")
     readonly property int dividerHeight: root._num("launcher", "dividerHeight")

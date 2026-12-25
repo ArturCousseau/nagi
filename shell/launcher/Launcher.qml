@@ -99,8 +99,8 @@ Singleton {
   readonly property string where: configuring ? (configFound ? configFound.cmd.name + ", Configure" : "Configure")
     : top.kind === "list" ? top.list.title
     : command ? command.name + (command.subtitle !== command.name ? ", " + command.subtitle : "") : "Nagi"
-  readonly property var whereIcon: top.kind === "command" && command ? Items.icon(command.icon)
-    : configFound ? Items.icon(configFound.cmd.icon) : null
+  readonly property var whereIcon: top.kind === "command" && command ? Items.icon(command.icon, command.tint)
+    : configFound ? Items.icon(configFound.cmd.icon, configFound.cmd.tint) : null
 
   // the root: every command, with its shortcut's caps
   readonly property var commandItems: {
@@ -198,7 +198,7 @@ Singleton {
       let item = live[e.key] || null
       const f = LauncherExtensions.find(e.cmd)
       if (!item && e.raw && f && f.cmd.recent && root.recentExclude.indexOf(e.cmd) < 0) {
-        const made = Items.fromRaws(f.cmd.key, [e.raw], Actions.list, m => console.warn("launcher: recent: " + m))
+        const made = Items.fromRaws(f.cmd.key, [e.raw], Actions.list, m => console.warn("launcher: recent: " + m), f.cmd.tint)
         if (made.length > 0) item = LauncherExtensions.withKeys(f.cmd, made[0])
       }
       if (item) out.push(item)
@@ -520,7 +520,7 @@ Singleton {
 
   function enterList(title, raws) {
     const key = root.top.kind === "command" ? root.top.key : "list"
-    const list = Items.fromRaws(key, raws, Actions.list, m => console.warn("launcher: " + title + ": " + m))
+    const list = Items.fromRaws(key, raws, Actions.list, m => console.warn("launcher: " + title + ": " + m), root.command ? root.command.tint : "")
     root.nav = Nav.pushList(root.nav, title, list)
     root.reveal()
   }

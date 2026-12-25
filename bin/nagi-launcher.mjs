@@ -492,7 +492,7 @@ function shortcutsTable() {
       const spec = s ? s.shortcut : ""
       const d = parseCombo(def), now = parseCombo(spec)
       commands.push({
-        key: c.key, name: c.name, extension: e.name, icon: c.icon || e.icon, alias: String(aliases[c.key] || ""),
+        key: c.key, name: c.name, extension: e.name, icon: c.icon || e.icon, tint: c.tint, alias: String(aliases[c.key] || ""),
         shortcut: now ? now.combo : spec, default: d ? d.combo : "", on: conf.off[c.key] !== true,
         changed: (d ? d.combo : "") !== (now ? now.combo : spec) || conf.off[c.key] === true,
         state: s ? s.state : "none", reason: s && s.state !== "ok" && s.state !== "off" ? s.reason : ""

@@ -2,6 +2,7 @@
   "id": "files",
   "name": "Files",
   "icon": "file",
+  "tint": "blue",
   "version": "1.0.0",
   "description": "Files and folders of your home, by name (fd; plocate if you choose it)",
   "requires": ["node"],

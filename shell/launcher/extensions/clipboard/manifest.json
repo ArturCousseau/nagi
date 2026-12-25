@@ -2,6 +2,7 @@
   "id": "clipboard",
   "name": "Clipboard",
   "icon": "clipboard",
+  "tint": "cyan",
   "version": "1.0.0",
   "description": "What you copied: text, links, pictures and files, newest first (cliphist)",
   "requires": ["node"],

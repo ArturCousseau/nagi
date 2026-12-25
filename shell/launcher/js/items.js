@@ -1,6 +1,6 @@
 // Everything the launcher lists is an item with actions:
-//   { key, id, kind: command | app | item, title, subtitle, icon: { kind: glyph | theme |
-//     path, name }, section, keywords, accessories: [{ text, mono, keys }], actions,
+//   { key, id, kind: command | app | item, title, subtitle, icon: { kind: glyph | mark |
+//     theme | path, name, tint }, section, keywords, accessories: [{ text, mono, keys }], actions,
 //     drag: null | { kind: file | text | image, path, text }, detail: null | {...},
 //     image (a grid tile's picture, a path), glyph (a grid tile's text, drawn big: an emoji) }
 // From a backend's JSON (fromRaw), from the extensions' commands (fromCommand) and from the
@@ -19,15 +19,18 @@ function strings(v) {
 }
 
 // "name" (shell/icons/icons.json), "theme:firefox" (the icon theme, the dock's resolver),
-// "mark:凪" (45d2: the kanji itself, in the theme's display font: the Nagi menu's), "/abs/file.png" → { kind, name }
-function icon(spec, fallback) {
+// "mark:凪" (45d2: the kanji itself, in the theme's display font: the Nagi menu's), "/abs/file.png" → { kind, name, tint }.
+// tint (47b): the color of a glyph's or a mark's square (akane), one of manifest.js TINTS
+function icon(spec, tint) {
   const s = str(spec)
-  if (s.charAt(0) === "/") return { kind: "path", name: s }
-  if (s.indexOf("mark:") === 0 && s.length === 6) return { kind: "mark", name: s.slice(5) }
-  if (s.indexOf("theme:") === 0 && s.length > 6) return { kind: "theme", name: s.slice(6) }
-  if (s !== "" && /^[a-z0-9-]+$/.test(s)) return { kind: "glyph", name: s }
-  return { kind: "glyph", name: fallback || "apps" }
+  const t = str(tint) || "neutral"
+  if (s.charAt(0) === "/") return { kind: "path", name: s, tint: t }
+  if (s.indexOf("mark:") === 0 && s.length === 6) return { kind: "mark", name: s.slice(5), tint: t }
+  if (s.indexOf("theme:") === 0 && s.length > 6) return { kind: "theme", name: s.slice(6), tint: t }
+  return { kind: "glyph", name: s !== "" && /^[a-z0-9-]+$/.test(s) ? s : "apps", tint: t }
 }
+
+var TINTS = ["neutral", "blue", "cyan", "purple", "green", "orange", "yellow"]
 
 function accessories(raw) {
   const out = []
@@ -80,8 +83,9 @@ function fileUri(path) {
   return "file://" + String(path).split("/").map(encodeURIComponent).join("/")
 }
 
-// one item of a backend's answer → an item, or null. normalizeList: actions.js list()
-function fromRaw(cmdKey, raw, normalizeList, warn) {
+// one item of a backend's answer → an item, or null. normalizeList: actions.js list();
+// tint: its command's, for an item that says none
+function fromRaw(cmdKey, raw, normalizeList, warn, tint) {
   const say = warn || (() => {})
   if (!isObject(raw) || str(raw.id) === "" || str(raw.title) === "") {
     say("an item without id and title (left out)")
@@ -92,9 +96,11 @@ function fromRaw(cmdKey, raw, normalizeList, warn) {
     say("'" + raw.id + "' has no usable action (left out)")
     return null
   }
+  const own = TINTS.indexOf(raw.tint) >= 0
+  if (raw.tint !== undefined && !own) say("'" + raw.id + "': tint is one of " + TINTS.join(", ") + " (ignored)")
   return {
     key: cmdKey + "/" + raw.id, id: raw.id, kind: "item", title: raw.title,
-    subtitle: str(raw.subtitle), icon: icon(raw.icon), section: str(raw.section),
+    subtitle: str(raw.subtitle), icon: icon(raw.icon, own ? raw.tint : tint), section: str(raw.section),
     keywords: strings(raw.keywords), accessories: accessories(raw.accessories),
     actions: actions, drag: drag(raw.drag), detail: detail(raw.detail), hero: hero(raw.hero),
     image: str(raw.image).charAt(0) === "/" ? raw.image : "", glyph: str(raw.glyph),
@@ -103,11 +109,11 @@ function fromRaw(cmdKey, raw, normalizeList, warn) {
 }
 
 // a backend's list, ids unique
-function fromRaws(cmdKey, raws, normalizeList, warn) {
+function fromRaws(cmdKey, raws, normalizeList, warn, tint) {
   const out = []
   const seen = {}
   for (const r of Array.isArray(raws) ? raws : []) {
-    const it = fromRaw(cmdKey, r, normalizeList, warn)
+    const it = fromRaw(cmdKey, r, normalizeList, warn, tint)
     if (!it || Object.prototype.hasOwnProperty.call(seen, it.key)) continue
     seen[it.key] = true
     out.push(it)
@@ -127,7 +133,7 @@ function fromCommand(ext, cmd, keys) {
   return {
     key: "command:" + cmd.key, id: cmd.key, kind: "command", title: cmd.name,
     subtitle: cmd.subtitle !== cmd.name ? cmd.subtitle : "",
-    icon: icon(cmd.icon), section: "", keywords: cmd.keywords.concat([ext.name]),
+    icon: icon(cmd.icon, cmd.tint), section: "", keywords: cmd.keywords.concat([ext.name]),
     accessories: [{ text: "Command", mono: false, keys: keys || [], icon: "" }],
     actions: [open, action("copy", "Copy Command", "copy", { text: "nagi launcher open " + cmd.key, key: "ctrl shift c", icon: "copy" })],
     drag: null, detail: null, hero: null, image: "", ext: ext.id, cmd: cmd.id
@@ -145,7 +151,7 @@ function fromApp(app, path) {
   if (path !== "") actions.push(action("copy-path", "Copy Desktop File Path", "copy", { text: path, key: "ctrl shift c", icon: "copy" }))
   return {
     key: "apps/apps/" + app.id, id: app.id, kind: "app", title: str(app.name) || app.id,
-    subtitle: "", icon: { kind: "theme", name: str(app.icon) || app.id }, section: "",
+    subtitle: "", icon: { kind: "theme", name: str(app.icon) || app.id, tint: "neutral" }, section: "",
     keywords: [str(app.genericName)].concat(strings(app.keywords)).filter(k => k !== ""),
     accessories: [{ text: "Application", mono: false, keys: [], icon: "" }],
     actions: actions, drag: path !== "" ? { kind: "file", path: path, text: "" } : null,

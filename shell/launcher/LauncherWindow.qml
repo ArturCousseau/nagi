@@ -422,23 +422,22 @@ LazyLoader {
               icon: Launcher.whereIcon
               size: Theme.launcher.footerTile
               radius: Theme.launcher.footerTileRadius
-              glyph: Theme.size.icon
+              glyph: Theme.launcher.footerGlyph
             }
 
-            // akane: the kanji in a tile, as the icons
-            Rectangle {
+            // akane: the kanji in a square, as the icons
+            TileIcon {
               anchors.fill: parent
               visible: Launcher.whereIcon === null && win.akane
+              icon: "mark:凪"
+              size: Theme.launcher.footerTile
               radius: Theme.launcher.footerTileRadius
-              gradient: Gradient {
-                GradientStop { position: 0; color: Theme.color.tileTop }
-                GradientStop { position: 1; color: Theme.color.tileBottom }
-              }
+              glyph: Theme.launcher.footerGlyph
             }
 
             Label {
               anchors.centerIn: parent
-              visible: Launcher.whereIcon === null
+              visible: Launcher.whereIcon === null && !win.akane
               text: "凪"
               font.family: Theme.font.display
               font.weight: Theme.font.displayWeight

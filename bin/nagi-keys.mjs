@@ -214,7 +214,7 @@ function rows(s) {
                reason: missing ? "Changed in user.lua" : list[0].reason })
   }
   for (const c of launcher)
-    out.push({ id: c.key, name: c.name, category: c.extension, origin: "launcher", icon: c.icon, alias: c.alias,
+    out.push({ id: c.key, name: c.name, category: c.extension, origin: "launcher", icon: c.icon, tint: c.tint, alias: c.alias,
                keys: c.shortcut, default: c.default, enabled: c.on && c.shortcut !== "", editable: true,
                changed: c.changed, reason: c.reason })
   user.forEach((b, i) => out.push({

@@ -1,7 +1,7 @@
 {
   "items": [
     {
-      "id": "capture", "label": "Capture", "icon": "camera", "hint": "capture bar, record, screenshots",
+      "id": "capture", "label": "Capture", "icon": "camera", "tint": "purple", "hint": "capture bar, record, screenshots",
       "children": [
         { "id": "capture.bar", "label": "Open Capture Bar", "icon": "camera", "command": "nagi capture ui", "keywords": ["screenshot", "region", "window", "screen"] },
         { "id": "capture.record", "label": "Record…", "icon": "record", "command": "nagi capture ui --record", "keywords": ["recording", "video", "screen"] },
@@ -12,26 +12,26 @@
     },
     { "id": "settings", "label": "Settings", "icon": "gear", "command": "nagi settings open", "keywords": ["preferences", "configure", "style", "appearance", "display", "dock", "bar"] },
     {
-      "id": "install", "label": "Install", "icon": "plus", "hint": "packages, web apps",
+      "id": "install", "label": "Install", "icon": "plus", "tint": "green", "hint": "packages, web apps",
       "children": [
         { "id": "install.package", "label": "Package", "icon": "package", "command": "nagi install package", "keywords": ["pacman"] },
         { "id": "install.aur", "label": "AUR package", "icon": "package", "command": "nagi install aur", "keywords": ["paru"] },
-        { "id": "install.webapp", "label": "Web app", "icon": "globe", "command": "nagi install webapp" },
-        { "id": "install.theme", "label": "Theme", "icon": "pencil", "command": "nagi install theme" },
-        { "id": "install.applet", "label": "Applet", "icon": "window", "command": "nagi install applet" }
+        { "id": "install.webapp", "label": "Web app", "icon": "globe", "tint": "orange", "command": "nagi install webapp" },
+        { "id": "install.theme", "label": "Theme", "icon": "pencil", "tint": "orange", "command": "nagi install theme" },
+        { "id": "install.applet", "label": "Applet", "icon": "window", "tint": "cyan", "command": "nagi install applet" }
       ]
     },
     {
       "id": "remove", "label": "Remove", "icon": "minus", "hint": "packages, web apps",
       "children": [
         { "id": "remove.package", "label": "Package", "icon": "package", "command": "nagi remove package", "keywords": ["uninstall"] },
-        { "id": "remove.webapp", "label": "Web app", "icon": "globe", "command": "nagi remove webapp", "keywords": ["uninstall"] },
-        { "id": "remove.theme", "label": "Theme", "icon": "pencil", "command": "nagi remove theme", "keywords": ["uninstall"] },
-        { "id": "remove.applet", "label": "Applet", "icon": "window", "command": "nagi remove applet", "keywords": ["uninstall"] }
+        { "id": "remove.webapp", "label": "Web app", "icon": "globe", "tint": "orange", "command": "nagi remove webapp", "keywords": ["uninstall"] },
+        { "id": "remove.theme", "label": "Theme", "icon": "pencil", "tint": "orange", "command": "nagi remove theme", "keywords": ["uninstall"] },
+        { "id": "remove.applet", "label": "Applet", "icon": "window", "tint": "cyan", "command": "nagi remove applet", "keywords": ["uninstall"] }
       ]
     },
     {
-      "id": "update", "label": "Update", "icon": "refresh", "hint": "system, firmware",
+      "id": "update", "label": "Update", "icon": "refresh", "tint": "blue", "hint": "system, firmware",
       "children": [
         { "id": "update.system", "label": "System", "icon": "package", "command": "nagi update system", "keywords": ["upgrade", "packages"] },
         { "id": "update.nagi", "label": "Nagi", "icon": "refresh", "command": "nagi update nagi" },
@@ -39,14 +39,14 @@
       ]
     },
     {
-      "id": "toggle", "label": "Toggles", "icon": "swap", "hint": "stay awake, mic, night light",
+      "id": "toggle", "label": "Toggles", "icon": "swap", "tint": "yellow", "hint": "stay awake, mic, night light",
       "children": [
-        { "id": "toggle.nightlight", "label": "Nightlight", "icon": "moon", "section": "Display", "command": "nagi toggle nightlight" },
-        { "id": "toggle.magnify", "label": "Dock magnification", "icon": "magnify", "section": "Display", "command": "nagi dock magnify toggle" },
-        { "id": "toggle.dnd", "label": "Do not disturb", "icon": "bell-off", "section": "Session", "command": "nagi notify dnd toggle" },
-        { "id": "toggle.stay-awake", "label": "Stay awake", "icon": "eye", "section": "Session", "command": "nagi idle inhibit toggle", "keywords": ["idle", "inhibit"] },
-        { "id": "toggle.mute", "label": "Mute output", "icon": "volume-muted", "section": "Audio", "command": "nagi audio mute" },
-        { "id": "toggle.mic-mute", "label": "Mute microphone", "icon": "mic-off", "section": "Audio", "command": "nagi audio mic-mute" }
+        { "id": "toggle.nightlight", "label": "Nightlight", "icon": "moon", "tint": "cyan", "section": "Display", "command": "nagi toggle nightlight" },
+        { "id": "toggle.magnify", "label": "Dock magnification", "icon": "magnify", "tint": "blue", "section": "Display", "command": "nagi dock magnify toggle" },
+        { "id": "toggle.dnd", "label": "Do not disturb", "icon": "bell-off", "tint": "yellow", "section": "Session", "command": "nagi notify dnd toggle" },
+        { "id": "toggle.stay-awake", "label": "Stay awake", "icon": "eye", "tint": "green", "section": "Session", "command": "nagi idle inhibit toggle", "keywords": ["idle", "inhibit"] },
+        { "id": "toggle.mute", "label": "Mute output", "icon": "volume-muted", "tint": "purple", "section": "Audio", "command": "nagi audio mute" },
+        { "id": "toggle.mic-mute", "label": "Mute microphone", "icon": "mic-off", "tint": "purple", "section": "Audio", "command": "nagi audio mic-mute" }
       ]
     }
   ]

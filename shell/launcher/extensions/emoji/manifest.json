@@ -2,6 +2,7 @@
   "id": "emoji",
   "name": "Emoji",
   "icon": "smile",
+  "tint": "yellow",
   "version": "1.0.0",
   "description": "Emoji by name or keyword, recent ones first; ↵ pastes into the window you were in (Unicode Emoji 18.0, CLDR 49)",
   "requires": ["node"],

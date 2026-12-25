@@ -1,7 +1,7 @@
 // The Nagi menu's tree (the launcher's `nagi` extension, 45d): default/nagi/menu.json (and the user's menu.json over it) plus the
 // installed apps, indexed by id. Plain JS, no Qt globals (tested in Node: tests/menu/).
 //
-// A node in menu.json: { id, label, icon, section?, detail?, keywords?, and one of
+// A node in menu.json: { id, label, icon, tint?, section?, detail?, keywords?, and one of
 //   hint: "a, b"               what a category holds, dim after its name (45d)
 //   children: [nodes]          a category
 //   command: "nagi …"          an action
@@ -83,6 +83,7 @@ function build(items, apps, warn, extensions) {
       kind: "category",
       label: raw.label,
       icon: str(raw.icon),
+      tint: str(raw.tint) || parent.tint || "",
       section: str(raw.section),
       detail: str(raw.detail),
       hint: str(raw.hint),

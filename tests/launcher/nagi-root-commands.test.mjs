@@ -80,7 +80,7 @@ test("the System category is gone from the menu (power is HYPR+ESC and these roo
 test("the Nagi Menu command's icon is the 凪 mark, not the gear (45d2)", () => {
   const Items = load("launcher/js/items.js")
   const cmd = manifest().ext.commands.find(c => c.id === "nagi")
-  assert.deepEqual(plain(Items.icon(cmd.icon)), { kind: "mark", name: "凪" })
-  assert.deepEqual(plain(Items.icon("mark:ab")), { kind: "glyph", name: "apps" })
-  assert.deepEqual(plain(Items.icon("gear")), { kind: "glyph", name: "gear" })
+  assert.deepEqual(plain(Items.icon(cmd.icon)), { kind: "mark", name: "凪", tint: "neutral" })
+  assert.deepEqual(plain(Items.icon("mark:ab")), { kind: "glyph", name: "apps", tint: "neutral" })
+  assert.deepEqual(plain(Items.icon("gear", "blue")), { kind: "glyph", name: "gear", tint: "blue" })
 })

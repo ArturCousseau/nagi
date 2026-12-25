@@ -37,12 +37,12 @@ Item {
       color: Theme.color.bg
     }
 
-    LauncherIcon {
+    Icon {
       visible: root.two
       anchors.centerIn: parent
       size: Theme.launcher.heroArrowSize
-      glyph: Theme.launcher.heroArrowSize
-      icon: ({ kind: "glyph", name: "arrow-right" })
+      name: "arrow-right"
+      color: Theme.color.fgSubtle
     }
 
     Repeater {

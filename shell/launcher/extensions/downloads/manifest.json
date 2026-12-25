@@ -2,6 +2,7 @@
   "id": "downloads",
   "name": "Downloads",
   "icon": "download",
+  "tint": "blue",
   "version": "1.0.0",
   "description": "The files in your downloads folder, newest first",
   "requires": ["node"],

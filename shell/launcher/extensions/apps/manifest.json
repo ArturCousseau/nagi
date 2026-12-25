@@ -2,6 +2,7 @@
   "id": "apps",
   "name": "Applications",
   "icon": "apps",
+  "tint": "orange",
   "version": "1.0.0",
   "description": "The installed apps (desktop entries), with the icon theme's icons",
   "backend": "builtin:apps",

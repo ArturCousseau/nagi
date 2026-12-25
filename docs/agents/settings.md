@@ -273,7 +273,7 @@ rules in `js/xkb.js`; commands in `system.md`).
 - **Sidebar**: Search, always in view; the rest scrolls by itself, the current page kept in view.
   The user (`$USER`) and the machine (`uname -n`), read at each `open`, never stored
   (`NAGI_TEST_USER` / `NAGI_TEST_HOST`, nested only: shots without the real names). Then the groups. An icon is
-  `PageIcon`: plain a square in its tint, akane the launcher's tile (`components/TileFace`).
+  `components/TileIcon`: a square in its tint, the glyph in `color.bg`, in every theme; the akane launcher's icons are the same piece (47b).
   A sub-page keeps its parent marked; its header: ←, the parents' titles (`off`, clickable) and "›", then its title.
 - **Header**: title (`settings.titleSize`), kanji superscript; at the right in `font.monoSmall`
   the `nagi` line of the hovered or focused row (`nagi settings set dock.magnify on`), else
@@ -306,7 +306,7 @@ rules in `js/xkb.js`; commands in `system.md`).
   sidebar, the sidebar closes the window. In search: ↑↓ pick, Enter opens, Esc clears.
 - **Bar** (`view: "bar"`, `BarView`, `js/applets.js`): `nagi applet list --json` in the groups Left,
   Center, Right and, last, Extras (`status: "wip"`), in the bar's order; the ones that are off last, in
-  the part they would go to. A part with nothing on it stays, with "No applets: drag one here". Not listed: the fixed ones and `example`. Each: icon (`PageIcon`, the manifest's
+  the part they would go to. A part with nothing on it stays, with "No applets: drag one here". Not listed: the fixed ones and `example`. Each: icon (`TileIcon`, the manifest's
   `icon` and `tint`), name, description (or, `warning`, why it can't load), the switch (`nagi applet
   enable <id> <manifest section>` / `disable <id>`). Order: `nagi applet move`, by dragging
   or Move up / Move down, also into another part (47a: at the end of one, the next one). In

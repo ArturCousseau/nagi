@@ -263,7 +263,7 @@ FocusScope {
         width: root.width
         height: parent.height
 
-        PageIcon {
+        TileIcon {
           anchors.verticalCenter: parent.verticalCenter
           icon: line.data_ ? Table.icon(line.data_) : "apps"
           tint: line.data_ ? Table.tint(line.data_) : "neutral"

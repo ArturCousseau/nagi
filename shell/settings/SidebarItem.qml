@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.components
 
-// One page in the sidebar: its icon (PageIcon) and title, settings.itemHeight tall.
+// One page in the sidebar: its icon (TileIcon) and title, settings.itemHeight tall.
 // layout.settings plain: title fg; the current one on color.surfaceAlt, the stamp square at
 // the right. akane: title fgMuted; the current one fgStrong with the glowing stamp after its
 // name, no band. Hover: the title as the current one's.
@@ -27,7 +27,7 @@ Item {
     radius: Theme.radius.chip
   }
 
-  PageIcon {
+  TileIcon {
     id: icon
     x: Theme.settings.itemPaddingX
     anchors.verticalCenter: parent.verticalCenter

@@ -2,6 +2,7 @@
   "id": "math",
   "name": "Math",
   "icon": "calculator",
+  "tint": "green",
   "version": "1.0.0",
   "description": "A calculator with units and currencies (qalc); type a sum at the root and the answer is on top",
   "requires": ["qalc", "node"],

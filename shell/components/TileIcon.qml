@@ -1,16 +1,19 @@
 import QtQuick
 import qs
-import qs.components
 
-// A page's icon in the sidebar, a small rounded square (settings.tile*). `icon`: a name of
-// icons.json, or "mark:凪" (a character in the display font). `tint`: the page's color
-// (color.tint*, never the stamp red).
-// The square is filled with the tint, the glyph is in color.bg, in every theme.
+// Nagi's own icon in a small rounded square: a settings page's, an applet's and, in the
+// akane launcher, a command's, a menu item's and the footer's 凪. `icon`: a name of
+// icons.json, or "mark:凪" (a character in the display font). `tint`: its color
+// (color.tint*, never the stamp red). The square is filled with the tint, the glyph is in
+// color.bg, in every theme. The sizes are the settings' unless given (launcher.tile*).
 Item {
   id: root
 
   property string icon: ""
   property string tint: "neutral"
+  property real size: Theme.settings.tileSize
+  property real radius: Theme.settings.tileRadius
+  property real glyph: Theme.settings.tileGlyph
 
   readonly property bool mark: icon.indexOf("mark:") === 0
   readonly property color shade: tint === "blue" ? Theme.color.tintBlue
@@ -20,12 +23,12 @@ Item {
     : tint === "orange" ? Theme.color.tintOrange
     : tint === "yellow" ? Theme.color.tintYellow : Theme.color.tintNeutral
 
-  implicitWidth: Theme.settings.tileSize
-  implicitHeight: Theme.settings.tileSize
+  implicitWidth: size
+  implicitHeight: size
 
   Rectangle {
     anchors.fill: parent
-    radius: Theme.settings.tileRadius
+    radius: root.radius
     color: root.shade
   }
 
@@ -33,7 +36,7 @@ Item {
     anchors.centerIn: parent
     visible: !root.mark
     name: root.mark ? "" : root.icon
-    size: Theme.settings.tileGlyph
+    size: root.glyph
     stroke: Theme.settings.tileStroke
     color: Theme.color.bg
   }
@@ -44,7 +47,7 @@ Item {
     text: root.mark ? root.icon.slice(5) : ""
     font.family: Theme.font.display
     font.weight: Theme.font.displayBoldWeight
-    font.pixelSize: Theme.settings.tileGlyph
+    font.pixelSize: root.glyph
     color: Theme.color.bg
   }
 }

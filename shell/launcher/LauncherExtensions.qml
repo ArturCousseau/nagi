@@ -290,7 +290,7 @@ Singleton {
     const next = Object.assign({}, root.cache)
     next[key] = {
       sig: sig, query: w.query, filter: w.filter || "",
-      items: r.error ? [] : Items.fromRaws(key, value.items, Actions.list, warn).map(i => root.withKeys(found.cmd, i)),
+      items: r.error ? [] : Items.fromRaws(key, value.items, Actions.list, warn, found.cmd.tint).map(i => root.withKeys(found.cmd, i)),
       detail: r.error ? null : Items.detail(value.detail),
       total: typeof value.total === "number" ? value.total : -1,
       watch: typeof value.watch === "string" && value.watch.charAt(0) === "/" ? value.watch : "",

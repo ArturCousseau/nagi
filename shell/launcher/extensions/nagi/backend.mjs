@@ -51,7 +51,7 @@ const plain = v => JSON.parse(JSON.stringify(v))
 // a node → an item. Categories open a list (a push); the apps node opens Applications
 // `where`: a search result says in which categories it is ("Configure › Display"); in its own list it doesn't
 function item(node, byId, where) {
-  const base = { id: node.id, title: node.label, icon: node.icon || "apps", section: node.section || "",
+  const base = { id: node.id, title: node.label, icon: node.icon || "apps", tint: node.tint || undefined, section: node.section || "",
                  keywords: node.keywords || [] }
   if (node.source === "apps")
     return { ...base, subtitle: node.hint, accessories: [{ icon: "chevron-right" }],

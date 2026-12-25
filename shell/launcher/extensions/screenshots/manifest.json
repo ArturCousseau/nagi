@@ -2,6 +2,7 @@
   "id": "screenshots",
   "name": "Screenshots",
   "icon": "camera",
+  "tint": "purple",
   "version": "1.0.0",
   "description": "The screenshots Nagi's capture saved, newest first, as a grid",
   "requires": ["node"],

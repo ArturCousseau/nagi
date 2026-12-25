@@ -35,6 +35,7 @@ Read at shell start and every time the launcher opens (`nagi launcher ext list -
 | `name` | required | shown as the commands' subtitle and in the footer |
 | `id` | folder name | if given, must equal it |
 | `icon` | `apps` | an icon (below) |
+| `tint` | `neutral` | the color of its icons' square (below) |
 | `version`, `description` | `0.0.0`, `""` | |
 | `requires` | `[]` | commands; one missing → not loaded (INFO log, `ext list`: `requires`) |
 | `backend` | `backend.sh` | executable, relative to the folder. `builtin:apps`: the shell's own only |
@@ -42,12 +43,13 @@ Read at shell start and every time the launcher opens (`nagi launcher ext list -
 | `preferences` | `[]` | `{ id, title, description, type: text \| number \| toggle \| select \| button, default, options: [{ value, title }] }`: the Configure page's rows (below); the values come from `launcher.json` `extensions.<id>.preferences`, checked against the type, else the default |
 | `secrets` | `[]` | `{ id, title, description }`: kept in the Secret Service, below |
 
-A **command**: `{ id, name, icon, mode, keywords, subtitle, search, debounceMs,
+A **command**: `{ id, name, icon, tint, mode, keywords, subtitle, search, debounceMs,
 timeoutMs, minQuery, detail, placeholder, filters, root, rootMinQuery, rootLimit, recent,
 actionKeys, confirm }`.
 
 | Key | Default | |
 |---|---|---|
+| `tint` | the extension's | the color of its icon's square; its items take it too |
 | `mode` | `list` | `list` \| `grid` (tiles: an item's `image`) \| `detail` (one detail view) \| `action` (no view: runs the backend with `action: "run"` and closes) |
 | `search` | `local` | `local`: the backend runs once (empty query), the launcher filters. `backend`: it runs on every keystroke, `debounceMs` after the last one (150), the run before cancelled with its children: for slow, remote services |
 | `minQuery` | 0 (`backend`: 1) | characters before a backend search runs |
@@ -67,6 +69,14 @@ actionKeys, confirm }`.
 
 **Icons**: a name in `shell/icons/icons.json` (`folder`), `mark:<one character>` (the character itself, display font: `mark:凪`), `theme:<name>` (the icon theme,
 through `services/AppIcons`, the dock's resolver), or an absolute picture path.
+
+**Tint** (47b): `neutral`, `blue`, `cyan`, `purple`, `green`, `orange` or `yellow`, the settings
+pages' names (`color.tint*`; never red, the "active" color). In Akane a named icon or a mark is drawn as in
+Settings (`components/TileIcon`): a square filled with the tint, the glyph dark. Pictures and the icon theme's icons
+have no square; Shizuka draws the glyph alone. An item without `tint` has its command's, a command
+its extension's, an extension `neutral`; an unknown one is ignored with a warning. **The same thing has the same color as in
+Settings**: Screenshots and Capture as the Capture page (purple), Switch Theme and Change Wallpaper as Appearance
+(orange), the power actions as Power (green), Settings as General (neutral). Settings > Shortcuts shows a command in its own tint too.
 
 ## The backend
 
@@ -101,6 +111,7 @@ A backend that returns `total` > `limit` items is paged this way; sorting must b
 | Item field | |
 |---|---|
 | `id`, `title` | required; `id` unique within the answer |
+| `tint` | its icon's color; default the command's |
 | `subtitle`, `icon`, `section`, `keywords` | `section` groups rows ("Today"), in the order they first come |
 | `accessories` | up to 3 at the right: `"text"` or `{ text, mono, keys: ["Ctrl", "V"], icon: "chevron-right" }` (`icon`: a glyph of `icons.json`, the chevron of a row that opens a list) |
 | `actions` | required, ≥ 1: the first is ↵, ctrl K lists all (below) |
@@ -294,8 +305,8 @@ Clipboard's **Close after pasting**. Recent ones: `<state>/emoji/recent.json`. T
 `nagi/nagi` ("Nagi Menu", `nagi launcher open nagi`, HYPR+SHIFT+SPACE): the menu's tree, `default/nagi/menu.json` with
 the user's `<config>/menu.json` merged over it by id (`hidden`, `after`, new nodes; `js/merge.js`, `js/tree.js` in the
 extension's folder, `shell/js/command.js` shared with Settings). A category opens a list (a `push` action), a command
-runs (`run`, the `nagi …` line as an argv, no shell; ctrl C copies it). A node key, `hint` (dim text after a category's
-name), is in `menu.json`. A search looks in the whole tree (name, keywords, hint, path) and says where each result lives.
+runs (`run`, the `nagi …` line as an argv, no shell; ctrl C copies it). A node's keys `hint` (dim text after a category's
+name) and `tint` (its icon's color, above; a node without one takes its category's) are in `menu.json`. A search looks in the whole tree (name, keywords, hint, path) and says where each result lives.
 `nagi/capture` and `nagi/toggle` are hidden commands: the same tree opened on that category (`SUPER + CTRL + C`, the
 Toggles applet's right click). `nagi menu [open|close|toggle] [capture|toggle]` still works and goes there.
 

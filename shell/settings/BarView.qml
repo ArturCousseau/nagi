@@ -123,7 +123,7 @@ Column {
       detail: Applets.detail(entry)
       warning: Applets.trouble(entry) !== ""
       line: "nagi applet " + root.toggleArgs(entry).join(" ")
-      lead: PageIcon {
+      lead: TileIcon {
         icon: tile.entry.icon || "apps"
         tint: tile.entry.tint || "neutral"
       }

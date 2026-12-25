@@ -50,9 +50,8 @@ var ICONS = {
   Windows: ["window", "blue"], Workspaces: ["apps", "cyan"], Monitors: ["monitor", "blue"], Media: ["volume", "green"],
   "user.lua": ["file", "neutral"]
 }
-var TINTS = ["blue", "green", "purple", "orange", "cyan", "yellow"]
 
-// a launcher command has its extension's icon; a bind, its category's
+// a launcher command has its own icon and color; a bind, its category's
 function icon(row) {
   if (row.origin === "launcher") {
     const i = String(row.icon || "apps")
@@ -63,9 +62,7 @@ function icon(row) {
 
 function tint(row) {
   if (row.origin !== "launcher") return (ICONS[row.category] || ["", "neutral"])[1]
-  let n = 0
-  for (const c of String(row.category)) n += c.charCodeAt(0)
-  return TINTS[n % TINTS.length]
+  return row.tint || "neutral"  // the one it has in the launcher (47b)
 }
 
 // the header's `nagi` line for the cursor's cell
