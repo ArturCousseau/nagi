@@ -28,7 +28,7 @@ import "js/magnify.js" as Magnify
 //            event; no polling)
 //   While it shows with autohide on, it tells services/ScreenInsets how tall it is (the OSD
 //   stays above it).
-// On the screen named by dock.json's `monitor` ("" or not connected: the first screen);
+// On the screen named by dock.json's `monitor` ("" or not connected: the main display, services/MainDisplay);
 // it lists the windows of every monitor. Hidden while there is nothing to show.
 // shell.qml creates it.
 // Popups over it (xdg popups of this window, so the layer stays as tall as the card): the
@@ -53,7 +53,8 @@ import "js/magnify.js" as Magnify
 PanelWindow {
   id: win
 
-  screen: Quickshell.screens.find(s => DockConfig.monitor !== "" && s.name === DockConfig.monitor) || Quickshell.screens[0] || null
+  screen: Quickshell.screens.find(s => DockConfig.monitor !== "" && s.name === DockConfig.monitor)
+          || Quickshell.screens.find(s => s.name === MainDisplay.port) || Quickshell.screens[0] || null
 
   readonly property string mode: DockConfig.autohide
   // the card is up (DockState.autohideShown mirrors it for the CLI)
@@ -137,7 +138,26 @@ PanelWindow {
   WlrLayershell.keyboardFocus: DockState.menuId !== "" || DockState.folderId !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
   color: "transparent"
 
-  visible: DockState.pinnedEntries.length + DockState.openEntries.length + DockState.minimizedEntries.length > 0 && scaleFix.shown
+  readonly property bool wanted: DockState.pinnedEntries.length + DockState.openEntries.length + DockState.minimizedEntries.length > 0 && scaleFix.shown
+  visible: wanted && !lost
+
+  // Hyprland closes the layer with its monitor; when that comes before the new `screen`, the window
+  // stays closed (visible is still true, so nothing maps it): mapped again on the screen it has now
+  property bool lost: false
+  onClosed: {
+    // hidden by the dock itself: nothing to do
+    if (!win.wanted || win.lost) return
+    win.lost = true
+    settled.restart()
+  }
+  Timer {
+    id: settled
+    interval: 100    // the screens' list is up to date
+    onTriggered: {
+      console.info("dock: its layer was closed: mapped again on " + (win.screen ? win.screen.name : "none"))
+      win.lost = false
+    }
+  }
 
   // mapped again when the monitor's scale changes (Hyprland doesn't tell a mapped layer)
   ScaleFix {

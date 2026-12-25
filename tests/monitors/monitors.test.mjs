@@ -158,3 +158,18 @@ test("the main display: by description (make, model, serial), a headless output 
   assert.equal(M.primaryOf([lg], "desc:Other X0001"), null)
   assert.equal(M.primaryOf([lg], ""), null)
 })
+
+test("mainPort: the main display, else the next one on, as default/hypr/displays.lua (47a)", () => {
+  const panel = { id: 0, name: "eDP-1", description: "Made Up Panel" }
+  const lg = { id: 2, name: "HDMI-A-1", description: "Made Up Wide X0000" }
+  const dp = { id: 1, name: "DP-3", description: "" }
+  const main = "desc:Made Up Wide X0000"
+  assert.equal(M.mainPort([panel, dp, lg], main, false), "HDMI-A-1")
+  assert.equal(M.mainPort([dp, panel], main, false), "eDP-1")          // off: the lowest id
+  assert.equal(M.mainPort([dp, panel], main, true), "DP-3")            // not behind a closed lid
+  assert.equal(M.mainPort([panel, lg], "desc:Made Up Panel", true), "HDMI-A-1")
+  assert.equal(M.mainPort([panel], main, true), "eDP-1")               // the only one
+  assert.equal(M.mainPort([lg, dp], "", false), "DP-3")
+  assert.equal(M.mainPort([{ ...lg, mirror: true }, panel], main, false), "eDP-1")
+  assert.equal(M.mainPort([], main, false), "")
+})

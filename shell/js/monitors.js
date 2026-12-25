@@ -547,3 +547,16 @@ function primaryOf(monitors, selector) {
   if (s === "") return null
   return monitors.find(m => primarySelector(m) === s) || null
 }
+
+// The port Nagi's things go to: the main display while it is on and isn't a closed panel, else
+// the next monitor on, lowest id first; the same choice as target() in default/hypr/displays.lua.
+//   monitors   the ones on: [{ id, name, description, mirror }]
+//   closed     the lid is closed; internal: a port that counts as a built-in panel (nested tests)
+// "": no monitor
+function mainPort(monitors, selector, closed, internal) {
+  const on = monitors.filter(m => !m.mirror)
+  const lit = on.filter(m => !(closed && (/^(eDP|LVDS|DSI)/.test(m.name) || (internal && m.name === internal))))
+  const list = (lit.length ? lit : on).slice().sort((a, b) => a.id - b.id)
+  const m = primaryOf(list, selector) || list[0]
+  return m ? m.name : ""
+}

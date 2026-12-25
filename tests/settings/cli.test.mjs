@@ -82,7 +82,7 @@ test("values: a page's rows at once (key rows only, no commands)", t => {
   assert.deepEqual(v.autohide, { value: "smart" })
   assert.deepEqual(v["magnify-scale"], { value: null })
   assert.equal(v.monitor.value, "")
-  assert.deepEqual(v.monitor.options[0], { value: "", label: "First screen" })   // the others: the connected ones
+  assert.deepEqual(v.monitor.options[0], { value: "", label: "Main display" })   // the others: the connected ones
   assert.equal(run("values", "nope").status, 1)
   assert.deepEqual(JSON.parse(run("values", "displays").stdout), {})
 })

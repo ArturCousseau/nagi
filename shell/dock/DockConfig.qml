@@ -15,8 +15,8 @@ import "js/magnify.js" as Magnify
 // Live: both files and the config folder are watched; `reload()` (`nagi dock reload`)
 // reads them again now. Never written here: `nagi dock pin|unpin|move` writes the user
 // file (copying the default first, as `nagi applet` does with bar.json).
-//   monitor    output name the dock lives on; "" = the first screen. Windows of every
-//              monitor show on it
+//   monitor    output name the dock lives on; "" (or not connected) = the main display
+//              (services/MainDisplay). Windows of every monitor show on it
 //   pinned     desktop entry ids, in order
 //   folders    [{ path, sort, view }] at the end of the dock: "~/…", an absolute path or
 //              "trash"; sort name|kind|modified|size (modified), view grid|list (grid; the
@@ -83,7 +83,7 @@ Singleton {
     const base = root._parse(defaults, root.defaultPath, "no dock settings")
     const user = root._parse(userFile, root.userPath, "ignored: the defaults")
     const v = Merge.deepMerge(base, user)
-    if ("monitor" in v && typeof v.monitor !== "string") console.warn("DockConfig: monitor is not a string (using the first screen)")
+    if ("monitor" in v && typeof v.monitor !== "string") console.warn("DockConfig: monitor is not a string (using the main display)")
     if ("pinned" in v && !Array.isArray(v.pinned)) console.warn("DockConfig: pinned is not a list (no pinned apps)")
     if ("folders" in v && !Array.isArray(v.folders)) console.warn("DockConfig: folders is not a list (no folders)")
     else if (Array.isArray(v.folders) && v.folders.some(f => Folders.normalize(f) === null)) console.warn("DockConfig: a folder without a path (left out)")

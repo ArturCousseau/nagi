@@ -27,16 +27,16 @@ function setup(t) {
   return { dir, run, tool }
 }
 
-test("dock monitors: the first screen, then port and model, never the serial number", t => {
+test("dock monitors: the main display, then port and model, never the serial number", t => {
   const { run, tool } = setup(t)
   tool("hyprctl", `#!/bin/sh
 echo '[{"name":"DP-1","model":"Model A","serial":"X0000","description":"Maker Model A X0000"},{"name":"eDP-1","model":"","description":"x"}]'
 `)
   const r = run("dock", "monitors", "--json")
-  assert.deepEqual(JSON.parse(r.stdout), [{ value: "", label: "First screen" }, { value: "DP-1", label: "DP-1 · Model A" }, { value: "eDP-1", label: "eDP-1" }])
+  assert.deepEqual(JSON.parse(r.stdout), [{ value: "", label: "Main display" }, { value: "DP-1", label: "DP-1 · Model A" }, { value: "eDP-1", label: "eDP-1" }])
   assert.doesNotMatch(run("dock", "monitors").stdout, /X0000/)
   tool("hyprctl", "#!/bin/sh\nexit 1\n")
-  assert.deepEqual(JSON.parse(run("dock", "monitors", "--json").stdout), [{ value: "", label: "First screen" }])
+  assert.deepEqual(JSON.parse(run("dock", "monitors", "--json").stdout), [{ value: "", label: "Main display" }])
 })
 
 test("update last: the date and the snapshot, or why not", t => {

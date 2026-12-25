@@ -1915,13 +1915,13 @@ cmd_dock_list() {
     | column -t -s $'\t' -N SECTION,POS,ID,NAME,WINDOWS,MARK,BADGE
 }
 
-# where the dock can live: "" (the first screen), then the connected monitors by port and
+# where the dock can live: "" (the main display), then the connected monitors by port and
 # model (never the serial number, which is in hyprctl's description)
 cmd_dock_monitors() {
   local list
   need jq
   list=$(hyprctl -j monitors 2>/dev/null | jq -c '[.[] | { value: .name, label: (.name + (if (.model // "") != "" then " · " + .model else "" end)) }]' 2>/dev/null) || list=""
-  list=$(jq -c '[{ value: "", label: "First screen" }] + .' <<<"${list:-[]}")
+  list=$(jq -c '[{ value: "", label: "Main display" }] + .' <<<"${list:-[]}")
   if [[ ${1:-} == --json ]]; then echo "$list"
   else jq -r '.[] | [(if .value == "" then "\"\"" else .value end), .label] | @tsv' <<<"$list" | column -t -s $'\t'
   fi
