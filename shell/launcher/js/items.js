@@ -1,6 +1,7 @@
 // Everything the launcher lists is an item with actions:
 //   { key, id, kind: command | app | item, title, subtitle, icon: { kind: glyph | mark |
 //     theme | path, name, tint }, section, keywords, accessories: [{ text, mono, keys }], actions,
+//     enter ("" or the place Tab goes into: the same command run with it),
 //     drag: null | { kind: file | text | image, path, text }, detail: null | {...},
 //     image (a grid tile's picture, a path), glyph (a grid tile's text, drawn big: an emoji) }
 // From a backend's JSON (fromRaw), from the extensions' commands (fromCommand) and from the
@@ -102,7 +103,7 @@ function fromRaw(cmdKey, raw, normalizeList, warn, tint) {
     key: cmdKey + "/" + raw.id, id: raw.id, kind: "item", title: raw.title,
     subtitle: str(raw.subtitle), icon: icon(raw.icon, own ? raw.tint : tint), section: str(raw.section),
     keywords: strings(raw.keywords), accessories: accessories(raw.accessories),
-    actions: actions, drag: drag(raw.drag), detail: detail(raw.detail), hero: hero(raw.hero),
+    actions: actions, enter: str(raw.enter), drag: drag(raw.drag), detail: detail(raw.detail), hero: hero(raw.hero),
     image: str(raw.image).charAt(0) === "/" ? raw.image : "", glyph: str(raw.glyph),
     raw: raw
   }

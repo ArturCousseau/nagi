@@ -85,8 +85,9 @@ Settings**: Screenshots and Capture as the Capture page (purple), Switch Theme a
 ```json
 { "command": "items", "context": "root" | "command" | "action", "query": "…",
   "filter": "all", "limit": 200, "preferences": { … },
-  "action": "…", "item": "…" }
+  "place": "", "action": "…", "item": "…" }
 ```
+`place` (47b): the `enter` of the item the user went into, `""` at the command's start: list and search inside it.
 `action` and `item` only with context `action` (a `backend` action, or an `action` command:
 `action: "run"`, `item: ""`).
 
@@ -115,6 +116,7 @@ A backend that returns `total` > `limit` items is paged this way; sorting must b
 | `subtitle`, `icon`, `section`, `keywords` | `section` groups rows ("Today"), in the order they first come |
 | `accessories` | up to 3 at the right: `"text"` or `{ text, mono, keys: ["Ctrl", "V"], icon: "chevron-right" }` (`icon`: a glyph of `icons.json`, the chevron of a row that opens a list) |
 | `actions` | required, ≥ 1: the first is ↵, ctrl K lists all (below) |
+| `enter` | a place of the same command to go into (47b: a folder's path): Tab, or → at the end of the search, opens the command again one level down with it as `place` (the title in the search's placeholder and the footer), Backspace with an empty search or Esc comes back; ctrl K lists it ("Go Inside"). ↵ stays the first action. Works from the root too |
 | `drag` | what it is dragged out as: `{ file: "/abs" }` (text/uri-list, + the path as text) \| `{ text: "…" }` \| `{ image: "/abs.png" }` (image/png + its URI) |
 | `detail` | `{ text, mono, image: "/abs", metadata: [{ label, value }] }` (the side panel, a detail view) |
 | `image` | a grid tile's picture (`/abs`) |
@@ -194,8 +196,8 @@ Alias… `ctrl shift A` (commands and apps), Configure… `ctrl shift O`, Remove
 `ctrl shift X` (when it is kept). "Search for actions…" filters them all.
 
 **Keys**: ↑ ↓ move (round the ends; a grid: a row, and ← → a tile with an empty search) · ↵
-the first action · an action's key · ctrl K the panel (↑ ↓ ↵ and its search inside) · Tab /
-shift Tab the filter · Backspace with an empty search, back · Esc: the panel, else back one
+the first action · an action's key · ctrl K the panel (↑ ↓ ↵ and its search inside) · Tab or → at the end of the
+search goes into an item with `enter`, else Tab / shift Tab the filter · Backspace with an empty search, back · Esc: the panel, else back one
 level, at the root close. Mouse: a pointer that moves selects, a click runs, ‹ goes back.
 
 **Dragging out** (task 45a spike, works): an item with `drag` is a real Wayland drag
@@ -339,14 +341,26 @@ is gone is not listed. A command with `recent: false` keeps nothing of its items
 out of the section, e.g. `"files/files"`; they still rank). `nagi launcher recent list [--json] |
 remove <key> | clear`; the root command **Clear Recent** (`nagi` extension) asks first.
 
-## Files (45f, native, `backend.mjs`, Node)
+## Files (45f, 47b, native, `backend.mjs`, Node)
 
-`files/files`: files and folders by name, a list with the detail panel; from the root after 3
-letters, 5 of them, under apps and commands. `fd` (`--fixed-strings`, every word; `.gitignore`
-respected also outside git, hidden ones left out), cancelled with the run. Preferences: **Folders**
-(comma separated, empty: the home), **Excluded** (folders or names), **Show hidden files**,
-**Search with** fd | plocate (its index: faster, as old as its last update, `.gitignore` not
-applied). Order: the name itself, its start, a word's start, then the shallower, then by name.
+`files/files`: files and folders by name or path, a list with the detail panel; from the root after 3
+letters, 5 of them, under apps and commands. `fd` (`.gitignore` respected also outside git, hidden
+ones left out), cancelled with the run. Preferences: **Folders** (comma separated, empty: the home),
+**Excluded** (folders or names), **Show hidden files**, **Recent files** (how many before anything is
+typed, 20), **Search with** fd | plocate (its index: faster, as old as its last update, `.gitignore`
+not applied).
+- **Search** (47b, `search.mjs`, pure): every word is in the name or in a folder above it (at least one in
+  the name), case and accents aside; `nagi/docs` in that order, `docs/` folders only; `~/Dev`, `/etc/fst` complete a
+  path (any case; `~/.con` finds hidden ones; outside the searched folders only what is right there).
+  Order: more words in the name, the name itself, its start or a word's start, a folder before a file, the
+  folders above, then the shallower, then by name.
+- **Never missing**: what is right inside a searched folder is found even when an ignore file names it, and a
+  linked folder there (`~/Documents` on another disk) is searched too (fd doesn't follow links).
+- **Nothing typed**: "Folders" (the home's, by name) and "Recent files": what apps opened
+  (`recently-used.xbel`) and what changed lately (fd `--changed-within`, 1, 7, then 30 days; at most 3 of a folder).
+- **A folder** is entered with Tab (`enter`): its whole contents, folders first, `.gitignore` or not, and
+  the search is inside it; `watch`ed. Move to Trash is offered only inside the searched folders.
+
 Actions: Open File / Folder, Show in Folder, Copy File, Copy Path, Move to Trash (Undo); drag: the
 file (the types below). Without `fd` it says how to install it (`nagi doctor`: `launcher-files`).
 Env (tests): `NAGI_FILES_DIR`. Tests: `tests/launcher/search-files.test.mjs`, `recent.test.mjs`.
@@ -370,7 +384,7 @@ Pass `NAGI_STATE_DIR`, `XDG_*`, `HOME` and `NAGI_QALC_DATA` temporary in a test 
 ## Commands and code
 
 `nagi launcher [open|close|toggle] [ext[/cmd]]` (toggle on another command goes there) ·
-`status [--json]` (tests: open, focused, dragging, level, kind, mode, query, filter, selected,
+`status [--json]` (tests: open, focused, dragging, level, kind, mode, query, filter, place, selected,
 items, titles, sections, actions, drag, pending, error, errorKind, detail, notice, undo, total,
 configure, panel, extensions, apps) · `ext list [--json] | new <name> | secret set|clear|status <ext> <id>` ·
 `shortcuts [list|apply|check|set]` · `favorite add|remove|up|down <key> | list [--json]` · `recent list|remove|clear` · `config pref <ext> <id> <json> | alias <cmd|key> <alias|none>` · `submap hold [seconds]` (the key recorder's). IPC: `launcher`, `launcherStatus`. `nagi app index`: the

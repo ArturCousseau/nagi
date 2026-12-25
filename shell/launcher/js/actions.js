@@ -39,6 +39,8 @@ function canonical(k) {
 
 // the key caps of a key: ["Ctrl", "Shift", "F"], ["Ctrl", "↵"]
 function keyCaps(spec) {
+  // the launcher's own "Go Inside": a key of the search field, not an action's shortcut
+  if (spec === "tab") return ["Tab"]
   const k = parseKey(spec)
   if (!k) return []
   const out = []

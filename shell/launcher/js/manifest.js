@@ -202,7 +202,7 @@ function preferences(ext, user) {
 
 // the JSON argument of one run. context: "root" | "command" | "action"
 function request(cmd, o) {
-  const r = { command: cmd.id, context: o.context, query: str(o.query), filter: str(o.filter),
+  const r = { command: cmd.id, context: o.context, query: str(o.query), filter: str(o.filter), place: str(o.place),
               limit: int(o.limit, LIMIT, 1, MAX_LIMIT), preferences: o.preferences || {} }
   if (o.context === "action") {
     r.action = str(o.action)

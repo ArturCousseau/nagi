@@ -20,7 +20,8 @@ import "js/items.js" as Items
 //   ctrl K   LauncherActions over the body, above the footer, at the right
 // Keys: ↑ ↓ move (a grid: ← → too, with an empty search); ↵ the first action; an action's
 // own key runs it; Esc closes the panel, else goes back one level, at the root closes;
-// Backspace with an empty search goes back.
+// Backspace with an empty search goes back; Tab, or → at the end of the search, goes into an
+// item that can be entered (a folder), else Tab changes the filter.
 LazyLoader {
   active: Launcher.open
 
@@ -115,6 +116,10 @@ LazyLoader {
         return false
       } else if (event.key === Qt.Key_Backspace && input.text === "" && Launcher.depth > 0 && Launcher.editing === "") {
         Launcher.back()
+      } else if (!ctrl && !alt && !shift && (event.key === Qt.Key_Tab
+                 || (event.key === Qt.Key_Right && input.cursorPosition === input.text.length && input.selectedText === ""))
+                 && Launcher.enter()) {
+        return true
       } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
         Launcher.cycleFilter(event.key === Qt.Key_Backtab || shift ? -1 : 1)
       } else {

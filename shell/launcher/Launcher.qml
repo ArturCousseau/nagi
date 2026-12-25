@@ -81,6 +81,8 @@ Singleton {
   readonly property bool searching: query.trim() !== ""
   readonly property var found: top.kind === "command" ? LauncherExtensions.find(top.key) : null
   readonly property var command: found ? found.cmd : null
+  // the place inside the command that was entered (an item's `enter`): { id, title }, null its start
+  readonly property var place: command && top.place ? top.place : null
   readonly property string mode: top.kind === "command" && command ? command.mode : "list"
   readonly property var filters: command ? command.filters : []
   readonly property string filter: top.filter || (filters.length > 0 ? filters[0].id : "")
@@ -94,10 +96,12 @@ Singleton {
   readonly property string placeholder: aliasTarget ? "Alias for " + aliasTarget.title + "… (empty removes it)"
     : configuring ? (editing !== "" ? "New value…" : "Search options…")
     : top.kind === "list" ? "Search " + top.list.title + "…"
+    : place ? "Search in " + place.title + "…"
     : command ? command.placeholder : "Search apps and commands…"
   // the footer's left: where the launcher is
   readonly property string where: configuring ? (configFound ? configFound.cmd.name + ", Configure" : "Configure")
     : top.kind === "list" ? top.list.title
+    : place ? command.name + ", " + place.title
     : command ? command.name + (command.subtitle !== command.name ? ", " + command.subtitle : "") : "Nagi"
   readonly property var whereIcon: top.kind === "command" && command ? Items.icon(command.icon, command.tint)
     : configFound ? Items.icon(configFound.cmd.icon, configFound.cmd.tint) : null
@@ -308,7 +312,8 @@ Singleton {
     } else if (root.top.kind === "command" && root.found && root.found.ext.builtin === "" && root.mode !== "action") {
       const backend = root.command.search === "backend"
       if (!backend || q.length >= root.command.minQuery)
-        wanted.push({ key: root.command.key, query: backend ? q : "", filter: root.filter, context: "command" })
+        wanted.push({ key: root.command.key, query: backend ? q : "", filter: root.filter, context: "command",
+                      place: root.place ? root.place.id : "" })
     }
     LauncherExtensions.want(wanted)
   }
@@ -323,7 +328,11 @@ Singleton {
     function onListChanged() { Qt.callLater(root._sync) }
   }
 
-  readonly property var cacheEntry: command ? LauncherExtensions.cache[command.key] || null : null
+  // (another place's answer is not this one's)
+  readonly property var cacheEntry: {
+    const c = command ? LauncherExtensions.cache[command.key] || null : null
+    return c && c.place === (place ? place.id : "") ? c : null
+  }
   // the command's backend failed: its error is shown where the items would be
   readonly property string error: top.kind === "command" && cacheEntry ? cacheEntry.error : ""
   readonly property string errorKind: top.kind === "command" && cacheEntry ? cacheEntry.kind : ""
@@ -334,7 +343,7 @@ Singleton {
     if (!open || top.kind !== "command" || !found || found.ext.builtin !== "") return false
     const q = query.trim()
     if (command.search === "backend" && q.length < command.minQuery) return false
-    const c = LauncherExtensions.cache[command.key]
+    const c = cacheEntry
     return !c || c.filter !== filter || (command.search === "backend" && c.query !== q)
   }
 
@@ -518,6 +527,18 @@ Singleton {
     root.reveal()
   }
 
+  // Tab, or → at the end of the search, on an item with `enter`: its command, listing that
+  // place. false: this item has none
+  function enter() {
+    const item = root.current
+    const key = item && item.enter ? root._commandOf(item) : ""
+    if (key === "" || root.editing !== "") return false
+    root.closePanel()
+    root.nav = Nav.pushPlace(root.nav, key, item.enter, item.title)
+    root.reveal()
+    return true
+  }
+
   function enterList(title, raws) {
     const key = root.top.kind === "command" ? root.top.key : "list"
     const list = Items.fromRaws(key, raws, Actions.list, m => console.warn("launcher: " + title + ": " + m), root.command ? root.command.tint : "")
@@ -684,7 +705,8 @@ Singleton {
       const b = root.builtins[index - item.actions.length]
       root.closePanel()
       if (!b) return
-      if (b.id === "configure") root.openConfigure(root._commandOf(item))
+      if (b.id === "enter") root.enter()
+      else if (b.id === "configure") root.openConfigure(root._commandOf(item))
       else if (b.id === "favorite-add") root.favoriteOp("add", item.key)
       else if (b.id === "favorite-remove") root.favoriteOp("remove", item.key)
       else if (b.id === "favorite-up") root.favoriteOp("up", item.key)
@@ -832,6 +854,7 @@ Singleton {
     const out = []
     if (!current || editing !== "") return out
     const add = (id, title, key, icon) => out.push({ id: id, title: title, key: key, icon: icon })
+    if (current.enter) add("enter", "Go Inside", "tab", "arrow-right")
     const rootItem = current.kind !== "item" && (current.kind === "command" || root.rootItems.some(i => i.key === current.key))
     if (root.top.kind === "root" && root._favoritable(current)) {
       const at = root.favoriteKeys.indexOf(current.key)
@@ -907,6 +930,7 @@ Singleton {
       depth: root.depth,
       query: root.query,
       filter: root.filter,
+      place: root.place ? root.place.id : "",
       selected: root.current ? root.current.key : null,
       items: root.configuring ? [] : root.items.map(i => i.item.key),
       titles: root.configuring ? [] : root.items.map(i => i.item.title),

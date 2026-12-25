@@ -118,14 +118,20 @@ function rank(items, query, aliases, frecency) {
   return hits.map(h => ({ item: h.item, ranges: h.ranges, subtitleRanges: h.subtitleRanges, alias: h.alias }))
 }
 
+// what to underline in a backend's item: the query's words, else a path's pieces (nagi/docs)
+function marks(item, query) {
+  return match(item, query) || (query.indexOf("/") < 0 ? null : match(item, query.replace(/[\/~]+/g, " ")))
+}
+
 // a backend's section of the root: the same order, but ties of the match keep the backend's
-// order; `limit` > 0 cuts it
+// order; `limit` > 0 cuts it. A path (a query with a "/") is the backend's to rank
 function rankStable(items, query, aliases, frecency, limit) {
-  const used = it => (frecency && frecency[it.key]) || 0
+  const path = query.indexOf("/") >= 0
+  const used = it => (!path && frecency && frecency[it.key]) || 0
   const hits = items.map((it, at) => {
-    const m = match(it, query)
+    const m = marks(it, query)
     const alias = aliased(it, query, aliases)
-    return { item: it, at: at, score: (m ? m.score : 0) + (alias ? ALIAS_SCORE : 0),
+    return { item: it, at: at, score: (m && !path ? m.score : 0) + (alias ? ALIAS_SCORE : 0),
              ranges: m ? m.ranges : [], subtitleRanges: m ? m.subtitleRanges : [] }
   })
   hits.sort((a, b) => b.score - a.score || used(b.item) - used(a.item) || a.at - b.at)
@@ -140,7 +146,7 @@ function filter(items, query, strict, aliases) {
   const out = []
   let first = 0
   for (const it of items) {
-    const m = match(it, query)
+    const m = strict ? match(it, query) : marks(it, query)
     const alias = aliased(it, query, aliases)
     if (!m && !alias && strict) continue
     const hit = { item: it, ranges: m ? m.ranges : [], subtitleRanges: m ? m.subtitleRanges : [] }

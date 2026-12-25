@@ -147,7 +147,7 @@ Singleton {
 
   // ------------------------------------------------------------ runs
   function _sig(w) {
-    return w.context + "\n" + w.query + "\n" + (w.filter || "") + "\n" + (w.limit || 0)
+    return w.context + "\n" + w.query + "\n" + (w.filter || "") + "\n" + (w.limit || 0) + "\n" + (w.place || "")
   }
 
   // how many items each command is asked for: Manifest.LIMIT, then more as the list is
@@ -158,8 +158,8 @@ Singleton {
 
   function _limitFor(r) {
     let l = root._limits[r.key]
-    if (!l || l.query !== r.query || l.filter !== r.filter) {
-      l = { limit: Manifest.LIMIT, query: r.query, filter: r.filter }
+    if (!l || l.query !== r.query || l.filter !== r.filter || l.place !== r.place) {
+      l = { limit: Manifest.LIMIT, query: r.query, filter: r.filter, place: r.place }
       root._limits[r.key] = l
     }
     return l.limit
@@ -209,8 +209,8 @@ Singleton {
       const c = root.cache[w.key]
       if (c && c.sig === root._sig(w)) continue
       if (root._runs[w.key] && root._runs[w.key].key === root._sig(w)) continue
-      // the first run of a command at once; later ones (typing) after its debounce
-      const wait = c ? found.cmd.debounceMs : 0
+      // the first run of a command, or of a place in it, at once; later ones (typing) after its debounce
+      const wait = c && c.place === (w.place || "") ? found.cmd.debounceMs : 0
       if (!root._timers[w.key]) root._timers[w.key] = timer.createObject(root, { key: w.key })
       root._timers[w.key].interval = Math.max(1, wait)
       root._timers[w.key].restart()
@@ -272,7 +272,7 @@ Singleton {
     const found = root.find(key)
     if (!w || !found || root._runs[key]) return
     const sig = root._sig(w)
-    const req = Manifest.request(found.cmd, { context: w.context, query: w.query, filter: w.filter,
+    const req = Manifest.request(found.cmd, { context: w.context, query: w.query, filter: w.filter, place: w.place,
                                              limit: w.limit, preferences: root.preferences(found.ext) })
     const run = runner.createObject(root, { key: sig, command: Manifest.argv(found.ext, found.cmd, req, root.runner) })
     run.done.connect((code, out, err) => root._finished(found, w, sig, code, out, err))
@@ -289,7 +289,7 @@ Singleton {
     const value = r.value || {}
     const next = Object.assign({}, root.cache)
     next[key] = {
-      sig: sig, query: w.query, filter: w.filter || "",
+      sig: sig, query: w.query, filter: w.filter || "", place: w.place || "",
       items: r.error ? [] : Items.fromRaws(key, value.items, Actions.list, warn, found.cmd.tint).map(i => root.withKeys(found.cmd, i)),
       detail: r.error ? null : Items.detail(value.detail),
       total: typeof value.total === "number" ? value.total : -1,

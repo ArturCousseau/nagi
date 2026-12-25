@@ -56,7 +56,7 @@ Item {
         readonly property real inset: Theme.launcher.paddingX + (root.two ? Theme.launcher.heroArrowSize / 2 : 0)
         x: (root.two ? half.index * box.width / 2 : 0) + inset
         width: (root.two ? box.width / 2 : box.width) - 2 * inset
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         room: box.height - 2 * Theme.launcher.sectionTop
         side: half.modelData
       }
