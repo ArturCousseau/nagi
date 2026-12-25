@@ -111,7 +111,7 @@ function normalize(raw, warn) {
   }
   if (raw.confirm === true || isObject(raw.confirm)) {
     const c = isObject(raw.confirm) ? raw.confirm : {}
-    a.confirm = { title: str(c.title), detail: str(c.detail), button: str(c.button) }
+    a.confirm = { title: str(c.title), detail: str(c.detail), button: str(c.button), destructive: c.destructive !== false }
   }
   return a
 }
@@ -154,7 +154,7 @@ function withKeys(actions, keys) {
 function confirmSpec(action, itemTitle) {
   const c = action.confirm
   if (!c) return null
-  return { title: c.title || action.title + "?", detail: c.detail || itemTitle, button: c.button || action.title }
+  return { title: c.title || action.title + "?", detail: c.detail || itemTitle, button: c.button || action.title, destructive: c.destructive !== false }
 }
 
 // what the shell does for an action

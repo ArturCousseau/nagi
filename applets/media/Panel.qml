@@ -27,6 +27,7 @@ AppletPanel {
     const err = Dialogs.ask({
       title: "Eject all removable media?",
       button: "Eject all",
+      destructive: false,
       detail: "Everything is unmounted and the drives are powered off."
     }, () => {
       console.info("media: nagi media eject --all")

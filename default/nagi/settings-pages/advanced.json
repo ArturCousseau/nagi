@@ -27,6 +27,7 @@
           "confirm": {
             "title": "Restart the shell?",
             "button": "Restart",
+            "destructive": false,
             "detail": "The bar and the dock are gone for a moment. This window closes and opens again on this page."
           }
         }

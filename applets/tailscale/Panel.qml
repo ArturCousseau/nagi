@@ -53,7 +53,7 @@ AppletPanel {
       }
       // the closure outlives the panel (the dialog closes it)
       const nagi = actions.nagi
-      const err = Dialogs.ask({ title: "Turn Tailscale off?", button: "Turn off",
+      const err = Dialogs.ask({ title: "Turn Tailscale off?", button: "Turn off", destructive: false,
         detail: unknown ? "Couldn't tell whether a connection is using it." : "This cuts " + d.text + "." },
         () => Quickshell.execDetached([nagi, "tailscale", "down"]))
       if (err) console.warn("tailscale: " + err)

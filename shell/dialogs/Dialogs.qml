@@ -9,7 +9,9 @@ import qs
 //   confirm(action, detail)  poweroff | reboot | logout | empty-trash: opens the
 //                    confirmation dialog; detail: a line of text under the title (the
 //                    trash: how many items go)
-//   ask(what, then)  the same dialog for another part's destructive action (the menu's)
+//   ask(what, then)  the same dialog for another part's action. `destructive: false` when it deletes
+//                    nothing and doesn't end the session (Restart the shell): the action's button is the
+//                    neutral main one and has the focus; not said: destructive
 //   openMenu()       the power menu (Lock, Suspend, Restart, Shut down, Log out)
 // Confirming runs `nagi system <action>` (empty-trash: `nagi trash empty --all`) (NAGI_DRY_RUN=1 in its environment: it only
 // logs "would run: …"). Its output goes to the shell log.
@@ -34,8 +36,9 @@ Singleton {
   // ask()'s dialog: its spec, and what accepting it does
   property var custom: null
   property var _then: null
-  // destructive: focus starts on Cancel, the action button has the red border
-  readonly property bool destructive: true
+  // destructive: focus starts on Cancel, the action button has the red border. Else the
+  // action is the main button (filled, no red), with the focus
+  readonly property bool destructive: action !== "custom" || !custom || custom.destructive !== false
   // logout: apps still open when the dialog opened, [{ name, icon }]
   property var apps: []
   // a line of text under the title ("" = none)
@@ -58,19 +61,21 @@ Singleton {
     root.remaining = Theme.dialog.countdown
     root._deadline = Date.now() + Theme.dialog.countdown
     root.action = a
-    if (root.counting) tick.start()
+    // test only: a frozen clock in the nested session (visual shots) freezes the countdown too
+    const frozen = Quickshell.env("NAGI_NESTED") === "1" && !!Quickshell.env("NAGI_FIXED_TIME")
+    if (root.counting && !frozen) tick.start()
     console.info("dialogs: " + a + " (" + (root.counting ? "countdown " + Theme.dialog.countdown + " ms"
                                          : a === "logout" ? root.apps.length + " apps open"
                                          : root.detail || "no countdown") + ")")
     return ""
   }
 
-  // a dialog for someone else's destructive action (the menu's): { title, detail, button },
-  // no countdown, focus on Cancel. "" or an error
+  // a dialog for someone else's action: { title, detail, button, destructive (true) },
+  // no countdown. "" or an error
   function ask(what, then) {
     if (root.action !== "") return "a dialog is already open"
     root.menuOpen = false
-    root.custom = { title: what.title, kanji: "確", button: what.button }
+    root.custom = { title: what.title, kanji: "確", button: what.button, destructive: what.destructive }
     root._then = then
     root.detail = what.detail || ""
     root.apps = []

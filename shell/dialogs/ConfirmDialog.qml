@@ -15,8 +15,8 @@ import qs.components
 //             dialog.countdown
 //   apps:     (Log out with apps open) "Two apps are still open." + one row per app
 //   detail:   Dialogs.detail, when set (Empty trash: "3 items will be deleted for good.")
-//   buttons:  right-aligned: Cancel, then the action (destructive: red border and text)
-// Keys: focus starts on Cancel (destructive action); Tab / Shift+Tab (and ←/→) move it,
+//   buttons:  right-aligned: Cancel, then the action (destructive: red border and text; else the filled main one)
+// Keys: focus starts on Cancel (destructive action; else on the action); Tab / Shift+Tab (and ←/→) move it,
 // Enter or Space activates the focused button, Esc cancels. A click outside the card cancels.
 LazyLoader {
   active: Dialogs.action !== ""

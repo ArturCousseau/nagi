@@ -109,7 +109,7 @@ function command(raw, ext, warn) {
     recent: typeof raw.recent === "boolean" ? raw.recent : !ext.hasSecrets,
     actionKeys: isObject(raw.actionKeys) ? raw.actionKeys : {},
     confirm: raw.confirm === true || isObject(raw.confirm) ? { title: str(raw.confirm && raw.confirm.title),
-      detail: str(raw.confirm && raw.confirm.detail), button: str(raw.confirm && raw.confirm.button) } : null,
+      detail: str(raw.confirm && raw.confirm.detail), button: str(raw.confirm && raw.confirm.button), destructive: !raw.confirm || raw.confirm.destructive !== false } : null,
     rootTop: raw.rootTop === true,
     hidden: raw.hidden === true
   }
@@ -134,7 +134,7 @@ function preference(raw, warn) {
     p.action = str(raw.action) || raw.id
     p.label = str(raw.label) || "Run"
     p.confirm = raw.confirm === true || isObject(raw.confirm)
-      ? { title: str(raw.confirm.title), detail: str(raw.confirm.detail), button: str(raw.confirm.button) } : null
+      ? { title: str(raw.confirm.title), detail: str(raw.confirm.detail), button: str(raw.confirm.button), destructive: raw.confirm.destructive !== false } : null
   }
   const fallback = { text: "", number: 0, toggle: false, select: p.options.length ? p.options[0].value : "", button: "" }[raw.type]
   const ok = { text: v => typeof v === "string", number: v => typeof v === "number" && isFinite(v),
