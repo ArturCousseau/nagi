@@ -95,7 +95,8 @@ rejects it (`HYPR_UNSET_WHEN_EMPTY`, `shell/settings/js/values.js`).
 Every bind of `bindings.lua` goes through `bind(id, keys, action, opts)`: the action is written
 there only. An id (`launcher`, `window.close`, `volume.up`) is stable: never rename one, a
 user's `keys.json` names it. `false` as id: read only (mouse, alt-tab, the grouped workspaces
-and arrows). A new editable bind: a new id, a description, under its `category`.
+and arrows). SUPER + left button is a function (47b): over the launcher it drags the launcher
+(`launcher-extensions.md`), elsewhere it is `window.drag()`. A new editable bind: a new id, a description, under its `category`.
 
 - `<config>/keys.json`: `{ "<id>": { "keys": "SUPER + X" | "" (none), "on": false } }`. Only what
   differs from the default.

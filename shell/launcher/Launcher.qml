@@ -14,6 +14,7 @@ import "js/nav.js" as Nav
 import "js/view.js" as View
 import "js/configure.js" as Configure
 import "js/favorites.js" as Favorites
+import "js/place.js" as Place
 
 // State of the launcher (`nagi launcher`); LauncherWindow draws it. Everything listed is an
 // item with actions (js/items.js): the extensions' commands, the items of the commands that
@@ -840,6 +841,54 @@ Singleton {
     console.info("launcher: copied " + text.length + " characters")
   }
 
+  // ------------------------------------------------------------ moving the window (47b)
+  // SUPER + left button over it, as a window: Hyprland's bind (default/hypr/bindings.lua) says
+  // where the pointer is. Monitor name → { x, y } on it, until the shell restarts; none: centred
+  property var positions: ({})
+  // the window there is: { monitor, x, y (as it shows), width, height, search (its height), screen }
+  property var geometry: null
+  property var _held: null
+  property var _press: null
+
+  function _place(at) {
+    const next = Object.assign({}, root.positions)
+    if (at) next[root.geometry.monitor] = at
+    else delete next[root.geometry.monitor]
+    root.positions = next
+  }
+
+  function _pointerEvent(e) {
+    const g = root.geometry
+    if (!root.open || !g || e.what === "end") {
+      if (root._held) console.info("launcher: moved to " + JSON.stringify(root.positions[g ? g.monitor : ""] || "the centre"))
+      root._held = null
+      return
+    }
+    if (e.what === "start") {
+      const now = { x: e.x, y: e.y, time: Date.now() }
+      const twice = Place.isDouble(root._press, now, Qt.styleHints.mouseDoubleClickInterval)
+      root._press = twice ? null : now
+      // twice on the search bar: back to the centre
+      if (twice && e.y - g.screen.y - g.y < g.search) {
+        root._held = null
+        root._place(null)
+        return
+      }
+      root._held = Place.grab({ x: e.x - g.screen.x, y: e.y - g.screen.y }, g)
+    } else if (root._held) {
+      root._place(Place.follow(root._held, { x: e.x - g.screen.x, y: e.y - g.screen.y }, g, g.screen))
+    }
+  }
+
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (event.name !== "custom") return
+      const e = Place.parse(event.data)
+      if (e) root._pointerEvent(e)
+    }
+  }
+
   // ------------------------------------------------------------ dragging out
   function dragStarted(item) {
     console.info("launcher: drag " + item.key + " (" + item.drag.kind + ")")
@@ -943,6 +992,7 @@ Singleton {
       open: root.open,
       focused: root.focused,
       dragging: root.dragging,
+      position: root.geometry ? { x: root.geometry.x, y: root.geometry.y, moved: root.positions[root.geometry.monitor] !== undefined } : null,
       level: root.top.kind === "root" ? null : root.top.key,
       kind: root.top.kind,
       mode: root.mode,

@@ -7,11 +7,12 @@ import qs
 import qs.components
 import "js/view.js" as View
 import "js/items.js" as Items
+import "js/place.js" as Place
 
 // The launcher's window (state in Launcher): launcher.width × launcher.height, the same in
 // every theme, on the focused monitor, centred, its top at launcher.topFraction of the
 // screen's height. Overlay layer, exclusive keyboard focus while open (none while an item
-// is dragged out); a click outside closes it.
+// is dragged out); a click outside closes it. SUPER + left button moves it.
 //   search   (akane: 凪 in a stamp-red square) ‹ when inside a command · the field · the
 //            command's filter at the right (Tab / shift Tab change it)
 //   body     the list on the whole width (no sidebar), a grid, a list with the detail panel
@@ -34,7 +35,28 @@ LazyLoader {
     }
 
     anchors.top: true
-    margins.top: screen ? Math.round(screen.height * Theme.launcher.topFraction) : 0
+    margins.top: place ? place.y : centreTop
+
+    // dragged with SUPER + left button (Launcher.positions): from the left edge, whole on the
+    // screen it is on now; else centred by the compositor
+    readonly property int centreTop: screen ? Math.round(screen.height * Theme.launcher.topFraction) : 0
+    readonly property var place: {
+      const at = screen ? Launcher.positions[screen.name] : undefined
+      return at ? Place.clamp(at, applied, screen) : null
+    }
+    anchors.left: place !== null
+    margins.left: place ? place.x : 0
+    Binding {
+      target: Launcher
+      property: "geometry"
+      value: win.screen ? {
+        monitor: win.screen.name, search: Theme.launcher.searchHeight,
+        x: win.place ? win.place.x : Math.round((win.screen.width - win.applied.width) / 2),
+        y: win.place ? win.place.y : win.centreTop,
+        width: win.applied.width, height: win.applied.height,
+        screen: { x: win.screen.x, y: win.screen.y, width: win.screen.width, height: win.screen.height }
+      } : null
+    }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "nagi-launcher"

@@ -49,7 +49,7 @@ shell/
                          #   favorites: pure (tests/menu/)
   launcher/              # the new launcher (launcher-extensions.md): Launcher (state), LauncherExtensions
                          #   (+ LauncherRun), LauncherWindow and its views; extensions/apps (builtin)
-    js/                  # manifest, actions, items, search, nav, view, configure: pure (tests/launcher/)
+    js/                  # manifest, actions, items, search, nav, view, configure, place: pure (tests/launcher/)
     lib/files.mjs        # what the Downloads and Screenshots backends share (extensions/downloads, screenshots: Node)
   settings/              # the settings window (settings.md): SettingsState (singleton), SettingsWindow,
                          #   Sidebar, PageView, SettingsRow + one control file per row type, BarView,

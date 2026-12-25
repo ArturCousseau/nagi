@@ -205,6 +205,13 @@ the first action · an action's key · ctrl K the panel (↑ ↓ ↵ and its sea
 search goes into an item with `enter`, else Tab / shift Tab the filter · Backspace with an empty search, back · Esc: the panel, else back one
 level, at the root close. Mouse: a pointer that moves selects, a click runs, ‹ goes back.
 
+**Moving it** (47b): SUPER + left button over it, as a window. A layer can't be moved by `window.drag()`, so Nagi's
+bind on that key (`default/hypr/bindings.lua`) is a function: over a `nagi-launcher` layer it sends the
+pointer every 8 ms until the button is let go (socket2 `custom>>nagi-launcher-drag,start|move|end,x,y`; the click never
+reaches the launcher), anywhere else it is `window.drag()`. `Launcher.positions` keeps the place, one per
+monitor, until the shell restarts; the window stays whole on its screen (`js/place.js`). SUPER + a double click on the
+search bar: back to the centre. The user's own bind on that key replaces it (then the launcher doesn't move).
+
 **Dragging out** (task 45a spike, works): an item with `drag` is a real Wayland drag
 (QML `Drag.Automatic`, `LauncherDragSource`), so any app takes it (the portal's file
 transfer is added by Qt). Meanwhile the window lets go of the keyboard and its focus grab
@@ -391,7 +398,7 @@ Pass `NAGI_STATE_DIR`, `XDG_*`, `HOME` and `NAGI_QALC_DATA` temporary in a test 
 
 `nagi launcher [open|close|toggle] [ext[/cmd]]` (toggle on another command goes there) ·
 `status [--json]` (tests: open, focused, dragging, level, kind, mode, query, filter, place, selected,
-items, titles, sections, actions, drag, pending, error, errorKind, detail, notice, undo, total,
+items, titles, sections, actions, position, drag, pending, error, errorKind, detail, notice, undo, total,
 configure, panel, extensions, apps) · `ext list [--json] | new <name> | secret set|clear|status <ext> <id>` ·
 `shortcuts [list|apply|check|set]` · `favorite add|remove|up|down <key> | list [--json]` · `recent list|remove|clear` · `config pref <ext> <id> <json> | alias <cmd|key> <alias|none>` · `submap hold [seconds]` (the key recorder's). IPC: `launcher`, `launcherStatus`. `nagi app index`: the
 desktop files and the ids whose entry says `Hidden=true` (Quickshell's DesktopEntry has no
@@ -401,7 +408,7 @@ such property).
   `LauncherRun`, `LauncherProcess`, `LauncherWindow`, `LauncherList`, `LauncherGrid`,
   `LauncherRow`, `LauncherTile`, `LauncherDetail`, `LauncherActions`, `LauncherIcon`,
   `KeyCap(s)`, `LauncherField`, `LauncherMarked`, `LauncherDragSource`,
-  `LauncherConfigure`, `LauncherHero`, `LauncherHeroSide`; `js/` pure: manifest, actions, items, search, nav, view, configure, favorites, frecency
+  `LauncherConfigure`, `LauncherHero`, `LauncherHeroSide`; `js/` pure: manifest, actions, items, search, nav, view, configure, favorites, frecency, place
   (tests: `tests/launcher/`).
   `bin/nagi-launcher.mjs` loads `js/manifest.js` too (one set of rules).
 - `extensions/apps/`: Apps (builtin): DesktopEntries minus NoDisplay and Hidden, the first

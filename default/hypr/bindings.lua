@@ -166,7 +166,57 @@ end
 
 -- MOUSE
 -- ─────
-bind(false, "SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true, description = "Move window (drag)" }, MOUSE)
+-- Over the launcher SUPER + left drags the launcher (47b): a layer, which window.drag() can't
+-- move, so the shell is told where the pointer is until the button is let go. Everywhere
+-- else it is window.drag(), called at the press and again at the release.
+local LAUNCHER = "nagi-launcher"
+local window_drag = false
+local launcher_watch, launcher_release
+
+local function over_launcher(p)
+  for _, l in ipairs(hl.get_layers({ namespace = LAUNCHER })) do
+    if p.x >= l.x and p.x < l.x + l.w and p.y >= l.y and p.y < l.y + l.h then return true end
+  end
+  return false
+end
+
+local function tell_launcher(what, p)
+  hl.dispatch(hl.dsp.event(string.format("%s-drag,%s,%.0f,%.0f", LAUNCHER, what, p.x, p.y)))
+end
+
+local function drag_launcher(p)
+  local last = p
+  local function done()
+    launcher_watch:set_enabled(false)
+    launcher_release:set_enabled(false)
+    tell_launcher("end", hl.get_cursor_pos())
+  end
+  if launcher_watch then launcher_watch:set_enabled(false) end
+  -- made at the first drag, not while the config loads (the alt-tab's timer, below)
+  launcher_watch = hl.timer(function()
+    local now = hl.get_cursor_pos()
+    if #hl.get_layers({ namespace = LAUNCHER }) == 0 then return done() end
+    if now.x == last.x and now.y == last.y then return end
+    last = now
+    tell_launcher("move", now)
+  end, { timeout = 8, type = "repeat" })
+  if launcher_release then
+    launcher_release:set_enabled(true)
+  else
+    launcher_release = hl.bind("mouse:272", function() done() end,
+      { release = true, ignore_mods = true, non_consuming = true })
+  end
+  tell_launcher("start", p)
+end
+
+local function drag()
+  local p = hl.get_cursor_pos()
+  if not window_drag and over_launcher(p) then return drag_launcher(p) end
+  window_drag = not window_drag
+  hl.dispatch(hl.dsp.window.drag())
+end
+
+bind(false, "SUPER + mouse:272", drag, { mouse = true, description = "Move window (drag)" }, MOUSE)
 bind(false, "SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "Resize window (drag)" }, MOUSE)
 
 -- ALT-TAB AND OVERVIEW
