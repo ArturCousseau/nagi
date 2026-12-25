@@ -14,7 +14,8 @@
 
 -- nagi_display (settings.lua): { primary = "desc:<make model serial>" or a port (a headless
 -- output has no description; "": no main display), workspaces = { 1, 2, 3, 4 } (the ones on
--- the main display), monitors = { [5] = "desc:…" } (the ones with a monitor of their own) }.
+-- the main display), second = { 5, 6 } (the ones on the other monitor), monitors =
+-- { [7] = "desc:…" } (the ones fixed to a monitor) }.
 -- Read at each event: settings.lua loads after this file.
 local function choice()
   local d = rawget(_G, "nagi_display")
@@ -80,12 +81,22 @@ local function main_display(d, lit)
   return find(lit, d.primary) or lit[1]
 end
 
+-- the other monitor: the first lit one that isn't the main display, when there is one
+local function second_display(d, lit)
+  local main = main_display(d, lit)
+  for _, m in ipairs(lit) do
+    if m.name ~= main.name then return m end
+  end
+  return main
+end
+
 -- id → the monitor it goes to now; ids in order. A monitor of its own that is off, unplugged or
 -- behind a closed lid: the main display's place, the choice kept
 local function targets(d, lit)
   local to, ids = {}, {}
   if d.primary ~= "" then
     for _, id in ipairs(d.workspaces) do to[id] = main_display(d, lit) end
+    for _, id in ipairs(d.second or {}) do to[id] = second_display(d, lit) end
   end
   for id, selector in pairs(d.monitors or {}) do
     to[id] = find(lit, selector) or main_display(d, lit)
@@ -114,10 +125,30 @@ local function refocus(was)
   if not was then return end
   local ws, w = hl.get_active_workspace(), hl.get_active_window()
   if ws and ws.id == was.workspace and (not was.window or (w and w.address == was.window)) then return end
+  -- the workspace first: focusing the window that already has the keyboard does nothing
+  if (not ws or ws.id ~= was.workspace) and hl.get_workspace(was.workspace) then
+    hl.dispatch(hl.dsp.focus({ workspace = tostring(was.workspace) }))
+  end
   if was.window and hl.get_window("address:" .. was.window) then
     hl.dispatch(hl.dsp.focus({ window = "address:" .. was.window }))
-  elseif hl.get_workspace(was.workspace) then
-    hl.dispatch(hl.dsp.focus({ workspace = tostring(was.workspace) }))
+  end
+end
+
+-- a workspace of the second monitor opens there: its rule names the monitor that is second
+-- now, so it is made here. That monitor, showing an empty workspace nobody gave it, shows the
+-- first of its own instead
+local function show_second(d, lit, to)
+  if d.primary == "" or not d.second or #d.second == 0 then return end
+  for _, id in ipairs(d.second) do
+    hl.workspace_rule({ workspace = tostring(id), monitor = to[id].name })
+  end
+  local monitor = to[d.second[1]]
+  if monitor.name == main_display(d, lit).name then return end
+  local shown = monitor.active_workspace
+  if shown and not to[shown.id] and shown.windows == 0 then
+    hl.dispatch(hl.dsp.focus({ monitor = monitor.name }))
+    hl.dispatch(hl.dsp.focus({ workspace = tostring(d.second[1]) }))
+    return true
   end
 end
 
@@ -141,8 +172,9 @@ local function arrange(gone)
       moved[#moved + 1] = id .. " to " .. to[id].name
     end
   end
+  local shown = show_second(d, lit, to)
   if #moved > 0 then print("nagi: workspaces " .. table.concat(moved, ", ")) end
-  if #moved > 0 or before then refocus(was) end
+  if shown or #moved > 0 or before then refocus(was) end
 end
 
 -- a monitor's teardown is under way during its event: act a moment later. No monitor: nothing

@@ -42,7 +42,7 @@ test("workspace monitor: an old settings.json keeps its main workspaces, 1 to 10
   const out = list()
   assert.deepEqual(out.workspaces.map(w => w.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12])
   assert.deepEqual(out.workspaces.filter(w => w.choice === "main").map(w => w.id), [1, 2, 12])
-  assert.equal(out.workspaces.find(w => w.id === 3).choice, "auto")
+  assert.equal(out.workspaces.find(w => w.id === 3).choice, "second")
   rmSync(T, { recursive: true, force: true })
 })
 
@@ -67,16 +67,22 @@ test("workspace monitor: a port is kept by description; the serial never shows",
   rmSync(T, { recursive: true, force: true })
 })
 
-test("workspace monitor: what is implied is not written; a main one can be Automatic", () => {
-  const { T, config, nagi, settings, list } = setup()
+test("workspace monitor: what is implied is not written; the rest of 1–10 are the second's", () => {
+  const { T, config, nagi, settings, lua, list } = setup()
   save(config, { displays: { primary: "DP-1" } })
-  assert.equal(nagi("2", "auto").status, 0)
-  assert.equal(settings().displays.workspaceMonitors["2"], "auto")
-  assert.equal(list().workspaces.find(w => w.id === 2).choice, "auto")
+  assert.equal(nagi("2", "second").status, 0)
+  assert.equal(settings().displays.workspaceMonitors["2"], "second")
+  assert.equal(list().workspaces.find(w => w.id === 2).choice, "second")
+  assert.match(lua(), /second = \{ 2, 5, 6, 7, 8, 9, 10 \}/)
+  assert.doesNotMatch(lua(), /workspace = "5"/)
   assert.equal(nagi("2", "main").status, 0)
   assert.equal(settings().displays.workspaceMonitors, undefined)
-  assert.equal(nagi("7", "auto").status, 0)
+  assert.equal(nagi("7", "second").status, 0)
   assert.equal(settings().displays.workspaceMonitors, undefined)
+  assert.notEqual(nagi("7", "auto").status, 0)
+  // a value kept by the version that had "auto" counts as no choice
+  save(config, { displays: { primary: "DP-1", workspaceMonitors: { 7: "auto" } } })
+  assert.equal(list().workspaces.find(w => w.id === 7).choice, "second")
   rmSync(T, { recursive: true, force: true })
 })
 

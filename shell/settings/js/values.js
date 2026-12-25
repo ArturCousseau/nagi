@@ -128,19 +128,19 @@ function primaryWorkspaces(displays) {
   return list.filter((id, i) => Number.isInteger(id) && id >= 1 && id <= 99 && list.indexOf(id) === i)
 }
 
-// where each workspace goes (task 47c): settings.json `displays.primaryWorkspaces` say "main",
-// `displays.workspaceMonitors` { "<id>": "main" | "auto" | { monitor: "desc:…" or a port, port,
-// model } } goes over them → { "<id>": "main" | "<selector>" }; "auto" (wherever it is opened) is
-// left out
+// where each workspace goes (task 47c): "main", "second" (the other monitor, whichever it is)
+// or a monitor's selector. Unset: settings.json `displays.primaryWorkspaces` are "main", the
+// rest of 1–10 "second"; `displays.workspaceMonitors` { "<id>": "main" | "second" | { monitor:
+// "desc:…" or a port, port, model } } says otherwise → { "<id>": "main" | "second" | selector }
 function workspaceChoices(displays) {
   const out = {}
+  for (let id = 1; id <= 10; id++) out[id] = "second"
   for (const id of primaryWorkspaces(displays)) out[id] = "main"
   const own = isObject(displays) && isObject(displays.workspaceMonitors) ? displays.workspaceMonitors : {}
   for (const id of Object.keys(own)) {
     if (!/^[1-9][0-9]?$/.test(id)) continue
     const v = own[id]
-    if (v === "main") out[id] = "main"
-    else if (v === "auto") delete out[id]
+    if (v === "main" || v === "second") out[id] = v
     else if (isObject(v) && typeof v.monitor === "string" && v.monitor.trim() !== "") out[id] = v.monitor.trim()
   }
   return out
@@ -148,18 +148,21 @@ function workspaceChoices(displays) {
 
 // the main display (settings.json `displays.primary`: "desc:<make model serial>", or a port for
 // an output without a description) and each workspace's choice → the Lua lines: the global
-// default/hypr/displays.lua reads, one persistent rule per workspace that has a monitor; "" with
-// neither
+// default/hypr/displays.lua reads and a persistent rule per main or fixed workspace (the
+// second monitor's rules are made there, which knows which one that is); "" with neither a
+// main display nor a fixed workspace ("main" and "second" mean nothing without a main one)
 function displayRules(displays) {
   const primary = isObject(displays) && typeof displays.primary === "string" ? displays.primary.trim() : ""
   const choices = workspaceChoices(displays)
   const ids = Object.keys(choices).map(Number).sort((a, b) => a - b)
   const main = primary === "" ? [] : ids.filter(id => choices[id] === "main")
-  const own = ids.filter(id => choices[id] !== "main")
+  const second = primary === "" ? [] : ids.filter(id => choices[id] === "second")
+  const own = ids.filter(id => choices[id] !== "main" && choices[id] !== "second")
   if (primary === "" && own.length === 0) return ""
+  const seconds = second.length === 0 ? "" : ", second = { " + second.join(", ") + " }"
   const monitors = own.length === 0 ? ""
     : ", monitors = { " + own.map(id => "[" + id + "] = " + luaString(choices[id])).join(", ") + " }"
-  return "nagi_display = { primary = " + luaString(primary) + ", workspaces = { " + main.join(", ") + " }" + monitors + " }\n"
+  return "nagi_display = { primary = " + luaString(primary) + ", workspaces = { " + main.join(", ") + " }" + seconds + monitors + " }\n"
     + main.concat(own).sort((a, b) => a - b).map(id => "hl.workspace_rule({ workspace = " + luaString(String(id))
       + ", monitor = " + luaString(choices[id] === "main" ? primary : choices[id]) + ", persistent = true })\n").join("")
 }

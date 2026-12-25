@@ -26,7 +26,7 @@ for `bar.json` and `applets/` too, in the shell and in `bin/nagi`.
 | `workspaces.shown` | `5` | the list's workspaces always there, 1–10 |
 | `displays.primary` | `""` | the main display (task 41b, `monitors.md`): `"desc:<make model serial>"`, or a port for an output without a description. Set by `nagi display primary` / Settings › Displays › Main display, never by hand. Local only: it holds the serial, never in the repo, a test or a report |
 | `displays.primaryWorkspaces` | `[1, 2, 3, 4]` | the main workspaces (whole ids 1–99): on the main display. Personal ones (e.g. Q = 6, W = 7) go in the user's file |
-| `displays.workspaceMonitors` | `{}` | each workspace's monitor (47c, `monitors.md`): `{ "<id>": "main" \| "auto" \| { "monitor": "desc:…" or a port, "port", "model" } }`, over `primaryWorkspaces`. Set by `nagi workspace monitor` |
+| `displays.workspaceMonitors` | `{}` | each workspace's monitor (47c, `monitors.md`): `{ "<id>": "main" \| "second" \| { "monitor": "desc:…" or a port, "port", "model" } }`, over `primaryWorkspaces`. Set by `nagi workspace monitor` |
 | `workspaces.labels` | `{}` | `{ "<id>": "<text>" }`, ids 1–10, up to 32 characters. With `style` `"custom"` they are also written to `<config>/hypr/settings.lua` as workspace `default_name`s |
 | `clock.format` | `"24h"` | the bar clock: `"24h"` (`14:00`) or `"12h"` (`2:00 pm`). Read by `Settings.clock.hour12` (applets/clock) |
 | `clock.weekStart` | `"sunday"` | the calendar's first column: `"sunday"` or `"monday"` (`Settings.clock.mondayFirst`). Was the clock applet's `bar.json` setting until 27e-a |

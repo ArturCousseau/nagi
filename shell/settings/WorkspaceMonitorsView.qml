@@ -5,8 +5,8 @@ import qs
 import qs.components
 
 // The Workspaces page's "Monitors" section (`view: "workspaceMonitors"`, task 47c): a line per
-// workspace (1–10, and higher ones with a monitor) with its monitor: Automatic, Main display or
-// one of the connected ones; a chosen monitor that isn't there stays the current one, "Not
+// workspace (1–10, and higher ones with a monitor) with its monitor: Main display, Second
+// display or one of the connected ones; a chosen monitor that isn't there stays the current one, "Not
 // connected". Reads `nagi workspace monitor --json` (no serial in it); a pick runs
 // `nagi workspace monitor <id> …` at once.
 Column {
@@ -29,7 +29,8 @@ Column {
   }
 
   function optionsOf(entry) {
-    const out = [{ value: "auto", label: "Automatic" }, { value: "main", label: "Main display" }]
+    const out = [{ value: "main", label: "Main display" }, { value: "second", label: "Second display" }]
+    if (entry.choice === "none") out.push({ value: "none", label: "Not set" })
     for (const m of root.read.monitors)
       out.push({ value: m.port, label: [m.port, m.model].filter(Boolean).join(" · ") })
     const m = entry.monitor
@@ -45,7 +46,7 @@ Column {
   }
 
   function pick(id, word) {
-    if (word === root.away) return
+    if (word === root.away || word === "none") return
     const next = Object.assign({}, root.picked)
     next[id] = word
     root.picked = next
@@ -100,9 +101,9 @@ Column {
       readonly property var space: root.read.workspaces.find(w => w.id === modelData) || null
       width: root.width
       // "info": the header shows its command while hovered or focused
-      row: ({ id: "workspaceMonitor" + modelData, type: "info", command: "nagi workspace monitor " + modelData + " main|auto|<port>",
+      row: ({ id: "workspaceMonitor" + modelData, type: "info", command: "nagi workspace monitor " + modelData + " main|second|<port>",
               label: "Workspace " + modelData + (space && space.name ? " · " + space.name : "") })
-      ownDetail: space && space.choice === "main" && !root.read.primary ? "No main display set" : ""
+      ownDetail: space && (space.choice === "main" || space.choice === "second") && !root.read.primary ? "No main display set" : ""
       own: Component {
         SelectBox {
           row: ({ id: line.row.id, type: "select", options: line.space ? root.optionsOf(line.space) : [] })

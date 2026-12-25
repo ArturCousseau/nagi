@@ -77,7 +77,7 @@ test("custom workspace labels become Hyprland default names, only in the custom 
 test("displays: one persistent rule per main workspace on the main display, none without one", () => {
   const lua = V.displayRules({ primary: "desc:Made Up Panel X0000", primaryWorkspaces: [1, 2, 6, 7] })
   assert.equal(lua, [
-    'nagi_display = { primary = "desc:Made Up Panel X0000", workspaces = { 1, 2, 6, 7 } }',
+    'nagi_display = { primary = "desc:Made Up Panel X0000", workspaces = { 1, 2, 6, 7 }, second = { 3, 4, 5, 8, 9, 10 } }',
     'hl.workspace_rule({ workspace = "1", monitor = "desc:Made Up Panel X0000", persistent = true })',
     'hl.workspace_rule({ workspace = "2", monitor = "desc:Made Up Panel X0000", persistent = true })',
     'hl.workspace_rule({ workspace = "6", monitor = "desc:Made Up Panel X0000", persistent = true })',

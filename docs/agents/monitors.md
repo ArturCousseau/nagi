@@ -126,22 +126,25 @@ checks are what stops them.
 
 ## Each workspace's monitor (task 47c)
 
-`nagi workspace monitor [<id> [main|auto|<port>]] [--json]` and Settings › Workspaces ›
-Monitors. A choice per workspace, over `displays.primaryWorkspaces` (which still means "main",
-so an older `settings.json` behaves as before): **Automatic** (wherever it is opened), **Main
-display**, or one monitor, kept in `displays.workspaceMonitors` by make, model and serial
-(its description; a headless output: the port), with the port and model for the "Not
-connected" line. The serial is never printed, nor in `--json`. What a workspace would be
-anyway isn't written.
+`nagi workspace monitor [<id> [main|second|<port>]] [--json]` and Settings › Workspaces ›
+Monitors. Every workspace is on **Main display**, on **Second display** (the first lit monitor
+that isn't the main one) or fixed on one monitor, kept in `displays.workspaceMonitors` by make,
+model and serial (its description; a headless output: the port), with the port and model for
+the "Not connected" line. The serial is never printed, nor in `--json`. Without a choice:
+`displays.primaryWorkspaces` (repo default 1–4) are "main", the rest of 1–10 "second"; what a
+workspace would be anyway isn't written.
 
-It is the same path as the main display's: `settings.lua` gets `nagi_display.monitors` and one
-persistent rule per workspace with a monitor, and `displays.lua` keeps each on it. That
-monitor off, unplugged or behind a closed lid: the main display's place (no main display: the
-lowest lit monitor), the choice kept; back when it returns, with its windows. Automatic
-workspaces are never moved. The focus and the workspace you are on are noted when a monitor
-change starts and restored after it. A move by hand stays until the next monitor event.
-A hyprmoncfg profile with a workspace plan contends for the same workspaces (below); the
-choice here wins, a workspace on Automatic follows the plan.
+It is the same path as the main display's: `settings.lua` gets `nagi_display.second` and
+`.monitors` and one persistent rule per main or fixed workspace; `displays.lua` keeps each on
+its monitor. The second monitor's rules are made by `displays.lua` (only it knows which one
+that is), not persistent: the bar and overview don't fill with empty ones. A second monitor
+that arrives showing an empty workspace nobody gave it shows the first of its own. A monitor
+off, unplugged or behind a closed lid, or no second one: the main display's place (no main
+display: the lowest lit monitor), the choice kept; back when it returns, with its windows.
+Without a main display, "main" and "second" do nothing. The focus and the workspace you are on
+are noted when a monitor change starts and restored after it. A move by hand stays until the
+next monitor event. A hyprmoncfg profile with a workspace plan contends for the same
+workspaces (below); Nagi's choice wins.
 
 ## The main display (task 41b)
 

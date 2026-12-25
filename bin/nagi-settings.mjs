@@ -631,7 +631,7 @@ function cmdPrimary(args) {
     + ", workspaces " + out.workspaces.join(", "))
 }
 
-// `nagi workspace monitor [<id>] [main|auto|<monitor>] [--json]` (task 47c): each workspace's
+// `nagi workspace monitor [<id>] [main|second|<monitor>] [--json]` (task 47c): each workspace's
 // monitor, in the user's settings.json only (`displays.workspaceMonitors`; a monitor is kept by
 // make, model and serial, and neither the output nor --json ever shows the serial)
 const Spaces = load("windows/js/workspaces.js")
@@ -647,7 +647,7 @@ function workspaceName(id, merged) {
 }
 
 function cmdWorkspaceMonitor(args) {
-  const usage = "usage: nagi workspace monitor [<id> [main|auto|<monitor>]] [--json]"
+  const usage = "usage: nagi workspace monitor [<id> [main|second|<monitor>]] [--json]"
   const json = args.includes("--json")
   const rest = args.filter(a => a !== "--json")
   if (rest.length > 2 || (rest.length && !/^[1-9][0-9]?$/.test(rest[0]))) die(usage)
@@ -661,7 +661,7 @@ function cmdWorkspaceMonitor(args) {
     const obj = userOf("settings", true)
     const main = Values.primaryWorkspaces(Merge.deepMerge(defaultsOf("settings"), obj).displays)
     let value = word
-    if (word !== "main" && word !== "auto") {
+    if (word !== "main" && word !== "second") {
       if (word.startsWith("-")) die(usage)
       if (r.status !== 0) die("hyprctl monitors failed: " + String(r.stderr || r.stdout || "").trim())
       const m = Monitors.findOutput(monitors, word)
@@ -669,7 +669,7 @@ function cmdWorkspaceMonitor(args) {
       value = { monitor: Monitors.primarySelector(m), port: m.name, model: String(m.model || "") }
     }
     // what the workspace would be without an entry of its own: then none is kept
-    const implied = main.includes(id) ? "main" : "auto"
+    const implied = main.includes(id) ? "main" : id <= 10 ? "second" : ""
     const next = value === implied ? Values.unsetPath(obj, ["displays", "workspaceMonitors", String(id)])
       : Values.setPath(obj, ["displays", "workspaceMonitors", String(id)], value)
     if (next.error) die(userFile("settings") + ": " + next.error)
@@ -687,13 +687,13 @@ function cmdWorkspaceMonitor(args) {
     const c = choices[n]
     const at = Array.isArray(spaces) ? spaces.find(w => w.id === n) : null
     let monitor = null
-    if (c && c !== "main") {
+    if (c && c !== "main" && c !== "second") {
       const m = Monitors.primaryOf(monitors, c)
       const kept = own[n] || {}
       monitor = { port: m ? m.name : String(kept.port || ""), model: m ? String(m.model || "") : String(kept.model || ""),
         connected: !!m && !m.disabled }
     }
-    return { id: n, name: workspaceName(n, merged), choice: !c ? "auto" : c === "main" ? "main" : "monitor", monitor: monitor,
+    return { id: n, name: workspaceName(n, merged), choice: !c ? "none" : c === "main" || c === "second" ? c : "monitor", monitor: monitor,
       on: at ? at.monitor : null }
   }
   const listed = new Set(id ? [id] : [...Array(10).keys()].map(i => i + 1).concat(Object.keys(choices).map(Number)))
@@ -703,7 +703,9 @@ function cmdWorkspaceMonitor(args) {
     primary: typeof displays.primary === "string" && displays.primary !== ""
   }
   if (json) return console.log(JSON.stringify(out))
-  const where = w => w.choice === "auto" ? "Automatic" : w.choice === "main" ? "Main display" + (out.primary ? "" : " (none set)")
+  const unset = out.primary ? "" : " (no main display set)"
+  const where = w => w.choice === "none" ? "Not set" : w.choice === "main" ? "Main display" + unset
+    : w.choice === "second" ? "Second display" + unset
     : [w.monitor.port, w.monitor.model].filter(Boolean).join(" · ") + (w.monitor.connected ? "" : " · Not connected")
   console.log(out.workspaces.map(w => "nagi: workspace " + w.id + (w.name ? " (" + w.name + ")" : "") + ": " + where(w)).join("\n"))
 }
