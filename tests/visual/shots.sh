@@ -5,6 +5,8 @@
 # the capture's mode bar (shot and record), (46a, 46b) the settings' General, Appearance, Shortcuts (46c), Network, Bluetooth, Sound, Power, Displays, Keyboard & input, Default apps and Notifications (46d), Bar & applets, Workspaces, Dock, Capture, Advanced and About (46e) in both themes, one PNG each, from the nested
 # session of THIS checkout (`dev/bin/nagi-dev nested start --fake-system` first: fake
 # Wi-Fi, Bluetooth, audio and battery, so both runs show the same things).
+# 47d: everything in both themes (Akane's names end in -akane), and three more of the launcher:
+# ctrl K at the root, Downloads (a list with the detail panel) and Emoji (a grid).
 #   tests/visual/shots.sh <out-dir>     then   tests/visual/compare.sh <dir-a> <dir-b>
 #   FROM=nagi-akane tests/visual/shots.sh <out-dir>   (or: tests/visual/compare.sh --switch <out-dir>)
 #   ONLY=settings tests/visual/shots.sh <out-dir>     the settings window's pages alone
@@ -23,7 +25,9 @@ mkdir -p "$out"
 # Still frames: the test terminal (a blinking cursor, a prompt that redraws) is closed and the
 # shell restarts with a test config whose wallpaper is the theme's flat background, so two
 # shots of one session are identical (checked: compare -metric AE → 0).
-cfg=$(mktemp -d); state=$(mktemp -d); trap 'rm -rf "$cfg" "$state"' EXIT
+cfg=$(mktemp -d); state=$(mktemp -d); # a fixed name: the launcher's detail shows the folder's
+downloads=${XDG_RUNTIME_DIR:?}/nagi-dev/shots-downloads
+trap 'rm -rf "$cfg" "$state" "$downloads"' EXIT
 settings() { jq -n --arg t "$1" '{ wallpaper: "", appearance: { theme: $t }, capture: { freeze: false } }' > "$cfg/settings.json"; }
 settings "${FROM:-nagi-shizuka}"
 # a test dock: foot pinned (the solid windows below), a test folder, always shown
@@ -34,6 +38,14 @@ jq -n '{ fail: 1, warn: 1, checks: [
   { id: "a", status: "ok", text: "packages.txt: all installed", fix: "" },
   { id: "b", status: "warn", text: "the last nagi-update was 40 days ago", fix: "nagi-update" },
   { id: "c", status: "fail", text: "package foot is not installed (packages.txt)", fix: "sudo pacman -S --needed foot" }] }' > "$cfg/doctor.json"
+# 47d: the launcher's Downloads: files of a fixed age and size (NAGI_NOW below), one with a picture
+rm -rf "$downloads"; mkdir -p "$downloads"
+printf 'Meeting notes\n\nA short text file.\n' > "$downloads/notes.txt"
+printf 'a,b\n1,2\n' > "$downloads/table.csv"
+printf 'x' > "$downloads/a-file-with-a-very-long-name-that-has-to-be-cut-somewhere-in-the-list.pdf"
+magick -size 640x400 gradient:'#7aa2f7-#1a1b26' -define png:exclude-chunks=date,time "$downloads/gradient.png"
+touch -d @1797457000 "$downloads/gradient.png"; touch -d @1797380000 "$downloads/notes.txt"
+touch -d @1797200000 "$downloads/table.csv"; touch -d @1790000000 "$downloads"/a-file*
 # the capture layer opens with this region selected (logical px of the 1280x720 output)
 echo '{ "mode": "region", "record": false, "region": { "x": 210, "y": 150, "w": 520, "h": 300 } }' > "$state/capture.json"
 "$nd" nested run bash -c 'for a in $(hyprctl clients -j | jq -r ".[].address"); do hyprctl dispatch "hl.dsp.window.close({ window = \"address:$a\" })" >/dev/null; done'
@@ -42,9 +54,9 @@ echo '{ "mode": "region", "record": false, "region": { "x": 210, "y": 150, "w": 
 . "$repo/dev/nested/test-pipewire.sh"
 pw=$(mktemp -d)
 test_pipewire_start "$pw" >/dev/null || exit 1
-trap 'test_pipewire_stop "$pw"; rm -rf "$cfg" "$state" "$pw"' EXIT
+trap 'test_pipewire_stop "$pw"; rm -rf "$cfg" "$state" "$downloads" "$pw"' EXIT
 # NAGI_FIXED_TIME: the bar's and the lock screen's clock show this time (44d), so no shot depends on the width of the time
-"$nd" nested shell-restart NAGI_CONFIG_DIR="$cfg" NAGI_STATE_DIR="$state" PIPEWIRE_REMOTE="$pw/pipewire-0" NAGI_FIXED_TIME=2026-12-16T19:37:00 \
+"$nd" nested shell-restart NAGI_CONFIG_DIR="$cfg" NAGI_STATE_DIR="$state" NAGI_DOWNLOADS_DIR="$downloads" NAGI_NOW=1797460620 PIPEWIRE_REMOTE="$pw/pipewire-0" NAGI_FIXED_TIME=2026-12-16T19:37:00 \
   NAGI_TEST_USER=user NAGI_TEST_HOST=machine NAGI_GREETER_SHARE="$cfg/no-greeter" \
   NAGI_TEST_ABOUT=0.0.0 NAGI_TEST_DOCTOR="$cfg/doctor.json" >/dev/null   # 46a: a made-up name in the settings' sidebar; 46d: no installed greeter; 46e: About the same in every checkout
 sleep 4
@@ -82,19 +94,9 @@ fi
 
 # 46d: the pointer out of every window: a row under it is highlighted and names its command in the header
 "$nd" nested pointer move 2 700 >/dev/null
-
-if [[ ${ONLY:-} != settings ]]; then
-shot topbar
-for p in audio network bluetooth battery notifications; do
-  run nagi panel open "$p"; shot "panel-$p"; run nagi panel close "$p"; sleep 0.5
-done
-run nagi launcher open nagi; shot menu; run nagi launcher close; sleep 0.5
-run nagi launcher open; shot launcher; run nagi launcher close; sleep 0.5
-run nagi osd volume 60; sleep 0.9; "$nd" nested shot "$out/osd-volume.png"; sleep 2   # 0.9 s: the meter has finished its animation (blockMax 520 ms) and the card has not faded (1.5 s)
-run nagi power confirm poweroff; shot dialog-poweroff
-sleep 0.5
-run nagi lock demo empty; shot lock; run nagi lock demo off
-sleep 1
+# 47d: the shot's scale from here on. A switch before each shot left a window drawn at the old scale when the
+# machine was busy, and it restarts the thumbnails
+"$nd" nested mode shot >/dev/null; sleep 2
 
 # windows: solid foot terminals, sized by the tiling (same every run)
 solid() {   # <workspace> <rrggbb> <title>
@@ -102,23 +104,55 @@ solid() {   # <workspace> <rrggbb> <title>
   run setsid -f foot -T "$3" -o colors-dark.background=$2 -o colors-dark.foreground=$2 -o "colors-dark.cursor=$2 $2" -o cursor.unfocused-style=none sleep 1d >/dev/null 2>&1
   for _ in $(seq 40); do run hyprctl -j clients | jq -e --arg t "$3" 'any(.[]; .title == $t)' >/dev/null && break; sleep 0.1; done
 }
+close_solid() {
+  run bash -c 'for a in $(hyprctl clients -j | jq -r ".[] | select(.title | startswith(\"solid-\")) | .address"); do hyprctl dispatch "hl.dsp.window.close({ window = \"address:$a\" })" >/dev/null; done'
+  sleep 0.5
+}
 # Esc on the capture layer, once it is mapped
 capture_esc() {
   for _ in $(seq 30); do run hyprctl -j layers | jq -e '[.. | .namespace? // empty] | index("nagi-capture")' >/dev/null && break; sleep 0.1; done
   "$nd" nested key --on layer:nagi-capture Escape >/dev/null; sleep 1
 }
-# the output at the shot's scale for the whole part: a scale change restarts the thumbnails
-"$nd" nested mode shot >/dev/null; sleep 1
-solid 2 c0a020 solid-c
-solid 1 2040c0 solid-a
-solid 1 20c040 solid-b
-sleep 1.5
-shot dock
-run nagi alttab open; shot alttab; run nagi alttab cancel; sleep 1
-run nagi overview open; shot overview; run nagi overview close; sleep 1
-run nagi capture ui region; shot capture-bar; capture_esc
-run nagi capture ui region --record; shot capture-bar-record; capture_esc
-run bash -c 'for a in $(hyprctl clients -j | jq -r ".[] | select(.title | startswith(\"solid-\")) | .address"); do hyprctl dispatch "hl.dsp.window.close({ window = \"address:$a\" })" >/dev/null; done'
+# everything but the settings, in the theme in use; $1: "" (Shizuka) or "-akane" after each name (47d)
+desktop_shots() {
+  local p
+  shot "topbar$1"
+  for p in audio network bluetooth battery notifications; do
+    run nagi panel open "$p"; [[ $p == bluetooth ]] && sleep 2   # its list is read when it opens
+    shot "panel-$p$1"; run nagi panel close "$p"; sleep 0.5
+  done
+  run nagi launcher open nagi; shot "menu$1"; run nagi launcher close; sleep 0.5
+  run nagi launcher open; shot "launcher$1"
+  # 47d: ctrl K at the root, a list with the detail panel, a grid
+  "$nd" nested key --on layer:nagi-launcher ctrl+k >/dev/null; shot "launcher-actions$1"; run nagi launcher close; sleep 0.5
+  run nagi launcher open downloads; shot "launcher-detail$1"; run nagi launcher close; sleep 0.5
+  run nagi launcher open emoji; shot "launcher-grid$1"; run nagi launcher close; sleep 0.5
+  run nagi osd volume 60; sleep 0.9; "$nd" nested shot "$out/osd-volume$1.png"; sleep 2   # 0.9 s: the meter has finished its animation (blockMax 520 ms) and the card has not faded (1.5 s)
+  run nagi power confirm poweroff; shot "dialog-poweroff$1"
+  "$nd" nested key --on layer:nagi-dialog Escape >/dev/null; sleep 0.5   # (its countdown is frozen: NAGI_FIXED_TIME)
+  # the same with an app open: no countdown, the list
+  solid 1 2040c0 solid-a
+  run nagi power confirm logout; shot "dialog-logout$1"
+  "$nd" nested key --on layer:nagi-dialog Escape >/dev/null; sleep 0.5; close_solid
+  run nagi lock demo empty; shot "lock$1"; run nagi lock demo off
+  sleep 1
+
+  solid 2 c0a020 solid-c
+  solid 1 2040c0 solid-a
+  solid 1 20c040 solid-b
+  sleep 1.5
+  shot "dock$1"
+  run nagi alttab open; shot "alttab$1"; run nagi alttab cancel; sleep 1
+  run nagi overview open; shot "overview$1"; run nagi overview close; sleep 1
+  run nagi capture ui region; shot "capture-bar$1"; capture_esc
+  run nagi capture ui region --record; shot "capture-bar-record$1"; capture_esc
+  close_solid
+}
+if [[ ${ONLY:-} != settings ]]; then
+  desktop_shots ""
+  run env NAGI_CONFIG_DIR="$cfg" nagi theme set nagi-akane >/dev/null; sleep 3
+  desktop_shots -akane
+  run env NAGI_CONFIG_DIR="$cfg" nagi theme set nagi-shizuka >/dev/null; sleep 3
 fi   # ONLY=settings
 
 # 46d: two layouts, whatever this machine has (hypr.json of the test config; the nested Hyprland isn't reloaded)
