@@ -144,6 +144,10 @@ test("a finished recording: copied as a file only when configured", () => {
 // ── 38b ─────────────────────────────────────────────────────────────────
 
 const sleep = ms => spawnSync("sleep", [String(ms / 1000)])
+function noticed(T) {
+  for (let i = 0; i < 200 && !existsSync(join(T, "notify.log")); i++) sleep(50)
+  assert.ok(existsSync(join(T, "notify.log")), "the capture's notice never went out")
+}
 const sha = file => spawnSync("sha256sum", [file], { encoding: "utf8" }).stdout.slice(0, 12)
 
 test("following captures, with and without a workspace switch, are different files and say so in the log", () => {
@@ -200,6 +204,8 @@ test("a frozen capture logs the hash of the frames it was cut from", () => {
   const r = nagi("capture", "region", "--geometry", "44,4 8x4", "--frozen", meta.dir, "--no-copy")
   assert.equal(r.status, 0, r.stderr)
   assert.match(read("state/capture.log"), /source frozen \(frame of [^)]*\) \| file \S+ sha [0-9a-f]{12} \| frame [0-9a-f]{12} freeze-/)
+  // the notice goes out from a detached `capture _notify`: it must be done before T goes
+  noticed(T)
   rmSync(T, { recursive: true, force: true })
 })
 
