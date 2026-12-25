@@ -22,7 +22,9 @@ async function items() {
   })
   const limit = Number.isInteger(req.limit) ? req.limit : 200
   const page = matches.slice(0, limit)
-  const thumbs = await thumbnails(page, 320, 6)
+  // made for the size it is drawn at on this monitor
+  const tile = req.tile || {}
+  const thumbs = await thumbnails(page, tile.width > 0 && tile.height > 0 ? tile : 320, 6)
   return {
     total: matches.length,
     watch: dir,

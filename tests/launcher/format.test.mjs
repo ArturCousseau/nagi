@@ -250,3 +250,18 @@ test("a path's pieces are underlined, its order is the backend's", () => {
   assert.equal(JSON.stringify([hits[0].ranges, hits[0].subtitleRanges]), "[[[0,4]],[[2,6]]]")
   assert.equal(S.filter(list, "nagi/docs", true).length, 1)
 })
+
+test("a grid's columns, tileRatio and fit (47b), and the tile's pixels in the request", () => {
+  const made = c => {
+    const r = M.parse({ id: "g", source: "user", dir: "/g", manifest: { name: "G", commands: [Object.assign({ id: "g", name: "G", mode: "grid" }, c)] } })
+    return { cmd: r.ext.commands[0], warnings: r.warnings }
+  }
+  const plain = made({}).cmd
+  assert.deepEqual([plain.columns, plain.tileRatio, plain.fit], [0, 0, "cover"])
+  const own = made({ columns: 3, tileRatio: "16:10", fit: "contain" })
+  assert.deepEqual([own.cmd.columns, own.cmd.tileRatio, own.cmd.fit, own.warnings.length], [3, 1.6, "contain", 0])
+  assert.equal(made({ tileRatio: "wide", fit: "crop" }).warnings.length, 2)
+  assert.equal(made({ mode: "list", columns: 3 }).cmd.columns, 0)
+  assert.equal(JSON.stringify(JSON.parse(M.request(own.cmd, { context: "command", tile: { width: 341, height: 213 } })).tile), '{"width":341,"height":213}')
+  assert.equal("tile" in JSON.parse(M.request(plain, { context: "command" })), false)
+})

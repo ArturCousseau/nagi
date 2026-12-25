@@ -18,7 +18,7 @@ Item {
   Rectangle {
     id: frame
     width: parent.width
-    height: Theme.launcher.gridTileHeight
+    height: Launcher.tileHeight
     color: Theme.color.bg
     border.width: Theme.launcher.border
     border.color: root.selected ? Theme.color.active : Theme.color.line
@@ -28,10 +28,11 @@ Item {
       anchors.margins: Theme.launcher.border
       visible: root.node !== null && root.node.image !== ""
       source: root.node && root.node.image !== "" ? "file://" + root.node.image : ""
-      fillMode: Image.PreserveAspectCrop
+      fillMode: Launcher.command && Launcher.command.fit === "contain" ? Image.PreserveAspectFit : Image.PreserveAspectCrop
       asynchronous: true
-      sourceSize.width: width
-      sourceSize.height: height
+      // real pixels: Qt doesn't scale sourceSize
+      sourceSize.width: Launcher.tilePixels.width
+      sourceSize.height: Launcher.tilePixels.height
     }
 
     // a text tile (Emoji): the glyph in the system's emoji font, which the text falls back to

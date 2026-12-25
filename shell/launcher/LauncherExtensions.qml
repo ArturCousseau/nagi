@@ -147,7 +147,7 @@ Singleton {
 
   // ------------------------------------------------------------ runs
   function _sig(w) {
-    return w.context + "\n" + w.query + "\n" + (w.filter || "") + "\n" + (w.limit || 0) + "\n" + (w.place || "")
+    return w.context + "\n" + w.query + "\n" + (w.filter || "") + "\n" + (w.limit || 0) + "\n" + (w.place || "") + "\n" + (w.tile ? w.tile.width + "x" + w.tile.height : "")
   }
 
   // how many items each command is asked for: Manifest.LIMIT, then more as the list is
@@ -272,7 +272,7 @@ Singleton {
     const found = root.find(key)
     if (!w || !found || root._runs[key]) return
     const sig = root._sig(w)
-    const req = Manifest.request(found.cmd, { context: w.context, query: w.query, filter: w.filter, place: w.place,
+    const req = Manifest.request(found.cmd, { context: w.context, query: w.query, filter: w.filter, place: w.place, tile: w.tile,
                                              limit: w.limit, preferences: root.preferences(found.ext) })
     const run = runner.createObject(root, { key: sig, command: Manifest.argv(found.ext, found.cmd, req, root.runner) })
     run.done.connect((code, out, err) => root._finished(found, w, sig, code, out, err))

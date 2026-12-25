@@ -4,7 +4,7 @@ import qs
 import qs.components
 
 // A grid command's view: a label (the command's name, how many) over tiles
-// (LauncherTile), launcher.gridColumns to a row.
+// (LauncherTile), the command's `columns` (else launcher.gridColumns) to a row.
 Item {
   id: root
 
@@ -31,8 +31,8 @@ Item {
     width: parent.width - 2 * Theme.launcher.paddingX + Theme.launcher.gridGap
     clip: true
     boundsBehavior: Flickable.StopAtBounds
-    cellWidth: Math.floor(width / Math.max(1, Theme.launcher.gridColumns))
-    cellHeight: Theme.launcher.gridTileHeight + Theme.launcher.gridLabelHeight + Theme.launcher.gridGap
+    cellWidth: Launcher.cellWidth
+    cellHeight: Launcher.tileHeight + Theme.launcher.gridLabelHeight + Theme.launcher.gridGap
     model: Launcher.items
     currentIndex: -1
     onAtYEndChanged: if (atYEnd) Launcher.more()

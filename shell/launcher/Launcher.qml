@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import qs
 import qs.dialogs
@@ -84,6 +85,21 @@ Singleton {
   // the place inside the command that was entered (an item's `enter`): { id, title }, null its start
   readonly property var place: command && top.place ? top.place : null
   readonly property string mode: top.kind === "command" && command ? command.mode : "list"
+  // a grid's cells (47b): the command's `columns` and `tileRatio`, else the theme's. The frame
+  // of a tile's picture in real pixels (`tile` of the request) is what a thumbnail is made for
+  readonly property int columns: Math.max(1, command && command.columns > 0 ? command.columns : Theme.launcher.gridColumns)
+  readonly property int cellWidth: {
+    const edge = Settings.surfaceBorders ? Theme.launcher.border : 0
+    return Math.floor((Theme.launcher.width - 2 * edge - 2 * Theme.launcher.paddingX + Theme.launcher.gridGap) / columns)
+  }
+  readonly property int tileWidth: cellWidth - Theme.launcher.gridGap
+  readonly property int tileHeight: command && command.tileRatio > 0 ? Math.round(tileWidth / command.tileRatio) : Theme.launcher.gridTileHeight
+  // the scale of the monitor it opened on
+  property real scale: 1
+  readonly property var tilePixels: ({
+    width: Math.round((tileWidth - 2 * Theme.launcher.border) * scale),
+    height: Math.round((tileHeight - 2 * Theme.launcher.border) * scale)
+  })
   readonly property var filters: command ? command.filters : []
   readonly property string filter: top.filter || (filters.length > 0 ? filters[0].id : "")
   readonly property string filterTitle: {
@@ -313,11 +329,12 @@ Singleton {
       const backend = root.command.search === "backend"
       if (!backend || q.length >= root.command.minQuery)
         wanted.push({ key: root.command.key, query: backend ? q : "", filter: root.filter, context: "command",
-                      place: root.place ? root.place.id : "" })
+                      place: root.place ? root.place.id : "", tile: root.mode === "grid" ? root.tilePixels : null })
     }
     LauncherExtensions.want(wanted)
   }
 
+  onTilePixelsChanged: Qt.callLater(root._sync)
   onNavChanged: Qt.callLater(root._sync)
   onOpenChanged: {
     if (!root.open) KeyRecorder.stop("launcher")
@@ -416,6 +433,8 @@ Singleton {
     Dialogs.closeMenu()
     root.closePanel()
     if (!root.open) {
+      const m = Hyprland.focusedMonitor
+      root.scale = m && m.scale > 0 ? m.scale : 1
       root.notice = ""
       root.undo = null
       root.stopConfigInput()

@@ -9,7 +9,7 @@
   "backend": "backend.mjs",
   "commands": [
     { "id": "screenshots", "name": "Screenshots", "subtitle": "Captures", "mode": "grid", "search": "backend",
-      "minQuery": 0, "debounceMs": 120, "timeoutMs": 30000,
+      "columns": 3, "tileRatio": "16:10", "fit": "contain", "minQuery": 0, "debounceMs": 120, "timeoutMs": 30000,
       "keywords": ["screenshot", "captures", "capture", "screen"], "placeholder": "Filter by name or date…" }
   ]
 }

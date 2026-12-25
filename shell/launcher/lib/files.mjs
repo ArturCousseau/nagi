@@ -287,7 +287,9 @@ export function cacheDir() {
   return paths.cacheDir("launcher", "NAGI_THUMBNAIL_DIR")
 }
 
-export function thumbPath(file, width) {
+// size: a width, or { width, height }: the box the picture fits whole in
+export function thumbPath(file, size) {
+  const width = typeof size === "object" ? size.width + "x" + size.height : size
   const h = createHash("sha1").update(file.path + "\0" + file.size + "\0" + Math.round(file.mtime) + "\0" + width).digest("hex")
   return join(cacheDir(), "thumbs", h.slice(0, 2), h + ".png")
 }
@@ -303,11 +305,12 @@ function maker() {
 // the thumbnails of `files` ({ path, size, mtime }): the missing ones made `parallel` at a
 // time. → Map path → thumbnail path (a file without one is left out: the caller shows the
 // picture itself or an icon)
-export async function thumbnails(files, width = 320, parallel = 4) {
+export async function thumbnails(files, size = 320, parallel = 4) {
+  const box = typeof size === "object" ? size.width + "x" + size.height : size + "x"
   const out = new Map()
   const todo = []
   for (const f of files) {
-    const t = thumbPath(f, width)
+    const t = thumbPath(f, size)
     if (existsSync(t)) out.set(f.path, t)
     else todo.push([f, t])
   }
@@ -320,8 +323,8 @@ export async function thumbnails(files, width = 320, parallel = 4) {
       const [f, t] = todo[next++]
       mkdirSync(dirname(t), { recursive: true })
       const tmp = t + "." + process.pid + ".tmp.png"
-      const args = tool === "vipsthumbnail" ? [f.path, "--size", width + "x", "-o", tmp + "[strip]"]
-        : [f.path + "[0]", "-thumbnail", width + "x>", "-strip", tmp]
+      const args = tool === "vipsthumbnail" ? [f.path, "--size", box + ">", "-o", tmp + "[strip]"]
+        : [f.path + "[0]", "-thumbnail", box + ">", "-strip", tmp]
       const ok = await new Promise(res => {
         const p = spawn(tool, args, { stdio: "ignore" })
         p.on("error", () => res(false))

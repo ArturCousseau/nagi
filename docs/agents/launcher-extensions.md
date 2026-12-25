@@ -66,6 +66,9 @@ actionKeys, confirm }`.
 | `hidden` | `false` | not listed at the root (nor searched there); reached by `nagi launcher open ext/cmd` (the Nagi menu's `capture`, `toggle`) |
 | `subtitle` | the extension's name | beside the command's name in the root |
 | `placeholder` | `Search <name>…` | |
+| `columns` | 0 (`launcher.gridColumns`) | a grid: tiles in a row, 1 to 12 (47b; Screenshots 3) |
+| `tileRatio` | none (`launcher.gridTileHeight`) | a grid: the picture frame's proportion, `"16:10"` |
+| `fit` | `cover` | a grid's pictures: `cover` fills the frame, `contain` shows the whole picture |
 
 **Icons**: a name in `shell/icons/icons.json` (`folder`), `mark:<one character>` (the character itself, display font: `mark:凪`), `theme:<name>` (the icon theme,
 through `services/AppIcons`, the dock's resolver), or an absolute picture path.
@@ -88,6 +91,8 @@ Settings**: Screenshots and Capture as the Capture page (purple), Switch Theme a
   "place": "", "action": "…", "item": "…" }
 ```
 `place` (47b): the `enter` of the item the user went into, `""` at the command's start: list and search inside it.
+A grid's request also has `"tile": { "width", "height" }` (47b): the picture frame in real pixels at the monitor's
+scale, the box a thumbnail should fit (`thumbnails(files, tile)` in `lib/files.mjs`).
 `action` and `item` only with context `action` (a `backend` action, or an `action` command:
 `action: "run"`, `item: ""`).
 
@@ -277,8 +282,9 @@ icon theme, "3 h ago", the day label, thumbnails, the clipboard, the trash).
   Recordings are not listed. Filter by name or date ("yesterday", "12-18"). Actions: Copy to
   Clipboard (↵, ctrl C), Open (ctrl O), Edit (ctrl E: `nagi capture edit`, the notification's
   satty), Show in Folder (ctrl ↵), Move to Trash (ctrl X). Drag: as image (png) or file.
-  Thumbnails (320 px, vips, else magick) are made once into `$NAGI_THUMBNAIL_DIR` or
-  `~/.cache/nagi/launcher/thumbs`, keyed by path, size and mtime: opening again only lists.
+  Three to a row, 16:10, the whole picture (47b).
+  Thumbnails (`tile`'s size, never bigger than the picture; vips, else magick) are made once into `$NAGI_THUMBNAIL_DIR` or
+  `~/.cache/nagi/launcher/thumbs`, keyed by path, size, mtime and box: opening again only lists.
 - **Trash**: `nagi trash put` (`gio trash`, `$NAGI_TRASH_DIR` in tests): never a delete, no
   confirmation, "Moved to trash · Undo" for 5 s. Undo reads the `.trashinfo` of the home trash and
   moves the file back (never over an existing one).

@@ -256,7 +256,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `launcher.panelHeaderTop` / `panelHeaderBottom` / `panelPaddingX` / `panelRowHeight` / `panelTextSize` | 12 / 6 / 14 / 36 / 14 | its title (`sectionSize`, `off`) and rows |
 | `launcher.panelSearchHeight` / `panelSearchGap` / `panelListHeight` | 44 / 6 / 216 | its search (a `line` over it); the actions scroll past this |
 | `launcher.dimOpacity` | 0.45 (Akane 1) | the body while the panel is open |
-| `launcher.gridColumns` / `gridGap` / `gridLabelHeight` / `gridTileHeight` / `emojiSize` | 4 / 14 / 30 / 106 / 48 | a grid command: tiles (`bg`, a `line` frame, selected `active`) over their title; `emojiSize`: the text of a tile with a `glyph` (Emoji) |
+| `launcher.gridColumns` / `gridGap` / `gridLabelHeight` / `gridTileHeight` / `emojiSize` | 4 / 14 / 30 / 106 / 48 | a grid command (its manifest may say its own `columns` and `tileRatio`): tiles (`bg`, a `line` frame, selected `active`) over their title; `emojiSize`: the text of a tile with a `glyph` (Emoji) |
 | `launcher.detailListWidth` / `detailPaddingX` / `detailRowHeight` / `detailTextSize` / `detailPreviewHeight` | 330 / 20 / 37 / 13 / 136 | the detail panel: the list's width beside it; the text or picture box (`bg`, `line`), "Information" and its rows (label `off`, value `fg`, a `line` under each) |
 | `launcher.noticeSize` | 13 | "Searching…", "No results", a command's error (`warning`) |
 | `launcher.configRowHeight` / `configGap` / `configValueSize` / `groupGap` | 52 / 20 / 14 / 8 | the Configure page (45b): a row's height, the gap between its text and its control, the value's text (`item`), the space round a group's line |

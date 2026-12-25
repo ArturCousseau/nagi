@@ -88,7 +88,6 @@ LazyLoader {
       const shortcut = (ctrl || alt) && letter !== "" && Launcher.editing === ""
         ? Launcher.shortcutIndex(ctrl, shift, alt, letter) : -1
       const grid = Launcher.mode === "grid" && !panel
-      const columns = Math.max(1, Theme.launcher.gridColumns)
       if (ctrl && !shift && event.key === Qt.Key_K) {
         Launcher.togglePanel()
       } else if (ctrl && !shift && event.key === Qt.Key_Z && Launcher.undo !== null) {
@@ -99,7 +98,7 @@ LazyLoader {
       } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
         const d = event.key === Qt.Key_Up ? -1 : 1
         if (panel) Launcher.panelMove(d)
-        else if (grid) Launcher.gridMove(d * columns)
+        else if (grid) Launcher.gridMove(d * Launcher.columns)
         else Launcher.move(d)
       } else if (grid && input.text === "" && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
         Launcher.gridMove(event.key === Qt.Key_Left ? -1 : 1)

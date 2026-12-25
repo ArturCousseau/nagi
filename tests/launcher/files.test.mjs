@@ -163,6 +163,18 @@ test("Undo across disks: a trash on /dev/shm is copied back, not renamed", { ski
   }
 })
 
+test("a thumbnail fits whole in the tile's box and is never bigger than the picture (47b)", t => {
+  const w = world()
+  const made = (name, size) => spawnSync("magick", ["-size", size, "xc:navy", join(w, "caps", name)]).status === 0
+  if (!made("wide.png", "1600x400") || !made("tall.png", "300x1200") || !made("tiny.png", "60x40")) return t.skip("no magick")
+  const size = p => spawnSync("magick", ["identify", "-format", "%wx%h", p], { encoding: "utf8" }).stdout
+  const r = shots(w, { tile: { width: 341, height: 213 } })
+  const of = n => size(r.items.find(i => i.subtitle === n).image)
+  assert.deepEqual([of("wide.png"), of("tall.png"), of("tiny.png")], ["341x85", "53x213", "60x40"])
+  // another scale, another box: its own thumbnail
+  assert.notEqual(shots(w, { tile: { width: 227, height: 142 } }).items[0].image, r.items[0].image)
+})
+
 test("Screenshots: the capture's own folder, newest first, thumbnails made once, drag as image", () => {
   const w = world()
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==", "base64")

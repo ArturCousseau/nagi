@@ -10,6 +10,7 @@ var PREF_TYPES = ["text", "number", "toggle", "select", "button"]
 var BUILTINS = ["apps"]
 // the color of an icon's square (47b): the settings pages' names (theme.json color.tint*), never red
 var TINTS = ["neutral", "blue", "cyan", "purple", "green", "orange", "yellow"]
+var FITS = ["cover", "contain"]
 var LIMIT = 200
 // the most items one run may be asked for (more come as the list is scrolled)
 var MAX_LIMIT = 2000
@@ -47,6 +48,15 @@ function tint(v, inherited, say) {
   return inherited
 }
 
+// "16:10" → 1.6, 0: the theme's tile height
+function ratio(v, say) {
+  if (v === undefined) return 0
+  const m = /^(\d{1,2}):(\d{1,2})$/.exec(str(v))
+  if (m && Number(m[1]) > 0 && Number(m[2]) > 0) return Number(m[1]) / Number(m[2])
+  say("tileRatio is \"width:height\" (ignored)")
+  return 0
+}
+
 function command(raw, ext, warn) {
   const say = m => warn("command " + (str(raw && raw.id) || "?") + ": " + m)
   if (!isObject(raw) || !ID.test(str(raw.id))) {
@@ -67,6 +77,7 @@ function command(raw, ext, warn) {
     say("search is local or backend")
     return null
   }
+  if (raw.fit !== undefined && FITS.indexOf(raw.fit) < 0) say("fit is one of " + FITS.join(", ") + " (ignored)")
   const filters = []
   for (const f of Array.isArray(raw.filters) ? raw.filters : []) {
     if (isObject(f) && str(f.id) !== "" && str(f.title) !== "" && !filters.some(x => x.id === f.id))
@@ -81,6 +92,11 @@ function command(raw, ext, warn) {
     timeoutMs: int(raw.timeoutMs, 3000, 100, 30000),
     minQuery: int(raw.minQuery, search === "backend" ? 1 : 0, 0, 100),
     detail: raw.detail === true && mode === "list",
+    // 47b, a grid's tiles: how many in a row (0: launcher.gridColumns), the picture's frame as a
+    // proportion (0: launcher.gridTileHeight), the picture whole in it or filling it
+    columns: mode === "grid" ? int(raw.columns, 0, 0, 12) : 0,
+    tileRatio: mode === "grid" ? ratio(raw.tileRatio, say) : 0,
+    fit: raw.fit === "contain" ? "contain" : "cover",
     placeholder: str(raw.placeholder) || "Search " + raw.name + "…",
     filters: filters,
     root: raw.root === true && mode !== "action" && mode !== "detail",
@@ -204,6 +220,8 @@ function preferences(ext, user) {
 function request(cmd, o) {
   const r = { command: cmd.id, context: o.context, query: str(o.query), filter: str(o.filter), place: str(o.place),
               limit: int(o.limit, LIMIT, 1, MAX_LIMIT), preferences: o.preferences || {} }
+  // a grid's picture frame in real pixels: the size a thumbnail should have
+  if (isObject(o.tile)) r.tile = { width: int(o.tile.width, 0, 0, 4096), height: int(o.tile.height, 0, 0, 4096) }
   if (o.context === "action") {
     r.action = str(o.action)
     r.item = str(o.item)
