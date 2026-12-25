@@ -5,7 +5,7 @@ import "js/nav.js" as Nav
 
 // The level of an audio section (AudioView): the audio panel's line (VolumeRow: the number
 // and the blocks). layout.settings plain: a row (the label, the line at the right); akane:
-// the big number, the blocks, the label after them; `secondary` (the input) smaller. Muted:
+// the big number, the blocks, the label after them; output and input the same size. Muted:
 // greyed. Drag or click on the blocks, scroll, ←→: the row's step. What is being set stays on
 // screen until it is written (on release; scroll and keys after a pause), so the page's
 // reading every `refresh` seconds never pulls it back.
@@ -14,7 +14,6 @@ Item {
 
   property var row: null
   property bool muted: false
-  property bool secondary: false
 
   readonly property bool akane: Theme.layout.settings === "akane"
   readonly property var value: row ? SettingsState.valueOf(row) : null
@@ -72,11 +71,10 @@ Item {
       width: implicitWidth
       height: implicitHeight
       arrangement: root.akane ? "beside" : "inline"
-      numberSize: root.secondary ? Theme.settings.levelSmallNumberSize : Theme.settings.levelNumberSize
-      meterSize: root.secondary ? Theme.settings.levelSmallBlockSize : Theme.settings.levelBlockSize
-      meterWidth: root.secondary ? Theme.settings.levelSmallMeterWidth : Theme.settings.levelMeterWidth
+      numberSize: Theme.settings.levelNumberSize
+      meterSize: Theme.settings.levelBlockSize
+      meterWidth: Theme.settings.levelMeterWidth
       numberColumn: Theme.settings.levelColumn
-      secondary: root.secondary
       caption: root.akane && root.row ? root.row.label.toLowerCase() : ""
       captionSize: Theme.settings.detailSize
       captionColor: Theme.color.off

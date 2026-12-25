@@ -18,7 +18,6 @@ Column {
   signal reveal(Item item)
 
   readonly property bool muted: !!mute && SettingsState.valueOf(mute) === "on"
-  readonly property bool secondary: !!level && level.id.indexOf("input") === 0
 
   function usable(row) {
     if (!row) return false
@@ -35,7 +34,6 @@ Column {
     sourceComponent: LevelControl {
       row: root.level
       muted: root.muted
-      secondary: root.secondary
     }
   }
   SettingsRow {
