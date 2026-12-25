@@ -3,7 +3,7 @@
 //     theme | path, name, tint }, section, keywords, accessories: [{ text, mono, keys }], actions,
 //     enter ("" or the place Tab goes into: the same command run with it),
 //     drag: null | { kind: file | text | image, path, text }, detail: null | {...},
-//     image (a grid tile's picture, a path), glyph (a grid tile's text, drawn big: an emoji) }
+//     image (a grid tile's picture, a path), thumb (its small one, when it is known), glyph (a grid tile's text, drawn big: an emoji) }
 // From a backend's JSON (fromRaw), from the extensions' commands (fromCommand) and from the
 // desktop entries (fromApp). Plain JS, no Qt globals, no imports.
 
@@ -104,7 +104,7 @@ function fromRaw(cmdKey, raw, normalizeList, warn, tint) {
     subtitle: str(raw.subtitle), icon: icon(raw.icon, own ? raw.tint : tint), section: str(raw.section),
     keywords: strings(raw.keywords), accessories: accessories(raw.accessories),
     actions: actions, enter: str(raw.enter), drag: drag(raw.drag), detail: detail(raw.detail), hero: hero(raw.hero),
-    image: str(raw.image).charAt(0) === "/" ? raw.image : "", glyph: str(raw.glyph),
+    image: str(raw.image).charAt(0) === "/" ? raw.image : "", thumb: str(raw.thumb).charAt(0) === "/" ? raw.thumb : "", glyph: str(raw.glyph),
     raw: raw
   }
 }

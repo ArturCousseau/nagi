@@ -14,6 +14,12 @@ Item {
   signal clicked()
 
   readonly property var node: entry ? entry.item : null
+  // `thumbnails`: the small one, once there is one (the empty frame until then); "" with an item
+  // that has a picture: it can't be drawn, the icon is
+  readonly property bool small: Launcher.command !== null && Launcher.command.thumbnails
+  readonly property string made: !node ? "" : node.thumb || LauncherThumbs.ready[node.image] || ""
+  readonly property bool broken: small && node !== null && node.image !== "" && node.thumb === "" && LauncherThumbs.ready[node.image] === ""
+  readonly property string picture: !node ? "" : small ? made : node.image
 
   Rectangle {
     id: frame
@@ -26,8 +32,8 @@ Item {
     Image {
       anchors.fill: parent
       anchors.margins: Theme.launcher.border
-      visible: root.node !== null && root.node.image !== ""
-      source: root.node && root.node.image !== "" ? "file://" + root.node.image : ""
+      visible: root.picture !== ""
+      source: root.picture !== "" ? "file://" + root.picture : ""
       fillMode: Launcher.command && Launcher.command.fit === "contain" ? Image.PreserveAspectFit : Image.PreserveAspectCrop
       asynchronous: true
       // real pixels: Qt doesn't scale sourceSize
@@ -46,7 +52,7 @@ Item {
 
     LauncherIcon {
       anchors.centerIn: parent
-      visible: root.node !== null && root.node.image === "" && !root.node.glyph
+      visible: root.node !== null && (root.node.image === "" || root.broken) && !root.node.glyph
       icon: root.node ? root.node.icon : null
     }
   }

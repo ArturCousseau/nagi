@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 // Screenshots: the pictures in the folder Nagi's capture saves to (read from the capture's
-// own config: `nagi capture config get folder`), newest first, as tiles. The thumbnails are
-// made once and kept (lib/files.mjs: cacheDir). The request is the format's one JSON argument.
-import { request, say, capturesDir, listFolder, dayLabel, thumbnails, tilde, ensureInside,
+// own config: `nagi capture config get folder`), newest first, as tiles. It answers with the list at
+// once: the launcher makes the thumbnails (`thumbnails` in the manifest); the ones there are
+// already go along. The request is the format's one JSON argument.
+import { request, say, capturesDir, listFolder, dayLabel, ensureInside,
          copyImage, trash, restore, now } from "../../lib/files.mjs"
+import * as thumbs from "../../lib/thumbs.mjs"
 
 const req = request()
 const IMAGE = /\.(png|jpe?g|webp)$/i
 
-async function items() {
+function items() {
   const dir = capturesDir()
   if (dir === "") return { error: "can't find the captures folder" }
   const files = listFolder(dir, n => IMAGE.test(n))
@@ -22,9 +24,7 @@ async function items() {
   })
   const limit = Number.isInteger(req.limit) ? req.limit : 200
   const page = matches.slice(0, limit)
-  // made for the size it is drawn at on this monitor
-  const tile = req.tile || {}
-  const thumbs = await thumbnails(page, tile.width > 0 && tile.height > 0 ? tile : 320, 6)
+  const store = req.tile && req.tile.store ? thumbs.peek(req.tile.store) : { box: null }
   return {
     total: matches.length,
     watch: dir,
@@ -34,7 +34,8 @@ async function items() {
       subtitle: f.name,
       icon: "image",
       keywords: [f.name],
-      image: thumbs.get(f.path) || f.path,
+      image: f.path,
+      thumb: thumbs.ready(store, f) || undefined,
       drag: /\.png$/i.test(f.name) ? { image: f.path } : { file: f.path },
       actions: [
         { title: "Copy to Clipboard", type: "backend", id: "copy-image", key: "ctrl c", icon: "copy" },
@@ -64,4 +65,4 @@ function action() {
 }
 
 if (req.context === "action") say(action())
-else say(await items())
+else say(items())

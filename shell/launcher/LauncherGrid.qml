@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell
 import qs
 import qs.components
 
@@ -22,6 +23,17 @@ Item {
     color: Theme.color.off
   }
 
+  // the pictures on screen are made first
+  Timer {
+    id: seen
+    interval: 40
+    onTriggered: {
+      const row = Math.floor(grid.contentY / grid.cellHeight)
+      const rows = Math.ceil(grid.height / grid.cellHeight) + 1
+      Launcher.seePictures(Math.max(0, row * Launcher.columns), rows * Launcher.columns)
+    }
+  }
+
   GridView {
     id: grid
     x: Theme.launcher.paddingX
@@ -33,8 +45,16 @@ Item {
     boundsBehavior: Flickable.StopAtBounds
     cellWidth: Launcher.cellWidth
     cellHeight: Launcher.tileHeight + Theme.launcher.gridLabelHeight + Theme.launcher.gridGap
-    model: Launcher.items
+    // a new answer changes the tiles that differ, the others stay as they are (47b2)
+    model: ScriptModel {
+      values: Launcher.items
+      objectProp: "key"
+    }
     currentIndex: -1
+    // the tiles past the edge wait for the first frame (47b2)
+    cacheBuffer: Launcher.timing.content > 0 ? Theme.launcher.height : 0
+    onContentYChanged: seen.restart()
+    onCountChanged: seen.restart()
     onAtYEndChanged: if (atYEnd) Launcher.more()
 
     delegate: Item {

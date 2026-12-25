@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell
 import qs
 import qs.components
 import "js/view.js" as View
@@ -10,8 +11,14 @@ ListView {
 
   clip: true
   boundsBehavior: Flickable.StopAtBounds
-  model: Launcher.rows
+  // a new answer changes the rows that differ, the others stay as they are (47b2)
+  model: ScriptModel {
+    values: Launcher.rows
+    objectProp: "key"
+  }
   currentIndex: -1
+  // the rows past the edge wait for the first frame (47b2)
+  cacheBuffer: Launcher.timing.content > 0 ? Theme.launcher.height : 0
   // the end of the list: a long one asks its backend for more
   onAtYEndChanged: if (atYEnd) Launcher.more()
 

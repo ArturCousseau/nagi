@@ -14,6 +14,12 @@ function parse(data) {
   return m ? { what: m[1], x: Number(m[2]), y: Number(m[3]) } : null
 }
 
+// a key's: "nagi-launcher,<open|close|toggle>,<ext[/cmd]>" → { action, key } or null
+function key(data) {
+  const m = /^nagi-launcher,(open|close|toggle),([a-z0-9/-]*)$/.exec(String(data))
+  return m ? { action: m[1], key: m[2] } : null
+}
+
 // a drag that starts with the pointer on a window at `at` (its place on the screen)
 function grab(pointer, at) {
   return { dx: pointer.x - at.x, dy: pointer.y - at.y }

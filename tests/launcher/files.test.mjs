@@ -54,6 +54,14 @@ function backend(w, ext, req, more) {
   return JSON.parse(r.stdout)
 }
 const dl = (w, req = {}) => backend(w, "downloads", Object.assign({ command: "downloads", context: "command", query: "", filter: "all", limit: 200, preferences: { folder: "" } }, req))
+// lib/thumbs.mjs, as the shell runs it: these pictures' thumbnails at this size
+const thumbs = (w, box, names, more) => {
+  const r = spawnSync("sh", ["-c", '(printf "%s\\n" "$1"; sleep 2) | "$0" serve screenshots-screenshots "$2" "$3"',
+    join(repo, "shell/launcher/lib/thumbs.mjs"), JSON.stringify({ pictures: names.map(n => join(w, "caps", n)) }), box, join(w, "caps")],
+    { env: env(w, { NAGI_THUMBS_IDLE: "50", ...more }), encoding: "utf8" })
+  assert.equal(r.status, 0, r.stderr)
+  return r.stdout.trim().split("\n").map(l => JSON.parse(l))
+}
 const shots = (w, req = {}) => backend(w, "screenshots", Object.assign({ command: "screenshots", context: "command", query: "", limit: 200, preferences: {} }, req))
 
 test("Downloads: XDG folder, newest first, sections, sizes, icons, detail, drag, watch", () => {
@@ -168,14 +176,21 @@ test("a thumbnail fits whole in the tile's box and is never bigger than the pict
   const made = (name, size) => spawnSync("magick", ["-size", size, "xc:navy", join(w, "caps", name)]).status === 0
   if (!made("wide.png", "1600x400") || !made("tall.png", "300x1200") || !made("tiny.png", "60x40")) return t.skip("no magick")
   const size = p => spawnSync("magick", ["identify", "-format", "%wx%h", p], { encoding: "utf8" }).stdout
-  const r = shots(w, { tile: { width: 341, height: 213 } })
-  const of = n => size(r.items.find(i => i.subtitle === n).image)
-  assert.deepEqual([of("wide.png"), of("tall.png"), of("tiny.png")], ["341x85", "53x213", "60x40"])
-  // another scale, another box: its own thumbnail
-  assert.notEqual(shots(w, { tile: { width: 227, height: 142 } }).items[0].image, r.items[0].image)
+  const names = ["wide.png", "tall.png", "tiny.png"]
+  const tile = { width: 341, height: 213, store: "screenshots-screenshots" }
+  thumbs(w, "341x213", names)
+  const r = shots(w, { tile })
+  const of = n => size(r.items.find(i => i.subtitle === n).thumb)
+  assert.deepEqual(names.map(of), ["341x85", "53x213", "60x40"])
+  // a smaller tile (another monitor) uses the same ones; a bigger one makes them again (47b2)
+  thumbs(w, "227x142", names)
+  assert.deepEqual(shots(w, { tile }).items, r.items)
+  assert.equal(of("wide.png"), "341x85")
+  thumbs(w, "500x300", names)
+  assert.equal(size(shots(w, { tile }).items.find(i => i.subtitle === "wide.png").thumb), "500x125")
 })
 
-test("Screenshots: the capture's own folder, newest first, thumbnails made once, drag as image", () => {
+test("Screenshots: the capture's own folder, newest first, the pictures themselves, drag as image", () => {
   const w = world()
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==", "base64")
   for (const [name, age] of [["capture-2026-12-19_11-00-00.png", 0], ["capture-2026-12-18_20-41-00.png", 1], ["capture-2026-12-10_09-00-00.png", 9]]) {
@@ -191,15 +206,10 @@ test("Screenshots: the capture's own folder, newest first, thumbnails made once,
   assert.deepEqual(r.items[0].drag, { image: join(w, "caps/capture-2026-12-19_11-00-00.png") })
   assert.deepEqual(r.items[0].actions.map(a => a.title), ["Copy to Clipboard", "Open", "Edit", "Show in Folder", "Move to Trash"])
   assert.deepEqual(r.items[0].actions[2].argv, ["nagi", "capture", "edit", join(w, "caps/capture-2026-12-19_11-00-00.png")])
-  // vips or magick: a thumbnail in the cache, the second run reuses it (no new files)
-  const thumb = r.items[0].image
-  if (thumb.startsWith(join(w, "cache"))) {
-    assert.ok(existsSync(thumb))
-    const count = () => spawnSync("find", [join(w, "cache"), "-name", "*.png"], { encoding: "utf8" }).stdout.trim().split("\n").length
-    const first = count()
-    assert.equal(shots(w).items[0].image, thumb)
-    assert.equal(count(), first)
-  }
+  // the backend makes no thumbnail (lib/thumbs.mjs does, apart): it answers with the pictures (47b2)
+  assert.equal(r.items[0].image, join(w, "caps/capture-2026-12-19_11-00-00.png"))
+  assert.ok(!r.items[0].thumb)
+  assert.equal(existsSync(join(w, "cache/thumbs/thumbs")), false)
   assert.equal(shots(w, { query: "12-18" }).items.length, 1)
   assert.equal(shots(w, { query: "yesterday" }).items.length, 1)
   // copy image: the fake wl-copy gets the bytes as image/png
@@ -230,7 +240,7 @@ test("nagi launcher shortcuts set: saved and applied, a taken key refused, none 
   assert.equal(r.status, 0, r.stderr)
   assert.deepEqual(JSON.parse(r.stdout).caps, ["HYPR", "Shift", "X"])
   assert.equal(JSON.parse(readFileSync(join(w, "config/launcher.json"), "utf8")).shortcuts["downloads/downloads"], "HYPR + SHIFT + X")
-  assert.match(readFileSync(join(w, "config/hypr/launcher.lua"), "utf8"), /SHIFT \+ X.*launcher toggle downloads\/downloads/)
+  assert.match(readFileSync(join(w, "config/hypr/launcher.lua"), "utf8"), /SHIFT \+ X.*open\("downloads\/downloads"\)/)
   r = nagi(["shortcuts", "set", "screenshots", "HYPR + Y", "--json"])
   assert.equal(r.status, 1)
   const bad = JSON.parse(r.stdout)

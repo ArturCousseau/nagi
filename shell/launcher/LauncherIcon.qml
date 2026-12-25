@@ -24,42 +24,53 @@ Item {
 
   readonly property bool own: kind === "glyph" || kind === "mark"
 
-  TileIcon {
+  // only the one it is: a list makes one of these for each row while it opens (47b2)
+  Loader {
     anchors.centerIn: parent
-    visible: root.akane && root.own
-    icon: !root.own ? "" : !root.icon ? "apps" : (root.kind === "mark" ? "mark:" : "") + root.icon.name
-    tint: root.icon ? root.icon.tint || "neutral" : "neutral"
-    size: root.size
-    radius: root.radius
-    glyph: root.glyph
+    active: root.visible
+    sourceComponent: !root.own ? themed : root.akane ? tile : root.kind === "mark" ? mark : plain
   }
 
-  Icon {
-    anchors.centerIn: parent
-    visible: !root.akane && root.kind === "glyph"
-    name: root.kind === "glyph" && root.icon ? root.icon.name : "apps"
-    size: root.glyph
-    color: Theme.color.fgSubtle
+  Component {
+    id: tile
+    TileIcon {
+      icon: !root.own ? "" : !root.icon ? "apps" : (root.kind === "mark" ? "mark:" : "") + root.icon.name
+      tint: root.icon ? root.icon.tint || "neutral" : "neutral"
+      size: root.size
+      radius: root.radius
+      glyph: root.glyph
+    }
   }
 
-  Label {
-    anchors.centerIn: parent
-    visible: !root.akane && root.kind === "mark"
-    text: root.kind === "mark" ? root.icon.name : ""
-    font.family: Theme.font.display
-    font.weight: Theme.font.displayWeight
-    font.pixelSize: root.glyph
-    color: Theme.color.fgSubtle
+  Component {
+    id: plain
+    Icon {
+      name: root.kind === "glyph" && root.icon ? root.icon.name : "apps"
+      size: root.glyph
+      color: Theme.color.fgSubtle
+    }
   }
 
-  AppIcon {
-    anchors.centerIn: parent
-    visible: !root.own
-    size: root.akane ? root.size : Theme.launcher.appIconSize
-    glyph: root.glyph
-    backing: false
-    fallbackIcon: "apps"
-    source: root.kind === "theme" ? AppIcons.url(root.icon.name)
-          : root.kind === "path" ? "file://" + root.icon.name : ""
+  Component {
+    id: mark
+    Label {
+      text: root.kind === "mark" ? root.icon.name : ""
+      font.family: Theme.font.display
+      font.weight: Theme.font.displayWeight
+      font.pixelSize: root.glyph
+      color: Theme.color.fgSubtle
+    }
+  }
+
+  Component {
+    id: themed
+    AppIcon {
+      size: root.akane ? root.size : Theme.launcher.appIconSize
+      glyph: root.glyph
+      backing: false
+      fallbackIcon: "apps"
+      source: root.kind === "theme" ? AppIcons.url(root.icon.name)
+            : root.kind === "path" ? "file://" + root.icon.name : ""
+    }
   }
 }

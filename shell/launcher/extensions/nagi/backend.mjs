@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // The Nagi menu as a launcher extension (45d): the tree of default/nagi/menu.json with the
 // user's <config>/menu.json merged over it by id (js/merge.js: hidden, after, new nodes), as
-// lists that open one inside the other. Empty search: the level (a category opens its list,
-// a command runs); a search: every command of the tree whose name, hint or path matches, the
-// way the old menu's global search did. The commands `capture` and `toggle` are the same tree
+// lists that open one inside the other. `items`: the level (a category opens its list, a
+// command runs); `all`: the whole tree, which the launcher searches; `until`: the two files, so
+// it is asked again only when one changes (47b2). The commands `capture` and `toggle` are the same tree
 // opened on that category (hidden: `nagi launcher open nagi/capture`).
 // Apps are not here: the "Apps" node opens the launcher's own Applications command.
 import { readFileSync } from "node:fs"
@@ -30,6 +30,8 @@ const Command = pure("js/command.js", join(REPO, "shell"))
 const HOME = process.env.HOME || homedir()
 const CONFIG = process.env.NAGI_CONFIG_DIR || join(process.env.XDG_CONFIG_HOME || join(HOME, ".config"), "nagi")
 
+const MENU = process.env.NAGI_MENU_DEFAULT || join(REPO, "default/nagi/menu.json")
+
 function readJson(file) {
   try { return JSON.parse(readFileSync(file, "utf8")) } catch { return undefined }
 }
@@ -39,7 +41,7 @@ const warn = m => warnings.push(m)
 
 // the merged tree → { root, byId }
 export function tree() {
-  const base = readJson(process.env.NAGI_MENU_DEFAULT || join(REPO, "default/nagi/menu.json"))
+  const base = readJson(MENU)
   const user = readJson(join(CONFIG, "menu.json"))
   const items = Merge.mergeTree(base ? base.items : [], user ? user.items : undefined, warn)
   return Tree.build(items, [], warn, [])
@@ -62,34 +64,26 @@ function item(node, byId, where) {
                        { title: "Copy Command", type: "copy", text: "nagi launcher open nagi/" + (node.id === "capture" || node.id === "toggle" ? node.id : "nagi"), key: "ctrl c" }] }
   const r = Command.resolve(node.command, "nagi", HOME)
   if (r.error) return null
-  return { ...base, subtitle: where,
+  return { ...base, subtitle: where, keywords: base.keywords.concat(node.hint || []),
            accessories: [{ text: node.detail || node.command, mono: true }],
            actions: [{ title: "Run Command", type: "run", argv: r.argv },
                      { ...COPY, text: node.command }] }
 }
 
-const fold = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-
-// the old menu's global search: every word of the query in the name, the keywords, the hint or the path
-function search(root, q, byId) {
-  const words = fold(q).split(/\s+/).filter(Boolean)
+// the old menu's global search: every command and list of the tree, each saying where it is; the
+// launcher searches them (js/search.js deep): name, keywords, hint, path
+function everything(root, byId) {
   const out = []
   const walk = (node, path) => {
     for (const c of node.children) {
       if (c.source === "apps") continue
-      const trail = path.concat(c.label)
-      const hay = fold([c.label, (c.keywords || []).join(" "), c.hint || "", path.join(" ")].join(" "))
-      const own = fold(c.label)
-      if (words.every(w => hay.includes(w))) {
-        const it = item(c, byId, path.join(" › "))
-        if (it) out.push({ it, s: words.every(w => own.includes(w)) ? (own.startsWith(words[0]) ? 0 : 1) : 2, at: out.length })
-      }
-      if (c.kind === "category") walk(c, trail)
+      const it = item(c, byId, path.join(" › "))
+      if (it) out.push(c.kind === "category" ? { ...it, keywords: it.keywords.concat(path) } : it)
+      if (c.kind === "category") walk(c, path.concat(c.label))
     }
   }
   walk(root, [])
-  out.sort((a, b) => a.s - b.s || a.at - b.at)
-  return out.map(x => x.it)
+  return out
 }
 
 // The root commands (45d2): not in the tree, they are searched from the root by name.
@@ -121,7 +115,7 @@ export function themes() {
   let list
   try { list = JSON.parse(r.out) } catch { list = null }
   if (!r.ok || !Array.isArray(list)) return failure(r, "nagi theme list")
-  return { items: list.map(t => ({
+  return { until: [join(REPO, "themes"), join(CONFIG, "settings.json")], items: list.map(t => ({
     id: t.value, title: t.label || t.value, icon: "pencil", keywords: [t.value],
     accessories: t.current ? [CURRENT] : [],
     actions: [{ title: "Apply Theme", type: "run", argv: ["nagi", "theme", "set", t.value] }] })) }
@@ -155,10 +149,9 @@ function items() {
   if (req.command === "wallpaper") return wallpapers()
   const t = tree()
   const level = req.command === "nagi" || !t.byId[req.command] ? t.root : t.byId[req.command]
-  const q = String(req.query || "").trim()
-  const out = q === "" ? level.children.map(c => item(c, t.byId, "")) : search(level, q, t.byId)
   for (const w of warnings) console.error("nagi menu: " + w)
-  return { items: out.filter(Boolean) }
+  return { items: level.children.map(c => item(c, t.byId, "")).filter(Boolean), all: everything(level, t.byId),
+           until: [MENU, join(CONFIG, "menu.json")] }
 }
 
 if (import.meta.url === "file://" + process.argv[1]) {

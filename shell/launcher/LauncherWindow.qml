@@ -199,6 +199,13 @@ LazyLoader {
       border.width: win.edge
       border.color: Theme.color.border
 
+      // until its first frames are on screen (Launcher.timing)
+      Connections {
+        target: card.Window.window
+        enabled: Launcher.timing.content === 0
+        function onFrameSwapped() { Launcher.frameShown() }
+      }
+
       // where a drag out is: back over the launcher, it stays open
       DropArea {
         anchors.fill: parent

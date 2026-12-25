@@ -2,8 +2,9 @@
 // ({ item, ranges, subtitleRanges }), and the action panel's list. Plain JS, no Qt globals,
 // no imports.
 
-function section(label) {
-  return { type: "section", label: label }
+// `key` tells a row from the others: a list that changed keeps the rows it still has (47b2)
+function section(label, at) {
+  return { type: "section", key: "section:" + label + ":" + (at || 0), label: label }
 }
 
 // groups of hits → rows; an item row's `at` is its place among the items
@@ -12,9 +13,9 @@ function rowsOf(groups) {
   let at = 0
   for (const g of groups) {
     if (g.hits.length === 0) continue
-    if (g.label !== "") rows.push(section(g.label))
+    if (g.label !== "") rows.push(section(g.label, rows.filter(r => r.type === "section" && r.label === g.label).length))
     for (const h of g.hits) {
-      rows.push({ type: "item", at: at, item: h.item, ranges: h.ranges, subtitleRanges: h.subtitleRanges })
+      rows.push({ type: "item", key: "item:" + h.item.key, at: at, item: h.item, ranges: h.ranges, subtitleRanges: h.subtitleRanges })
       at++
     }
   }
@@ -51,6 +52,14 @@ function list(hits) {
 
 function items(rows) {
   return rows.filter(r => r.type === "item")
+}
+
+// where the selection goes when the list changes by itself (a new answer, not a new search): the
+// first item stays the first, any other is followed to its new place; gone, the place is kept
+function follow(items, key, selected) {
+  if (selected <= 0 || key === "") return selected
+  const at = items.findIndex(i => i.item.key === key)
+  return at < 0 ? selected : at
 }
 
 // the row of the n-th item (-1: none)

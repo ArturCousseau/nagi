@@ -26,7 +26,7 @@ backend. No QML in v1: the launcher draws everything from the backend's data.
    never names it (`tests/extras/boundary.test.mjs`);
 3. `<config>/launcher/extensions/` the user's (`~/.config/nagi/…`): may override a native one.
 
-Read at shell start and every time the launcher opens (`nagi launcher ext list --json`).
+Read at shell start and when something in these folders changes (`nagi launcher ext list --json`; "Speed", below).
 
 **manifest.json**
 
@@ -45,7 +45,7 @@ Read at shell start and every time the launcher opens (`nagi launcher ext list -
 
 A **command**: `{ id, name, icon, tint, mode, keywords, subtitle, search, debounceMs,
 timeoutMs, minQuery, detail, placeholder, filters, root, rootMinQuery, rootLimit, recent,
-actionKeys, confirm }`.
+actionKeys, confirm, thumbnails }`.
 
 | Key | Default | |
 |---|---|---|
@@ -69,6 +69,7 @@ actionKeys, confirm }`.
 | `columns` | 0 (`launcher.gridColumns`) | a grid: tiles in a row, 1 to 12 (47b; Screenshots 3) |
 | `tileRatio` | none (`launcher.gridTileHeight`) | a grid: the picture frame's proportion, `"16:10"` |
 | `fit` | `cover` | a grid's pictures: `cover` fills the frame, `contain` shows the whole picture |
+| `thumbnails` | `false` | a grid: the launcher makes and keeps the pictures' thumbnails (47b2, "Thumbnails" below) |
 
 **Icons**: a name in `shell/icons/icons.json` (`folder`), `mark:<one character>` (the character itself, display font: `mark:凪`), `theme:<name>` (the icon theme,
 through `services/AppIcons`, the dock's resolver), or an absolute picture path.
@@ -92,7 +93,7 @@ Settings**: Screenshots and Capture as the Capture page (purple), Switch Theme a
 ```
 `place` (47b): the `enter` of the item the user went into, `""` at the command's start: list and search inside it.
 A grid's request also has `"tile": { "width", "height" }` (47b): the picture frame in real pixels at the monitor's
-scale, the box a thumbnail should fit (`thumbnails(files, tile)` in `lib/files.mjs`).
+scale, and `"store"`, where the launcher keeps this command's thumbnails (`""` without `thumbnails`, "Thumbnails" below).
 `action` and `item` only with context `action` (a `backend` action, or an `action` command:
 `action: "run"`, `item: ""`).
 
@@ -107,7 +108,9 @@ scale, the box a thumbnail should fit (`thumbnails(files, tile)` in `lib/files.m
 A list or grid answer may also carry **`total`** (how many there are before the limit: a grid's
 heading says it) and **`watch`** (an absolute folder it lists: while the command is on screen
 the shell runs `inotifywait` on it and, when it changes, asks again at once, keeping the old
-items until the new ones arrive; no polling).
+items until the new ones arrive; no polling). Two more for the memory (47b2, "Speed"): **`until`** (files or folders, absolute:
+the answer holds until one of them changes, so opening it again starts no process) and **`all`** (with `search: "local"`: what
+a search looks in when it is more than the `items` on show, as the Nagi menu's whole tree).
 
 **`limit`** is 200 at first. A long list asks for more: when the selection gets within 12 of
 the end, or the view is scrolled to its end, and the last answer was a full page, the same
@@ -124,7 +127,8 @@ A backend that returns `total` > `limit` items is paged this way; sorting must b
 | `enter` | a place of the same command to go into (47b: a folder's path): Tab, or → at the end of the search, opens the command again one level down with it as `place` (the title in the search's placeholder and the footer), Backspace with an empty search or Esc comes back; ctrl K lists it ("Go Inside"). ↵ stays the first action. Works from the root too |
 | `drag` | what it is dragged out as: `{ file: "/abs" }` (text/uri-list, + the path as text) \| `{ text: "…" }` \| `{ image: "/abs.png" }` (image/png + its URI) |
 | `detail` | `{ text, mono, image: "/abs", metadata: [{ label, value }] }` (the side panel, a detail view) |
-| `image` | a grid tile's picture (`/abs`) |
+| `image` | a grid tile's picture (`/abs`): the original |
+| `thumb` | its thumbnail, when there is one already (47b2, "Thumbnails" below); without it the tile stays neutral until the launcher has made one |
 | `glyph` | a grid tile's text, drawn big (`launcher.emojiSize`) in the system's emoji font: Emoji |
 | `hero` | the item as a big answer row instead of a line (45c, Math): `{ from?: side, to: side, note }`, `side = { value, unit, unitFirst, label }`: two values (display font; a long one shrinks, then wraps) with an arrow and a line between, `to` alone is centred, the note under. Selected and run like any row. Tokens `launcher.hero*` |
 
@@ -155,6 +159,31 @@ a timeout, invalid JSON or the wrong shape shows that error where the command's 
 be (`color.warning`) and logs one `launcher: extension <id>: …` warning; the root and the
 other extensions go on. Each command's view is its own `Loader` (a new command builds a new
 one). Try a backend from the terminal: `./backend.sh '{"command":"items","query":""}' | jq`.
+
+## Speed (47b2)
+
+Nothing that opens waits for a process. Targets: window and content within 100 ms from the second opening on.
+- **Kept answers**: each command's first answer (no query) stays in the shell's memory, never on disk. Opening
+  shows it at once and asks again `LauncherExtensions.askAgainMs` later; the list changes only if the answer did, and
+  only the rows that changed (`ScriptModel` by `key`). The first item selected stays the first (a new clipboard entry
+  is the selected one); any other selection follows its item (`View.follow`). Nothing says "updating". With `until`
+  it isn't asked again before a change. An extension with `secrets` is never kept; `nagi clipboard wipe` and an action that
+  asked to be confirmed forget theirs (IPC `launcherForget <ext>`).
+- **What is watched** (`LauncherWatch`, one `inotifywait` that ends with the shell; `js/watch.js`): `nagi launcher folders`
+  says the folders (extensions, apps, missing `requires`, `launcher.json`, the state, every `until`). A change reads
+  again only what it touches: the extension list, the app index, favorites, recents. The caps are read again when Hyprland
+  reloads. Without `inotifywait` everything is read at each opening, as before.
+- **The key**: Hyprland tells the shell by an event (`nagi_launcher`, `hypr.md`), not through `nagi` and `qs ipc`: 88 ms from key
+  to window instead of 388 in nested.
+- **Measuring**: `nagi launcher status --json` `timing`: ms since the epoch when it was told to open, of the first frame with
+  the keyboard and of the first with content. `tests/nested/launcher-speed.test.mjs` fails when an opening waits again.
+
+**Thumbnails** (a grid whose items have an `image`): `"thumbnails": true` in the command. The backend answers at once with
+the originals and, when made, `thumb` (`peek`, `ready` of `lib/thumbs.mjs`; a backend in another language leaves it out). The launcher
+runs `lib/thumbs.mjs serve` at low priority for the missing ones, what is on screen first; each tile stays a neutral
+frame of the final size until its own is ready; a picture that can't be read shows the icon. One size per command, the sharpest
+monitor's (it only grows), so another monitor makes nothing again. Store: `<cache>/thumbs/<ext>-<cmd>/`, keyed by path, size and
+mtime; those whose picture is gone or changed are deleted at the end of a run. `nagi capture` makes the new picture's.
 
 ## Secrets
 
@@ -242,7 +271,7 @@ letter or digit is refused. Settings > Shortcuts edits the same file.
 
 `nagi launcher shortcuts apply` writes `<config>/hypr/launcher.lua` (loaded by
 `default/hypr/hyprland.lua` after `user.lua`, before `settings.lua`; never `~/dotfiles`):
-one `hl.bind(…, "launcher toggle <cmd>")` per shortcut, description `Nagi launcher: <name>` (the mark of its own binds).
+one `hl.bind(…, open("<cmd>"))` per shortcut (`nagi_launcher`, or `nagi launcher toggle` when it isn't there), description `Nagi launcher: <name>` (the mark of its own binds).
 Left out (a comment in the file, a warning): a key Hyprland binds already (`hyprctl binds`,
 the launcher's own binds aside), an unknown command, a bad key, a second name for the same
 command. It reloads Hyprland only under Nagi's config or nested. `shortcuts [list] [--json]`
@@ -276,7 +305,7 @@ The search filters the rows by title ("Search options…"). The shell watches `l
 ## Downloads and Screenshots (45b, native, `backend.mjs`, Node)
 
 `shell/launcher/lib/files.mjs` is what they share (listing, mime type and its icon name in the
-icon theme, "3 h ago", the day label, thumbnails, the clipboard, the trash).
+icon theme, "3 h ago", the day label, the clipboard, the trash).
 - **Downloads** (`downloads/downloads`, HYPR+SHIFT+D): a list with the detail panel, a backend
   search (every keystroke, over the whole folder), filters All / Images / Documents / Archives /
   Audio & Video. The folder: `NAGI_DOWNLOADS_DIR` (tests, nested), else the `folder` preference,
@@ -290,8 +319,7 @@ icon theme, "3 h ago", the day label, thumbnails, the clipboard, the trash).
   Clipboard (↵, ctrl C), Open (ctrl O), Edit (ctrl E: `nagi capture edit`, the notification's
   satty), Show in Folder (ctrl ↵), Move to Trash (ctrl X). Drag: as image (png) or file.
   Three to a row, 16:10, the whole picture (47b).
-  Thumbnails (`tile`'s size, never bigger than the picture; vips, else magick) are made once into `$NAGI_THUMBNAIL_DIR` or
-  `~/.cache/nagi/launcher/thumbs`, keyed by path, size, mtime and box: opening again only lists.
+  Thumbnails ("Thumbnails" above; vips, else magick) go to `$NAGI_THUMBNAIL_DIR` or `~/.cache/nagi/launcher`, never bigger than the picture.
 - **Trash**: `nagi trash put` (`gio trash`, `$NAGI_TRASH_DIR` in tests): never a delete, no
   confirmation, "Moved to trash · Undo" for 5 s. Undo reads the `.trashinfo` of the home trash and
   moves the file back (never over an existing one).
@@ -322,6 +350,7 @@ the user's `<config>/menu.json` merged over it by id (`hidden`, `after`, new nod
 extension's folder, `shell/js/command.js` shared with Settings). A category opens a list (a `push` action), a command
 runs (`run`, the `nagi …` line as an argv, no shell; ctrl C copies it). A node's keys `hint` (dim text after a category's
 name) and `tint` (its icon's color, above; a node without one takes its category's) are in `menu.json`. A search looks in the whole tree (name, keywords, hint, path) and says where each result lives.
+The backend gives the whole tree once (`all`, `until` its two files): the launcher searches it (`Search.deep`), no process per key (47b2).
 `nagi/capture` and `nagi/toggle` are hidden commands: the same tree opened on that category (`SUPER + CTRL + C`, the
 Toggles applet's right click). `nagi menu [open|close|toggle] [capture|toggle]` still works and goes there.
 
@@ -399,16 +428,16 @@ Pass `NAGI_STATE_DIR`, `XDG_*`, `HOME` and `NAGI_QALC_DATA` temporary in a test 
 `nagi launcher [open|close|toggle] [ext[/cmd]]` (toggle on another command goes there) ·
 `status [--json]` (tests: open, focused, dragging, level, kind, mode, query, filter, place, selected,
 items, titles, sections, actions, position, drag, pending, error, errorKind, detail, notice, undo, total,
-configure, panel, extensions, apps) · `ext list [--json] | new <name> | secret set|clear|status <ext> <id>` ·
-`shortcuts [list|apply|check|set]` · `favorite add|remove|up|down <key> | list [--json]` · `recent list|remove|clear` · `config pref <ext> <id> <json> | alias <cmd|key> <alias|none>` · `submap hold [seconds]` (the key recorder's). IPC: `launcher`, `launcherStatus`. `nagi app index`: the
+configure, panel, extensions, apps, caps, thumbnails, timing) · `folders [<path>…]` (what the shell watches) · `ext list [--json] | new <name> | secret set|clear|status <ext> <id>` ·
+`shortcuts [list|apply|check|set]` · `favorite add|remove|up|down <key> | list [--json]` · `recent list|remove|clear` · `config pref <ext> <id> <json> | alias <cmd|key> <alias|none>` · `submap hold [seconds]` (the key recorder's). IPC: `launcher`, `launcherStatus`, `launcherForget`. `nagi app index`: the
 desktop files and the ids whose entry says `Hidden=true` (Quickshell's DesktopEntry has no
 such property).
 
 - `shell/launcher/`: `Launcher` (state), `LauncherExtensions` (scan, preferences, runs),
-  `LauncherRun`, `LauncherProcess`, `LauncherWindow`, `LauncherList`, `LauncherGrid`,
+  `LauncherWatch`, `LauncherThumbs`, `LauncherRun`, `LauncherProcess`, `LauncherWindow`, `LauncherList`, `LauncherGrid`,
   `LauncherRow`, `LauncherTile`, `LauncherDetail`, `LauncherActions`, `LauncherIcon`,
   `KeyCap(s)`, `LauncherField`, `LauncherMarked`, `LauncherDragSource`,
-  `LauncherConfigure`, `LauncherHero`, `LauncherHeroSide`; `js/` pure: manifest, actions, items, search, nav, view, configure, favorites, frecency, place
+  `LauncherConfigure`, `LauncherHero`, `LauncherHeroSide`; `js/` pure: manifest, actions, items, search, nav, view, configure, favorites, frecency, place, watch
   (tests: `tests/launcher/`).
   `bin/nagi-launcher.mjs` loads `js/manifest.js` too (one set of rules).
 - `extensions/apps/`: Apps (builtin): DesktopEntries minus NoDisplay and Hidden, the first

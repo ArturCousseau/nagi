@@ -29,6 +29,7 @@ Singleton {
 
   // ------------------------------------------------------------ Apps (builtin)
   // DesktopEntries scans the application folders in the background on first use
+  // (read again by Quickshell when a file of theirs changes)
   readonly property var appEntries: Items.visibleApps(DesktopEntries.applications.values.map(d => ({
     id: d.id, name: d.name, genericName: d.genericName, keywords: Array.from(d.keywords || []),
     icon: d.icon, noDisplay: d.noDisplay, hidden: root.hiddenApps[d.id] === true
@@ -40,25 +41,50 @@ Singleton {
   property var hiddenApps: ({})
 
   function _findPaths() {
+    paths.again = paths.running
     if (!paths.running) paths.running = true
+  }
+
+  // each list is read when the shell starts and when its files change, not at every opening (47b2)
+  Component.onCompleted: root._load()
+  function _load() {
+    root._findPaths()
+    root._loadFavorites()
+    root._loadRecents()
+  }
+
+  Connections {
+    target: LauncherWatch
+    function onChanged(kind) {
+      if (kind === "apps" || kind === "again") root._findPaths()
+      else if (kind === "favorites") root._loadFavorites()
+      else if (kind === "recents") root._loadRecents()
+    }
   }
 
   Process {
     id: paths
+    property bool again: false
     command: [root.nagi, "app", "index"]
     stdout: StdioCollector { id: pathsOut }
     onExited: code => {
+      if (again) Qt.callLater(root._findPaths)
       if (code !== 0) return
       try {
         const v = JSON.parse(pathsOut.text)
-        root.appPaths = v.paths || {}
         const hidden = {}
         for (const id of v.hidden || []) hidden[id] = true
-        root.hiddenApps = hidden
+        if (!root._same(root.appPaths, v.paths || {})) root.appPaths = v.paths || {}
+        if (!root._same(root.hiddenApps, hidden)) root.hiddenApps = hidden
       } catch (e) {
         console.warn("launcher: can't read the desktop file paths: " + e.message)
       }
     }
+  }
+
+  // a list that came the same is not set again: nothing is drawn for it
+  function _same(a, b) {
+    return JSON.stringify(a) === JSON.stringify(b)
   }
 
   // ------------------------------------------------------------ state
@@ -95,12 +121,15 @@ Singleton {
   }
   readonly property int tileWidth: cellWidth - Theme.launcher.gridGap
   readonly property int tileHeight: command && command.tileRatio > 0 ? Math.round(tileWidth / command.tileRatio) : Theme.launcher.gridTileHeight
-  // the scale of the monitor it opened on
+  // the scale of the monitor it opened on: what a picture is drawn at
   property real scale: 1
-  readonly property var tilePixels: ({
-    width: Math.round((tileWidth - 2 * Theme.launcher.border) * scale),
-    height: Math.round((tileHeight - 2 * Theme.launcher.border) * scale)
-  })
+  readonly property var tilePixels: _pixels(scale)
+  // of the sharpest monitor: what a thumbnail is made at, one size for all of them (47b2)
+  readonly property var thumbPixels: _pixels(Hyprland.monitors.values.reduce((s, m) => Math.max(s, m.scale || 1), 1))
+  function _pixels(s) {
+    return { width: Math.round((tileWidth - 2 * Theme.launcher.border) * s),
+             height: Math.round((tileHeight - 2 * Theme.launcher.border) * s) }
+  }
   readonly property var filters: command ? command.filters : []
   readonly property string filter: top.filter || (filters.length > 0 ? filters[0].id : "")
   readonly property string filterTitle: {
@@ -162,7 +191,8 @@ Singleton {
   function _favoritesDone(code, out) {
     if (code !== 0) return
     try {
-      root.favorites = JSON.parse(out).favorites || []
+      const list = JSON.parse(out).favorites || []
+      if (!root._same(list, root.favorites)) root.favorites = list
     } catch (e) {
       console.warn("launcher: can't read the favorites: " + e.message)
     }
@@ -233,14 +263,16 @@ Singleton {
     try {
       const v = JSON.parse(out)
       root.recentCount = v.count
-      root.recentExclude = v.exclude || []
-      root.recents = v.items || []
+      if (!root._same(root.recentExclude, v.exclude || [])) root.recentExclude = v.exclude || []
+      if (!root._same(root.recents, v.items || [])) root.recents = v.items || []
     } catch (e) {
       console.warn("launcher: can't read the recent items: " + e.message)
     }
   }
 
+  property real _recentsAt: 0
   function _loadRecents() {
+    root._recentsAt = Date.now()
     LauncherExtensions.cli(["recent", "list", "--json"], (code, out) => root._recentsDone(code, out))
   }
 
@@ -330,12 +362,12 @@ Singleton {
       const backend = root.command.search === "backend"
       if (!backend || q.length >= root.command.minQuery)
         wanted.push({ key: root.command.key, query: backend ? q : "", filter: root.filter, context: "command",
-                      place: root.place ? root.place.id : "", tile: root.mode === "grid" ? root.tilePixels : null })
+                      place: root.place ? root.place.id : "", tile: root.mode === "grid" ? root.thumbPixels : null })
     }
     LauncherExtensions.want(wanted)
   }
 
-  onTilePixelsChanged: Qt.callLater(root._sync)
+  onThumbPixelsChanged: Qt.callLater(root._sync)
   onNavChanged: Qt.callLater(root._sync)
   onOpenChanged: {
     if (!root.open) KeyRecorder.stop("launcher")
@@ -381,6 +413,8 @@ Singleton {
     if (top.kind === "command") {
       if (!found || mode === "detail" || mode === "action") return []
       const all = found.ext.builtin === "apps" ? appItems : cacheEntry ? cacheEntry.items : []
+      // a menu's whole tree, searched here
+      if (searching && command.search === "local" && cacheEntry && cacheEntry.all.length > 0) return View.list(Search.deep(cacheEntry.all, query))
       return View.list(Search.filter(all, query, command.search === "local", aliases))
     }
     if (!searching) {
@@ -415,6 +449,55 @@ Singleton {
   }
   onSelectedChanged: if (open && items.length > 0 && selected >= items.length - 12) more()
 
+  // ------------------------------------------------------------ what is selected stays selected
+  // a list that changed by itself (an answer that came later) keeps the item, not the place; the
+  // first one stays the first (js/view.js follow)
+  property var _chosen: ({ where: "", key: "" })
+
+  function _where() {
+    return JSON.stringify([depth, top.kind, top.key, place ? place.id : "", query, filter])
+  }
+
+  function _choose() {
+    const i = items.length > 0 && !configuring ? items[Math.max(0, Math.min(top.selected, items.length - 1))] : null
+    root._chosen = { where: root._where(), key: i ? i.item.key : "" }
+  }
+
+  onItemsChanged: {
+    if (!open) return
+    if (!configuring && _chosen.where === _where()) {
+      const at = View.follow(items, _chosen.key, top.selected)
+      if (at !== top.selected) root.nav = Nav.select(root.nav, at)
+    }
+    root._choose()
+    Qt.callLater(root._wantPictures)
+  }
+
+  // ------------------------------------------------------------ a grid's pictures (47b2)
+  function _wantPictures() {
+    if (!open || !command || !command.thumbnails || !cacheEntry) return
+    const missing = items.map(i => i.item).filter(i => i.image !== "" && i.thumb === "").map(i => i.image)
+    LauncherThumbs.want(command.key.replace("/", "-"), thumbPixels, cacheEntry.watch, missing)
+  }
+
+  // the tiles on screen
+  function seePictures(from, count) {
+    if (command && command.thumbnails) LauncherThumbs.first(items.slice(from, from + count).map(i => i.item.image))
+  }
+
+  // ------------------------------------------------------------ how long it took
+  // the last opening, ms since the shell was told: { window: on screen with the keyboard, content:
+  // the first frame with what was asked for }, 0 not yet (`launcher status --json`, tests)
+  property var timing: ({ window: 0, content: 0 })
+  property real _toldAt: 0
+
+  function frameShown() {
+    if (!focused) return
+    const now = Math.max(1, Date.now() - _toldAt)
+    const there = !pending && (items.length > 0 || error !== "" || top.kind !== "root")
+    if (timing.window === 0 || there) root.timing = { window: timing.window || now, content: there ? now : 0 }
+  }
+
   signal reveal()
 
   // ------------------------------------------------------------ open, close
@@ -434,6 +517,8 @@ Singleton {
     Dialogs.closeMenu()
     root.closePanel()
     if (!root.open) {
+      root._toldAt = Date.now()
+      root.timing = { window: 0, content: 0 }
       const m = Hyprland.focusedMonitor
       root.scale = m && m.scale > 0 ? m.scale : 1
       root.notice = ""
@@ -442,10 +527,13 @@ Singleton {
       root.hotkeyMessage = ""
       root._pointer = null
       LauncherExtensions.reset()
-      LauncherExtensions.scan()
-      root._findPaths()
-      root._loadFavorites()
-      root._loadRecents()
+      // nobody is watching the files: ask again, behind what is known
+      if (!LauncherWatch.running) {
+        LauncherExtensions.scan()
+        root._load()
+      } else if (root.recents.some(e => e.raw && e.raw.drag) && root._toldAt - root._recentsAt > 60000) {
+        root._loadRecents()   // a file that was opened from here may be gone
+      }
     }
     root.nav = Nav.start(f ? f.cmd.key : "")
     if (!root.open) console.info("launcher: open " + (f ? f.cmd.key : "root"))
@@ -511,17 +599,21 @@ Singleton {
 
   function move(delta) {
     root.nav = Nav.select(root.nav, Nav.step(root.selected, delta, root.items.length))
+    root._choose()
     root.reveal()
   }
 
   // a grid: ← → one tile, ↑ ↓ a row
   function gridMove(delta) {
     root.nav = Nav.select(root.nav, Nav.gridStep(root.selected, delta, root.items.length))
+    root._choose()
     root.reveal()
   }
 
   function select(index) {
-    if (index >= 0 && index < root.items.length) root.nav = Nav.select(root.nav, index)
+    if (index < 0 || index >= root.items.length) return
+    root.nav = Nav.select(root.nav, index)
+    root._choose()
   }
 
   // the next filter (Tab), the one before (shift Tab)
@@ -630,7 +722,10 @@ Singleton {
     if (key === "") return
     const action = { id: row.action, title: row.title, type: "backend", key: "", confirm: row.confirm }
     const ask = Actions.confirmSpec(action, row.title)
-    const go = () => root._runBackend(key, row.action, "")
+    const go = () => {
+      LauncherExtensions.forget(key.split("/")[0])
+      root._runBackend(key, row.action, "")
+    }
     if (!ask) {
       go()
       return
@@ -745,7 +840,11 @@ Singleton {
     }
     root.close("confirm " + action.id)
     Qt.callLater(() => {
-      const refused = Dialogs.ask(ask, () => root._execute(item, action))
+      const refused = Dialogs.ask(ask, () => {
+        // it may delete what the command lists: not shown again from memory
+        LauncherExtensions.forget(root._commandOf(item).split("/")[0])
+        root._execute(item, action)
+      })
       if (refused !== "") console.warn("launcher: " + refused)
     })
   }
@@ -787,6 +886,8 @@ Singleton {
         if (root.open && value.close === false) root._say(value.notice, offer ? Theme.motion.launcherUndo : 0)
         else console.info("launcher: " + value.notice)
       }
+      // closed before its list came again
+      if (!root.open && value.close === false) LauncherExtensions.forget(key.split("/")[0])
       if (value.close !== false) root.close("action done")
       // what it did (a file to the trash) may change the root's lists
       else if (root.open) {
@@ -885,7 +986,11 @@ Singleton {
     function onRawEvent(event) {
       if (event.name !== "custom") return
       const e = Place.parse(event.data)
-      if (e) root._pointerEvent(e)
+      if (e) return root._pointerEvent(e)
+      // the launcher's keys (default/hypr/bindings.lua, 47b2): no process in between
+      const k = Place.key(event.data)
+      const refused = k ? root.commandLine(k.action, k.key) : ""
+      if (refused !== "") console.warn("launcher: " + refused)
     }
   }
 
@@ -990,6 +1095,7 @@ Singleton {
   function statusJson() {
     return JSON.stringify({
       open: root.open,
+      timing: root.timing,
       focused: root.focused,
       dragging: root.dragging,
       position: root.geometry ? { x: root.geometry.x, y: root.geometry.y, moved: root.positions[root.geometry.monitor] !== undefined } : null,
@@ -1018,6 +1124,8 @@ Singleton {
         description: root.configItems.map(r => r.description), recording: root.recording, editing: root.editing } : null,
       panel: root.panelOpen ? root.panelActions.map(a => a.id) : null,
       extensions: LauncherExtensions.ids(),
+      caps: LauncherExtensions.caps,
+      thumbnails: Object.values(LauncherThumbs.ready).filter(t => t !== "").length,
       apps: root.appItems.length,
       favorites: root.favoriteKeys,
       recent: root.recentKeys,

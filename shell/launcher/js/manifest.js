@@ -97,6 +97,8 @@ function command(raw, ext, warn) {
     columns: mode === "grid" ? int(raw.columns, 0, 0, 12) : 0,
     tileRatio: mode === "grid" ? ratio(raw.tileRatio, say) : 0,
     fit: raw.fit === "contain" ? "contain" : "cover",
+    // 47b2: `image` is the picture itself, however big: the launcher makes the small one, apart
+    thumbnails: mode === "grid" && raw.thumbnails === true,
     placeholder: str(raw.placeholder) || "Search " + raw.name + "…",
     filters: filters,
     root: raw.root === true && mode !== "action" && mode !== "detail",
@@ -216,12 +218,19 @@ function preferences(ext, user) {
   return out
 }
 
+// a command's folder of thumbnails (lib/thumbs.mjs)
+function store(cmd) {
+  return cmd.key.replace("/", "-")
+}
+
 // the JSON argument of one run. context: "root" | "command" | "action"
 function request(cmd, o) {
   const r = { command: cmd.id, context: o.context, query: str(o.query), filter: str(o.filter), place: str(o.place),
               limit: int(o.limit, LIMIT, 1, MAX_LIMIT), preferences: o.preferences || {} }
-  // a grid's picture frame in real pixels: the size a thumbnail should have
-  if (isObject(o.tile)) r.tile = { width: int(o.tile.width, 0, 0, 4096), height: int(o.tile.height, 0, 0, 4096) }
+  // a grid's picture frame in real pixels (of the sharpest monitor), and where the launcher keeps
+  // its thumbnails ("" it makes none)
+  if (isObject(o.tile)) r.tile = { width: int(o.tile.width, 0, 0, 4096), height: int(o.tile.height, 0, 0, 4096),
+                                   store: cmd.thumbnails ? store(cmd) : "" }
   if (o.context === "action") {
     r.action = str(o.action)
     r.item = str(o.item)

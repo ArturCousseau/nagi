@@ -129,6 +129,11 @@ ShellRoot {
       return Launcher.commandLine(action, key)
     }
 
+    // `nagi clipboard wipe`: what the launcher keeps of that extension in memory goes too
+    function launcherForget(extension: string): void {
+      LauncherExtensions.forget(extension)
+    }
+
     function launcherStatus(): string {
       return Launcher.statusJson()
     }

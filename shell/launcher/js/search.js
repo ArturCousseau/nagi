@@ -4,10 +4,13 @@
 // shell/menu/js/search.js's (the menu goes once the launcher covers it). Plain JS, no Qt
 // globals, no imports.
 
+var PLAIN = /^[\x00-\x7f]*$/
+
 // lower case without accents, one character per character (so ranges fit the original)
 function fold(s) {
-  let out = ""
   const t = String(s || "")
+  if (PLAIN.test(t)) return t.toLowerCase()
+  let out = ""
   for (let i = 0; i < t.length; i++) {
     const c = t.charAt(i)
     const d = c.normalize ? c.normalize("NFD") : c
@@ -77,9 +80,7 @@ function match(item, query) {
   return { score: score, ranges: mergeRanges(ranges), subtitleRanges: mergeRanges(subRanges) }
 }
 
-function compareTitles(a, b) {
-  const x = fold(a.title)
-  const y = fold(b.title)
+function compareNames(x, y) {
   return x < y ? -1 : x > y ? 1 : 0
 }
 
@@ -114,7 +115,8 @@ function rank(items, query, aliases, frecency) {
     if (m || alias) hits.push({ item: it, score: (m ? m.score : 0) + (alias ? ALIAS_SCORE : 0), alias: alias,
                                 ranges: m ? m.ranges : [], subtitleRanges: m ? m.subtitleRanges : [] })
   }
-  hits.sort((a, b) => b.score - a.score || used(b.item) - used(a.item) || compareTitles(a.item, b.item))
+  for (const h of hits) h.name = fold(h.item.title)
+  hits.sort((a, b) => b.score - a.score || used(b.item) - used(a.item) || compareNames(a.name, b.name))
   return hits.map(h => ({ item: h.item, ranges: h.ranges, subtitleRanges: h.subtitleRanges, alias: h.alias }))
 }
 
@@ -156,7 +158,27 @@ function filter(items, query, strict, aliases) {
   return out
 }
 
+// an answer's `all` (47b2: a menu's whole tree, searched here): every word somewhere in the
+// title, the keywords or the subtitle, also inside a word. The ones named so first, a name that
+// starts so before; else the order given
+function deep(items, query) {
+  const q = words(query)
+  const hits = []
+  items.forEach((it, at) => {
+    const title = fold(it.title)
+    const hay = [title, (it.keywords || []).map(fold).join(" "), fold(it.subtitle)].join(" ")
+    if (!q.every(w => hay.indexOf(w) >= 0)) return
+    hits.push({ item: it, at: at, rank: !q.every(w => title.indexOf(w) >= 0) ? 2 : title.indexOf(q[0]) === 0 ? 0 : 1 })
+  })
+  hits.sort((a, b) => a.rank - b.rank || a.at - b.at)
+  return hits.map(h => {
+    const m = match(h.item, query)
+    return { item: h.item, ranges: m ? m.ranges : [], subtitleRanges: m ? m.subtitleRanges : [] }
+  })
+}
+
 // by name (the root with no query)
 function alphabetical(items) {
-  return items.slice().sort(compareTitles).map(it => ({ item: it, ranges: [], subtitleRanges: [] }))
+  return items.map(it => ({ item: it, name: fold(it.title) })).sort((a, b) => compareNames(a.name, b.name))
+    .map(h => ({ item: h.item, ranges: [], subtitleRanges: [] }))
 }

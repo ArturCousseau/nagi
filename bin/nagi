@@ -1526,6 +1526,8 @@ cmd_clipboard() {
       exit 1 ;;
     store | status | wipe)
       command -v node >/dev/null || die "needs 'node' (not in PATH; package: nodejs)"
+      # the launcher keeps the last list it showed: that goes too
+      if [[ $action == wipe ]]; then (menu_ipc launcherForget clipboard) >/dev/null 2>&1 </dev/null & fi
       exec env NAGI_PATH="$NAGI_PATH" NAGI_CONFIG_DIR="$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-clipboard.mjs" "$@" ;;
     *) die "usage: nagi clipboard watch | store | status [--json] | wipe" ;;
   esac
@@ -1535,7 +1537,7 @@ cmd_launcher() {
   local action=${1:-toggle} out json
   local usage="usage: nagi launcher [open|close|toggle] [ext[/cmd]] | status [--json] | ext list|new|secret | shortcuts [list|apply|check|set] | config pref|alias | favorite add|remove|up|down|list | recent list|remove|clear"
   case $action in
-    ext | shortcuts | caps | config | favorite | recent) launcher_js "$@" ;;
+    ext | shortcuts | caps | config | favorite | recent | folders) launcher_js "$@" ;;
     submap) launcher_submap "${2:-}" "${3:-}" ;;
     open | close | toggle)
       (($# <= 2)) || die "$usage"
@@ -3316,6 +3318,8 @@ cmd_capture() {
     rm -f -- "$file"
   fi
   if [[ $save == true ]]; then
+    # the launcher's thumbnail of it, before Screenshots is opened
+    setsid -f nice -n 10 node "$NAGI_PATH/shell/launcher/lib/thumbs.mjs" add "$file" >/dev/null 2>&1 </dev/null || true
     cap_notify image "$file" "$copy"
     echo "$file"
   elif [[ $copy == true ]]; then

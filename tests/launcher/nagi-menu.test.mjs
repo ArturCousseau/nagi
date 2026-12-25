@@ -14,6 +14,7 @@ import { load, plain } from "../dock/load.mjs"
 const repo = fileURLToPath(new URL("../../", import.meta.url))
 const Manifest = load("launcher/js/manifest.js")
 const View = load("launcher/js/view.js")
+const Search = load("launcher/js/search.js")
 const Favorites = load("launcher/js/favorites.js")
 const Command = load("js/command.js")
 const temp = mkdtempSync(join(tmpdir(), "nagi-menu-test-"))
@@ -29,7 +30,7 @@ function ask(req, userMenu) {
     { env: { ...process.env, HOME: join(temp, "home"), NAGI_CONFIG_DIR: w }, encoding: "utf8" })
   assert.equal(r.status, 0, r.stderr)
   assert.equal(r.stderr, "")
-  return JSON.parse(r.stdout).items
+  return req.whole ? JSON.parse(r.stdout) : JSON.parse(r.stdout).items
 }
 
 // every node of the old tree: the new item has its label, section, command (argv) or children, in the same order
@@ -60,10 +61,14 @@ test("every node of the old menu is there: names, order, sections, commands, cop
 })
 
 test("a search finds nested commands by name, keyword and hint, saying where they are", () => {
-  assert.deepEqual(ask({ query: "inhibit" }).map(i => [i.title, i.subtitle]), [["Stay awake", "Toggles"]])
-  assert.deepEqual(ask({ query: "pacman" }).map(i => [i.title, i.subtitle]), [["Package", "Install"]])
-  assert.equal(ask({ query: "preferences" })[0].title, "Settings")
-  assert.equal(ask({ query: "zzqq" }).length, 0)
+  // the backend gives the whole tree once; the launcher searches it, no process per key (47b2)
+  const answer = ask({ whole: true })
+  const find = q => plain(Search.deep(answer.all, q)).map(h => h.item)
+  assert.deepEqual(find("inhibit").map(i => [i.title, i.subtitle]), [["Stay awake", "Toggles"]])
+  assert.deepEqual(find("pacman").map(i => [i.title, i.subtitle]), [["Package", "Install"]])
+  assert.equal(find("preferences")[0].title, "Settings")
+  assert.equal(find("zzqq").length, 0)
+  assert.ok(answer.until.some(p => p.endsWith("default/nagi/menu.json")))
 })
 
 test("capture and toggle are the same tree opened on that category", () => {
@@ -115,9 +120,9 @@ test("the root shows Favorites first, in the chosen order, and not again below",
 
 test("the Hyprland binds: HYPR+SPACE is the launcher, nothing starts or binds Vicinae in the base", () => {
   const binds = readFileSync(join(repo, "default/hypr/bindings.lua"), "utf8")
-  assert.match(binds, /HYPR \.\. " \+ SPACE", run\("launcher toggle"\)/)
-  assert.match(binds, /SHIFT \+ SPACE", run\("launcher toggle nagi"\)/)
-  assert.match(binds, /SUPER \+ CTRL \+ C", run\("launcher toggle nagi\/capture"\)/)
+  assert.match(binds, /HYPR \.\. " \+ SPACE", nagi_launcher\(""\)/)
+  assert.match(binds, /SHIFT \+ SPACE", nagi_launcher\("nagi"\)/)
+  assert.match(binds, /SUPER \+ CTRL \+ C", nagi_launcher\("nagi\/capture"\)/)
   const auto = readFileSync(join(repo, "default/hypr/autostart.lua"), "utf8")
   for (const text of [binds, auto.replace(/^--.*$/gm, "")]) assert.doesNotMatch(text.replace(/^--.*$/gm, ""), /vicinae/i)
   const sc = JSON.parse(readFileSync(join(repo, "default/nagi/launcher.json"), "utf8")).shortcuts

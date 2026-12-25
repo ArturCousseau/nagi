@@ -13,6 +13,7 @@
 // ║    config pref <ext> <id> <json value>   an extension preference      ║
 // ║    config alias <cmd|key> <alias|none>   a command's or app's alias   ║
 // ║    recent open|remove|clear|list        opened items, frecency       ║
+// ║    folders [<path>…]          what the shell watches for changes     ║
 // ║  Format: docs/agents/launcher-extensions.md.                         ║
 // ╚══════════════════════════════════════════════════════════════════════╝
 // Env (tests): NAGI_PATH, NAGI_CONFIG_DIR, XDG_CONFIG_HOME, XDG_DATA_HOME,
@@ -316,6 +317,8 @@ function lua(list) {
     "-- Written by `nagi launcher shortcuts apply` from launcher.json (default/nagi/launcher.json,",
     "-- then " + join(CONFIG, "launcher.json") + "). Don't edit: change launcher.json and apply again.",
     "local nagi = \"'\" .. (nagi_path or os.getenv(\"NAGI_PATH\")) .. \"/bin/nagi' \"",
+    "-- the base config's (default/hypr/bindings.lua): it tells the shell without a process",
+    "local open = nagi_launcher or function(key) return hl.dsp.exec_cmd(nagi .. \"launcher toggle \" .. key) end",
     ""
   ]
   for (const s of list) {
@@ -324,7 +327,7 @@ function lua(list) {
       lines.push(`-- left out: ${s.command} (${s.shortcut}): ${s.reason}`)
       continue
     }
-    lines.push(`hl.bind(${JSON.stringify(s.combo)}, hl.dsp.exec_cmd(nagi .. ${JSON.stringify("launcher toggle " + s.command)}), { description = ${JSON.stringify(BIND_TAG + s.name)} })`)
+    lines.push(`hl.bind(${JSON.stringify(s.combo)}, open(${JSON.stringify(s.command)}), { description = ${JSON.stringify(BIND_TAG + s.name)} })`)
   }
   return lines.join("\n") + "\n"
 }
@@ -665,6 +668,36 @@ function recent(op, key, opts, asJson) {
   else if (op === "clear") process.stdout.write("nagi: recent items cleared\n")
 }
 
+// ------------------------------------------------------------------ folders (47b2)
+// `folders [<path>…]`: what the shell watches (LauncherWatch), so that opening the launcher asks for
+// nothing: { watch: [folders that exist], extensions, apps: [roots], tools, state, config }. A root
+// that isn't there yet is watched by the nearest folder above it. <path>…: the `until` of answers
+function folders(until) {
+  const watch = new Set()
+  const isDir = p => { try { return statSync(p).isDirectory() } catch { return false } }
+  const above = p => { while (!isDir(p) && dirname(p) !== p) p = dirname(p); return p }
+  const tree = (dir, depth) => {
+    watch.add(dir)
+    if (depth > 0) for (const d of subdirs(dir)) tree(join(dir, d), depth - 1)
+  }
+  const extensions = [NATIVE, USER, join(REPO, "extras"), join(DATA, "nagi/extras")]
+  for (const r of extensions) if (!isDir(r)) watch.add(above(r))
+  for (const base of extensions.slice(2)) if (isDir(base)) tree(base, 1)
+  for (const r of roots()) if (isDir(r.dir)) tree(r.dir, 1)
+  // a tool some extension waits for: seen when it is installed
+  const missing = [...new Set(scan().flatMap(e => e.missing))]
+  const bins = missing.length ? (process.env.PATH || "").split(delimiter).filter(isDir) : []
+  for (const b of bins) watch.add(b)
+  const data = [DATA].concat((process.env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(delimiter)).filter(Boolean)
+  const apps = [...new Set(data.map(d => join(d, "applications")))]
+  for (const a of apps) if (isDir(a)) tree(a, 3); else watch.add(above(a))
+  const state = stateRoot()
+  for (const d of [state, CONFIG]) watch.add(above(d))
+  for (const p of until.filter(x => x.startsWith("/"))) if (isDir(p)) tree(p, 1); else watch.add(above(dirname(p)))
+  process.stdout.write(JSON.stringify({ watch: [...watch].sort(), extensions, apps,
+    tools: bins.flatMap(b => missing.map(t => join(b, t))), state, config: CONFIG }) + "\n")
+}
+
 // ------------------------------------------------------------------ main
 
 const [group, sub, ...rest] = process.argv.slice(2)
@@ -708,6 +741,8 @@ if (group === "ext") {
   if (["open", "remove", "clear"].includes(sub)) recent(sub, rest.filter(a => a !== "--json")[0], opts, json)
   else if (sub === "list" || sub === "--json" || !sub) recent("list", "", opts, json)
   else die("usage: nagi launcher recent open|remove|clear | list [--json]", 2)
+} else if (group === "folders") {
+  folders(process.argv.slice(3))
 } else if (group === "caps") {
   // the shell: the key caps of every working shortcut, by command
   const out = {}

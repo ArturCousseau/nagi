@@ -48,9 +48,10 @@ shell/
     js/                  # tree, merge, items, actions, extension, search, view, nav, command,
                          #   favorites: pure (tests/menu/)
   launcher/              # the new launcher (launcher-extensions.md): Launcher (state), LauncherExtensions
-                         #   (+ LauncherRun), LauncherWindow and its views; extensions/apps (builtin)
-    js/                  # manifest, actions, items, search, nav, view, configure, place: pure (tests/launcher/)
+                         #   (+ LauncherRun), LauncherWatch, LauncherThumbs, LauncherWindow and its views; extensions/apps (builtin)
+    js/                  # manifest, actions, items, search, nav, view, configure, place, watch: pure (tests/launcher/)
     lib/files.mjs        # what the Downloads and Screenshots backends share (extensions/downloads, screenshots: Node)
+    lib/thumbs.mjs       # a grid's thumbnails, made apart from the backends (47b2)
   settings/              # the settings window (settings.md): SettingsState (singleton), SettingsWindow,
                          #   Sidebar, PageView, SettingsRow + one control file per row type, BarView,
                          #   DisplaysView (+ DisplaysArrangement, DisplayRow, KeepCard), NetworkView

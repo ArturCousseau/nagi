@@ -1,5 +1,5 @@
 // Shared by the native file extensions (Downloads, Screenshots): listing a folder, the type of
-// a file and its icon from the icon theme, the "ago" and day labels, thumbnails in a cache,
+// a file and its icon from the icon theme, the "ago" and day labels,
 // the actions that touch the clipboard and the trash. Plain Node, no dependencies.
 // Env (tests): NAGI_TRASH_DIR, NAGI_DOWNLOADS_DIR, NAGI_CAPTURES_DIR, XDG_DATA_HOME, XDG_CACHE_HOME, XDG_CONFIG_HOME, NAGI_THUMBNAIL_DIR,
 // NAGI_ICON_THEME, NAGI_MIME_DIR, NAGI_NOW (epoch seconds).
@@ -8,8 +8,7 @@ import { readdirSync, statSync, readFileSync, writeFileSync, mkdirSync, existsSy
 import { join, extname, basename, dirname } from "node:path"
 import { homedir } from "node:os"
 import * as paths from "./paths.mjs"
-import { createHash } from "node:crypto"
-import { spawnSync, spawn } from "node:child_process"
+import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 
 const HOME = process.env.HOME || homedir()
@@ -282,62 +281,9 @@ export function fileDetail(f, mime, where, at = now()) {
   }
 }
 
-// ---- thumbnails: one small PNG per file version, made once (vips, else magick) in a cache
+// ---- the cache (the thumbnails are thumbs.mjs's)
 export function cacheDir() {
   return paths.cacheDir("launcher", "NAGI_THUMBNAIL_DIR")
-}
-
-// size: a width, or { width, height }: the box the picture fits whole in
-export function thumbPath(file, size) {
-  const width = typeof size === "object" ? size.width + "x" + size.height : size
-  const h = createHash("sha1").update(file.path + "\0" + file.size + "\0" + Math.round(file.mtime) + "\0" + width).digest("hex")
-  return join(cacheDir(), "thumbs", h.slice(0, 2), h + ".png")
-}
-
-function maker() {
-  for (const t of ["vipsthumbnail", "magick", "convert"]) {
-    const r = spawnSync("sh", ["-c", `command -v ${t}`], { encoding: "utf8" })
-    if (r.status === 0) return t
-  }
-  return ""
-}
-
-// the thumbnails of `files` ({ path, size, mtime }): the missing ones made `parallel` at a
-// time. → Map path → thumbnail path (a file without one is left out: the caller shows the
-// picture itself or an icon)
-export async function thumbnails(files, size = 320, parallel = 4) {
-  const box = typeof size === "object" ? size.width + "x" + size.height : size + "x"
-  const out = new Map()
-  const todo = []
-  for (const f of files) {
-    const t = thumbPath(f, size)
-    if (existsSync(t)) out.set(f.path, t)
-    else todo.push([f, t])
-  }
-  if (todo.length === 0) return out
-  const tool = maker()
-  if (tool === "") return out
-  let next = 0
-  const worker = async () => {
-    while (next < todo.length) {
-      const [f, t] = todo[next++]
-      mkdirSync(dirname(t), { recursive: true })
-      const tmp = t + "." + process.pid + ".tmp.png"
-      const args = tool === "vipsthumbnail" ? [f.path, "--size", box + ">", "-o", tmp + "[strip]"]
-        : [f.path + "[0]", "-thumbnail", box + ">", "-strip", tmp]
-      const ok = await new Promise(res => {
-        const p = spawn(tool, args, { stdio: "ignore" })
-        p.on("error", () => res(false))
-        p.on("close", c => res(c === 0))
-      })
-      if (ok && existsSync(tmp)) {
-        renameSync(tmp, t)
-        out.set(f.path, t)
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(parallel, todo.length) }, worker))
-  return out
 }
 
 // ---- actions shared by the file extensions
