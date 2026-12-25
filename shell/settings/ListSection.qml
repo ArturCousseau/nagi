@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.components
 
-// The head of a list inside a settings page ("Known", "Paired", "Profiles"): as a section of
+// The head of a list inside a settings page ("Known", "Paired"): as a section of
 // the page (SettingsSection): the line above (layout.settings akane: across the page,
 // `pageWidth`), the title, and at its right "↻ <busyText>" while `busy`.
 Column {

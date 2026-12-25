@@ -4,11 +4,10 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import qs
 import qs.components
-import qs.dialogs
 import "../js/monitors.js" as M
 
 // The Displays page (`view: "displays"`, docs/agents/monitors.md; canvas "Configurações —
-// telas"). Reads `nagi monitor list --json`, `status --json` and `profile list --json`;
+// telas"). Reads `nagi monitor list --json` and `status --json`;
 // again when Hyprland adds or removes a monitor or reloads its config (the daemon switched
 // profile, a change was applied or reverted).
 // Changes are a draft (M.draftOf, M.changeOutput, M.snapPosition) until Apply: one
@@ -17,9 +16,9 @@ import "../js/monitors.js" as M
 // displays.keepPoll ms; Keep → `nagi monitor keep`, Revert → `nagi monitor revert`, the end
 // of the time → the daemon puts the old layout back by itself (also with the window closed).
 // A preview started elsewhere (`nagi monitor apply` in a terminal) shows the card too.
-// Outside the nested session the page only reads: Apply, Keep and the profile actions need
+// Outside the nested session the page only reads: Apply and Keep need
 // NAGI_MONITOR_REAL=1 in the shell's environment (they then pass --real). Revert and
-// Identify always work.
+// Identify always work. The profiles (hyprmoncfg's) have no place here: `nagi monitor profile`.
 Column {
   id: root
 
@@ -31,11 +30,9 @@ Column {
   property var draft: []               // the layout as the page shows it
   property int selected: 0
   property var status: null            // { active, recommended, override, pending }
-  property var profiles: []
   property string error: ""            // the last command's refusal
   property bool loaded: false
   property bool _reset: true           // the next list read replaces the draft
-  property bool saving: false          // "Save as…" field open
   property string primaryPort: ""      // the main display's port now ("" none or not connected)
 
   readonly property var pending: status ? status.pending : null
@@ -56,7 +53,6 @@ Column {
     if (!listProc.running) listProc.running = true
     else listProc.again = true
     root.readStatus()
-    if (!profilesProc.running) profilesProc.running = true
     if (!primaryProc.running) primaryProc.running = true
   }
 
@@ -143,17 +139,6 @@ Column {
     }
   }
 
-  Process {
-    id: profilesProc
-    command: [SettingsState.nagi, "monitor", "profile", "list", "--json"]
-    stdout: StdioCollector { id: profilesOut }
-    onExited: code => {
-      let p = null
-      try { p = JSON.parse(profilesOut.text) } catch (e) {}
-      root.profiles = code === 0 && Array.isArray(p) ? p : []
-    }
-  }
-
   Timer {
     interval: Theme.displays.keepPoll
     repeat: true
@@ -169,16 +154,6 @@ Column {
       if (["monitoradded", "monitoraddedv2", "monitorremoved", "monitorremovedv2", "configreloaded"].indexOf(event.name) >= 0)
         hyprDebounce.restart()
     }
-  }
-
-  // hyprmoncfg's profiles folder (NAGI_MONITOR_PROFILES: the nested test daemon's): a
-  // profile saved or deleted elsewhere shows
-  FileView {
-    path: Quickshell.env("NAGI_MONITOR_PROFILES")
-          || (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/hyprmoncfg/profiles"
-    watchChanges: true
-    printErrors: false
-    onFileChanged: hyprDebounce.restart()
   }
 
   Timer {
@@ -230,32 +205,6 @@ Column {
 
   function identify() {
     root._run(["monitor", "identify"])
-  }
-
-  function applyProfile(p) {
-    if (!root.allowed || root.pending || !p.usable) return
-    root._run(["monitor", "profile", "apply", p.name].concat(root.real), code => {
-      if (code === 0) root._reset = true
-    })
-  }
-
-  function saveProfile(name) {
-    const err = M.nameError(name)
-    if (err) {
-      root.error = err
-      return
-    }
-    root.saving = false
-    root._run(["monitor", "profile", "save", name].concat(root.real))
-  }
-
-  function deleteProfile(p) {
-    const err = Dialogs.ask({
-      title: "Delete the profile \"" + p.name + "\"?",
-      button: "Delete",
-      detail: "hyprmoncfg forgets this arrangement. The monitors stay as they are."
-    }, () => root._run(["monitor", "profile", "delete", p.name].concat(root.real)))
-    if (err) console.warn("settings: " + err)
   }
 
   // ------------------------------------------------------------ keep these settings?
@@ -484,113 +433,6 @@ Column {
             const h = "nagi monitor apply '{…}'" + (root.nested ? "" : " --real")
             if (hovered) SettingsState.hint = h
             else if (SettingsState.hint === h) SettingsState.hint = ""
-          }
-        }
-      }
-    }
-  }
-
-  // ------------------------------------------------------------ profiles
-
-  ListSection {
-    visible: root.profiles.length > 0 || root.allowed
-    width: root.width
-    pageWidth: root.pageWidth
-    title: "Profiles"
-  }
-
-  Repeater {
-    model: root.profiles
-    ListItem {
-      id: prof
-      required property var modelData
-      readonly property bool usable: !!modelData.usable && root.allowed && !root.pending
-      width: root.width
-      text: modelData.name
-      stamp: !!root.status && root.status.active === modelData.name
-      dim: !modelData.usable
-      clickable: false
-      line: "nagi monitor profile apply " + modelData.name
-
-      SettingsButton {
-        anchors.verticalCenter: parent.verticalCenter
-        visible: root.allowed
-        tab: true
-        text: "Apply"
-        enabled: prof.usable
-        onClicked: root.applyProfile(prof.modelData)
-      }
-      Item {
-        anchors.verticalCenter: parent.verticalCenter
-        visible: root.allowed
-        width: Theme.size.icon
-        height: Theme.size.icon
-        IconAction {
-          icon: "close"
-          destructive: true
-          line: "nagi monitor profile delete " + prof.modelData.name
-          back: prof.line
-          onClicked: root.deleteProfile(prof.modelData)
-        }
-      }
-    }
-  }
-
-  // "Save current as…": the button opens the name's field (Enter saves, Esc closes)
-  DisplayRow {
-    visible: root.allowed
-    width: parent.width
-    label: "Save current as…"
-    hint: "nagi monitor profile save " + (nameInput.text || "<name>")
-
-    Row {
-      SettingsButton {
-        visible: !root.saving
-        tab: true
-        text: "Save as…"
-        onClicked: {
-          root.saving = true
-          Qt.callLater(() => nameInput.forceActiveFocus())
-        }
-      }
-
-      Item {
-        visible: root.saving
-        width: Theme.settings.controlWidth
-        height: Theme.settings.controlHeight
-        Rectangle {
-          anchors.fill: parent
-          color: "transparent"
-          radius: Theme.radius.chip
-          border.width: Theme.button.border
-          border.color: nameInput.activeFocus ? Theme.color.fgSubtle : Theme.color.border
-        }
-        TextInput {
-          id: nameInput
-          anchors.fill: parent
-          anchors.leftMargin: Theme.settings.controlPaddingX
-          anchors.rightMargin: Theme.settings.controlPaddingX
-          verticalAlignment: TextInput.AlignVCenter
-          clip: true
-          maximumLength: 64
-          font.family: Theme.font.text
-          font.weight: Theme.font.textWeight
-          font.pixelSize: Theme.size.textSmall
-          color: Theme.color.fg
-          selectionColor: Theme.color.surfaceAlt
-          selectedTextColor: Theme.color.fg
-          renderType: Theme.font.renderType
-          onAccepted: root.saveProfile(text.trim())
-          Keys.onEscapePressed: {
-            root.saving = false
-            text = ""
-          }
-          Label {
-            visible: nameInput.text === ""
-            anchors.verticalCenter: parent.verticalCenter
-            text: "profile name"
-            font.pixelSize: Theme.size.textSmall
-            color: Theme.color.offMuted
           }
         }
       }
