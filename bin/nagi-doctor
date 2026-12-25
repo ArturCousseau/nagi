@@ -250,6 +250,21 @@ check_keys() {
   check keys warn "keys: $(jq -r '.problems | join("; ")' <<<"$out")" "$(jq -r '.fix' <<<"$out")"
 }
 
+# Hyprland runs the config it read at its start or last reload; a newer base file (an update, a
+# merge) counts only after another one: until then its keys are the old ones (47b2)
+check_hypr_loaded() {
+  [[ ${NAGI_HYPR:-} == 1 ]] && command -v hyprctl >/dev/null || return 0
+  local out newest
+  out=$(hyprctl eval 'error("nagi_loaded=" .. tostring(nagi_loaded))' 2>/dev/null) || true
+  [[ $out =~ nagi_loaded=([0-9]+|nil) ]] || return 0
+  newest=$(stat -c %Y "$REPO"/default/hypr/*.lua | sort -n | tail -1)
+  if [[ ${BASH_REMATCH[1]} == nil ]] || ((BASH_REMATCH[1] < newest)); then
+    check hypr-loaded warn "Hyprland still runs an older version of Nagi's config" "hyprctl reload"
+  else
+    check hypr-loaded ok "Hyprland runs Nagi's current config"
+  fi
+}
+
 # the clipboard history (45c): the service that feeds cliphist; it works without it (the
 # launcher's Clipboard says how to install it): cliphist itself is a package, packages.txt
 # reports it; here, the service that feeds it
@@ -631,6 +646,7 @@ check_icon_overlay
 check_theme_apps
 check_wallpaper
 check_keys
+check_hypr_loaded
 check_launcher_shortcuts
 check_clipboard
 check_emoji_font

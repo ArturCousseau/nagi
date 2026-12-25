@@ -17,6 +17,23 @@ local function run(command)
   return hl.dsp.exec_cmd(nagi .. command)
 end
 
+-- The launcher's keys (47b2): the shell is told by an event on Hyprland's own socket, which it
+-- reads already, so no process stands between the key and the window. A shell that isn't there
+-- has none of its layers: then the command runs, and a notice of Hyprland's says why nothing
+-- opened. A global: <config>/hypr/launcher.lua uses it. key: "" (the root), "ext" or "ext/cmd".
+function nagi_launcher(key)
+  return function()
+    for _, l in ipairs(hl.get_layers({})) do
+      if l.namespace:sub(1, 5) == "nagi-" then
+        hl.dispatch(hl.dsp.event("nagi-launcher,toggle," .. key))
+        return
+      end
+    end
+    hl.exec_cmd(nagi .. "launcher toggle " .. key .. " || hyprctl eval 'hl.notification.create({ text = "
+      .. '"Nagi: the shell is not running. In a terminal: nagi shell restart"' .. ", timeout = 8000 })'")
+  end
+end
+
 
 -- ════════════════════════════════════════════════════════════════════════
 -- THE USER'S KEYS
@@ -103,9 +120,9 @@ bind("editor", "SUPER + SHIFT + N", run("launch editor"), { description = "Edito
 -- MENU, POWER, LOCK
 -- ─────────────────
 category = "Nagi"
-bind("launcher", HYPR .. " + SPACE", run("launcher toggle"), { description = "Launcher" })
-bind("nagi-menu", HYPR .. " + SHIFT + SPACE", run("launcher toggle nagi"), { description = "Nagi menu" })
-bind("capture-menu", "SUPER + CTRL + C", run("launcher toggle nagi/capture"), { description = "Capture menu" })
+bind("launcher", HYPR .. " + SPACE", nagi_launcher(""), { description = "Launcher" })
+bind("nagi-menu", HYPR .. " + SHIFT + SPACE", nagi_launcher("nagi"), { description = "Nagi menu" })
+bind("capture-menu", "SUPER + CTRL + C", nagi_launcher("nagi/capture"), { description = "Capture menu" })
 bind("power-menu", "SUPER + ESCAPE", run("power menu"), { description = "Power menu" })
 bind("power-button", "XF86PowerOff", run("power menu"), { description = "Power menu (power button)" })
 bind("lock", "SUPER + CTRL + L", run("system lock"), { description = "Lock the screen" })

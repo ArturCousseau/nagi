@@ -30,6 +30,10 @@ only the rest of that file. `<config>` is `$NAGI_CONFIG_DIR`, else `~/.config/na
 **Rule: the repo never edits `~/.config/hypr/user.lua`.** `install.sh` copies
 `user-template.lua` there only when there is none.
 
+**A change here counts only after `hyprctl reload`** (or a new session): Hyprland keeps running what it read. A merge or an
+update that touches `default/hypr/` needs one; until then the old binds stay, silently (47b's drag "did not work" for
+that alone). `hyprland.lua` notes when it was read (`nagi_loaded`); `nagi doctor` (`hypr-loaded`) compares it with the files.
+
 ## What goes where
 
 | File | What |
@@ -66,6 +70,8 @@ Started once, by `autostart.lua`:
 **HYPR = `CTRL + ALT + SUPER`** (a Caps Lock remapped with keyd). In `bindings.lua` it is
 `local HYPR`. `HYPR + SPACE`: `nagi launcher toggle` (the launcher's root, 45d; Vicinae has no bind);
 `HYPR + SHIFT + SPACE`: the Nagi menu (`launcher toggle nagi`), `SUPER + CTRL + C` its Capture list; `SUPER + TAB`: overview; `ALT + TAB`: alt-tab.
+The launcher's keys go through the global `nagi_launcher("<ext[/cmd]>")` (47b2): an event on Hyprland's socket (`nagi-launcher,toggle,<key>`),
+no process. With no `nagi-*` layer (the shell is stopped) it runs the command and, if that fails, a Hyprland notification says so.
 
 `docs/keys.md` is generated from the defaults (`nagi keys --markdown --defaults`; a test
 compares them): regenerate it after changing a description or a bind. `nagi keys [--json|--markdown|--caps <description>]` reads `hyprctl binds -j`

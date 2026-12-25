@@ -14,6 +14,10 @@
 local here = debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$") or "."
 if here:sub(1, 1) ~= "/" then here = (os.getenv("PWD") or ".") .. "/" .. here end
 
+-- global: when this config was read; `nagi doctor` compares it with the files (a change to them
+-- counts from the next `hyprctl reload`)
+nagi_loaded = os.time()
+
 -- global: the files below read it
 nagi_path = here:match("^(.*)/default/hypr$") or (here .. "/../..")
 
