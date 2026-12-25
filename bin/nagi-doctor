@@ -203,6 +203,18 @@ check_theme_apps() {
   fi
 }
 
+# the user's own themes (47c), and the chosen one there; nothing to say with none of yours
+check_user_themes() {
+  local cfg=${NAGI_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/nagi} out
+  command -v node >/dev/null || return 0
+  out=$("$REPO/bin/nagi" theme check 2>/dev/null) || return 0
+  if [[ -n $out ]]; then
+    check themes warn "theme: ${out//$'\n'/; }" "nagi theme check"
+  elif compgen -G "$cfg/themes/*/theme.json" >/dev/null; then
+    check themes ok "your themes read well"
+  fi
+}
+
 # the picture behind the windows (`nagi theme wallpaper`) still there; nothing to say with none
 check_wallpaper() {
   command -v node >/dev/null || return 0
@@ -583,7 +595,7 @@ check_greeter() {
     fi
     # the theme (44f): the greeter has the one of the last install, from appearance.json
     local my_theme their_theme
-    my_theme=$(greeter_theme_id "$(greeter_theme "${NAGI_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/nagi}/settings.json")")
+    my_theme=$(greeter_theme_id "$(greeter_theme "${NAGI_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/nagi}/settings.json")" "${NAGI_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/nagi}" "$REPO")
     if [[ ! -f $share/appearance.json ]]; then
       check greeter-theme warn "the greeter's copy has no theme (an older install: it shows nagi-shizuka); yours is $my_theme" "$install"
     else
@@ -644,6 +656,7 @@ check_shell_unit
 check_icon_theme
 check_icon_overlay
 check_theme_apps
+check_user_themes
 check_wallpaper
 check_keys
 check_hypr_loaded

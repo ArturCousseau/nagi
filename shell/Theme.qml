@@ -2,8 +2,11 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "js/themes.js" as Themes
 
-// Design tokens. Reads themes/<name>/theme.json and reloads it live on save.
+// Design tokens. Reads themes/<name>/theme.json and reloads it live on save. A theme of the
+// user's (<config>/themes/<id>/theme.json, task 47c) goes over its base, one of Nagi's, by the
+// rule of js/themes.js; broken or gone, the base or nagi-shizuka, never magenta.
 // QML never holds a design literal: everything goes through this singleton.
 //
 // Failure handling:
@@ -20,26 +23,58 @@ Singleton {
   // Live: a change in the file switches the theme without a restart.
   readonly property string defaultName: "nagi-shizuka"
   readonly property var renamed: ({ "nagi-dark": "nagi-shizuka" })
-  property string name: root._pick()
+  // (picked by _repick, never a binding: it reads files, and a binding that does loops)
+  property string name: "nagi-shizuka"
   readonly property string themesDir: Quickshell.shellDir + "/../themes/"
-  readonly property string activePath: themesDir + name + "/theme.json"
+  // the user's own themes; the greeter never reads the home folder
+  readonly property string userThemesDir: _greeter ? "" : _configDir() + "/themes/"
+  // the chosen theme is the user's: its folder, its text, the Nagi theme under it
+  readonly property bool userActive: !_greeter && userDirOf !== ""
+  property string userDirOf: ""
+  readonly property var own: userActive && userFile.text() !== "" ? Themes.readUser(userFile.text(), root._isRepo) : null
+  readonly property string baseName: userActive ? (own ? own.base : defaultName) : name
+  readonly property string activePath: themesDir + baseName + "/theme.json"
+  // Nagi's theme as last read well; the tokens: it, or the user's over it
+  property var baseTokens: ({})
+  readonly property var made: userActive ? Themes.combine(baseTokens, own ? own.theme : null, name, userDirOf) : null
+  readonly property var tokens: made ? made.tokens : baseTokens
+  // the picture of the user's theme, once seen to be there (else: the base's wallpaper)
+  property string foundImage: ""
+  property int picks: 0          // bumped when the themes' folders change
+  onMadeChanged: root._checkTheme()
   readonly property string fallbackPath: themesDir + "_fallback/theme.json"
 
   // true while the active theme failed at startup and the fallback is shown.
   // Decided before the first read (blocking probe), so a broken theme never
-  // reaches the tokens; the binding breaks on the first assignment.
-  property bool usingFallback: !_activeParses()
+  // reaches the tokens.
+  property bool usingFallback: false
   // false while the loaded file is missing or holds invalid JSON
   property bool ok: false
   // the active theme loaded fine at least once
   property bool everLoaded: false
 
-  // First read is blocking (text() with blockLoading), so every token has
-  // its value before any consumer binding runs. Later reloads are async.
-  readonly property bool _booted: file.text() !== null
+  // The first read, before anything asks for a token: the theme chosen (settings.json, read
+  // blocking), then its file (blocking too), so every token has its value from the start.
+  Component.onCompleted: {
+    choice.text()
+    root._repick()
+    root.usingFallback = !root._activeParses()
+    file.text()
+  }
+  onPicksChanged: root._repick()
 
-  // First read of settings.json is blocking too, before anything reads `name`.
-  readonly property bool _choiceBooted: choice.text() !== null
+  function _repick() {
+    const id = root._pick()
+    const folder = root._userFolder(id)
+    // in this order, so no step between names a folder that isn't there
+    if (folder !== "") {
+      root.userDirOf = folder
+      root.name = id
+    } else {
+      root.name = id
+      root.userDirOf = ""
+    }
+  }
 
   function _configDir() {
     const own = Quickshell.env("NAGI_CONFIG_DIR")
@@ -61,7 +96,6 @@ Singleton {
 
   // the id wanted by settings.json (renames applied); defaultName when it has none
   function _wanted() {
-    void root._choiceBooted
     const a = choiceJson.appearance
     const id = a && typeof a.theme === "string" && a.theme !== "" ? a.theme : root.defaultName
     return root.renamed[id] || id
@@ -69,20 +103,50 @@ Singleton {
 
   function _pick() {
     const id = root._wanted()
-    if (id === root.defaultName || /^[A-Za-z0-9._-]+$/.test(id) && id[0] !== "_" && root._exists(id)) return id
+    if (id === root.defaultName || root._isRepo(id) || root._userFolder(id) !== "") return id
     console.warn("Theme: " + (root._greeter ? "appearance.json" : "settings.json") + " asks for theme \"" + id + "\", which is not installed; using " + root.defaultName)
     return root.defaultName
   }
 
-  // a theme folder with a theme.json that parses
-  function _exists(id) {
-    candidate.path = root.themesDir + id + "/theme.json"
+  // a file's text now ("" when there is none). A reader of its own each time: one reused
+  // would change under the binding that asks (a binding loop)
+  function _peek(path) {
+    const reader = peek.createObject(root, { path: path })
+    const text = reader.text()
+    reader.destroy()
+    return text
+  }
+
+  // a theme of Nagi's: a folder with a theme.json that parses
+  function _isRepo(id) {
+    if (!Themes.validId(id)) return false
     try {
-      JSON.parse(candidate.text())
+      JSON.parse(root._peek(root.themesDir + id + "/theme.json"))
       return true
     } catch (e) {
       return false
     }
+  }
+
+  // the folder of a theme of the user's ("" when there is none, or the name is one of Nagi's):
+  // a theme.json there, broken or not
+  function _userFolder(id) {
+    if (root._greeter || !Themes.validId(id) || root._isRepo(id)) return ""
+    const folder = root._configDir() + "/themes/" + id
+    return root._peek(folder + "/theme.json") !== "" ? folder : ""
+  }
+
+  // what is wrong with the user's theme goes to the log; its picture is looked for
+  function _checkTheme() {
+    if (!root.made) return
+    const problems = (root.own ? root.own.problems : []).concat(root.made.problems)
+    if (problems.length) console.warn("Theme: " + root.name + ": " + problems.join("; "))
+    if (root.made.image !== "") Qt.callLater(() => {
+      if (root.made && root.made.image !== "" && !imageProbe.running) {
+        imageProbe.picture = root.made.image
+        imageProbe.running = true
+      }
+    })
   }
 
   function reload() {
@@ -124,15 +188,16 @@ Singleton {
   // ---------------------------------------------------------------- lookup
 
   function _color(key) {
-    if (!root.ok || !json.color || typeof json.color[key] !== "string") {
+    const color = root.tokens.color
+    if (!root.ok || !color || typeof color[key] !== "string") {
       if (root.ok) console.warn("Theme: missing color." + key + ", using magenta")
       return "magenta"
     }
-    return json.color[key]
+    return color[key]
   }
 
   function _num(group, key) {
-    const g = json[group]
+    const g = root.tokens[group]
     if (!g || typeof g[key] !== "number") {
       if (root.ok) console.warn("Theme: missing " + group + "." + key)
       return 0
@@ -141,7 +206,7 @@ Singleton {
   }
 
   function _str(group, key) {
-    const g = json[group]
+    const g = root.tokens[group]
     return g && typeof g[key] === "string" ? g[key] : ""
   }
 
@@ -149,7 +214,10 @@ Singleton {
 
   // the theme's own wallpaper (a name of Nagi's, default/wallpapers): Settings shows it while
   // the user has chosen none (settings.json / <config>/theme.json `wallpaper`). "" when unset
-  readonly property string wallpaper: root.ok && typeof json.wallpaper === "string" ? json.wallpaper : ""
+  // (a user's theme may name a picture of its own folder: its full path)
+  readonly property string wallpaper: !root.ok ? ""
+    : root.made && root.made.image !== "" && root.made.image === root.foundImage ? root.foundImage
+    : typeof root.tokens.wallpaper === "string" ? root.tokens.wallpaper : ""
 
   readonly property QtObject color: QtObject {
     readonly property color bg: root._color("bg")
@@ -382,7 +450,7 @@ Singleton {
   // the value of layout.<key> that the pieces draw: `valid` are the names the theme format
   // knows, `drawn` the ones drawn now (the first is today's). Missing → today's, silently.
   function _layout(key, valid, drawn) {
-    const g = json.layout
+    const g = root.tokens.layout
     const v = g && typeof g[key] === "string" ? g[key] : drawn[0]
     if (drawn.indexOf(v) >= 0) return v
     const seen = root._layoutWarned
@@ -446,7 +514,7 @@ Singleton {
   }
 
   readonly property QtObject motion: QtObject {
-    readonly property bool enabled: json.motion ? json.motion.enabled === true : false
+    readonly property bool enabled: root.tokens.motion ? root.tokens.motion.enabled === true : false
     readonly property int blockMin: root._num("motion", "blockMin")
     readonly property int blockMax: root._num("motion", "blockMax")
     readonly property int blink: root._num("motion", "blink")
@@ -913,12 +981,14 @@ Singleton {
     onFileChanged: reload()
 
     onLoaded: {
+      let parsed = null
       try {
-        JSON.parse(text())
+        parsed = JSON.parse(text())
       } catch (e) {
         root._fail("invalid JSON in " + path + ": " + e.message)
         return
       }
+      root.baseTokens = parsed
       root.ok = true
       if (root.usingFallback) {
         console.warn("Theme: using fallback theme (magenta backgrounds, black text) until " + root.activePath + " is fixed")
@@ -929,51 +999,47 @@ Singleton {
     }
 
     onLoadFailed: error => root._fail("can't read " + path + ": " + FileViewError.toString(error))
+  }
 
-    adapter: JsonAdapter {
-      id: json
+  // the chosen theme of the user's: live on save; deleted while in use, the choice is made again
+  FileView {
+    id: userFile
+    path: root.userActive ? root.userDirOf + "/theme.json" : ""
+    blockLoading: true
+    blockAllReads: true
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoadFailed: if (root.userActive) Qt.callLater(() => root.picks++)
+  }
 
-      property var color
-      property var wallpaper
-      property var layout
-      property var font
-      property var size
-      property var radius
-      property var space
-      property var motion
-      property var panel
-      property var applet
-      property var bar
-      property var button
-      property var workspace
-      property var dock
-      property var border
-      property var osd
-      property var dialog
-      property var power
-      property var notification
-      property var greeter
-      property var polkit
-      property var lock
-      property var idle
-      property var menu
-      property var launcher
-      property var alttab
-      property var overview
-      property var capture
-      property var recording
-      property var settings
-      property var identify
-      property var displays
+  // a theme folder that appears (the one chosen, made again)
+  FileView {
+    path: root.userThemesDir
+    watchChanges: true
+    printErrors: false
+    onFileChanged: root.picks++
+  }
+
+  Process {
+    id: imageProbe
+    property string picture: ""
+    command: ["test", "-f", picture]
+    onExited: code => {
+      root.foundImage = code === 0 ? picture : ""
+      if (code !== 0) console.warn("Theme: " + root.name + ": no picture " + picture + ": the base's wallpaper")
+      // the theme changed while it was asked
+      if (root.made && root.made.image !== "" && root.made.image !== picture) root._checkTheme()
     }
   }
 
   // a theme asked for, read once to know that it exists (blocking)
-  FileView {
-    id: candidate
-    path: ""
-    blockLoading: true
-    printErrors: false
+  Component {
+    id: peek
+    FileView {
+      blockLoading: true
+      printErrors: false
+    }
   }
 
   // settings.json (the greeter: its appearance.json): only appearance.theme matters here
@@ -988,6 +1054,7 @@ Singleton {
     adapter: JsonAdapter {
       id: choiceJson
       property var appearance
+      onAppearanceChanged: root._repick()
     }
   }
 

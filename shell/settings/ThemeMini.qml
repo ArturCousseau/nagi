@@ -3,17 +3,53 @@ import Quickshell.Io
 import qs
 import qs.components
 import "../wallpaper/js/source.js" as Source
+import "../js/themes.js" as Themes
 
 // A small drawing of a theme's desktop: its wallpaper, the bar, and a card with a number, a
 // meter and a line, in the colors and the arrangement (layout.headline) of its own
-// theme.json: a new theme needs nothing here. A theme.json that can't be read: only the frame.
+// theme.json: a new theme needs nothing here. A user's theme is drawn over its base, as the
+// shell does (js/themes.js). A theme.json that can't be read: only the frame.
 Item {
   id: root
 
   property string theme: ""
 
+  function parsed(text) {
+    try { return JSON.parse(text) } catch (e) { return null }
+  }
+
+  // Nagi's theme of that id, or (none) the user's over its base
+  readonly property var nagiSpec: root.parsed(file.text())
+  readonly property var own: !nagiSpec && userFile.text() !== "" ? Themes.readUser(userFile.text(), Theme._isRepo) : null
   readonly property var spec: {
-    try { return JSON.parse(file.text()) } catch (e) { return null }
+    if (!root.own) return root.nagiSpec
+    const base = root.parsed(baseFile.text())
+    if (!base) return null
+    const made = Themes.combine(base, root.own.theme, root.theme, Theme.userThemesDir + root.theme)
+    if (made.image !== "" && made.image === root.foundImage) made.tokens.wallpaper = made.image
+    return made.tokens
+  }
+
+  // the user's theme names a picture of its folder: drawn once it is seen to be there
+  readonly property string picture: root.own && root.own.theme && typeof root.own.theme.wallpaper === "string"
+    && Themes.IMAGE.test(root.own.theme.wallpaper) ? Theme.userThemesDir + root.theme + "/" + root.own.theme.wallpaper : ""
+  property string foundImage: ""
+  // asked one at a time, and the answer is for the file asked
+  function look() {
+    if (probe.running || root.picture === "") return
+    probe.asked = root.picture
+    probe.running = true
+  }
+  onPictureChanged: root.look()
+  Component.onCompleted: root.look()
+  Process {
+    id: probe
+    property string asked: ""
+    command: ["test", "-f", asked]
+    onExited: code => {
+      root.foundImage = code === 0 ? asked : ""
+      if (asked !== root.picture) Qt.callLater(root.look)
+    }
   }
   readonly property bool stacked: !!spec && !!spec.layout && spec.layout.headline === "stacked"
 
@@ -25,6 +61,20 @@ Item {
   FileView {
     id: file
     path: root.theme !== "" ? Theme.themesDir + root.theme + "/theme.json" : ""
+    blockLoading: true
+    printErrors: false
+  }
+  FileView {
+    id: userFile
+    path: root.theme !== "" ? Theme.userThemesDir + root.theme + "/theme.json" : ""
+    blockLoading: true
+    printErrors: false
+    watchChanges: true
+    onFileChanged: reload()
+  }
+  FileView {
+    id: baseFile
+    path: root.own ? Theme.themesDir + root.own.base + "/theme.json" : ""
     blockLoading: true
     printErrors: false
   }

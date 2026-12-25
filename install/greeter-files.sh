@@ -29,11 +29,24 @@ greeter_theme() {
   jq -r 'if (.appearance.theme | type) == "string" then .appearance.theme else "" end' "$1" 2>/dev/null || echo ""
 }
 
-# greeter_theme_id <id>: the theme the greeter shows for it (Theme.qml's renames and default)
+# greeter_theme_id <id> [<config dir> <repo>]: the theme the greeter shows for it (Theme.qml's
+# renames and default). It never reads the home folder, so for a theme of the user's (47c,
+# <config dir>/themes) it is that one's base (shell/js/themes.js's rule: a theme of Nagi's,
+# else nagi-shizuka)
 greeter_theme_id() {
-  case $1 in
+  local id=$1 config=${2:-} repo=${3:-} base
+  case $id in
     "" | nagi-dark) echo nagi-shizuka ;;
-    *) echo "$1" ;;
+    *)
+      if [[ -n $config && $id =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && ! -r $repo/themes/$id/theme.json ]]; then
+        base=""
+        [[ ! -r $config/themes/$id/theme.json ]] ||
+          base=$(sed -n 's/.*"base"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$config/themes/$id/theme.json" | head -n1)
+        [[ $base =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && -r $repo/themes/$base/theme.json ]] || base=nagi-shizuka
+        echo "$base"
+      else
+        echo "$id"
+      fi ;;
   esac
 }
 

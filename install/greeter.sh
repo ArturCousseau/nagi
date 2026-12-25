@@ -161,7 +161,7 @@ option() {
 # when that theme isn't in the repo
 background() {
   local c id
-  id=$(greeter_theme_id "$theme")
+  id=$(greeter_theme_id "$theme" "$(dirname "$(user_settings)")" "$REPO")
   [[ $id =~ ^[A-Za-z0-9._-]+$ && $id != _* && -r $REPO/themes/$id/theme.json ]] || id=nagi-shizuka
   c=$(jq -r '.color.bg // empty' "$REPO/themes/$id/theme.json")
   [[ $c =~ ^#[0-9a-fA-F]{6}$ ]] || return 1
@@ -296,6 +296,10 @@ trap 'rm -rf "$new"' EXIT
 greeter_copy "$REPO" "$new" || die "could not copy the greeter"
 # the theme of whoever ran sudo (44f): appearance.theme, and only that, goes to the copy
 theme=$(greeter_theme "$(user_settings)")
+# a theme of your own lives in your home, which the greeter never reads: it takes its base
+mine=$(dirname "$(user_settings)")
+[[ ! $theme =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ || ! -e $mine/themes/$theme/theme.json || -e $REPO/themes/$theme/theme.json ]] \
+  || theme=$(greeter_theme_id "$theme" "$mine" "$REPO")
 jq -n --arg t "$theme" 'if $t == "" then {} else { appearance: { theme: $t } } end' >"$new/appearance.json"
 machine=$(machine_lua)
 printf '%s\n' "$machine" >"$new/machine.lua"

@@ -6,7 +6,7 @@
 // it is asked again only when one changes (47b2). The commands `capture` and `toggle` are the same tree
 // opened on that category (hidden: `nagi launcher open nagi/capture`).
 // Apps are not here: the "Apps" node opens the launcher's own Applications command.
-import { readFileSync } from "node:fs"
+import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { homedir } from "node:os"
 import vm from "node:vm"
@@ -115,7 +115,10 @@ export function themes() {
   let list
   try { list = JSON.parse(r.out) } catch { list = null }
   if (!r.ok || !Array.isArray(list)) return failure(r, "nagi theme list")
-  return { until: [join(REPO, "themes"), join(CONFIG, "settings.json")], items: list.map(t => ({
+  const mine = join(CONFIG, "themes")
+  let own = []
+  try { own = readdirSync(mine).map(id => join(mine, id, "theme.json")) } catch {}
+  return { until: [join(REPO, "themes"), join(CONFIG, "settings.json"), mine, ...own], items: list.map(t => ({
     id: t.value, title: t.label || t.value, icon: "pencil", keywords: [t.value],
     accessories: t.current ? [CURRENT] : [],
     actions: [{ title: "Apply Theme", type: "run", argv: ["nagi", "theme", "set", t.value] }] })) }

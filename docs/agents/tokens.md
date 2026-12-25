@@ -278,6 +278,8 @@ top-level `name` (shown), `wallpaper` and `layout`. Every theme has the same tok
   `nagi theme set <id>`; `nagi theme list|get [--json]`. `Theme.qml` reads that file itself
   (not through `Settings`: the greeter's installed copy has no `Settings.qml`), blocking at
   startup, and **switches live** when it changes: no restart. An unknown id: a warning, Shizuka.
+- **The user's own** (47c, `theme.md`): `<config>/themes/<id>/theme.json` over its `base`, by
+  `shell/js/themes.js`. `Theme.tokens` is the result; a theme of Nagi's is its own file.
 - **Hyprland:** `default/hypr/look.lua` reads the same choice (borders `active` / `border`,
   background `bg`); `nagi theme set` reloads Hyprland when it runs Nagi's config (`NAGI_HYPR`)
   or in nested, as `nagi settings`.

@@ -7,6 +7,7 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
 - The session's shell is `nagi-shell.service`: `nagi shell status|restart|stop`
   (`journalctl --user -u nagi-shell.service`). It hot-reloads on save. Never `qs kill` or
   `qs -d`. New singletons need a restart; hot reload won't find them.
+- `nagi theme list|get|set <id>|new <name> [--from <theme>]|check` (47c: the user's own themes, `theme.md`); `nagi theme resolve <id>` prints a theme over its base.
 - `nagi workspace monitor [<id> [main|auto|<port>]] [--json]` (47c): each workspace's monitor (`monitors.md`); no id: 1–10 and higher ones with a monitor. `nagi display primary` sets which one is the main display.
 - Log of the running instance: `qs log -p "$PWD/shell"`
 - IPC: `qs ipc -p "$PWD/shell" show` · `qs ipc -p "$PWD/shell" call nagi ping`

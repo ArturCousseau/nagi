@@ -18,33 +18,45 @@ local function read(file)
   return text
 end
 
+local config = os.getenv("NAGI_CONFIG_DIR")
+  or (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/nagi"
+
 local function theme_id()
-  local config = os.getenv("NAGI_CONFIG_DIR")
-    or (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/nagi"
   local settings = read(config .. "/settings.json") or ""
   local appearance = settings:match('"appearance"%s*:%s*(%b{})') or ""
   local id = appearance:match('"theme"%s*:%s*"([^"]*)"') or ""
   local renamed = { ["nagi-dark"] = "nagi-shizuka" }
   id = renamed[id] or id
-  if id ~= "" and id:match("^[%w._-]+$") and id:sub(1, 1) ~= "_"
-      and read(root .. "/themes/" .. id .. "/theme.json") then
-    return id
+  if id ~= "" and id:match("^[%w][%w._-]*$") then
+    if read(root .. "/themes/" .. id .. "/theme.json") then return id, false end
+    if read(config .. "/themes/" .. id .. "/theme.json") then return id, true end
   end
   if id ~= "" then print("Nagi: theme '" .. id .. "' is not installed; using nagi-shizuka") end
-  return "nagi-shizuka"
+  return "nagi-shizuka", false
 end
 
-local theme = root .. "/themes/" .. theme_id() .. "/theme.json"
-local colors = ""
-local f = io.open(theme, "r")
-if f then
-  colors = f:read("a"):match('"color"%s*:%s*(%b{})') or ""
-  f:close()
+local function quote(s)
+  return "'" .. s:gsub("'", "'\\''") .. "'"
 end
+
+-- A theme of the user's goes over its base by the shell's own rule (shell/js/themes.js), run
+-- by `nagi theme resolve`; without node, or an answer: nagi-shizuka
+local id, own = theme_id()
+local theme = root .. "/themes/" .. id .. "/theme.json"
+local text
+if own then
+  local p = io.popen("NAGI_PATH=" .. quote(root) .. " NAGI_CONFIG_DIR=" .. quote(config) .. " node "
+    .. quote(root .. "/bin/nagi-theme.mjs") .. " resolve " .. quote(id) .. " 2>/dev/null")
+  if p then text = p:read("a"); p:close() end
+  if not text or text == "" then theme = root .. "/themes/nagi-shizuka/theme.json"; text = nil end
+end
+local colors = (text or read(theme) or ""):match('"color"%s*:%s*(%b{})') or ""
 
 local function color(name)
-  local hex = colors:match('"' .. name .. '"%s*:%s*"#(%x%x%x%x%x%x)"')
-  if not hex then
+  local hex = colors:match('"' .. name .. '"%s*:%s*"#(%x+)"')
+  -- #aarrggbb, as Qt writes it: Hyprland takes rrggbbaa
+  if hex and #hex == 8 then return "rgba(" .. hex:sub(3) .. hex:sub(1, 2) .. ")" end
+  if not hex or #hex ~= 6 then
     print("Nagi: theme color '" .. name .. "' missing in " .. theme)
     hex = "ff00ff"
   end

@@ -248,7 +248,9 @@
 #   nagi power profile [list [--json] | <profile>] the power profile (powerprofilesctl)
 #   nagi battery info [percent|state|time|health] [--json]   the battery (upower)
 #   nagi timezone [list [--json] | <zone>]        the time zone (timedatectl)
-#   nagi theme list|get [--json]                  the shell's themes (nagi-shizuka, nagi-akane); `get`: the one in use
+#   nagi theme list|get [--json]                  the shell's themes, Nagi's and yours; `get`: the one in use
+#   nagi theme new <name> [--from <theme>]        a theme of your own (~/.config/nagi/themes), to edit
+#   nagi theme check [--json]                     what is wrong with your themes
 #   nagi theme set <id> [--json]                  switch the shell's theme live (appearance.theme of settings.json),
 #                                                 Hyprland's colors and, unless you chose one, the wallpaper
 #   nagi theme icons [<name>] [--folders <color>|default] [--json]

@@ -1,5 +1,38 @@
 **Read when** the task touches the icon theme or folder color (`nagi theme icons`), the apps' colors (`nagi theme apps`), the wallpaper (`nagi theme wallpaper`), `theme.json`, or those rows of the Appearance page.
 
+# Your own theme (task 47c)
+
+A folder in `~/.config/nagi/themes/<id>/` with a `theme.json` that holds a `base` (a theme of
+Nagi's) and only what changes. Everything else comes from the base, so a token Nagi adds later
+never breaks an old theme.
+
+```sh
+nagi theme new "My Green" --from nagi-akane   # writes ~/.config/nagi/themes/my-green/theme.json
+nagi theme set my-green                       # or Settings › Appearance, or Switch Theme
+```
+
+```json
+{
+  "name": "My Green",
+  "base": "nagi-akane",
+  "wallpaper": "leaves.jpg",
+  "color": { "bg": "#102018", "bgAlt": "#163024", "active": "#40c060" }
+}
+```
+
+- Saving the file changes the shell at once (window borders: at the next `nagi theme set` or
+  Hyprland reload, as with Nagi's themes).
+- `base` missing: `nagi-shizuka`. `name` missing: the folder's name. Any token of `theme.json`
+  (`tokens.md`) can be changed, group by group. Colors are `#rrggbb` or `#aarrggbb`.
+- `wallpaper`: a name of Nagi's (`nagi-sun-akane`) or a png / jpg / webp inside the theme's
+  folder.
+- A folder named as a theme of Nagi's is ignored. Broken (not JSON, a bad color, a value of the
+  wrong kind, an unknown base, a missing picture, the folder deleted while in use): the base's
+  value, or `nagi-shizuka`, with a warning in the log, `nagi theme check` and `nagi doctor`.
+- The login screen never reads the home folder: with a theme of yours it takes the base.
+- The rule is `shell/js/themes.js`, run by the shell and by `nagi theme resolve <id>` (which
+  Hyprland's `look.lua` reads); the greeter only needs the base (`install/greeter-files.sh`).
+
 # Icon theme
 
 One command writes every place that draws icons: `nagi theme icons [<name>] [--folders <color>] [--json]`

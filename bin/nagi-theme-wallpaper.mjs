@@ -18,6 +18,7 @@ import crypto from "node:crypto"
 import { spawn } from "node:child_process"
 import { home, root, xdgData, xdgCache, configDir, fail, print, readJson, writeFile, readState, writeState } from "./nagi-theme-lib.mjs"
 import { activeTheme } from "./nagi-theme-select.mjs"
+import { load as loadTheme } from "./nagi-theme-user.mjs"
 
 const IMAGE = /\.(png|jpe?g|webp)$/i
 const settingsFile = path.join(configDir, "settings.json")
@@ -31,7 +32,7 @@ const CANONICAL = "1920x1080.png"
 const nagiFile = name => path.join(nagiDir, name, CANONICAL)
 // the wallpaper when the user has chosen none: the active theme's, else the defaults'
 function defaultName() {
-  const own = readJson(path.join(root, "themes", activeTheme(), "theme.json")).wallpaper
+  const own = loadTheme(activeTheme())?.tokens.wallpaper ?? loadTheme("nagi-shizuka")?.tokens.wallpaper
   return typeof own === "string" ? own : readJson(path.join(root, "default/nagi/settings.json")).wallpaper || ""
 }
 

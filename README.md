@@ -58,6 +58,8 @@ they say or do.
 
 - `nagi theme list | get` shows them and the one in use; `nagi theme set <id>` switches the
   shell live (Hyprland's borders too).
+- Your own: `nagi theme new <name>` makes `~/.config/nagi/themes/<id>/theme.json`, a base
+  theme plus what you change ([docs/agents/theme.md](docs/agents/theme.md)).
 - `nagi theme wallpaper <file> | none | default`: your own wallpaper stays when the theme
   changes; `default` goes back to the theme's.
 - The login screen keeps a copy of the theme from when it was installed: after

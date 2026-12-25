@@ -133,7 +133,7 @@ There is no System page. Since 27e-a every page has rows; their commands are in 
 | Power (refresh 10) | Battery (requires upower; view battery, `BatteryView`): Level, State, Health drawn as one row · Profile: Power profile (optionsCommand, powerprofilesctl) · On power / On battery: Dim, Lock, Screen off, Suspend (`settings.idle.ac\|battery.*`: Never, 1, 2, 3, 4, 5, 6, 10, 15, 30 min) |
 | Shortcuts (`view: "shortcuts"`) | the table of every shortcut (below) |
 | General | Hotkeys: Launcher, Nagi menu, Settings (`keys` with `bind`: record, ↺), All shortcuts (link) · Language: Language (LANG) · Session: Lock screen after (link to Power, detail `nagi idle lock-after`) |
-| Appearance | Theme: the themes (`style: "themes"`), Apply Nagi colors to apps, Icon theme, Folder color, Surface borders · Wallpaper: WallpaperView |
+| Appearance | Theme: the themes, Nagi's and the user's (`style: "themes"`, `theme.md`), Apply Nagi colors to apps, Icon theme, Folder color, Surface borders · Wallpaper: WallpaperView |
 | Date & time (`datetime`) | Time zone (optionsCommand, timedatectl), Clock, First day of week (`settings.clock.*`) |
 | Default apps | Apps: Web browser, Terminal (`settings.apps.terminal`), Files, Text editor, Images, Video, Music, PDF, Mail (optionsCommand + `nagi default-app`), all `style: "menu"` with the apps' icons; the first four's detail is the key in use (`nagi keys opens <id>…`) |
 | Notifications (refresh 5) | General: Do not disturb · History: Send a test notification, Clear history (`count`: `nagi notify count`) |
