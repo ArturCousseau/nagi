@@ -90,13 +90,26 @@ local function second_display(d, lit)
   return main
 end
 
+-- the second monitor's workspaces. A settings.lua written before "second" existed names none:
+-- then the rest of 1–10
+local function second_ids(d)
+  if d.second then return d.second end
+  local taken, rest = {}, {}
+  for _, id in ipairs(d.workspaces) do taken[id] = true end
+  for id in pairs(d.monitors or {}) do taken[id] = true end
+  for id = 1, 10 do
+    if not taken[id] then rest[#rest + 1] = id end
+  end
+  return rest
+end
+
 -- id → the monitor it goes to now; ids in order. A monitor of its own that is off, unplugged or
 -- behind a closed lid: the main display's place, the choice kept
 local function targets(d, lit)
   local to, ids = {}, {}
   if d.primary ~= "" then
     for _, id in ipairs(d.workspaces) do to[id] = main_display(d, lit) end
-    for _, id in ipairs(d.second or {}) do to[id] = second_display(d, lit) end
+    for _, id in ipairs(second_ids(d)) do to[id] = second_display(d, lit) end
   end
   for id, selector in pairs(d.monitors or {}) do
     to[id] = find(lit, selector) or main_display(d, lit)
@@ -138,16 +151,17 @@ end
 -- now, so it is made here. That monitor, showing an empty workspace nobody gave it, shows the
 -- first of its own instead
 local function show_second(d, lit, to)
-  if d.primary == "" or not d.second or #d.second == 0 then return end
-  for _, id in ipairs(d.second) do
+  local ids = second_ids(d)
+  if d.primary == "" or #ids == 0 then return end
+  for _, id in ipairs(ids) do
     hl.workspace_rule({ workspace = tostring(id), monitor = to[id].name })
   end
-  local monitor = to[d.second[1]]
+  local monitor = to[ids[1]]
   if monitor.name == main_display(d, lit).name then return end
   local shown = monitor.active_workspace
   if shown and not to[shown.id] and shown.windows == 0 then
     hl.dispatch(hl.dsp.focus({ monitor = monitor.name }))
-    hl.dispatch(hl.dsp.focus({ workspace = tostring(d.second[1]) }))
+    hl.dispatch(hl.dsp.focus({ workspace = tostring(ids[1]) }))
     return true
   end
 end
