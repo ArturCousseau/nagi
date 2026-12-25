@@ -172,9 +172,10 @@ It decides four things; the OSD, the launcher, dialogs and notifications keep th
   `display.json`; `nagi doctor` (`greeter-display`) says when it changed since.
 
 hyprmoncfgd, after applying a profile with a workspace plan, also moves workspaces by that plan
-(`hl.dsp.workspace.move`, seen in its binary). For 3 s after a reload or a monitor event
-(`SETTLE`, `os.time`) `displays.lua` moves a main workspace that left back; a move by hand later
-stays. Turn the plan off for the main workspaces anyway (hyprmoncfg's editor), so the two never
+(`hl.dsp.workspace.move`, seen in its binary). For 8 s after a reload or a monitor event
+(`SETTLE`, `os.time`) `displays.lua` moves a workspace that left back; a move by hand later
+stays. Its include line comes after Nagi's, so its rules would win over `settings.lua`'s:
+`displays.lua` makes the rules again at run time, after it. Turn the plan off for the main workspaces anyway (hyprmoncfg's editor), so the two never
 race. The lid: `/proc/acpi/button/lid/*/state`; in nested, `NAGI_LID_FILE` (a file saying open
 / closed) and `NAGI_INTERNAL` (a port that counts as a built-in panel), passed to `nested start`.
 

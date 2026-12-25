@@ -147,15 +147,23 @@ local function refocus(was)
   end
 end
 
--- a workspace of the second monitor opens there: its rule names the monitor that is second
--- now, so it is made here. That monitor, showing an empty workspace nobody gave it, shows the
--- first of its own instead
+-- a rule per workspace for where it goes now, made here: hyprmoncfg appends its own workspace
+-- plan after Nagi's config, so settings.lua's rules don't have the last word, and only here is
+-- it known which monitor is second. Second ones aren't made persistent
+local function set_rules(d, ids, to)
+  local second = {}
+  for _, id in ipairs(second_ids(d)) do second[id] = true end
+  for _, id in ipairs(ids) do
+    local rule = { workspace = tostring(id), monitor = to[id].name }
+    if not second[id] then rule.persistent = true end
+    hl.workspace_rule(rule)
+  end
+end
+
+-- the second monitor, showing an empty workspace nobody gave it, shows the first of its own
 local function show_second(d, lit, to)
   local ids = second_ids(d)
   if d.primary == "" or #ids == 0 then return end
-  for _, id in ipairs(ids) do
-    hl.workspace_rule({ workspace = tostring(id), monitor = to[id].name })
-  end
   local monitor = to[ids[1]]
   if monitor.name == main_display(d, lit).name then return end
   local shown = monitor.active_workspace
@@ -178,6 +186,7 @@ local function arrange(gone)
     local here = ws and w and w.workspace and w.workspace.id == ws.id
     was = ws and { workspace = ws.id, window = here and w.address or nil }
   end
+  set_rules(d, ids, to)
   local moved = {}
   for _, id in ipairs(ids) do
     local ws = hl.get_workspace(id)
@@ -201,7 +210,7 @@ end
 -- hyprmoncfgd, after it applies a profile (a reload), moves workspaces by its own plan. For
 -- SETTLE seconds after a reload or a monitor coming or going (os.time: whole seconds), a
 -- workspace with a monitor moved off is put back; later, a move by hand stays.
-local SETTLE = 3
+local SETTLE = 8
 local settling_until = 0
 local function settle()
   settling_until = os.time() + SETTLE
