@@ -23,17 +23,17 @@ Item {
 
     Column {
       id: column
-      y: Theme.launcher.sectionTop
+      y: Launcher.px(Theme.launcher.sectionTop)
       width: parent.width
-      spacing: Theme.launcher.sectionTop
+      spacing: Launcher.px(Theme.launcher.sectionTop)
 
       Rectangle {
         visible: root.hasBox
         width: parent.width
-        height: Theme.launcher.detailPreviewHeight
+        height: Launcher.px(Theme.launcher.detailPreviewHeight)
         color: Theme.color.bg
-        border.width: Theme.launcher.border
-        border.color: Theme.color.line
+        border.width: Launcher.line
+        border.color: Theme.color.barLine
         clip: true
 
         Label {
@@ -51,7 +51,7 @@ Item {
 
         Image {
           anchors.fill: parent
-          anchors.margins: Theme.launcher.border
+          anchors.margins: Launcher.line
           visible: root.detail !== null && root.detail.image !== ""
           source: root.detail && root.detail.image !== "" ? "file://" + root.detail.image : ""
           fillMode: Image.PreserveAspectFit
@@ -64,7 +64,7 @@ Item {
         visible: root.detail !== null && root.detail.metadata.length > 0
         text: "Information"
         font.pixelSize: Theme.launcher.sectionSize
-        color: Theme.color.off
+        color: Theme.color.launcherNote
       }
 
       Column {
@@ -76,14 +76,14 @@ Item {
             id: meta
             required property var modelData
             width: column.width
-            height: Theme.launcher.detailRowHeight
+            height: Launcher.px(Theme.launcher.detailRowHeight)
 
             Label {
               anchors.verticalCenter: parent.verticalCenter
               text: meta.modelData.label
               textFormat: Text.PlainText
               font.pixelSize: Theme.launcher.detailTextSize
-              color: Theme.color.off
+              color: Theme.color.launcherNote
             }
 
             Label {
@@ -101,8 +101,8 @@ Item {
             Rectangle {
               anchors.bottom: parent.bottom
               width: parent.width
-              height: Theme.launcher.border
-              color: Theme.color.line
+              height: Launcher.line
+              color: Theme.color.barLine
             }
           }
         }

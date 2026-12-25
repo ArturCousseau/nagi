@@ -89,6 +89,9 @@ test("actions: the second gets ctrl ↵, a manifest's actionKeys win, panel sect
                        { title: "Edit", type: "copy", text: "t", key: "ctrl e", icon: "pencil" }])
   assert.deepEqual(plain(list).map(a => a.key), ["", "ctrl return", "ctrl e"])
   assert.equal(list[2].icon, "pencil")
+  // a dialog is destructive unless the action says it isn't
+  const spec = confirm => A.confirmSpec(A.list([{ title: "a", type: "open", target: "/x", confirm }])[0], "Item").destructive
+  assert.deepEqual([true, {}, { destructive: true }, { destructive: false }].map(spec), [true, true, true, false])
   // not when it asks first, or another has it
   assert.equal(A.list([{ title: "a", type: "open", target: "/x" }, { title: "b", type: "open", target: "/y", confirm: true }])[1].key, "")
   assert.equal(A.list([{ title: "a", type: "open", target: "/x" }, { title: "b", type: "open", target: "/y" },

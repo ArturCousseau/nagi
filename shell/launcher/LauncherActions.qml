@@ -17,9 +17,9 @@ Rectangle {
   readonly property bool square: Theme.layout.focus === "square"
 
   width: Theme.launcher.panelWidth
-  height: body.height + 2 * Theme.launcher.border
+  height: body.height + 2 * Launcher.line
   color: Theme.color.raised
-  border.width: Theme.launcher.border
+  border.width: Launcher.line
   border.color: Theme.color.border
 
   // clicks on the panel stay here
@@ -27,9 +27,9 @@ Rectangle {
 
   Column {
     id: body
-    x: Theme.launcher.border
-    y: Theme.launcher.border
-    width: root.width - 2 * Theme.launcher.border
+    x: Launcher.line
+    y: Launcher.line
+    width: root.width - 2 * Launcher.line
 
     Item {
       width: parent.width
@@ -44,7 +44,7 @@ Rectangle {
         text: Launcher.current ? Launcher.current.title : ""
         textFormat: Text.PlainText
         font.pixelSize: Theme.launcher.sectionSize
-        color: Theme.color.off
+        color: Theme.color.launcherNote
       }
     }
 
@@ -68,7 +68,7 @@ Rectangle {
         readonly property bool divided: row.index > 0 && Launcher.panelActions[row.index - 1] !== undefined
           && Launcher.panelActions[row.index - 1].group !== row.modelData.group
           && row.modelData.group === 2
-        readonly property real gap: divided ? 2 * Theme.launcher.panelSearchGap + Theme.launcher.border : 0
+        readonly property real gap: divided ? 2 * Theme.launcher.panelSearchGap + Launcher.line : 0
 
         width: actionList.width
         height: Theme.launcher.panelRowHeight + gap
@@ -77,8 +77,8 @@ Rectangle {
           visible: row.divided
           y: Theme.launcher.panelSearchGap
           width: parent.width
-          height: Theme.launcher.border
-          color: Theme.color.line
+          height: Launcher.line
+          color: Theme.color.barLine
         }
 
         Item {
@@ -97,13 +97,13 @@ Rectangle {
           x: Theme.launcher.panelPaddingX
           anchors.verticalCenter: parent.verticalCenter
           name: row.modelData.icon
-          size: Theme.launcher.glyphSize
+          size: Theme.launcher.accessoryIcon
           color: row.focused ? Theme.color.fgStrong : Theme.color.fgMuted
         }
 
         Label {
           id: name
-          x: glyph.x + Theme.launcher.glyphSize + Theme.launcher.iconGap
+          x: glyph.x + Theme.launcher.accessoryIcon + Theme.launcher.iconGap
           anchors.verticalCenter: parent.verticalCenter
           width: Math.min(implicitWidth, keys.x - x - 2 * Theme.launcher.titleGap - Theme.applet.markSize)
           elide: Text.ElideRight
@@ -144,8 +144,8 @@ Rectangle {
 
     Rectangle {
       width: parent.width
-      height: Theme.launcher.border
-      color: Theme.color.line
+      height: Launcher.line
+      color: Theme.color.barLine
     }
 
     LauncherField {

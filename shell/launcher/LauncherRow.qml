@@ -20,10 +20,12 @@ Item {
   readonly property var node: entry ? entry.item : null
   readonly property bool square: Theme.layout.focus === "square"
 
-  height: Theme.launcher.rowHeight
+  height: Launcher.px(Theme.launcher.rowHeight)
 
   Rectangle {
     anchors.fill: parent
+    anchors.leftMargin: Theme.launcher.bandInset
+    anchors.rightMargin: Theme.launcher.bandInset
     visible: root.selected && !root.square
     color: Theme.color.surfaceAlt
   }
@@ -45,7 +47,7 @@ Item {
     visible: !icon.visible
     text: visible ? root.node.glyph : ""
     textFormat: Text.PlainText
-    font.pixelSize: Theme.launcher.glyphSize
+    font.pixelSize: Theme.launcher.accessoryIcon
   }
 
   Row {
@@ -62,7 +64,7 @@ Item {
       textFormat: Text.PlainText
       font.family: Theme.font.monoSmall
       font.pixelSize: Theme.launcher.accessorySize
-      color: Theme.color.off
+      color: Theme.color.launcherNote
     }
 
     Repeater {
@@ -81,7 +83,7 @@ Item {
           textFormat: Text.PlainText
           font.family: acc.modelData.mono ? Theme.font.monoSmall : Theme.font.text
           font.pixelSize: Theme.launcher.accessorySize
-          color: Theme.color.off
+          color: Theme.color.launcherNote
         }
 
         // a glyph of Nagi's (the chevron of a row that opens a list)
@@ -89,8 +91,8 @@ Item {
           anchors.verticalCenter: parent.verticalCenter
           visible: acc.modelData.icon !== ""
           name: acc.modelData.icon !== "" ? acc.modelData.icon : "chevron-right"
-          size: Theme.launcher.glyphSize
-          color: Theme.color.off
+          size: Theme.launcher.accessoryIcon
+          color: Theme.color.launcherNote
         }
 
         KeyCaps {
@@ -136,7 +138,7 @@ Item {
       text: root.node ? root.node.subtitle : ""
       ranges: root.entry ? root.entry.subtitleRanges : []
       pixelSize: Theme.launcher.subtitleSize
-      color: Theme.color.off
+      color: Theme.color.launcherNote
     }
   }
 

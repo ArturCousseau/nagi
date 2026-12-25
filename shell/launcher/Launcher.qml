@@ -116,19 +116,23 @@ Singleton {
   // of a tile's picture in real pixels (`tile` of the request) is what a thumbnail is made for
   readonly property int columns: Math.max(1, command && command.columns > 0 ? command.columns : Theme.launcher.gridColumns)
   readonly property int cellWidth: {
-    const edge = Settings.surfaceBorders ? Theme.launcher.border : 0
+    const edge = Settings.surfaceBorders ? Math.max(1, Math.round(Theme.launcher.border * scale)) / scale : 0
     return Math.floor((Theme.launcher.width - 2 * edge - 2 * Theme.launcher.paddingX + Theme.launcher.gridGap) / columns)
   }
   readonly property int tileWidth: cellWidth - Theme.launcher.gridGap
-  readonly property int tileHeight: command && command.tileRatio > 0 ? Math.round(tileWidth / command.tileRatio) : Theme.launcher.gridTileHeight
+  readonly property real tileHeight: command && command.tileRatio > 0 ? px(tileWidth / command.tileRatio) : px(Theme.launcher.gridTileHeight)
   // the scale of the monitor it opened on: what a picture is drawn at
   property real scale: 1
+  // the lines inside the window and what they stand on: whole physical pixels (as Divider)
+  function px(v) { return Math.round(v * scale) / scale }
+  readonly property real line: _line(scale)
+  function _line(s) { return Math.max(1, Math.floor(Theme.launcher.border * s + 0.001)) / s }
   readonly property var tilePixels: _pixels(scale)
   // of the sharpest monitor: what a thumbnail is made at, one size for all of them (47b2)
   readonly property var thumbPixels: _pixels(Hyprland.monitors.values.reduce((s, m) => Math.max(s, m.scale || 1), 1))
   function _pixels(s) {
-    return { width: Math.round((tileWidth - 2 * Theme.launcher.border) * s),
-             height: Math.round((tileHeight - 2 * Theme.launcher.border) * s) }
+    return { width: Math.round((tileWidth - 2 * _line(s)) * s),
+             height: Math.round((tileHeight - 2 * _line(s)) * s) }
   }
   readonly property var filters: command ? command.filters : []
   readonly property string filter: top.filter || (filters.length > 0 ? filters[0].id : "")
@@ -463,14 +467,21 @@ Singleton {
     root._chosen = { where: root._where(), key: i ? i.item.key : "" }
   }
 
+  // On the next turn, before a frame is drawn: `items` comes from `nav` (through `top`), and writing
+  // `nav` while it is worked out is a binding loop
   onItemsChanged: {
+    if (!open) return
+    Qt.callLater(root._follow)
+    Qt.callLater(root._wantPictures)
+  }
+
+  function _follow() {
     if (!open) return
     if (!configuring && _chosen.where === _where()) {
       const at = View.follow(items, _chosen.key, top.selected)
       if (at !== top.selected) root.nav = Nav.select(root.nav, at)
     }
     root._choose()
-    Qt.callLater(root._wantPictures)
   }
 
   // ------------------------------------------------------------ a grid's pictures (47b2)

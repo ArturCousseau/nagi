@@ -38,17 +38,16 @@ ListView {
     readonly property bool editingThis: !isSection && Launcher.editing === modelData.id
 
     width: list.width
-    height: isSection ? Theme.launcher.sectionTop + sectionLabel.implicitHeight + Theme.launcher.sectionBottom
-                      : Theme.launcher.configRowHeight
+    height: Launcher.px(isSection ? Theme.launcher.sectionTop + sectionLabel.implicitHeight + Theme.launcher.sectionBottom
+                                : Theme.launcher.configRowHeight)
 
     // a line between the groups
     Rectangle {
       visible: line.isSection && line.modelData.label !== "Command"
-      y: -Theme.launcher.groupGap
       x: 0
       width: parent.width
-      height: Theme.launcher.border
-      color: Theme.color.line
+      height: Launcher.line
+      color: Theme.color.barLine
     }
 
     Label {
@@ -59,7 +58,7 @@ ListView {
       text: line.isSection ? line.modelData.label : ""
       textFormat: Text.PlainText
       font.pixelSize: Theme.launcher.sectionSize
-      color: Theme.color.off
+      color: Theme.color.launcherNote
     }
 
     Item {
@@ -68,6 +67,8 @@ ListView {
 
       Rectangle {
         anchors.fill: parent
+        anchors.leftMargin: Theme.launcher.bandInset
+        anchors.rightMargin: Theme.launcher.bandInset
         visible: line.selected && !line.square
         color: Theme.color.surfaceAlt
       }
@@ -101,7 +102,7 @@ ListView {
           textFormat: Text.PlainText
           elide: Text.ElideRight
           font.pixelSize: Theme.launcher.subtitleSize
-          color: !line.isSection && line.modelData.warn ? Theme.color.warning : Theme.color.off
+          color: !line.isSection && line.modelData.warn ? Theme.color.warning : Theme.color.launcherNote
         }
       }
 
@@ -139,7 +140,7 @@ ListView {
             text: line.isSection ? "" : Configure.valueText(line.modelData)
             textFormat: Text.PlainText
             font.pixelSize: Theme.launcher.configValueSize
-            color: !line.isSection && (line.modelData.value === "" || line.modelData.kind === "hotkey") ? Theme.color.off : Theme.color.fg
+            color: !line.isSection && (line.modelData.value === "" || line.modelData.kind === "hotkey") ? Theme.color.launcherNote : Theme.color.fg
           }
 
           Icon {

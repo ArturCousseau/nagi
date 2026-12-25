@@ -17,6 +17,11 @@ ListView {
     objectProp: "key"
   }
   currentIndex: -1
+  // a list that starts with a section has the section's own space
+  header: Item {
+    width: 1
+    height: Launcher.rows.length > 0 && Launcher.rows[0].type === "section" ? 0 : Theme.launcher.listTop
+  }
   // the rows past the edge wait for the first frame (47b2)
   cacheBuffer: Launcher.timing.content > 0 ? Theme.launcher.height : 0
   // the end of the list: a long one asks its backend for more
@@ -41,8 +46,8 @@ ListView {
 
     width: list.width
     readonly property bool isHero: !isSection && modelData.item.hero !== null
-    height: isSection ? Theme.launcher.sectionTop + section.implicitHeight + Theme.launcher.sectionBottom
-                      : isHero ? hero.height : Theme.launcher.rowHeight
+    height: isSection ? Launcher.px(Theme.launcher.sectionTop + section.implicitHeight + Theme.launcher.sectionBottom)
+                      : isHero ? hero.height : Launcher.px(Theme.launcher.rowHeight)
 
     Label {
       id: section
@@ -52,7 +57,7 @@ ListView {
       text: line.isSection ? line.modelData.label : ""
       textFormat: Text.PlainText
       font.pixelSize: Theme.launcher.sectionSize
-      color: Theme.color.off
+      color: Theme.color.launcherNote
     }
 
     // an answer (an item with `hero`): selected by the pointer and by ↵ like a row, drawn big
@@ -83,7 +88,8 @@ ListView {
       sourceComponent: LauncherRow {
         width: line.width
         entry: line.modelData
-        selected: line.modelData.at === Launcher.selected
+        // by its key: when the rows change under it (a favorite added), `at` changes in silence
+        selected: Launcher.current !== null && line.modelData.item.key === Launcher.current.key
         onHovered: if (!Launcher.panelOpen) Launcher.select(line.modelData.at)
         onClicked: {
           if (Launcher.panelOpen) {

@@ -26,19 +26,23 @@ Item {
     width: parent.width
     height: Launcher.tileHeight
     color: Theme.color.bg
-    border.width: Theme.launcher.border
-    border.color: root.selected ? Theme.color.active : Theme.color.line
+    border.width: Launcher.line
+    border.color: root.selected ? Theme.color.active : Theme.color.barLine
 
     Image {
+      id: shown
+      // whole, but a picture of the tile's own shape (give or take a pixel) covers it: no sliver beside it
+      readonly property bool same: implicitHeight > 0 && height > 0 && Math.abs(implicitWidth / implicitHeight / (width / height) - 1) < 0.02
       anchors.fill: parent
-      anchors.margins: Theme.launcher.border
+      anchors.margins: Launcher.line
       visible: root.picture !== ""
       source: root.picture !== "" ? "file://" + root.picture : ""
-      fillMode: Launcher.command && Launcher.command.fit === "contain" ? Image.PreserveAspectFit : Image.PreserveAspectCrop
+      fillMode: Launcher.command && Launcher.command.fit === "contain" && !same ? Image.PreserveAspectFit : Image.PreserveAspectCrop
       asynchronous: true
       // real pixels: Qt doesn't scale sourceSize
       sourceSize.width: Launcher.tilePixels.width
       sourceSize.height: Launcher.tilePixels.height
+      clip: same
     }
 
     // a text tile (Emoji): the glyph in the system's emoji font, which the text falls back to
@@ -67,8 +71,8 @@ Item {
       width: Math.min(implicitWidth, root.width - (stamp.visible ? stamp.width + Theme.launcher.titleGap : 0))
       text: root.node ? root.node.title : ""
       ranges: root.entry ? root.entry.ranges : []
-      pixelSize: Theme.launcher.subtitleSize
-      color: root.selected ? Theme.color.fgStrong : Theme.color.item
+      pixelSize: Theme.launcher.sectionSize
+      color: root.selected ? Theme.color.fgStrong : Theme.color.fgSubtle
     }
 
     StampMark {

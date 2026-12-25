@@ -258,6 +258,9 @@ Singleton {
     // the launcher (shell/launcher): its action panel; layout.launcher akane: a key
     // cap (vertical gradient, top → bottom) and its light top edge
     readonly property color raised: root._color("raised")
+    // the launcher's quiet text (labels, subtitles, accessories): one of the theme's greys,
+    // so a user theme's own follows
+    readonly property color launcherNote: root.layout.launcher === "akane" ? off : fgSubtle
     readonly property color keyTop: root._color("keyTop")
     readonly property color keyBottom: root._color("keyBottom")
     readonly property color sheen: root._color("sheen")
@@ -775,7 +778,11 @@ Singleton {
     readonly property int tileSize: root._num("launcher", "tileSize")
     readonly property int tileRadius: root._num("launcher", "tileRadius")
     readonly property int glyphSize: root._num("launcher", "glyphSize")
-    readonly property int appIconSize: root._num("launcher", "appIconSize")
+    readonly property int accessoryIcon: root._num("launcher", "accessoryIcon")
+    readonly property int bandInset: root._num("launcher", "bandInset")
+    readonly property int markRadius: root._num("launcher", "markRadius")
+    readonly property int listTop: root._num("launcher", "listTop")
+    readonly property int heroInset: root._num("launcher", "heroInset")
     readonly property int iconGap: root._num("launcher", "iconGap")
     readonly property int titleSize: root._num("launcher", "titleSize")
     readonly property int subtitleSize: root._num("launcher", "subtitleSize")
@@ -828,7 +835,6 @@ Singleton {
     readonly property int configGap: root._num("launcher", "configGap")
     readonly property int configValueSize: root._num("launcher", "configValueSize")
     readonly property int controlHeight: root._num("launcher", "controlHeight")
-    readonly property int groupGap: root._num("launcher", "groupGap")
     readonly property int selectGap: root._num("launcher", "selectGap")
     readonly property int inputWidth: root._num("launcher", "inputWidth")
     readonly property int heroHeight: root._num("launcher", "heroHeight")
@@ -1153,6 +1159,8 @@ Singleton {
     readonly property int commandGap: root._num("settings", "commandGap")
     readonly property int sectionGap: root._num("settings", "sectionGap")
     readonly property int sectionTitleGap: root._num("settings", "sectionTitleGap")
+    readonly property int fadeHeight: root._num("settings", "fadeHeight")
+    readonly property int overFade: root._num("settings", "overFade")
     readonly property int rowHeight: root._num("settings", "rowHeight")
     readonly property int rowGap: root._num("settings", "rowGap")
     readonly property int controlWidth: root._num("settings", "controlWidth")

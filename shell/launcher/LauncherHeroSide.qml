@@ -92,6 +92,6 @@ Item {
     textFormat: Text.PlainText
     elide: Text.ElideRight
     font.pixelSize: Theme.launcher.heroLabelSize
-    color: Theme.color.off
+    color: Theme.color.launcherNote
   }
 }

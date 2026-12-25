@@ -17,16 +17,17 @@ Item {
 
   Rectangle {
     id: box
-    width: parent.width
+    x: Theme.launcher.heroInset
+    width: parent.width - 2 * x
     height: root.boxHeight
     color: Theme.color.bg
 
     Rectangle {
       visible: root.two
       anchors.horizontalCenter: parent.horizontalCenter
-      width: Theme.launcher.border
+      width: Launcher.line
       height: parent.height
-      color: Theme.color.line
+      color: Theme.color.barLine
     }
 
     Rectangle {
@@ -73,6 +74,6 @@ Item {
     textFormat: Text.PlainText
     elide: Text.ElideRight
     font.pixelSize: Theme.launcher.heroNoteSize
-    color: Theme.color.off
+    color: Theme.color.launcherNote
   }
 }

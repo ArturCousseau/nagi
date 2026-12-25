@@ -20,7 +20,7 @@ Item {
     text: (Launcher.command ? Launcher.command.name : "") + (Launcher.items.length > 0 ? ", " + Launcher.total : "")
     textFormat: Text.PlainText
     font.pixelSize: Theme.launcher.sectionSize
-    color: Theme.color.off
+    color: Theme.color.launcherNote
   }
 
   // the pictures on screen are made first

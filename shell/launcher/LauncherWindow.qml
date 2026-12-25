@@ -13,7 +13,7 @@ import "js/place.js" as Place
 // every theme, on the focused monitor, centred, its top at launcher.topFraction of the
 // screen's height. Overlay layer, exclusive keyboard focus while open (none while an item
 // is dragged out); a click outside closes it. SUPER + left button moves it.
-//   search   (akane: 凪 in a stamp-red square) ‹ when inside a command · the field · the
+//   search   凪 in a stamp-red square, ‹ when inside a command · the field · the
 //            command's filter at the right (Tab / shift Tab change it)
 //   body     the list on the whole width (no sidebar), a grid, a list with the detail panel
 //            beside it, or a detail view: each command's view in its own Loader
@@ -73,8 +73,8 @@ LazyLoader {
     readonly property real dpr: devicePixelRatio > 0 ? devicePixelRatio : 1
     function px(v) { return Math.round(v * dpr) / dpr }
 
-    readonly property bool akane: Theme.layout.launcher === "akane"
-    readonly property real edge: Settings.surfaceBorders ? Theme.launcher.border : 0
+    // whole physical pixels, as SurfaceBorder
+    readonly property real edge: Settings.surfaceBorders ? Math.max(1, Math.round(Theme.launcher.border * dpr)) / dpr : 0
 
     // the grab starts a moment after the window shows, and again after a drag that came
     // back (made again at once, Hyprland clears it as a click outside)
@@ -231,12 +231,12 @@ LazyLoader {
           anchors.verticalCenter: parent.verticalCenter
           spacing: Theme.launcher.searchGap
 
-          // the kanji is decoration: a stamp-red square (akane)
+          // the kanji is decoration: a stamp-red square
           Rectangle {
-            visible: win.akane
             anchors.verticalCenter: parent.verticalCenter
             width: Theme.launcher.markSize
             height: Theme.launcher.markSize
+            radius: Theme.launcher.markRadius
             color: Theme.color.active
 
             Label {
@@ -257,7 +257,7 @@ LazyLoader {
 
             Icon {
               anchors.centerIn: parent
-              name: "arrow-left"
+              name: "chevron-left"
               color: backArea.containsMouse ? Theme.color.fgStrong : Theme.color.fgMuted
             }
 
@@ -291,7 +291,7 @@ LazyLoader {
           width: filterRow.width + 2 * Theme.launcher.filterPaddingX
           height: Theme.launcher.filterHeight
           color: "transparent"
-          border.width: Theme.launcher.border
+          border.width: Launcher.line
           border.color: Theme.color.border
 
           Row {
@@ -325,10 +325,10 @@ LazyLoader {
       Rectangle {
         id: searchLine
         x: win.edge
-        y: Theme.launcher.searchHeight - Theme.launcher.border
+        y: win.px(Theme.launcher.searchHeight) - Launcher.line
         width: card.width - 2 * win.edge
-        height: Theme.launcher.border
-        color: Theme.color.line
+        height: Launcher.line
+        color: Theme.color.barLine
       }
 
       // -------------------------------------------------------- body
@@ -367,17 +367,18 @@ LazyLoader {
           function reveal() { split.reveal() }
           LauncherList {
             id: split
-            width: Theme.launcher.detailListWidth
+            width: Launcher.px(Theme.launcher.detailListWidth)
             height: parent.height
           }
           Rectangle {
-            x: Theme.launcher.detailListWidth
-            width: Theme.launcher.border
+            visible: Launcher.items.length > 0     // nothing listed: the message has the whole width
+            x: split.width
+            width: Launcher.line
             height: parent.height
-            color: Theme.color.line
+            color: Theme.color.barLine
           }
           LauncherDetail {
-            x: Theme.launcher.detailListWidth + Theme.launcher.border
+            x: split.width + Launcher.line
             width: parent.width - x
             height: parent.height
             detail: Launcher.current ? Launcher.current.detail : null
@@ -431,12 +432,12 @@ LazyLoader {
         x: win.edge
         y: card.height - win.edge - height
         width: card.width - 2 * win.edge
-        height: Theme.launcher.footerHeight
+        height: win.px(Theme.launcher.footerHeight)
 
         Rectangle {
           width: parent.width
-          height: Theme.launcher.border
-          color: Theme.color.line
+          height: Launcher.line
+          color: Theme.color.barLine
         }
 
         Row {
@@ -458,24 +459,14 @@ LazyLoader {
               glyph: Theme.launcher.footerGlyph
             }
 
-            // akane: the kanji in a square, as the icons
+            // the kanji in a square, as the icons
             TileIcon {
               anchors.fill: parent
-              visible: Launcher.whereIcon === null && win.akane
+              visible: Launcher.whereIcon === null
               icon: "mark:凪"
               size: Theme.launcher.footerTile
               radius: Theme.launcher.footerTileRadius
               glyph: Theme.launcher.footerGlyph
-            }
-
-            Label {
-              anchors.centerIn: parent
-              visible: Launcher.whereIcon === null && !win.akane
-              text: "凪"
-              font.family: Theme.font.display
-              font.weight: Theme.font.displayWeight
-              font.pixelSize: Theme.launcher.keySize
-              color: Theme.color.fgSubtle
             }
           }
 
@@ -545,7 +536,7 @@ LazyLoader {
           Rectangle {
             visible: !Launcher.configuring
             anchors.verticalCenter: parent.verticalCenter
-            width: Theme.launcher.border
+            width: Launcher.line
             height: Theme.launcher.dividerHeight
             color: Theme.color.border
           }

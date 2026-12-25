@@ -75,9 +75,9 @@ actionKeys, confirm, thumbnails }`.
 through `services/AppIcons`, the dock's resolver), or an absolute picture path.
 
 **Tint** (47b): `neutral`, `blue`, `cyan`, `purple`, `green`, `orange` or `yellow`, the settings
-pages' names (`color.tint*`; never red, the "active" color). In Akane a named icon or a mark is drawn as in
+pages' names (`color.tint*`; never red, the "active" color). A named icon or a mark is drawn as in
 Settings (`components/TileIcon`): a square filled with the tint, the glyph dark. Pictures and the icon theme's icons
-have no square; Shizuka draws the glyph alone. An item without `tint` has its command's, a command
+have no square. An item without `tint` has its command's, a command
 its extension's, an extension `neutral`; an unknown one is ignored with a warning. **The same thing has the same color as in
 Settings**: Screenshots and Capture as the Capture page (purple), Switch Theme and Change Wallpaper as Appearance
 (orange), the power actions as Power (green), Settings as General (neutral). Settings > Shortcuts shows a command in its own tint too.
@@ -151,8 +151,8 @@ the first action is ↵; an action says its own with `key` in the answer, or the
 all its items in the manifest, `"actionKeys": { "edit": "ctrl e" }` (by action `id`; it wins over
 `key`); the second action gets `ctrl return` when it has none, doesn't ask to be confirmed and no
 other action has it. `key`: ctrl and/or alt, optional shift, a letter, a digit or `return`;
-ctrl K is the launcher's. A key of the item wins over the engine's same one (below). `confirm`: `true` or `{ title, detail, button }` (Nagi's dialog;
-anything destructive sets it). A bad item or action is left out alone, with a warning.
+ctrl K is the launcher's. A key of the item wins over the engine's same one (below). `confirm`: `true` or `{ title, detail, button, destructive }` (Nagi's dialog;
+anything destructive sets it; `destructive: false`: it asks, but nothing is deleted or ended: the button isn't red). A bad item or action is left out alone, with a warning.
 
 **Process and isolation**: every run is its own process under coreutils `timeout`; a crash,
 a timeout, invalid JSON or the wrong shape shows that error where the command's items would
