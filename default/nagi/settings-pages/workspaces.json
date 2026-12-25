@@ -168,6 +168,17 @@
           "custom"
         ]
       }
+    },
+    {
+      "id": "monitors",
+      "title": "Monitors",
+      "view": "workspaceMonitors",
+      "rows": []
     }
+  ],
+  "keywords": [
+    "monitor",
+    "display",
+    "screen"
   ]
 }

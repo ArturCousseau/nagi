@@ -244,6 +244,7 @@ FocusScope {
       : view === "battery" ? "BatteryView.qml"
       : view === "layouts" ? "LayoutsView.qml"
       : view === "labels" ? "LabelsView.qml"
+      : view === "workspaceMonitors" ? "WorkspaceMonitorsView.qml"
       : view === "pinned" ? "PinnedView.qml"
       : view === "about" ? "AboutView.qml"
       : view === "doctor" ? "DoctorView.qml"

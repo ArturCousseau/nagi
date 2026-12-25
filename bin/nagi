@@ -189,6 +189,8 @@
 #                                                 NAGI_NESTED=1 refuses the real ones
 #   nagi monitor focus <name>                     focus a monitor (eDP-1, DP-1…)
 #   nagi monitor identify                         each monitor shows its number for 2 s (Displays page order)
+#   nagi workspace monitor [<id> [main|auto|<monitor>]] [--json]
+#                                                 each workspace's monitor (Settings › Workspaces)
 #   nagi display primary [<monitor>|--clear] [--json]
 #                                                 the main display (by make, model and serial; a
 #                                                 port or key names it): the main workspaces, the
@@ -1641,9 +1643,14 @@ cmd_workspace_rename() {
 
 cmd_workspace() {
   local action=${1:-} ws=${2:-}
-  local usage="usage: nagi workspace go <id|name> | rename <id> [name] | style [kanji|numbers|custom] | layout [monitors|list] | shown [1-10] | label <1-10> [text]"
+  local usage="usage: nagi workspace go <id|name> | rename <id> [name] | style [kanji|numbers|custom] | layout [monitors|list] | shown [1-10] | label <1-10> [text] | monitor [<id> [main|auto|<monitor>]] [--json]"
   case $action in
     rename) shift; cmd_workspace_rename "$@"; return ;;
+    monitor)
+      shift
+      command -v node >/dev/null || die "needs 'node' (not in PATH; package: nodejs)"
+      env NAGI_PATH="$NAGI_PATH" NAGI_CONFIG_DIR="$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-settings.mjs" workspace-monitor "$@"
+      return ;;
     style | layout | shown)
       (($# <= 2)) || die "$usage"
       if (($# == 1)); then cmd_settings get "settings.workspaces.$action"

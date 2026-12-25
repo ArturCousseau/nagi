@@ -26,6 +26,7 @@ for `bar.json` and `applets/` too, in the shell and in `bin/nagi`.
 | `workspaces.shown` | `5` | the list's workspaces always there, 1–10 |
 | `displays.primary` | `""` | the main display (task 41b, `monitors.md`): `"desc:<make model serial>"`, or a port for an output without a description. Set by `nagi display primary` / Settings › Displays › Main display, never by hand. Local only: it holds the serial, never in the repo, a test or a report |
 | `displays.primaryWorkspaces` | `[1, 2, 3, 4]` | the main workspaces (whole ids 1–99): on the main display. Personal ones (e.g. Q = 6, W = 7) go in the user's file |
+| `displays.workspaceMonitors` | `{}` | each workspace's monitor (47c, `monitors.md`): `{ "<id>": "main" \| "auto" \| { "monitor": "desc:…" or a port, "port", "model" } }`, over `primaryWorkspaces`. Set by `nagi workspace monitor` |
 | `workspaces.labels` | `{}` | `{ "<id>": "<text>" }`, ids 1–10, up to 32 characters. With `style` `"custom"` they are also written to `<config>/hypr/settings.lua` as workspace `default_name`s |
 | `clock.format` | `"24h"` | the bar clock: `"24h"` (`14:00`) or `"12h"` (`2:00 pm`). Read by `Settings.clock.hour12` (applets/clock) |
 | `clock.weekStart` | `"sunday"` | the calendar's first column: `"sunday"` or `"monday"` (`Settings.clock.mondayFirst`). Was the clock applet's `bar.json` setting until 27e-a |
@@ -107,7 +108,7 @@ commands, `<page>.<row>` (`notifications.dnd`).
 | `order` | number, ascending, inside the group (missing: 1000; ties by title) |
 | `parent` | optional: the page it sits under (unknown: top level, a warning). No shipped page has one since 46a; a user's still works |
 | `keywords` | optional list: more words the search finds the page by (its older names) |
-| `view` | a page with its own UI: `"bar"` (BarView), `"displays"` (DisplaysView, `monitors.md`). A page with an unknown view and no rows says "This page has nothing to show." `"network"`, `"bluetooth"` (27e-b): the page's sections stay, the view is drawn at the end of the first one (below). A **section** can have `"view"`: `"wallpaper"` (Appearance), `"audio"` (Sound), `"battery"` (Power), `"layouts"` (Keyboard & input), and since 46e `"labels"` (Workspaces), `"pinned"` (Dock), `"about"` and `"doctor"` (About): drawn at its end; it gets the section's rows marked `inView: true` and draws them itself (their ids still answer `get` / `set`) |
+| `view` | a page with its own UI: `"bar"` (BarView), `"displays"` (DisplaysView, `monitors.md`). A page with an unknown view and no rows says "This page has nothing to show." `"network"`, `"bluetooth"` (27e-b): the page's sections stay, the view is drawn at the end of the first one (below). A **section** can have `"view"`: `"wallpaper"` (Appearance), `"audio"` (Sound), `"battery"` (Power), `"layouts"` (Keyboard & input), and since 46e `"labels"` (Workspaces), `"pinned"` (Dock), `"about"` and `"doctor"` (About), since 47c `"workspaceMonitors"` (Workspaces): drawn at its end; it gets the section's rows marked `inView: true` and draws them itself (their ids still answer `get` / `set`) |
 | `command` | the `nagi` line shown in the header (default `nagi settings open <id>`) |
 | `sections` | `[{ id, title?, requires?, when?, rows }]` (`when`: as a row's, below); a section without usable rows isn't shown. Section ids are unique in a file (a twin merges into the first). `requires` goes onto each of its rows |
 | `refresh` | optional, seconds > 0: while the page is shown, the window reads its values again this often (stops on another page or when closed; skipped while a change is being written). Sound 2, Power 10, Network 5, Bluetooth 5 (their lists too) |
@@ -120,7 +121,7 @@ There is no System page. Since 27e-a every page has rows; their commands are in 
 | Page | Sections and rows |
 |---|---|
 | Bar & applets (`bar`, view bar) | the applets by part of the bar (BarView, below) |
-| Workspaces | On the bar: Labels, Layout, Always in the list (`when` layout = list) · Custom labels (`when` style = custom; view `labels`): `label1`–`label10` |
+| Workspaces | On the bar: Labels, Layout, Always in the list (`when` layout = list) · Custom labels (`when` style = custom; view `labels`): `label1`–`label10` · Monitors (view `workspaceMonitors`, no rows: a line per workspace, 1–10 and higher ones with a monitor, `WorkspaceMonitorsView`, reads `nagi workspace monitor --json`) |
 | Dock | Behaviour: Autohide, Magnification, Magnification size (`when` on), Monitor (`nagi dock monitors`) · Minimized windows · Pinned (view `pinned`; no rows) |
 | Capture | Screenshots: Folder, Also copy to clipboard, Freeze the screen · Recordings: Folder, Also copy to clipboard, Camera window, and `when` it is on Camera (optionsCommand), First corner, Size, Mirror (`settings.capture.*`, `capture.md`) |
 | Advanced (46e) | Shell: Restart the shell · Snapshots: Create snapshot (`prompt`), Btrfs Assistant (`optional`) · Logs: Shell log |

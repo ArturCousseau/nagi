@@ -28,7 +28,7 @@ FocusScope {
   property Item menu: null
 
   readonly property bool lit: area.containsMouse || activeFocus || menu !== null
-  readonly property real menuWidth: Math.max(width, Theme.settings.controlWidth)
+  property real menuWidth: Math.max(width, Theme.settings.controlWidth)   // a view with long options sets it
 
   readonly property bool pictured: !!chosen && chosen.icon !== undefined
   readonly property real pictureWidth: pictured ? Theme.settings.appIcon + Theme.space.sm : 0

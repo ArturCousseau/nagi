@@ -41,7 +41,7 @@ that alone). `hyprland.lua` notes when it was read (`nagi_loaded`); `nagi doctor
 | `hyprland.lua` | entry point: finds the repo (global `nagi_path`), the load order |
 | `env.lua` | session variables: `NAGI_PATH`, `NAGI_HYPR=1`, `bin/` in `PATH`, `default/share` in `XDG_DATA_DIRS`, cursor, Wayland for Qt / GTK / SDL / Mozilla / Electron; XWayland unscaled |
 | `monitors.lua` | any screen preferred / auto; then `hyprmoncfg-monitors.lua` if there |
-| `displays.lua` | the main display (task 41b, `monitors.md`): keeps the main workspaces on it, or on the next monitor while it is off; the first focus at login |
+| `displays.lua` | where workspaces go (tasks 41b, 47c, `monitors.md`): keeps the main ones on the main display and the others with a monitor on theirs, else on the next monitor; keeps the focus through a monitor change; the first focus at login |
 | `input.lua` | neutral defaults (layout `us`) of the options the Input page shows; `misc.middle_click_paste = false` (35b: the middle button pastes nothing, selecting still fills the primary selection; Settings › Input turns it on; `nagi doctor` says so when it is on) |
 | `look.lua` | gaps, native borders (active = theme `color.active`, read from the active theme's `theme.json`, `appearance.theme` of settings.json; `nagi theme set` reloads; missing: magenta), layout, `decoration`, `misc`, `ecosystem` |
 | `animations.lua` | animations, `nagi-*` and `selection` layers without them, the minimize fade rule (`windows.md`); nested's default mode loads it too |

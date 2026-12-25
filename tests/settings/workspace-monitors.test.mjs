@@ -1,0 +1,89 @@
+// `nagi workspace monitor` (task 47c) and the lines it gives settings.lua, against a fake
+// hyprctl in temporary folders. The serial never shows.
+import "../env-guard.mjs"
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { fileURLToPath } from "node:url"
+
+const root = fileURLToPath(new URL("../../", import.meta.url))
+const SERIAL = "SERIAL0042"
+const monitor = (name, extra = {}) => ({ id: 0, name, make: "Acme", model: "Panel " + name, serial: SERIAL + name,
+  description: "Acme Panel " + name + " " + SERIAL + name, disabled: false, ...extra })
+
+function setup(monitors = [monitor("DP-1"), monitor("DP-2")]) {
+  const T = mkdtempSync(join(tmpdir(), "nagi-wsmon-"))
+  const bin = join(T, "bin"), config = join(T, "config")
+  for (const d of [bin, config]) mkdirSync(d)
+  writeFileSync(join(bin, "hyprctl"), `#!/bin/sh
+case "$*" in *monitors*) cat "${T}/monitors.json" ;; *workspaces*) echo '[{"id":5,"monitor":"DP-2"}]' ;; *) echo ok; echo "$*" >>"${T}/hyprctl.log" ;; esac
+`)
+  chmodSync(join(bin, "hyprctl"), 0o755)
+  const connect = list => writeFileSync(join(T, "monitors.json"), JSON.stringify(list))
+  connect(monitors)
+  const env = { PATH: bin + ":" + process.env.PATH, HOME: T, NAGI_CONFIG_DIR: config, XDG_CONFIG_HOME: config, NAGI_HYPR: "", NAGI_NESTED: "" }
+  const found = spawnSync("sh", ["-c", "command -v hyprctl"], { env, encoding: "utf8" })
+  assert.equal(found.stdout.trim(), join(bin, "hyprctl"), "the shim must be first in PATH")
+  const nagi = (...args) => spawnSync(join(root, "bin/nagi"), ["workspace", "monitor", ...args], { env, encoding: "utf8", timeout: 30000 })
+  const settings = () => JSON.parse(readFileSync(join(config, "settings.json"), "utf8"))
+  const lua = () => readFileSync(join(config, "hypr/settings.lua"), "utf8")
+  const list = () => JSON.parse(nagi("--json").stdout)
+  return { T, config, nagi, settings, lua, list, connect, env }
+}
+
+const save = (config, object) => writeFileSync(join(config, "settings.json"), JSON.stringify(object))
+
+test("workspace monitor: an old settings.json keeps its main workspaces, 1 to 10 listed", () => {
+  const { T, config, list } = setup()
+  save(config, { displays: { primary: "desc:Acme Panel DP-1 X", primaryWorkspaces: [1, 2, 12] } })
+  const out = list()
+  assert.deepEqual(out.workspaces.map(w => w.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12])
+  assert.deepEqual(out.workspaces.filter(w => w.choice === "main").map(w => w.id), [1, 2, 12])
+  assert.equal(out.workspaces.find(w => w.id === 3).choice, "auto")
+  rmSync(T, { recursive: true, force: true })
+})
+
+test("workspace monitor: a port is kept by description; the serial never shows", () => {
+  const { T, nagi, settings, lua, list, connect } = setup()
+  let r = nagi("5", "DP-2")
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(settings().displays.workspaceMonitors["5"],
+    { monitor: "desc:Acme Panel DP-2 " + SERIAL + "DP-2", port: "DP-2", model: "Panel DP-2" })
+  assert.match(lua(), /monitors = \{ \[5\] = "desc:Acme Panel DP-2 /)
+  assert.match(lua(), /workspace_rule\(\{ workspace = "5", monitor = "desc:Acme Panel DP-2 [^"]*", persistent = true \}\)/)
+  for (const text of [r.stdout, nagi("--json").stdout, nagi().stdout]) assert.ok(!text.includes(SERIAL), text)
+  assert.equal(list().workspaces.find(w => w.id === 5).monitor.connected, true)
+  // unplugged: the choice stays, by port and model
+  connect([monitor("DP-1")])
+  const five = list().workspaces.find(w => w.id === 5)
+  assert.deepEqual(five.monitor, { port: "DP-2", model: "Panel DP-2", connected: false })
+  assert.match(nagi("5").stdout, /DP-2 · Panel DP-2 · Not connected/)
+  // and can be changed while it is away
+  assert.equal(nagi("5", "main").status, 0)
+  assert.equal(list().workspaces.find(w => w.id === 5).choice, "main")
+  rmSync(T, { recursive: true, force: true })
+})
+
+test("workspace monitor: what is implied is not written; a main one can be Automatic", () => {
+  const { T, config, nagi, settings, list } = setup()
+  save(config, { displays: { primary: "DP-1" } })
+  assert.equal(nagi("2", "auto").status, 0)
+  assert.equal(settings().displays.workspaceMonitors["2"], "auto")
+  assert.equal(list().workspaces.find(w => w.id === 2).choice, "auto")
+  assert.equal(nagi("2", "main").status, 0)
+  assert.equal(settings().displays.workspaceMonitors, undefined)
+  assert.equal(nagi("7", "auto").status, 0)
+  assert.equal(settings().displays.workspaceMonitors, undefined)
+  rmSync(T, { recursive: true, force: true })
+})
+
+test("workspace monitor: refused words", () => {
+  const { T, nagi } = setup()
+  assert.notEqual(nagi("5", "HDMI-9").status, 0)
+  assert.notEqual(nagi("zero", "main").status, 0)
+  assert.notEqual(nagi("5", "main", "extra").status, 0)
+  rmSync(T, { recursive: true, force: true })
+})

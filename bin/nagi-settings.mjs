@@ -623,7 +623,7 @@ function cmdPrimary(args) {
       port: m ? m.name : null, make: m ? m.make : null, model: m ? m.model : null,
       active: !!m && !m.disabled
     },
-    workspaces: Values.primaryWorkspaces(merged.displays)
+    workspaces: Object.entries(Values.workspaceChoices(merged.displays)).filter(e => e[1] === "main").map(e => Number(e[0]))
   }
   if (json) console.log(JSON.stringify(out))
   else if (!out.primary) console.log("nagi: no main display (workspaces: today's rule)")
@@ -631,7 +631,88 @@ function cmdPrimary(args) {
     + ", workspaces " + out.workspaces.join(", "))
 }
 
+// `nagi workspace monitor [<id>] [main|auto|<monitor>] [--json]` (task 47c): each workspace's
+// monitor, in the user's settings.json only (`displays.workspaceMonitors`; a monitor is kept by
+// make, model and serial, and neither the output nor --json ever shows the serial)
+const Spaces = load("windows/js/workspaces.js")
+
+function workspaceName(id, merged) {
+  const names = {}
+  const bar = readObject(userFile("bar")) || defaultsOf("bar")
+  for (const part of ["left", "center", "right"])
+    for (const e of bar[part] || []) if (e && e.id === "workspaces" && e.names) Object.assign(names, e.names)
+  if (typeof names[id] === "string" && names[id]) return names[id]
+  const label = Spaces.label(id, "", merged.workspaces)
+  return label === String(id) ? "" : label
+}
+
+function cmdWorkspaceMonitor(args) {
+  const usage = "usage: nagi workspace monitor [<id> [main|auto|<monitor>]] [--json]"
+  const json = args.includes("--json")
+  const rest = args.filter(a => a !== "--json")
+  if (rest.length > 2 || (rest.length && !/^[1-9][0-9]?$/.test(rest[0]))) die(usage)
+  const r = spawnSync("hyprctl", ["-j", "monitors", "all"], { encoding: "utf8", timeout: 5000 })
+  let monitors = []
+  try { monitors = JSON.parse(r.stdout) } catch (e) {}
+  if (!Array.isArray(monitors)) monitors = []
+  const id = rest.length ? Number(rest[0]) : 0
+  if (rest.length === 2) {
+    const word = rest[1]
+    const obj = userOf("settings", true)
+    const main = Values.primaryWorkspaces(Merge.deepMerge(defaultsOf("settings"), obj).displays)
+    let value = word
+    if (word !== "main" && word !== "auto") {
+      if (word.startsWith("-")) die(usage)
+      if (r.status !== 0) die("hyprctl monitors failed: " + String(r.stderr || r.stdout || "").trim())
+      const m = Monitors.findOutput(monitors, word)
+      if (!m) die("no monitor '" + word + "' (nagi monitor list)")
+      value = { monitor: Monitors.primarySelector(m), port: m.name, model: String(m.model || "") }
+    }
+    // what the workspace would be without an entry of its own: then none is kept
+    const implied = main.includes(id) ? "main" : "auto"
+    const next = value === implied ? Values.unsetPath(obj, ["displays", "workspaceMonitors", String(id)])
+      : Values.setPath(obj, ["displays", "workspaceMonitors", String(id)], value)
+    if (next.error) die(userFile("settings") + ": " + next.error)
+    if (next.changed !== false) writeUser("settings", next.object)
+  }
+
+  const merged = Merge.deepMerge(defaultsOf("settings"), userOf("settings", false))
+  const displays = merged.displays || {}
+  const choices = Values.workspaceChoices(displays)
+  const own = displays.workspaceMonitors || {}
+  const ws = spawnSync("hyprctl", ["-j", "workspaces"], { encoding: "utf8", timeout: 5000 })
+  let spaces = []
+  try { spaces = JSON.parse(ws.stdout) } catch (e) {}
+  const entry = n => {
+    const c = choices[n]
+    const at = Array.isArray(spaces) ? spaces.find(w => w.id === n) : null
+    let monitor = null
+    if (c && c !== "main") {
+      const m = Monitors.primaryOf(monitors, c)
+      const kept = own[n] || {}
+      monitor = { port: m ? m.name : String(kept.port || ""), model: m ? String(m.model || "") : String(kept.model || ""),
+        connected: !!m && !m.disabled }
+    }
+    return { id: n, name: workspaceName(n, merged), choice: !c ? "auto" : c === "main" ? "main" : "monitor", monitor: monitor,
+      on: at ? at.monitor : null }
+  }
+  const listed = new Set(id ? [id] : [...Array(10).keys()].map(i => i + 1).concat(Object.keys(choices).map(Number)))
+  const out = {
+    workspaces: [...listed].sort((a, b) => a - b).map(entry),
+    monitors: monitors.filter(m => !m.disabled).map(m => ({ port: m.name, model: String(m.model || "") })),
+    primary: typeof displays.primary === "string" && displays.primary !== ""
+  }
+  if (json) return console.log(JSON.stringify(out))
+  const where = w => w.choice === "auto" ? "Automatic" : w.choice === "main" ? "Main display" + (out.primary ? "" : " (none set)")
+    : [w.monitor.port, w.monitor.model].filter(Boolean).join(" · ") + (w.monitor.connected ? "" : " · Not connected")
+  console.log(out.workspaces.map(w => "nagi: workspace " + w.id + (w.name ? " (" + w.name + ")" : "") + ": " + where(w)).join("\n"))
+}
+
 const [verb, ...rest] = process.argv.slice(2)
+if (verb === "workspace-monitor") {
+  cmdWorkspaceMonitor(rest)
+  process.exit(0)
+}
 if (verb === "primary") {
   cmdPrimary(rest)
   process.exit(0)

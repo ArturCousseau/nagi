@@ -1,24 +1,27 @@
 -- ╔══════════════════════════════════════════════════════════════════════╗
--- ║                          THE MAIN DISPLAY                            ║
+-- ║                        WHERE WORKSPACES GO                           ║
 -- ╠══════════════════════════════════════════════════════════════════════╣
 -- ║  Hyprland has no main display: this is Nagi's (task 41b). The choice ║
 -- ║  is the user's, in ~/.config/nagi/settings.json (`displays`, set by  ║
--- ║  `nagi display primary`); settings.lua, loaded last, turns it into   ║
--- ║  the global `nagi_display` and one workspace rule per main           ║
--- ║  workspace. This file keeps those workspaces on the main display     ║
--- ║  while it is on, and on the next monitor while it is off,            ║
--- ║  unplugged or behind a closed lid; they go back when it does.        ║
+-- ║  `nagi display primary` and `nagi workspace monitor`); settings.lua, ║
+-- ║  loaded last, turns it into the global `nagi_display` and one rule   ║
+-- ║  per workspace that has a monitor. This file keeps each on its       ║
+-- ║  monitor while that one is on, and on the main display (or the next  ║
+-- ║  monitor) while it is off, unplugged or behind a closed lid; they    ║
+-- ║  go back when it does.                                               ║
 -- ║  See docs/agents/monitors.md.                                        ║
 -- ╚══════════════════════════════════════════════════════════════════════╝
 
 -- nagi_display (settings.lua): { primary = "desc:<make model serial>" or a port (a headless
--- output has no description), workspaces = { 1, 2, 3, 4 } }. Read at each event: settings.lua
--- loads after this file.
+-- output has no description; "": no main display), workspaces = { 1, 2, 3, 4 } (the ones on
+-- the main display), monitors = { [5] = "desc:…" } (the ones with a monitor of their own) }.
+-- Read at each event: settings.lua loads after this file.
 local function choice()
   local d = rawget(_G, "nagi_display")
-  if type(d) ~= "table" or type(d.primary) ~= "string" or d.primary == "" or type(d.workspaces) ~= "table" then
+  if type(d) ~= "table" or type(d.primary) ~= "string" or type(d.workspaces) ~= "table" then
     return nil
   end
+  if d.primary == "" and type(d.monitors) ~= "table" then return nil end
   return d
 end
 
@@ -49,10 +52,10 @@ local function lid_closed()
   return text ~= nil and text:find("closed") ~= nil
 end
 
--- where the main workspaces go: the main display when it is on (and not a closed panel),
--- else the next monitor on, lowest id first. `gone`: a monitor being removed, which Hyprland
--- still lists during the event
-local function target(d, gone)
+-- the monitors a workspace can be on. `lit`: the ones on and not a closed panel (all the ones
+-- on when that leaves none). `gone`: a monitor being removed, which Hyprland still lists during
+-- the event
+local function lit_monitors(gone)
   local closed = lid_closed()
   local on, lit = {}, {}
   for _, m in ipairs(hl.get_monitors()) do
@@ -62,36 +65,84 @@ local function target(d, gone)
     end
   end
   if #lit == 0 then lit = on end
-  for _, m in ipairs(lit) do
-    if matches(m, d.primary) then return m end
-  end
   table.sort(lit, function(a, b) return a.id < b.id end)
-  return lit[1]
+  return lit
+end
+
+local function find(lit, selector)
+  for _, m in ipairs(lit) do
+    if matches(m, selector) then return m end
+  end
+end
+
+-- the main display when it is lit, else the next monitor on, lowest id first
+local function main_display(d, lit)
+  return find(lit, d.primary) or lit[1]
+end
+
+-- id → the monitor it goes to now; ids in order. A monitor of its own that is off, unplugged or
+-- behind a closed lid: the main display's place, the choice kept
+local function targets(d, lit)
+  local to, ids = {}, {}
+  if d.primary ~= "" then
+    for _, id in ipairs(d.workspaces) do to[id] = main_display(d, lit) end
+  end
+  for id, selector in pairs(d.monitors or {}) do
+    to[id] = find(lit, selector) or main_display(d, lit)
+  end
+  for id in pairs(to) do ids[#ids + 1] = id end
+  table.sort(ids)
+  return ids, to
+end
+
+-- Hyprland moves workspaces and the focus by itself while a monitor comes or goes, before
+-- monitor.added / removed fire: what the person was on is noted at the first event of the
+-- change (layout_changed or a workspace moving) and dropped a moment later
+local before = nil
+
+local function remember()
+  if before or #hl.get_monitors() == 0 then return end
+  local ws, w = hl.get_active_workspace(), hl.get_active_window()
+  if not ws then return end
+  local here = w and w.workspace and w.workspace.id == ws.id
+  before = { workspace = ws.id, window = here and w.address or nil }
+  hl.timer(function() before = nil end, { type = "oneshot", timeout = 500 })
+end
+
+-- back to the window (or workspace) the person was on
+local function refocus(was)
+  if not was then return end
+  local ws, w = hl.get_active_workspace(), hl.get_active_window()
+  if ws and ws.id == was.workspace and (not was.window or (w and w.address == was.window)) then return end
+  if was.window and hl.get_window("address:" .. was.window) then
+    hl.dispatch(hl.dsp.focus({ window = "address:" .. was.window }))
+  elseif hl.get_workspace(was.workspace) then
+    hl.dispatch(hl.dsp.focus({ workspace = tostring(was.workspace) }))
+  end
 end
 
 local function arrange(gone)
   local d = choice()
   if not d then return end
-  local to = target(d, gone)
-  if not to then return end
-  local window = hl.get_active_window()
-  local current = hl.get_active_workspace()
+  local lit = lit_monitors(gone)
+  if #lit == 0 then return end
+  local ids, to = targets(d, lit)
+  local was = before
+  if not was then
+    local ws, w = hl.get_active_workspace(), hl.get_active_window()
+    local here = ws and w and w.workspace and w.workspace.id == ws.id
+    was = ws and { workspace = ws.id, window = here and w.address or nil }
+  end
   local moved = {}
-  for _, id in ipairs(d.workspaces) do
+  for _, id in ipairs(ids) do
     local ws = hl.get_workspace(id)
-    if ws and ws.monitor and ws.monitor.name ~= to.name then
-      hl.dispatch(hl.dsp.workspace.move({ workspace = tostring(id), monitor = to.name }))
-      moved[#moved + 1] = tostring(id)
+    if ws and ws.monitor and ws.monitor.name ~= to[id].name then
+      hl.dispatch(hl.dsp.workspace.move({ workspace = tostring(id), monitor = to[id].name }))
+      moved[#moved + 1] = id .. " to " .. to[id].name
     end
   end
-  if #moved == 0 then return end
-  print("nagi: main workspaces " .. table.concat(moved, ", ") .. " to " .. to.name)
-  -- moving a workspace can move the focus: back to the window (or workspace) it was on
-  if window and hl.get_window("address:" .. window.address) then
-    hl.dispatch(hl.dsp.focus({ window = "address:" .. window.address }))
-  elseif current then
-    hl.dispatch(hl.dsp.focus({ workspace = tostring(current.id) }))
-  end
+  if #moved > 0 then print("nagi: workspaces " .. table.concat(moved, ", ")) end
+  if #moved > 0 or before then refocus(was) end
 end
 
 -- a monitor's teardown is under way during its event: act a moment later. No monitor: nothing
@@ -102,8 +153,8 @@ local function later(fn)
 end
 
 -- hyprmoncfgd, after it applies a profile (a reload), moves workspaces by its own plan. For
--- SETTLE seconds after a reload or a monitor coming or going (os.time: whole seconds), a main
--- workspace moved off is put back; later, a move by hand stays.
+-- SETTLE seconds after a reload or a monitor coming or going (os.time: whole seconds), a
+-- workspace with a monitor moved off is put back; later, a move by hand stays.
 local SETTLE = 3
 local settling_until = 0
 local function settle()
@@ -116,17 +167,20 @@ hl.on("hyprland.start", function()
   later(function()
     arrange()
     local d = choice()
-    local to = d and target(d)
+    local to = d and d.primary ~= "" and main_display(d, lit_monitors())
     if to then hl.dispatch(hl.dsp.focus({ monitor = to.name })) end
   end)
 end)
 hl.on("config.reloaded", function() settle(); later(arrange) end)
-hl.on("monitor.added", function() settle(); later(arrange) end)
+hl.on("monitor.layout_changed", remember)
+hl.on("monitor.added", function() remember(); settle(); later(arrange) end)
 hl.on("monitor.removed", function(monitor)
   local name = monitor and monitor.name
+  remember()
   settle()
   later(function() arrange(name) end)
 end)
 hl.on("workspace.move_to_monitor", function()
+  remember()
   if os.time() <= settling_until then later(arrange) end
 end)
