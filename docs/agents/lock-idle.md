@@ -30,10 +30,11 @@
   leaves a stage reached under the old one (dim goes, screens on; a lock stays).
   `nagi idle lock-after` (the lock times in words, for Settings › General), `nagi idle status [--json]` (power source, times, seconds idle, stage, inhibited and by
   whom: `manual`, `wayland`, plus the windows Hyprland says inhibit), `nagi idle inhibit
-  [on|off|toggle]` (stay awake: no stage runs; not kept across shell restarts unless
-  `NAGI_IDLE_INHIBIT_FILE` names a file, "on" / "off", read at start and written on each
-  change: the nested session sets it and starts inhibited, `nested start --idle` or
-  `nested run nagi idle inhibit off` to test idle, see nested.md; no UI yet),
+  [on|off|toggle]` (stay awake: no stage runs; kept in
+  `$XDG_RUNTIME_DIR/nagi/awake-<Hyprland instance>`, so it survives a restart or a crash of the shell and is
+  off again at the next login; `NAGI_IDLE_INHIBIT_FILE` names another file: the nested session
+  sets it and starts inhibited, `nested start --idle` or `nested run nagi idle inhibit off` to test idle,
+  see nested.md; no UI yet),
   `nagi idle simulate ac|battery|off` (pretend the power source; only with `NAGI_NESTED=1` or
   `NAGI_DRY_RUN=1`). Log lines start with `idle:`.
 - Lock before sleep and logind's Lock signal: `bin/nagi-logind`, a child of the shell. It holds a `delay` sleep inhibitor (`systemd-inhibit

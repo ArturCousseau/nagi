@@ -30,8 +30,8 @@ import qs.lock
 // confirms it, "locked" → it lets the sleep go on. "lock" (`loginctl lock-session`) →
 // lock; "unlock" is only logged.
 //
-// `nagi idle status` (statusJson), `nagi idle inhibit` (setManual: stay awake, not kept
-// across shell restarts unless NAGI_IDLE_INHIBIT_FILE is set: nested),
+// `nagi idle status` (statusJson), `nagi idle inhibit` (setManual: stay awake, kept
+// across shell restarts until the session ends),
 // `nagi idle simulate ac|battery|off` (tests: pretend the power source; bin/nagi allows
 // it only nested).
 Singleton {
@@ -78,33 +78,51 @@ Singleton {
 
   // ------------------------------------------------------------ stay awake (manual)
 
-  property bool manual: false
+  // "on" / "off" in $XDG_RUNTIME_DIR/nagi, one file per Hyprland instance (as the lock's marker): read
+  // when the shell starts and written on every change, so it survives a restart or a crash
+  // of the shell, and the next login (another instance) starts without it. Never in the home folder.
+  // NAGI_IDLE_INHIBIT_FILE: another file (nagi-dev, for the nested session).
+  readonly property string manualDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nagi"
+  readonly property string manualPath: Quickshell.env("NAGI_IDLE_INHIBIT_FILE")
+    || (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ? manualDir + "/awake-" + Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") : "")
+
+  // (a blocking read: no stage starts counting before it is known)
+  property bool manual: _manualKept()
+  function _manualKept() {
+    const on = root.manualPath !== "" && (manualFile.text() || "").trim() === "on"
+    if (on) console.info("idle: stay awake on (" + root.manualPath + ")")
+    return on
+  }
+
   function setManual(on) {
     if (root.manual === on) return
     root.manual = on
-    if (root.manualPath) {
-      root._manualRead = true
-      manualFile.setText(on ? "on\n" : "off\n")
-    }
+    root._keepManual()
     console.info("idle: stay awake " + (on ? "on (nagi idle inhibit): no stage runs" : "off"))
   }
 
-  // NAGI_IDLE_INHIBIT_FILE (set by nagi-dev for the nested session): stay awake is read
-  // from this file ("on" / "off") when the shell starts and written on every change, so it
-  // survives shell restarts. Unset (the normal case): not kept.
-  readonly property string manualPath: Quickshell.env("NAGI_IDLE_INHIBIT_FILE") || ""
-  property bool _manualRead: false
+  // the last change is the one written: `on` and `off` right after each other too
+  function _keepManual() {
+    if (root.manualPath === "" || manualWrite.running) return
+    manualWrite.state = root.manual ? "on" : "off"
+    manualWrite.command = ["sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && printf '%s\\n' \"$2\" > \"$1\"",
+                           "sh", root.manualPath, manualWrite.state]
+    manualWrite.running = true
+  }
+
   FileView {
     id: manualFile
     path: root.manualPath
+    blockLoading: true
     printErrors: false
-    // applied once, on the first load
-    onLoaded: {
-      if (root._manualRead) return
-      root._manualRead = true
-      if (text().trim() !== "on" || root.manual) return
-      root.manual = true
-      console.info("idle: stay awake on (" + root.manualPath + ")")
+  }
+
+  Process {
+    id: manualWrite
+    property string state: ""
+    onExited: code => {
+      if (code !== 0) console.warn("idle: could not write " + root.manualPath)
+      else if (state !== (root.manual ? "on" : "off")) root._keepManual()
     }
   }
 
