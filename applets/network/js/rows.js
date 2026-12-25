@@ -14,9 +14,9 @@ function isWeak(n) {
   return n.signal < WEAK_SIGNAL
 }
 
-// how an item stands: { away (saved, out of reach: color off, no signal icon, no click), chosen (the stamp), portal (name and login in warning), meta (busy /
+// how an item stands: { away (saved, out of reach: color off, the empty signal icon, no click), chosen (the stamp), portal (name and login in warning), meta (busy /
 // error text, "" else), error (the meta is an error), forget (the × column), locked (the
-// lock column), signal (the last column's icon: a signal level, or "login"), weak, action
+// lock column), signal (the last column's icon: a signal level, or "login"; away: the whole icon, drawn as empty), weak, action
 // (a click on the name: "disconnect", "connect", "password", "login" or "") }
 function itemState(n, ui) {
   const busy = ui && ui.busy ? ui.busy : ""
@@ -41,7 +41,7 @@ function itemState(n, ui) {
     error: busy === "" && error !== "",
     forget: !!n.known && busy === "",
     locked: !!n.security,
-    signal: n.inRange === false ? "" : portal ? "login" : signalIcon(n),
+    signal: n.inRange === false ? "wifi" : portal ? "login" : signalIcon(n),
     weak: !portal && n.inRange !== false && isWeak(n),
     action: action
   }

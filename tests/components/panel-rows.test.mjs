@@ -14,7 +14,7 @@ const dev = (name, o) => Object.assign({ name, address: "AA:BB:CC:00:00:0" + nam
 
 test("wifi: a saved network out of range: away, no signal icon, no click, × stays (41c)", () => {
   const away = plain(W.itemState(net("Away", 0, { known: true, inRange: false }), null))
-  assert.deepEqual([away.away, away.signal, away.action, away.forget, away.weak], [true, "", "", true, false])
+  assert.deepEqual([away.away, away.signal, away.action, away.forget, away.weak], [true, "wifi", "", true, false])
 })
 
 test("wifi: fixed columns: × only on known ones, lock on protected ones, signal in three levels", () => {

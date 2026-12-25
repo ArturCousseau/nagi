@@ -20,7 +20,7 @@ import "../../shell/js/wifi.js" as Model
 //            asks first) · lock (protected) · signal (three levels; weak: color.off).
 //     known: the connected network first (the stamp; a click on the name disconnects), then
 //            the saved ones in range by signal (a click connects), then those out of range by
-//            name (color.off, no signal icon, no click, × stays): 5, then "Show all (N)".
+//            name (color.off, the signal icon empty in color.border, no click, × stays): 5, then "Show all (N)".
 //            Shared with Settings: shell/js/wifi.js. "searching…" never empties the list.
 //     behind a captive portal (the connected one): name and a login icon in color.warning,
 //            the login in the signal's column; a click on the name or the icon opens the
@@ -213,6 +213,7 @@ AppletPanel {
             icon: entry.st.signal
             clickable: entry.st.portal
             color: entry.st.portal ? root.theme.color.warning
+                 : entry.st.away ? root.theme.color.border
                  : entry.st.weak ? root.theme.color.off
                  : entry.st.chosen ? root.theme.color.fg : root.theme.color.fgSubtle
             onClicked: root.act(entry.network, "login")
