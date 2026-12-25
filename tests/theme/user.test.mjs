@@ -38,6 +38,19 @@ test("only colors: the rest comes from the base; the name is its own", t => {
   assert.deepEqual(JSON.parse(s.nagi("list", "--json").stdout).map(t => t.value), ["nagi-akane", "nagi-shizuka", "green"])
 })
 
+test("a color left out follows the one it belongs to; what the user set stays", t => {
+  const s = setup(t)
+  const lum = c => [1, 3, 5].reduce((n, i) => n + parseInt(c.slice(-7 + i, -5 + i || undefined), 16), 0)
+  s.make("paper", { color: { bg: "#e6e2d8", bgAlt: "#f1ede3", surface: "#ddd8cc", border: "#b5ae9e", fg: "#2b2a27", off: "#777777" } })
+  const c = s.resolve("paper").color
+  assert.deepEqual([c.raised, c.line, c.barLine, c.label, c.item, c.off], ["#ddd8cc", "#b5ae9e", "#b5ae9e", "#2b2a27", "#2b2a27", "#777777"])
+  for (const k of ["surfaceAlt", "raised", "keyTop"]) assert.ok(lum(c[k]) > 450, k + " is light: " + c[k])
+  for (const k of ["fgMuted", "fgSubtle", "fgStrong", "valueTop"]) assert.ok(lum(c[k]) < 330, k + " is dark: " + c[k])
+  // nothing it belongs to was set: the base's
+  assert.equal(c.warning, tokens("nagi-shizuka").color.warning)
+  assert.equal(c.activeText, tokens("nagi-shizuka").color.activeText)
+})
+
 test("no base: nagi-shizuka; a complete theme keeps all of its own", t => {
   const s = setup(t)
   s.make("plain", { color: {} })

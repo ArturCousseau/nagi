@@ -67,6 +67,43 @@ function overlay(base, over, path, problems) {
   return out
 }
 
+// Colors a user theme leaves out follow the ones it sets (47d), so a file with only the main
+// colors is legible: [name, follows, how much of `toward`]. One whose relative isn't set either
+// keeps the base's.
+var FOLLOWS = [
+  ["bgAlt", "bg"], ["surface", "bgAlt", 0.06, "fg"], ["surfaceAlt", "surface", 0.08, "fg"], ["raised", "surface"],
+  ["border", "surface", 0.2, "fg"], ["line", "border"], ["barLine", "line"],
+  ["fgMuted", "fg", 0.15, "bgAlt"], ["fgSubtle", "fgMuted", 0.12, "bgAlt"], ["off", "fgMuted", 0.3, "bgAlt"],
+  ["offMuted", "off", 0.3, "bgAlt"], ["offDim", "off", 0.5, "bgAlt"], ["fieldLine", "off"],
+  ["fgStrong", "fg"], ["item", "fg"], ["label", "fg"],
+  ["valueTop", "fgStrong"], ["valueBottom", "fg"], ["valueBigTop", "fgStrong"], ["valueBigBottom", "fg"],
+  ["valueMutedTop", "off"], ["valueMutedBottom", "offMuted"], ["keyTop", "surfaceAlt"], ["keyBottom", "surface"],
+  ["activeText", "active"], ["activeFg", "bg"]
+]
+
+function mix(a, b, part) {
+  var out = "#"
+  for (var i = 5; i >= 1; i -= 2) {
+    var x = parseInt(a.substr(a.length - 1 - i, 2), 16), y = parseInt(b.substr(b.length - 1 - i, 2), 16)
+    out += ("0" + Math.round(x + (y - x) * part).toString(16)).slice(-2)
+  }
+  return out
+}
+
+function follow(colors, own, base) {
+  var set = {}
+  for (var k in own) if (typeof own[k] === "string" && HEX.test(own[k])) set[k] = true
+  for (var i = 0; i < FOLLOWS.length; i++) {
+    var f = FOLLOWS[i]
+    if (set[f[0]] || !set[f[1]]) continue
+    colors[f[0]] = f[2] ? mix(colors[f[1]], colors[f[3]], f[2]) : colors[f[1]]
+    set[f[0]] = true
+  }
+  // the capture's frame: the stamp's color where it is so in the base, else the strong text's
+  var lead = base.selection === base.active ? "active" : "fgStrong"
+  if (!set.selection && set[lead]) colors.selection = colors[lead]
+}
+
 // base: the parsed theme.json of Nagi's; user: the user's (or null: broken); dir: the user
 // theme's folder → { tokens, image, problems }. `name` is the user's (none: the id).
 // `wallpaper`: a name of Nagi's, or a picture inside the folder (`image`: its full path, which
@@ -76,6 +113,7 @@ function combine(base, user, id, dir) {
   var over = {}
   for (var k in user || {}) if (k !== "base" && k !== "name" && k !== "wallpaper") over[k] = user[k]
   var tokens = overlay(base, over, "", problems)
+  if (user && isObject(user.color) && isObject(tokens.color)) follow(tokens.color, user.color, base.color)
   tokens.name = user && typeof user.name === "string" && user.name ? user.name : id
   var image = ""
   var w = user ? user.wallpaper : undefined

@@ -24,6 +24,9 @@ nagi theme set my-green                       # or Settings › Appearance, or S
   Hyprland reload, as with Nagi's themes).
 - `base` missing: `nagi-shizuka`. `name` missing: the folder's name. Any token of `theme.json`
   (`tokens.md`) can be changed, group by group. Colors are `#rrggbb` or `#aarrggbb`.
+- A color left out follows the one it belongs to when that one is set (47d, `FOLLOWS` in `themes.js`): `raised`
+  the `surface`, `item` and `label` the `fg`, the greys (`fgMuted`, `fgSubtle`, `off`…) between `fg` and
+  `bgAlt`, `line` the `border`, `activeText` the `active`… So a file with only the main colors, light or dark, is legible.
 - `wallpaper`: a name of Nagi's (`nagi-sun-akane`) or a png / jpg / webp inside the theme's
   folder.
 - A folder named as a theme of Nagi's is ignored. Broken (not JSON, a bad color, a value of the
