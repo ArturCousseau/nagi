@@ -646,6 +646,16 @@ function workspaceName(id, merged) {
   return label === String(id) ? "" : label
 }
 
+// the lid, read as default/hypr/displays.lua does (NAGI_LID_FILE: nested only)
+function lidClosed() {
+  const file = process.env.NAGI_NESTED === "1" ? process.env.NAGI_LID_FILE : ""
+  const base = "/proc/acpi/button/lid"
+  try {
+    const files = file ? [file] : fs.readdirSync(base).map(d => path.join(base, d, "state"))
+    return files.some(f => fs.readFileSync(f, "utf8").includes("closed"))
+  } catch (e) { return false }
+}
+
 function cmdWorkspaceMonitor(args) {
   const usage = "usage: nagi workspace monitor [<id> [main|second|<monitor>]] [--json]"
   const json = args.includes("--json")
@@ -683,6 +693,10 @@ function cmdWorkspaceMonitor(args) {
   const ws = spawnSync("hyprctl", ["-j", "workspaces"], { encoding: "utf8", timeout: 5000 })
   let spaces = []
   try { spaces = JSON.parse(ws.stdout) } catch (e) {}
+  const internal = process.env.NAGI_NESTED === "1" ? process.env.NAGI_INTERNAL || "" : ""
+  const closed = lidClosed()
+  const on = monitors.filter(m => !m.disabled).map(m => Object.assign({}, m, { mirror: !!m.mirrorOf && m.mirrorOf !== "none" }))
+  const primary = typeof displays.primary === "string" ? displays.primary.trim() : ""
   const entry = n => {
     const c = choices[n]
     const at = Array.isArray(spaces) ? spaces.find(w => w.id === n) : null
@@ -694,19 +708,21 @@ function cmdWorkspaceMonitor(args) {
         connected: !!m && !m.disabled }
     }
     return { id: n, name: workspaceName(n, merged), choice: !c ? "none" : c === "main" || c === "second" ? c : "monitor", monitor: monitor,
+      port: Monitors.workspacePort(on, c, primary, closed, internal),
       on: at ? at.monitor : null }
   }
   const listed = new Set(id ? [id] : [...Array(10).keys()].map(i => i + 1).concat(Object.keys(choices).map(Number)))
   const out = {
     workspaces: [...listed].sort((a, b) => a - b).map(entry),
-    monitors: monitors.filter(m => !m.disabled).map(m => ({ port: m.name, model: String(m.model || "") })),
-    primary: typeof displays.primary === "string" && displays.primary !== ""
+    monitors: Monitors.litMonitors(on, closed, internal).map(m => ({ port: m.name, model: String(m.model || "") })),
+    primary: primary !== ""
   }
   if (json) return console.log(JSON.stringify(out))
-  const unset = out.primary ? "" : " (no main display set)"
-  const where = w => w.choice === "none" ? "Not set" : w.choice === "main" ? "Main display" + unset
-    : w.choice === "second" ? "Second display" + unset
-    : [w.monitor.port, w.monitor.model].filter(Boolean).join(" · ") + (w.monitor.connected ? "" : " · Not connected")
+  // where each one is now: the monitor chosen, or the one that stands in for it
+  const where = w => {
+    const m = out.monitors.find(x => x.port === w.port)
+    return m ? [m.port, m.model].filter(Boolean).join(" · ") : "Not set"
+  }
   console.log(out.workspaces.map(w => "nagi: workspace " + w.id + (w.name ? " (" + w.name + ")" : "") + ": " + where(w)).join("\n"))
 }
 

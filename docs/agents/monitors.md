@@ -127,12 +127,15 @@ checks are what stops them.
 ## Each workspace's monitor (task 47c)
 
 `nagi workspace monitor [<id> [main|second|<port>]] [--json]` and Settings › Workspaces ›
-Monitors. Every workspace is on **Main display**, on **Second display** (the first lit monitor
-that isn't the main one) or fixed on one monitor, kept in `displays.workspaceMonitors` by make,
-model and serial (its description; a headless output: the port), with the port and model for
-the "Not connected" line. The serial is never printed, nor in `--json`. Without a choice:
-`displays.primaryWorkspaces` (repo default 1–4) are "main", the rest of 1–10 "second"; what a
-workspace would be anyway isn't written.
+Monitors. The page lists only the monitors that are on, and each line shows the one its
+workspace goes to **now** (`port` in `--json`, `Monitors.workspacePort`, the same choice as
+`targets()` in `displays.lua`): with the chosen one gone, the one standing in for it; no "main",
+"second" or "Not connected" there (the user's decision). A pick is kept in
+`displays.workspaceMonitors` by make, model and serial (its description; a headless output: the
+port). The serial is never printed, nor in `--json`. Without a pick:
+`displays.primaryWorkspaces` (repo default 1–4) are "main", the rest of 1–10 "second" (the
+first lit monitor that isn't the main one). The CLI also takes those two words, to go back to
+them; what a workspace would be anyway isn't written.
 
 It is the same path as the main display's: `settings.lua` gets `nagi_display.second` and
 `.monitors` and one persistent rule per main or fixed workspace; `displays.lua` keeps each on

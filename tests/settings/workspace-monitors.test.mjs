@@ -60,7 +60,11 @@ test("workspace monitor: a port is kept by description; the serial never shows",
   connect([monitor("DP-1")])
   const five = list().workspaces.find(w => w.id === 5)
   assert.deepEqual(five.monitor, { port: "DP-2", model: "Panel DP-2", connected: false })
-  assert.match(nagi("5").stdout, /DP-2 · Panel DP-2 · Not connected/)
+  assert.equal(list().workspaces.find(w => w.id === 5).port, "DP-1")
+  assert.match(nagi("5").stdout, /workspace 5 .*: DP-1 · Panel DP-1$/m)
+  connect([monitor("DP-1"), monitor("DP-2", { id: 1 })])
+  assert.equal(list().workspaces.find(w => w.id === 5).port, "DP-2")
+  connect([monitor("DP-1")])
   // and can be changed while it is away
   assert.equal(nagi("5", "main").status, 0)
   assert.equal(list().workspaces.find(w => w.id === 5).choice, "main")
@@ -91,5 +95,19 @@ test("workspace monitor: refused words", () => {
   assert.notEqual(nagi("5", "HDMI-9").status, 0)
   assert.notEqual(nagi("zero", "main").status, 0)
   assert.notEqual(nagi("5", "main", "extra").status, 0)
+  rmSync(T, { recursive: true, force: true })
+})
+
+test("workspace monitor: port is where each goes now, only monitors that are on are listed", () => {
+  const { T, config, list, connect } = setup([monitor("DP-1"), monitor("DP-2", { id: 1 }), monitor("DP-3", { id: 2, disabled: true })])
+  const ports = () => Object.fromEntries(list().workspaces.map(w => [w.id, w.port]))
+  assert.equal(ports()[1], "")   // no main display chosen
+  save(config, { displays: { primary: "desc:Acme Panel DP-2 " + HIDDEN + "DP-2" } })
+  assert.deepEqual(list().monitors.map(m => m.port), ["DP-1", "DP-2"])
+  assert.deepEqual([ports()[1], ports()[4], ports()[5], ports()[10]], ["DP-2", "DP-2", "DP-1", "DP-1"])
+  connect([monitor("DP-1")])
+  assert.deepEqual([...new Set(Object.values(ports()))], ["DP-1"])
+  connect([monitor("DP-2", { id: 1 })])
+  assert.deepEqual([...new Set(Object.values(ports()))], ["DP-2"])
   rmSync(T, { recursive: true, force: true })
 })

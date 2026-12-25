@@ -189,7 +189,7 @@
 #                                                 NAGI_NESTED=1 refuses the real ones
 #   nagi monitor focus <name>                     focus a monitor (eDP-1, DP-1…)
 #   nagi monitor identify                         each monitor shows its number for 2 s (Displays page order)
-#   nagi workspace monitor [<id> [main|auto|<monitor>]] [--json]
+#   nagi workspace monitor [<id> [main|second|<monitor>]] [--json]
 #                                                 each workspace's monitor (Settings › Workspaces)
 #   nagi display primary [<monitor>|--clear] [--json]
 #                                                 the main display (by make, model and serial; a

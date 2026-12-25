@@ -548,15 +548,31 @@ function primaryOf(monitors, selector) {
   return monitors.find(m => primarySelector(m) === s) || null
 }
 
-// The port Nagi's things go to: the main display while it is on and isn't a closed panel, else
-// the next monitor on, lowest id first; the same choice as target() in default/hypr/displays.lua.
+// The monitors something can go to, lowest id first: the ones on and not a closed panel (all
+// the ones on when that leaves none); lit_monitors() in default/hypr/displays.lua.
 //   monitors   the ones on: [{ id, name, description, mirror }]
 //   closed     the lid is closed; internal: a port that counts as a built-in panel (nested tests)
-// "": no monitor
-function mainPort(monitors, selector, closed, internal) {
+function litMonitors(monitors, closed, internal) {
   const on = monitors.filter(m => !m.mirror)
   const lit = on.filter(m => !(closed && (/^(eDP|LVDS|DSI)/.test(m.name) || (internal && m.name === internal))))
-  const list = (lit.length ? lit : on).slice().sort((a, b) => a.id - b.id)
+  return (lit.length ? lit : on).slice().sort((a, b) => a.id - b.id)
+}
+
+// The port Nagi's things go to: the main display while it is lit, else the next monitor on; the
+// same choice as main_display() in default/hypr/displays.lua. "": no monitor
+function mainPort(monitors, selector, closed, internal) {
+  const list = litMonitors(monitors, closed, internal)
   const m = primaryOf(list, selector) || list[0]
   return m ? m.name : ""
+}
+
+// The port a workspace goes to now, from its choice (Values.workspaceChoices): targets() in
+// default/hypr/displays.lua. "": nowhere of its own (no choice, or no main display set)
+function workspacePort(monitors, choice, primary, closed, internal) {
+  const role = choice === "main" || choice === "second"
+  if (!choice || (role && !primary)) return ""
+  const list = litMonitors(monitors, closed, internal)
+  const main = mainPort(monitors, primary, closed, internal)
+  const m = choice === "main" ? null : choice === "second" ? list.find(x => x.name !== main) : primaryOf(list, choice)
+  return m ? m.name : main
 }
