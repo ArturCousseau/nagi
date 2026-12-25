@@ -8,7 +8,8 @@ import "js/applets.js" as Applets
 // (Left, Center, Right), in the bar's order; the ones that are off last, in the part they would
 // go to; the extras (work in progress) in their own list, last (js/applets.js). The switch runs
 // `nagi applet enable <id> <its manifest's section>` / `disable <id>`; dragging an applet, or its
-// Move up / Move down, `nagi applet move <id> <section> <n>`. Its line: what it is, or why it
+// Move up / Move down, `nagi applet move <id> <section> <n>`: also into another part (47a), which
+// stays in the list with nothing in it. Its line: what it is, or why it
 // can't load. Read from `nagi applet list --json`, again when bar.json changes.
 Column {
   id: root
@@ -19,7 +20,7 @@ Column {
   property var applets: []
   property int pending: 0           // changes not written yet: a list read now is an old one
   property string message: ""       // why the last change was refused
-  readonly property var groups: Applets.groups(applets)
+  readonly property var lines: Applets.lines(applets)
 
   function load() {
     if (root.pending === 0 && !listProc.running) listProc.running = true
@@ -44,10 +45,10 @@ Column {
     root.change(root.toggleArgs(a), Applets.toggled(root.applets, a.id))
   }
 
-  function reorder(items, id, to) {
-    const position = Applets.positionFor(items, id, to)
-    const a = items.find(x => x.id === id)
-    if (position > 0) root.change(["move", id, a.section, String(position)], Applets.moved(root.applets, id, position))
+  function reorder(id, to) {
+    const e = root.lines.find(x => x.id === id)
+    const m = e ? e.moves[to] : null
+    if (m) root.change(["move", id, m.section, String(m.position)], Applets.moved(root.applets, id, m.section, m.position))
   }
 
   Component.onCompleted: root.load()
@@ -80,74 +81,78 @@ Column {
     color: Theme.color.warning
   }
 
-  Repeater {
-    model: Applets.PARTS.concat([{ id: "extras", title: "Extras" }])
+  ReorderList {
+    width: parent.width
+    spacing: 0     // two lines each: they stand apart by themselves
+    visible: root.applets.length > 0
+    entries: root.lines
+    onMoved: (id, to) => root.reorder(id, to)
+    onReveal: item => root.reveal(item)
 
-    Column {
-      id: part
-      required property var modelData
-      readonly property var items: {
-        const g = root.groups.find(g => g.id === modelData.id)
-        return g ? g.items : []
-      }
-      width: root.width
-      visible: items.length > 0
+    // a part's title, or the line of a part with nothing in it
+    head: Column {
+      id: head
+      property var entry: ({ id: "", places: [] })
+      property int at: 0
 
       ListSection {
+        visible: !!head.entry.head
         width: parent.width
         pageWidth: root.pageWidth
-        title: part.modelData.title
-        first: root.groups.length > 0 && root.groups[0].id === part.modelData.id
+        title: head.entry.title || ""
+        first: head.at === 0
+      }
+      Label {
+        visible: !!head.entry.empty
+        height: visible ? Theme.settings.listRowHeight : 0
+        verticalAlignment: Text.AlignVCenter
+        text: "No applets: drag one here"
+        font.pixelSize: Theme.settings.detailSize
+        color: Theme.color.off
+      }
+    }
+
+    row: ListItem {
+      id: tile
+      property var entry: ({ id: "", name: "", section: null, places: [], moves: ({}) })
+      property int at: 0
+      readonly property bool on: !!entry.section
+
+      clickable: false
+      text: entry.name
+      detail: Applets.detail(entry)
+      warning: Applets.trouble(entry) !== ""
+      line: "nagi applet " + root.toggleArgs(entry).join(" ")
+      lead: PageIcon {
+        icon: tile.entry.icon || "apps"
+        tint: tile.entry.tint || "neutral"
       }
 
-      ReorderList {
-        width: parent.width
-        spacing: 0     // two lines each: they stand apart by themselves
-        entries: part.items
-        onMoved: (id, to) => root.reorder(part.items, id, to)
-        onReveal: item => root.reveal(item)
-        row: ListItem {
-          id: tile
-          property var entry: ({ id: "", name: "", section: null, lo: 0, hi: 0 })
-          property int at: 0
-          readonly property bool on: !!entry.section
-
-          clickable: false
-          text: entry.name
-          detail: Applets.detail(entry)
-          warning: Applets.trouble(entry) !== ""
-          line: "nagi applet " + root.toggleArgs(entry).join(" ")
-          lead: PageIcon {
-            icon: tile.entry.icon || "apps"
-            tint: tile.entry.tint || "neutral"
-          }
-
-          MoveButtons {
-            anchors.verticalCenter: parent.verticalCenter
-            at: tile.at
-            lo: tile.entry.lo
-            hi: tile.entry.hi
-            shown: tile.engaged
-            command: "nagi applet move " + tile.entry.id + " " + tile.entry.section
-            position: to => Applets.positionFor(part.items, tile.entry.id, to)
-            onMoveTo: to => root.reorder(part.items, tile.entry.id, to)
-          }
-
-          PixelSwitch {
-            anchors.verticalCenter: parent.verticalCenter
-            applet: true
-            wide: Theme.settings.switchWidth
-            tall: Theme.settings.switchHeight
-            checked: tile.on
-            activeFocusOnTab: true
-            onActiveFocusChanged: activeFocus ? tile.showHint() : tile.hideHint()
-            Keys.onSpacePressed: root.toggle(tile.entry)
-            Keys.onReturnPressed: root.toggle(tile.entry)
-            Keys.onEnterPressed: root.toggle(tile.entry)
-            onToggled: root.toggle(tile.entry)
-            FocusRing { shown: parent.activeFocus }
-          }
+      MoveButtons {
+        anchors.verticalCenter: parent.verticalCenter
+        at: tile.at
+        places: tile.entry.places
+        shown: tile.engaged
+        line: to => {
+          const m = tile.entry.moves[to]
+          return m ? "nagi applet move " + tile.entry.id + " " + m.section + " " + m.position : ""
         }
+        onMoveTo: to => root.reorder(tile.entry.id, to)
+      }
+
+      PixelSwitch {
+        anchors.verticalCenter: parent.verticalCenter
+        applet: true
+        wide: Theme.settings.switchWidth
+        tall: Theme.settings.switchHeight
+        checked: tile.on
+        activeFocusOnTab: true
+        onActiveFocusChanged: activeFocus ? tile.showHint() : tile.hideHint()
+        Keys.onSpacePressed: root.toggle(tile.entry)
+        Keys.onReturnPressed: root.toggle(tile.entry)
+        Keys.onEnterPressed: root.toggle(tile.entry)
+        onToggled: root.toggle(tile.entry)
+        FocusRing { shown: parent.activeFocus }
       }
     }
   }

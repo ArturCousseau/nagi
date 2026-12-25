@@ -24,7 +24,7 @@ Column {
     void DesktopEntries.applications.values.length   // again when the apps are scanned
     return ids.map(id => {
       const d = DesktopEntries.byId(id) || DesktopEntries.heuristicLookup(id)
-      return { id: id, name: d && d.name ? d.name : id, icon: d ? d.icon : "", missing: !d, lo: 0, hi: root.ids.length - 1 }
+      return { id: id, name: d && d.name ? d.name : id, icon: d ? d.icon : "", missing: !d, places: root.ids.map((x, i) => i) }
     })
   }
 
@@ -85,7 +85,7 @@ Column {
     onReveal: item => root.reveal(item)
     row: ListItem {
       id: tile
-      property var entry: ({ id: "", name: "", icon: "", missing: false, lo: 0, hi: 0 })
+      property var entry: ({ id: "", name: "", icon: "", missing: false, places: [] })
       property int at: 0
 
       function focusUnpin() { unpin.forceActiveFocus() }
@@ -104,11 +104,9 @@ Column {
 
       MoveButtons {
         at: tile.at
-        lo: tile.entry.lo
-        hi: tile.entry.hi
+        places: tile.entry.places
         shown: tile.engaged
-        command: "nagi dock move " + tile.entry.id
-        position: to => root.positionFor(tile.entry.id, to)
+        line: to => "nagi dock move " + tile.entry.id + " " + root.positionFor(tile.entry.id, to)
         onMoveTo: to => root.reorder(tile.entry.id, to)
       }
 

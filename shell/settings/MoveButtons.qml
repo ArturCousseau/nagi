@@ -1,19 +1,19 @@
 import QtQuick
 import qs
 
-// "Move up" and "Move down" of an item of a ReorderList: at the index `at`, able to go from `lo`
-// to `hi` (the same: none). They show while `shown` (the item is hovered or has the focus), and
-// Tab reaches them always. `moveTo(to)`; the keyboard focus stays on the button used, or goes to
-// the other one at an end of the list.
+// "Move up" and "Move down" of an item of a ReorderList: at the index `at`, to the place before or
+// after it in `places` (the indexes it can take). They show while `shown` (the item is hovered or has
+// the focus), and Tab reaches them always. `moveTo(to)`; the keyboard focus stays on the button used, or
+// goes to the other one at an end of the list.
 Row {
   id: root
 
   property int at: 0
-  property int lo: 0
-  property int hi: 0
+  property var places: []
   property bool shown: true
-  property string command: ""       // the `nagi` line, without the position
-  property var position: to => to + 1   // the position it takes for an index
+  property var line: to => ""       // the `nagi` line that moves it to an index
+  readonly property int before: places.reduce((n, p) => p < at ? Math.max(n, p) : n, -1)
+  readonly property int after: places.reduce((n, p) => p > at && (n < 0 || p < n) ? p : n, -1)
   signal moveTo(int to)
 
   function step(button, other, to) {
@@ -23,23 +23,23 @@ Row {
   }
 
   spacing: Theme.space.sm
-  visible: hi > lo
+  visible: before >= 0 || after >= 0
   opacity: shown ? 1 : 0
 
   SettingsButton {
     id: up
     tab: true
-    visible: root.at > root.lo
+    visible: root.before >= 0
     text: "Move up"
-    line: visible ? root.command + " " + root.position(root.at - 1) : ""
-    onClicked: root.step(up, down, root.at - 1)
+    line: visible ? root.line(root.before) : ""
+    onClicked: root.step(up, down, root.before)
   }
   SettingsButton {
     id: down
     tab: true
-    visible: root.at < root.hi
+    visible: root.after >= 0
     text: "Move down"
-    line: visible ? root.command + " " + root.position(root.at + 1) : ""
-    onClicked: root.step(down, up, root.at + 1)
+    line: visible ? root.line(root.after) : ""
+    onClicked: root.step(down, up, root.after)
   }
 }

@@ -3,9 +3,11 @@ import Quickshell
 import qs
 
 // A list whose items are put in order by dragging them (the Bar page's applets, the dock's
-// pinned apps). `entries`: [{ id, lo, hi, … }], `lo`–`hi` the indexes an item can take (the same:
-// it can't be dragged). `row`: what draws one, with `property var entry` and `property int at`
-// (its index); a button in it takes its own clicks. `moved(id, to)`: dropped at another index;
+// pinned apps). `entries`: [{ id, places, … }], `places` the indexes an item can take, its own
+// among them (only that: it can't be dragged). `row`: what draws one, with `property var entry` and
+// `property int at` (its index); a button in it takes its own clicks. An entry with `head` or `empty`
+// (the title of a part of the list, a part with nothing) is drawn by `head` instead: the others
+// pass it, it never moves by itself. `moved(id, to)`: dropped at another index;
 // the owner puts `entries` in the new order at once. The others make room while an item is
 // dragged (motion.dockDrag); the drag ends if the list changes under it.
 Column {
@@ -13,6 +15,7 @@ Column {
 
   property var entries: []
   property Component row: null
+  property Component head: null
   signal moved(string id, int to)
   signal reveal(Item item)
 
@@ -36,18 +39,19 @@ Column {
   }
 
   // the pointer moved `by` px since the press: where the item is, and the place it would take
-  // (it passes a neighbour when its edge reaches the neighbour's middle)
+  // (it passes a neighbour when its edge reaches the neighbour's middle; the nearest place it can take)
   function drag(by) {
     const own = list.itemAt(root.from)
-    const e = root.entries[root.from]
-    const first = list.itemAt(e.lo), last = list.itemAt(e.hi)
+    const places = root.entries[root.from].places
+    const lo = Math.min(...places), hi = Math.max(...places)
+    const first = list.itemAt(lo), last = list.itemAt(hi)
     root.offset = Math.max(first.y - own.y, Math.min(last.y + last.height - own.y - own.height, by))
     let to = root.from
-    for (let i = root.from + 1; i <= e.hi; i++)
+    for (let i = root.from + 1; i <= hi; i++)
       if (list.itemAt(i).y + list.itemAt(i).height / 2 < own.y + root.offset + own.height) to = i
-    for (let i = root.from - 1; i >= e.lo; i--)
+    for (let i = root.from - 1; i >= lo; i--)
       if (list.itemAt(i).y + list.itemAt(i).height / 2 > own.y + root.offset) to = i
-    root.to = to
+    root.to = places.reduce((best, p) => Math.abs(p - to) < Math.abs(best - to) ? p : best, root.from)
   }
 
   function drop() {
@@ -71,7 +75,7 @@ Column {
       onFoundChanged: if (found) entry = found
       readonly property Item content: body.item
       readonly property bool held: root.dragged === modelData
-      readonly property bool movable: !!entry && entry.hi > entry.lo
+      readonly property bool movable: !!entry && entry.places.length > 1
 
       width: root.width
       height: body.item ? body.item.implicitHeight : 0
@@ -125,7 +129,7 @@ Column {
         Loader {
           id: body
           width: parent.width
-          sourceComponent: slot.entry ? root.row : null
+          sourceComponent: !slot.entry ? null : slot.entry.head || slot.entry.empty ? root.head : root.row
           onLoaded: {
             item.entry = Qt.binding(() => slot.entry)
             item.at = Qt.binding(() => slot.index)
