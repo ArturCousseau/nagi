@@ -42,3 +42,23 @@ test("the search only completes the list: a network keeps its place, new ones go
   assert.deepEqual(before.available, [])
   assert.deepEqual(after.available.map(n => n.ssid), ["New"])
 })
+
+test("the connected network is the live one, never the kept list's (47a)", () => {
+  const list = [net("Home", 80, { known: true, active: true, ip: "10.0.0.2" }), net("Cafe", 50)]
+  const live = (ssid, o) => Object.assign({ ssid, signal: 61, security: "WPA2", known: true }, o)
+  // no list yet: the live one alone
+  assert.deepEqual(plain(W.merge([], live("Home"), false)), [net("Home", 61, { known: true, active: true, portal: false })])
+  // the same one: live signal and portal, the list's address
+  const same = plain(W.merge(list, live("Home"), true))
+  assert.deepEqual([same[0].signal, same[0].ip, same[0].active, same[0].portal], [61, "10.0.0.2", true, true])
+  // it dropped: nobody is active, no address
+  const dropped = plain(W.merge(list, null, false))
+  assert.deepEqual(dropped.map(n => [n.ssid, n.active, n.ip]), [["Home", false, null], ["Cafe", false, null]])
+  // another one took over: the address isn't its own
+  const other = plain(W.merge(list, live("Cafe"), false))
+  assert.deepEqual(other.map(n => [n.ssid, n.active, n.ip]), [["Home", false, null], ["Cafe", true, null]])
+  // a saved one the kept list had out of range
+  assert.equal(plain(W.merge([away("Work")], live("Work"), false))[0].inRange, true)
+  // it dropped and came back: the address is read again
+  assert.equal(plain(W.merge(W.withoutAddress(list), live("Home"), false))[0].ip, null)
+})

@@ -1,5 +1,6 @@
-// The Wi-Fi model the bar's panel and Settings › Network share (41c): which networks go in
-// which section and in what order, from `nagi wifi list --json`. Plain JS, no Qt globals,
+// The Wi-Fi model the bar's panel and Settings › Network share (41c; the data is
+// shell/services/Wifi.qml, 47a): which networks go in which section and in what order, from
+// `nagi wifi list --json` and the network connected now. Plain JS, no Qt globals,
 // no imports (tests/shell/wifi.test.mjs).
 
 // out-of-range saved networks shown before "Show all (N)"
@@ -54,9 +55,43 @@ function activeNetwork(list) {
   return (list || []).find(n => n.active) || null
 }
 
-// whether the headline block is drawn (44c2): only once the first list arrived (the radio answer
-// comes first: "on" with no list yet used to draw an empty "Not connected" while searching) and
-// only with a connected network; nothing connected: no block, the panel starts at "known"
-function headlineShown(loaded, on, current) {
-  return !!loaded && !!on && !!current
+// whether the headline block is drawn: the radio is on and a network is connected (known at once,
+// from the shell's live state); nothing connected: no block, the panel starts at "known"
+function headlineShown(on, current) {
+  return !!on && !!current
+}
+
+// ---- the live state and the last list (47a) ----
+
+// The last `nagi wifi list` with the network connected NOW (`current`: { ssid, signal, security,
+// known } or null). Only `current` says which one is active: a kept list may name one that dropped.
+// The list's IP stays only on the network it was read for.
+function merge(list, current, portal) {
+  const out = (list || []).map(n => {
+    if (!current || n.ssid !== current.ssid)
+      return n.active ? Object.assign({}, n, { active: false, ip: null, portal: false }) : n
+    return Object.assign({}, n, { active: true, inRange: true, signal: current.signal, portal: !!portal, ip: n.active ? n.ip : null })
+  })
+  if (current && !out.some(n => n.active))
+    out.unshift({ ssid: current.ssid, signal: current.signal, security: current.security, known: current.known !== false,
+      active: true, inRange: true, ip: null, portal: !!portal })
+  return out
+}
+
+// the list after the connected network changed: no address is anyone's any more
+function withoutAddress(list) {
+  return (list || []).map(n => n.active ? Object.assign({}, n, { active: false, ip: null, portal: false }) : n)
+}
+
+// the live state out of the fake system's state.json (nested tests): { on, current, wired, portal }
+function fakeLive(st) {
+  const w = st.wifi
+  const on = !!w.radio && !(st.rfkill && st.rfkill.wlan)
+  const n = on && w.active ? w.networks.find(n => n.ssid === w.active) : null
+  return {
+    on: on,
+    current: n ? { ssid: n.ssid, signal: n.signal, security: n.security, known: w.saved.some(c => c.ssid === n.ssid) } : null,
+    wired: !!(st.wired && st.wired.connected),
+    portal: st.connectivity === "portal"
+  }
 }

@@ -10,7 +10,7 @@
 // Failures to try: state.denied = ["timedatectl", "powerprofilesctl", …] → "Access denied"
 // (as polkit); state.wifi.passwords[ssid] is what a secured network takes (seed: nagitest).
 // Slow on purpose (milliseconds, in the state): wifi.scanMs (`device wifi list --rescan yes`),
-// a device's connectMs, wifi.listMs (every `device wifi list`, slow load) and bluetooth.listMs (`devices`), bluetooth.pairMs (after the code is confirmed). A device's
+// a device's connectMs, wifi.listMs (every `device wifi list`, slow load), wifi.slowMs (every nmcli call) and bluetooth.listMs (`devices`), bluetooth.pairMs (after the code is confirmed). A device's
 // connectFails: its connect fails with that reason (after connectMs). bluetoothctl's
 // `--timeout N scan on` adds bluetooth.nearby to the devices after 1 s and lasts N s (SIGTERM
 // ends it; calls.log gets { tool, event: "scan ended", by }). bluetoothctl with no argument is
@@ -121,9 +121,12 @@ for (const k of ["docker", "tailscale", "gh", "disks"]) if (st[k] === undefined)
 const sleep = ms => { if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms) }
 const logEvent = o => fs.appendFileSync(path.join(dir, "calls.log"), JSON.stringify(Object.assign({ tool }, o)) + "\n")
 const save = () => {
-  fs.writeFileSync(stateFile + ".tmp", JSON.stringify(st, null, 2))
-  fs.renameSync(stateFile + ".tmp", stateFile)
+  // calls run together (`nagi wifi list`): a temp file each
+  const tmp = stateFile + "." + process.pid + ".tmp"
+  fs.writeFileSync(tmp, JSON.stringify(st, null, 2))
+  fs.renameSync(tmp, stateFile)
 }
+if (!fs.existsSync(stateFile)) save()
 const out = s => process.stdout.write(s + (s.endsWith("\n") || s === "" ? "" : "\n"))
 function die(msg, code) {
   process.stderr.write(msg + "\n")
@@ -138,6 +141,7 @@ const is = (...want) => want.every((w, i) => args[i] === w)
 
 function nmcli() {
   const w = st.wifi
+  sleep(w.slowMs || 0)
   if (is("networking", "connectivity")) return out(st.connectivity || "full")
   const radioOn = () => w.radio && !st.rfkill.wlan
   const wifiState = () => radioOn() ? (w.active ? "connected" : "disconnected") : "unavailable"
@@ -175,11 +179,15 @@ function nmcli() {
     if (!c) die("Error: " + args[5] + " - no such connection profile.", 10)
     return out(c.ssid)
   }
-  if (is("-g", "802-11-wireless-security.key-mgmt", "connection", "show")) {
-    const c = savedBy(args[4], args[5])
-    if (!c) die("Error: " + args[5] + " - no such connection profile.", 10)
-    return out(c.keyMgmt || "")
+  // several profiles in one call: "uuid <u> uuid <u>…", a block for each, a blank line between
+  if (is("-t", "-f", "connection.uuid,802-11-wireless.ssid,802-11-wireless-security.key-mgmt", "connection", "show")) {
+    const list = args.slice(5).filter((_, i) => i % 2 === 1).map(u => savedBy("uuid", u) || die("Error: " + u + " - no such connection profile.", 10))
+    return out(list.map(c => ["connection.uuid:" + c.uuid, "802-11-wireless.ssid:" + c.ssid]
+      .concat(c.keyMgmt ? ["802-11-wireless-security.key-mgmt:" + c.keyMgmt] : []).join("\n")).join("\n\n"))
   }
+  if (is("-t", "-f", "GENERAL.TYPE,IP4.ADDRESS", "device", "show"))
+    return out([["GENERAL.TYPE:wifi"].concat(w.active && radioOn() ? ["IP4.ADDRESS[1]:" + w.ip.address] : []), ["GENERAL.TYPE:ethernet"], ["GENERAL.TYPE:loopback", "IP4.ADDRESS[1]:127.0.0.1/8"]]
+      .map(b => b.join("\n")).join("\n\n"))
   if (is("-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list")) {
     if (!radioOn()) return
     sleep(w.listMs || 0)

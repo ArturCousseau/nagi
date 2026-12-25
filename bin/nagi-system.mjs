@@ -94,11 +94,45 @@ function devices() {
 
 const connected = d => d.state === "connected" || /^connected/.test(d.state)
 
-// the saved Wi-Fi connections: { uuid, name, ssid }
-function wifiConnections() {
-  return nmLines(["-t", "-f", "UUID,NAME,TYPE", "connection", "show"], "connections")
+// as nmcli() without waiting: a promise of the output (the calls of one `wifi list` that don't
+// need each other run together)
+function nmcliAsync(args, what, optional) {
+  return new Promise(resolve => {
+    const p = spawn("nmcli", args, { stdio: ["ignore", "pipe", "pipe"], timeout: 15000 })
+    let out = "", err = ""
+    p.stdout.setEncoding("utf8").on("data", d => { out += d })
+    p.stderr.setEncoding("utf8").on("data", d => { err += d })
+    p.on("error", e => fail(e.code === "ENOENT" ? "needs 'nmcli' (not in PATH)" : e.message))
+    p.on("close", (code, signal) => {
+      if (code === 0) return resolve(out)
+      if (optional) return resolve(null)
+      fail(what + ": " + (signal ? "nmcli took too long" : reason({ code, out, err })))
+    })
+  })
+}
+
+// `nmcli -t` in its multiline form (one "field:value" per line, the value not escaped; a
+// blank line between entries) → [{ field: value }]; "IP4.ADDRESS[1]" keeps its index
+function blocks(text) {
+  return text.split(/\n\s*\n/).map(b => Object.fromEntries(b.split("\n").filter(l => l.includes(":"))
+    .map(l => [l.slice(0, l.indexOf(":")), l.slice(l.indexOf(":") + 1)]))).filter(o => Object.keys(o).length > 0)
+}
+
+// the saved Wi-Fi connections: { uuid, name, ssid, mgmt }. One question for all of them, not
+// one per network. A profile deleted between the two calls makes nmcli refuse: asked again once
+async function wifiConnections(again) {
+  const list = (await nmcliAsync(["-t", "-f", "UUID,NAME,TYPE", "connection", "show"], "connections"))
+    .split("\n").filter(l => l !== "").map(terse)
     .filter(c => c[2] === "802-11-wireless" || c[2] === "wifi")
-    .map(([uuid, name]) => ({ uuid, name, ssid: nmcli(["-g", "802-11-wireless.ssid", "connection", "show", "uuid", uuid], "connection " + name).trim() }))
+  if (list.length === 0) return []
+  const text = await nmcliAsync(["-t", "-f", "connection.uuid,802-11-wireless.ssid,802-11-wireless-security.key-mgmt", "connection", "show"]
+    .concat(...list.map(([uuid]) => ["uuid", uuid])), "saved networks", !again)
+  if (text === null) return wifiConnections(true)
+  const of = new Map(blocks(text).map(b => [b["connection.uuid"], b]))
+  return list.map(([uuid, name]) => {
+    const b = of.get(uuid) || {}
+    return { uuid, name, ssid: b["802-11-wireless.ssid"] || "", mgmt: b["802-11-wireless-security.key-mgmt"] || "" }
+  })
 }
 
 function wifiRadio(words) {
@@ -111,16 +145,31 @@ function wifiRadio(words) {
   print("nagi: Wi-Fi " + words[0])
 }
 
+// the active network's address and whether it is behind a captive portal
+async function wifiAddress() {
+  const [shown, connectivity] = await Promise.all([
+    nmcliAsync(["-t", "-f", "GENERAL.TYPE,IP4.ADDRESS", "device", "show"], "network devices", true),
+    nmcliAsync(["networking", "connectivity"], "connectivity", true)
+  ])
+  const dev = blocks(shown || "").find(d => d["GENERAL.TYPE"] === "wifi")
+  return { ip: dev && dev["IP4.ADDRESS[1]"] ? dev["IP4.ADDRESS[1]"].replace(/\/\d+$/, "").trim() : null, portal: (connectivity || "").trim() === "portal" }
+}
+
 // the networks: those in range (one entry per SSID, the strongest), then the saved ones out
-// of range (inRange false, signal 0). rescan: nmcli scans first and waits for it.
+// of range (inRange false, signal 0). rescan: "yes": nmcli scans first and waits for it; "no": what
+// NetworkManager has now; not given: nmcli decides (it scans, and waits, when its list is over 30 s old).
 // { ssid, signal, security, known, active, inRange, ip, portal } (ip: the active one's, else
 // null; portal: the active one is behind a captive portal, NetworkManager's connectivity)
-function wifiNetworks(rescan) {
-  const saved = wifiConnections()
+async function wifiNetworks(rescan) {
+  // the address only after a scan (seconds): it is the active network's of that moment
+  const early = rescan === "no" ? wifiAddress() : null
+  const [saved, seenText] = await Promise.all([
+    wifiConnections(),
+    nmcliAsync(["-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list"].concat(rescan ? ["--rescan", rescan] : []), "Wi-Fi networks")
+  ])
   const known = new Set(saved.map(c => c.ssid))
   const seen = new Map()
-  const args = ["-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list"].concat(rescan ? ["--rescan", "yes"] : [])
-  for (const [inUse, ssid, signal, security] of nmLines(args, "Wi-Fi networks")) {
+  for (const [inUse, ssid, signal, security] of seenText.split("\n").filter(l => l !== "").map(terse)) {
     if (ssid === "") continue
     const n = { ssid, signal: Number(signal) || 0, security: security === "--" ? "" : security, known: known.has(ssid), active: inUse === "*", inRange: true, ip: null, portal: false }
     const old = seen.get(ssid)
@@ -129,29 +178,21 @@ function wifiNetworks(rescan) {
   }
   const list = [...seen.values()].sort((a, b) => (b.active - a.active) || (b.signal - a.signal) || a.ssid.localeCompare(b.ssid))
   const active = list.find(n => n.active)
-  if (active) {
-    const dev = devices().find(d => d.type === "wifi")
-    const r = dev ? run("nmcli", ["-g", "IP4.ADDRESS,IP4.GATEWAY,IP4.DNS", "device", "show", dev.device]) : null
-    const ip = r && r.code === 0 ? r.out.split("\n")[0].split(" | ")[0].replace(/\/\d+$/, "").trim() : ""
-    active.ip = ip || null
-    const c = run("nmcli", ["networking", "connectivity"])
-    active.portal = c.code === 0 && c.out.trim() === "portal"
-  }
+  if (active) Object.assign(active, await (early || wifiAddress()))
   for (const c of saved) {
     if (seen.has(c.ssid)) continue
-    const r = run("nmcli", ["-g", "802-11-wireless-security.key-mgmt", "connection", "show", "uuid", c.uuid])
-    const mgmt = r.code === 0 ? r.out.trim() : ""
-    const security = mgmt === "sae" ? "WPA3" : mgmt === "" || mgmt === "none" ? "" : mgmt === "wpa-eap" ? "802.1X" : "WPA2"
+    const security = c.mgmt === "sae" ? "WPA3" : c.mgmt === "" || c.mgmt === "none" ? "" : c.mgmt === "wpa-eap" ? "802.1X" : "WPA2"
     list.push({ ssid: c.ssid, signal: 0, security, known: true, active: false, inRange: false, ip: null, portal: false })
   }
   return list
 }
 
-function wifiList(words) {
-  const rescan = words.indexOf("--rescan") >= 0
-  const [rest, json] = takeJson(words.filter(w => w !== "--rescan"))
-  if (rest.length) fail("usage: nagi wifi list [--rescan] [--json]")
-  const list = wifiNetworks(rescan)
+async function wifiList(words) {
+  const usage = "usage: nagi wifi list [--rescan | --no-rescan] [--json]"
+  const scan = words.filter(w => w === "--rescan" || w === "--no-rescan")
+  const [rest, json] = takeJson(words.filter(w => !scan.includes(w)))
+  if (rest.length || scan.length > 1) fail(usage)
+  const list = await wifiNetworks(scan.length === 0 ? "" : scan[0] === "--rescan" ? "yes" : "no")
   if (json) return print(list)
   for (const n of list)
     print((n.active ? "* " : "  ") + n.ssid + "  " + (n.inRange ? n.signal + "%" : "out of range") + (n.security ? "  " + n.security : "") + (n.known ? "  known" : ""))
@@ -171,7 +212,7 @@ function readStdin() {
   }
 }
 
-function wifiConnect(words) {
+async function wifiConnect(words) {
   const withPassword = words.indexOf("--password-stdin") >= 0
   const rest = words.filter(w => w !== "--password-stdin")
   if (rest.length !== 1 || rest[0] === "") fail("usage: nagi wifi connect <ssid> [--password-stdin]")
@@ -180,12 +221,12 @@ function wifiConnect(words) {
   if (withPassword && password === "") fail("no password on stdin")
   if (/[\n\r]/.test(password)) fail("the password is one line")
   const secret = password ? "802-11-wireless-security.psk:" + password + "\n" : undefined
-  const saved = wifiConnections().find(c => c.ssid === ssid)
+  const saved = (await wifiConnections()).find(c => c.ssid === ssid)
   if (saved) {
     nmcli(["connection", "up", "uuid", saved.uuid].concat(secret ? ["passwd-file", "/dev/stdin"] : []), "connect to " + ssid, secret)
     return print("nagi: connected to " + ssid)
   }
-  const net = wifiNetworks().find(n => n.ssid === ssid && n.inRange)
+  const net = (await wifiNetworks()).find(n => n.ssid === ssid && n.inRange)
   if (!net) fail("no network '" + ssid + "' in range")
   if (net.security === "") {
     nmcli(["device", "wifi", "connect", ssid], "connect to " + ssid)
@@ -214,9 +255,9 @@ function wifiDisconnect() {
   print("nagi: Wi-Fi disconnected")
 }
 
-function wifiForget(words) {
+async function wifiForget(words) {
   if (words.length !== 1) fail("usage: nagi wifi forget <ssid>")
-  const list = wifiConnections().filter(c => c.ssid === words[0])
+  const list = (await wifiConnections()).filter(c => c.ssid === words[0])
   if (list.length === 0) fail("no saved network '" + words[0] + "'")
   for (const c of list) nmcli(["connection", "delete", "uuid", c.uuid], "forget " + words[0])
   print("nagi: forgot " + words[0])
@@ -245,7 +286,7 @@ function wifi(words) {
   if (verb === "connect") return wifiConnect(rest)
   if (verb === "disconnect") return wifiDisconnect()
   if (verb === "forget") return wifiForget(rest)
-  fail("usage: nagi wifi radio [on|off] | list [--rescan] [--json] | connect <ssid> [--password-stdin] | disconnect | forget <ssid> | login [--print]")
+  fail("usage: nagi wifi radio [on|off] | list [--rescan | --no-rescan] [--json] | connect <ssid> [--password-stdin] | disconnect | forget <ssid> | login [--print]")
 }
 
 // ── rfkill ──────────────────────────────────────────────────────────────

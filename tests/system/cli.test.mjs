@@ -77,6 +77,10 @@ test("wifi: radio, list, connect (open, known, new with a password), disconnect,
   ok(["wifi", "list", "--rescan"])
   assert.ok(calls().some(c => c.tool === "nmcli" && c.args.slice(-2).join(" ") === "--rescan yes"))
   calls()
+  // --no-rescan: never waits for a scan
+  ok(["wifi", "list", "--no-rescan"])
+  assert.ok(calls().some(c => c.tool === "nmcli" && c.args.slice(-2).join(" ") === "--rescan no"))
+  no(["wifi", "list", "--rescan", "--no-rescan"], /usage/)
   assert.equal(ok(["wifi", "radio", "off"]), "nagi: Wi-Fi off")
   assert.deepEqual(calls().filter(c => c.args[0] === "radio"), [{ tool: "nmcli", args: ["radio", "wifi", "off"] }])
   assert.equal(state().wifi.radio, false)
@@ -116,6 +120,17 @@ test("wifi: radio, list, connect (open, known, new with a password), disconnect,
   ok(["wifi", "forget", "Nagi Office"])
   assert.ok(!state().wifi.saved.some(c => c.ssid === "Nagi Office"))
   no(["wifi", "forget", "Nagi Office"], /no saved network/)
+})
+
+test("wifi list: one question for every saved network, however many (47a)", t => {
+  const { ok, calls, edit } = setup(t)
+  edit(s => {
+    for (let i = 0; i < 15; i++) s.wifi.saved.push({ uuid: "66666666-6666-4666-8666-0000000000" + String(i).padStart(2, "0"), name: "P" + i, ssid: "a:b \\ " + i, keyMgmt: i ? "sae" : "" })
+  })
+  const list = JSON.parse(ok(["wifi", "list", "--json"]))
+  assert.equal(calls().filter(c => c.tool === "nmcli").length, 5)
+  assert.equal(list.filter(n => !n.inRange).length, 16)
+  assert.deepEqual(list.filter(n => n.ssid === "a:b \\ 0" || n.ssid === "a:b \\ 3").map(n => n.security), ["", "WPA3"])
 })
 
 test("the Wi-Fi password never reaches an argument or a file", t => {

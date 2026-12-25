@@ -226,7 +226,7 @@
 #   nagi volume set <0-100> [--input]             set it
 #   nagi audio mic-mute [toggle|on|off]           mute the microphone (default: toggle)
 #   nagi wifi radio [on|off]                      Wi-Fi radio (nmcli); no state: print on|off
-#   nagi wifi list [--rescan] [--json]            networks in range, then saved ones out of range:
+#   nagi wifi list [--rescan|--no-rescan] [--json]  networks in range, then saved ones out of range:
 #                                                 ssid, signal, security, known, active, inRange, ip
 #   nagi wifi connect <ssid> [--password-stdin]   connect (a new secured network: password on stdin)
 #   nagi wifi disconnect | forget <ssid>          disconnect / delete the saved network

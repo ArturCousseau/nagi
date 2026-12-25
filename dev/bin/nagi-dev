@@ -328,6 +328,8 @@ nested_start() {
   if ((fake)); then
     : >"$NESTED_FAKE_FLAG"
     node "$NAGI_DEV_PATH/tests/fake-home.mjs" "$NESTED_DIR/fake-home"
+    # the state from its seed before the shell starts: its Wi-Fi model watches the file (47a)
+    NAGI_FAKE_SYSTEM="$NESTED_DIR/fake-system" "$NAGI_DEV_PATH/tests/fake-bin/nmcli" networking connectivity >/dev/null
     test_pipewire_start "$NESTED_PIPEWIRE" >/dev/null || die "nested: the test PipeWire didn't start"
     # it must be the test one: one sink, ours (never the user's devices)
     [[ $(test_pipewire_sinks "$NESTED_PIPEWIRE") == nagi-test-sink ]] \

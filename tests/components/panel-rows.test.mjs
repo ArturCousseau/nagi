@@ -187,16 +187,12 @@ test("headline: nothing is drawn until the first list arrived, even with the pow
 
 test("headline: nothing connected, no block (Bluetooth and Wi-Fi); off, no block", () => {
   assert.equal(B.headlineShown(true, true, null), false)
-  assert.equal(S.headlineShown(true, true, S.activeNetwork([net("Cafe", 60, {})])), false)
-  assert.equal(S.headlineShown(true, false, net("Home", 80, { active: true })), false)
+  assert.equal(S.headlineShown(true, S.activeNetwork([net("Cafe", 60, {})])), false)
+  assert.equal(S.headlineShown(false, net("Home", 80, { active: true })), false)
 })
 
-test("wifi headline: the connected network is there as soon as the quick list arrives, a slow search never takes it away", () => {
-  const home = net("Home", 80, { active: true })
-  // quick list (what NetworkManager already has): the connected one
-  assert.equal(S.headlineShown(true, true, S.activeNetwork([home])), true)
-  // the search is running (loaded stays true; the list only changes when its answer arrives)
-  assert.equal(S.headlineShown(true, true, S.activeNetwork([home])), true)
-  // before the quick list: nothing
-  assert.equal(S.headlineShown(false, true, S.activeNetwork([])), false)
+test("wifi headline: the connected network is there with no list at all, and goes when it drops (47a)", () => {
+  const live = { ssid: "Home", signal: 80, security: "WPA2", known: true }
+  assert.equal(S.headlineShown(true, S.activeNetwork(S.merge([], live, false))), true)
+  assert.equal(S.headlineShown(true, S.activeNetwork(S.merge([net("Home", 80, { active: true })], null, false))), false)
 })

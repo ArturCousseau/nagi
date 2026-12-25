@@ -1,18 +1,17 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.components
 import qs.dialogs
+import qs.services
 import "js/rows.js" as Rows
-import "../../shell/js/wifi.js" as Wifi
+import "../../shell/js/wifi.js" as Model
 
-// Wi-Fi panel (35b: the panels' one grammar). Everything goes through `nagi wifi` (the
-// Settings page's commands), so the fake system answers it in tests and nested.
-//   data:    `nagi wifi radio`, `nagi wifi list --json` and `nagi network info --json` (the
-//            cable) when it opens: the list NetworkManager has at once (saved ones too), then
-//            a --rescan that completes it in place (41c); every applet.poll ms while open and
-//            after each action
+// Wi-Fi panel (35b: the panels' one grammar). The data and the actions are the Wifi service's
+// (shell/services/Wifi.qml, 47a), shared with Settings › Network:
+//   data:    the current network is there when the panel opens (the shell's live state); the rest
+//            is the last list, read again and searched for on opening, every applet.poll ms while
+//            open and after each action. No list yet: the current network and "searching…"
 //   header:  "Wi-Fi" 網; "↻ searching…" while a --rescan runs (else "Scan": a click scans
 //            again) and the switch: `nagi wifi radio on|off`
 //   wired:   with a cable connected, "wired · connected" on top
@@ -36,24 +35,16 @@ import "../../shell/js/wifi.js" as Wifi
 AppletPanel {
   id: root
 
-  readonly property string nagi: Quickshell.shellDir + "/../bin/nagi"
-
-  property var networks: []
-  property bool loaded: false      // the first `wifi list` answer arrived (the headline waits for it)
-  property string radio: ""        // "on" / "off"; "" until known, or no Wi-Fi
-  property bool wired: false
-  property var ui: ({})            // ssid → { busy, error }
-  property bool searching: false   // a --rescan list is running
-  readonly property bool on: radio === "on"
+  readonly property bool on: Wifi.on
+  readonly property bool wired: Wifi.wired
   property bool showAllAway: false  // "Show all (N)": every saved network out of reach
-  property bool rescanNext: false   // the quick list is running; the search follows it
-  readonly property var sections: Wifi.sections(on ? networks : [], { showAll: showAllAway, max: settings.maxAvailable ?? 6 })
+  readonly property var sections: Model.sections(Wifi.networks, { showAll: showAllAway, max: settings.maxAvailable ?? 6 })
   // layout.connection headline (44c): the connected network on top, out of the "known" list
   readonly property bool headlined: on && root.theme.layout.connection === "headline"
-  readonly property var current: headlined ? Wifi.activeNetwork(networks) : null
-  readonly property var headState: Rows.headlineState(current, current ? ui[current.ssid] : null)
+  readonly property var current: headlined ? Model.activeNetwork(Wifi.networks) : null
+  readonly property var headState: Rows.headlineState(current, current ? root.uiOf(current.ssid) : null)
   readonly property var knownRows: headlined ? sections.known.filter(n => !n.active) : sections.known
-  readonly property string showAllText: Wifi.showAllText(sections, showAllAway)
+  readonly property string showAllText: Model.showAllText(sections, showAllAway)
 
   // the network whose password field is open ("" = none)
   property string pskFor: ""
@@ -61,157 +52,69 @@ AppletPanel {
   title: "Wi-Fi"
   kanji: "網"
   dimmed: !on
-  switchVisible: radio !== ""
+  switchVisible: Wifi.usable
   switchChecked: on
   onSwitchToggled: root.act(null, on ? "off" : "on")
   settingsLabel: "Network settings"
   settingsPage: "network"
 
-  function setUi(ssid, v) {
-    const u = Object.assign({}, root.ui)
-    if (v) u[ssid] = v
-    else delete u[ssid]
-    root.ui = u
+  // what is being done to a network, a failure in the panel's words
+  function uiOf(ssid) {
+    const u = Wifi.ui[ssid]
+    return u && u.error ? { error: Rows.reason(u.error) } : u || null
   }
 
-  function load(rescan) {
-    if (radioProc.running || listProc.running) {
-      if (rescan === true) root.rescanNext = true
-      return
-    }
-    listProc.rescan = rescan === true
-    radioProc.running = true
-  }
-
-  // one command at a time; n: the network (null for the radio)
+  // n: the network (null for the radio)
   function act(n, action, password) {
-    if (actProc.running) return
     if (action === "password") {
       root.pskFor = root.pskFor === n.ssid ? "" : n.ssid
       return
     }
-    const args = Rows.args(n, action, password !== undefined)
-    console.info("wifi: nagi " + args.join(" "))
-    if (n && action !== "login") root.setUi(n.ssid, { busy: action })
-    actProc.ssid = n ? n.ssid : ""
-    actProc.password = password !== undefined ? password : ""
-    actProc.stdinEnabled = password !== undefined
-    actProc.command = [root.nagi].concat(args)
-    actProc.running = true
+    if (n && Wifi.ui[n.ssid] && Wifi.ui[n.ssid].busy) return
+    Wifi.act(Rows.args(n, action, password !== undefined), n && action !== "login" ? n.ssid : "", action, password)
     if (password !== undefined) root.pskFor = ""
   }
 
-  // asks first; the dialog may outlive the panel, so its answer runs the command on its own
+  // asks first; the dialog may outlive the panel
   function forget(n) {
-    const cmd = [root.nagi].concat(Rows.args(n, "forget"))
+    const args = Rows.args(n, "forget")
     const err = Dialogs.ask({
       title: "Forget “" + n.ssid + "”?",
       button: "Forget",
       detail: "Its password has to be typed again to connect."
-    }, () => {
-      console.info("wifi: nagi " + cmd.slice(1).join(" "))
-      Quickshell.execDetached(cmd)
-    })
+    }, () => Wifi.act(args, n.ssid, "forget"))
     if (err) console.warn("wifi: " + err)
   }
 
-  // the list NetworkManager has at once, then the search completes it in place
-  function open() {
-    root.rescanNext = true
-    root.load(false)
-  }
-
-  Component.onCompleted: open()
-  onOnChanged: if (on) Qt.callLater(() => open())
+  Component.onCompleted: Wifi.open()
+  Component.onDestruction: Wifi.close()
 
   Timer {
     interval: root.theme.applet.poll
     running: true
     repeat: true
-    onTriggered: root.load(false)
-  }
-
-  Process {
-    id: radioProc
-    command: [root.nagi, "wifi", "radio"]
-    stdout: StdioCollector { id: radioOut }
-    stderr: StdioCollector { id: radioErr }
-    onExited: code => {
-      const v = radioOut.text.trim()
-      root.radio = code === 0 && (v === "on" || v === "off") ? v : ""
-      if (code !== 0) console.warn("wifi: `nagi wifi radio` failed (" + code + "): " + radioErr.text.trim())
-      if (root.on) {
-        root.searching = listProc.rescan || root.rescanNext
-        listProc.running = true
-      }
-      infoProc.running = true
-    }
-  }
-
-  Process {
-    id: listProc
-    property bool rescan: false
-    command: [root.nagi, "wifi", "list"].concat(rescan ? ["--rescan"] : []).concat(["--json"])
-    stdout: StdioCollector { id: listOut }
-    stderr: StdioCollector { id: listErr }
-    onExited: code => {
-      root.searching = root.rescanNext
-      let list = null
-      try { list = JSON.parse(listOut.text) } catch (e) {}
-      if (code === 0 && Array.isArray(list)) { root.networks = list; root.loaded = true }
-      else console.warn("wifi: `nagi wifi list` failed (" + code + "): " + listErr.text.trim())
-      if (root.rescanNext) {
-        root.rescanNext = false
-        Qt.callLater(() => root.load(true))
-      }
-    }
-  }
-
-  Process {
-    id: infoProc
-    command: [root.nagi, "network", "info", "--json"]
-    stdout: StdioCollector { id: infoOut }
-    stderr: StdioCollector {}
-    onExited: code => {
-      let info = null
-      try { info = JSON.parse(infoOut.text) } catch (e) {}
-      root.wired = code === 0 && info !== null && info.wired === "connected"
-    }
-  }
-
-  Process {
-    id: actProc
-    property string ssid: ""
-    property string password: ""
-    stdout: StdioCollector { id: actOut }
-    stderr: StdioCollector { id: actErr }
-    onStarted: if (stdinEnabled) { write(password + "\n"); password = ""; stdinEnabled = false }
-    onExited: code => {
-      console.info("wifi: " + command.slice(1).filter(a => a !== "--password-stdin").join(" ") + " → " + code)
-      if (ssid !== "") root.setUi(ssid, code === 0 ? null : { error: Rows.reason(actErr.text || actOut.text) })
-      root.load(false)
-    }
+    onTriggered: Wifi.poll()
   }
 
   // ------------------------------------------------------------ header: searching…
   headerContent: Searching {
     visible: root.on
-    active: root.searching
-    onClicked: root.load(true)
+    active: Wifi.searching
+    onClicked: Wifi.search()
   }
 
   // ------------------------------------------------------------ empty / off
   Label {
     visible: !root.on || root.knownRows.length + root.sections.available.length + (root.current ? 1 : 0) === 0
-    text: root.radio === "" ? "no Wi-Fi" : !root.on ? "Wi-Fi is off"
-        : root.searching ? "searching…" : "no networks"
+    text: !Wifi.usable ? "no Wi-Fi" : !root.on ? "Wi-Fi is off"
+        : Wifi.searching ? "searching…" : "no networks"
     font.pixelSize: root.theme.applet.secondarySize
     color: root.on ? root.theme.color.fgSubtle : root.theme.color.off
   }
 
   // ------------------------------------------------------------ headline: the connected one
   ConnectionHeadline {
-    visible: Wifi.headlineShown(root.loaded, root.on, root.current)
+    visible: Model.headlineShown(root.on, root.current)
     name: root.current ? root.current.ssid : ""
     lead: root.headState.lead
     strong: root.headState.strong
@@ -277,7 +180,7 @@ AppletPanel {
         id: entry
         required property var modelData
         readonly property var network: modelData
-        readonly property var st: Rows.itemState(network, root.ui[network.ssid])
+        readonly property var st: Rows.itemState(network, root.uiOf(network.ssid))
         readonly property bool asking: root.pskFor === network.ssid
 
         width: parent ? parent.width : 0
