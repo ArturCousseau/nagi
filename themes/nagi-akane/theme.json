@@ -669,7 +669,6 @@
     "tileRadius": 5,
     "tileGlyph": 11,
     "tileStroke": 1.8,
-    "tileEdge": 0.4,
     "columnWidth": 640,
     "titleHeight": 44,
     "kanjiSize": 12,

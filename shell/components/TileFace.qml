@@ -1,7 +1,7 @@
 import QtQuick
 import qs
 
-// The face of an icon's tile (the launcher's icons, Settings' sidebar in layout akane): a
+// The face of an icon's tile (the launcher's icons): a
 // vertical gradient tileTop → tileBottom, `radius` corners and a light top edge (sheen).
 Rectangle {
   id: root
