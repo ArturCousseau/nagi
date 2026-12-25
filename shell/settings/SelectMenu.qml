@@ -39,6 +39,7 @@ FocusScope {
   Keys.onSpacePressed: root.pick(root.highlighted)
   Keys.onEscapePressed: root.box.closeMenu()
   Keys.onTabPressed: root.box.closeMenu()
+  Keys.onBacktabPressed: root.box.closeMenu()
 
   MouseArea {
     anchors.fill: parent

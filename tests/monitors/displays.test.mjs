@@ -35,6 +35,12 @@ test("resolution and rate options", () => {
   assert.equal(M.rateOptions(modes, 2560, 1600)[0].value, "2560x1600@120.00Hz")
 })
 
+test("rateOptions, resolutionOptions: a mode in use the monitor doesn't list is offered too, once", () => {
+  assert.deepEqual(plain(M.rateOptions(["1920x1080@75.00Hz"], 2560, 1080, "2560x1080@59.98Hz")).map(o => o.label), ["60 Hz"])
+  assert.deepEqual(plain(M.rateOptions(["2560x1080@60.00Hz"], 2560, 1080, "2560x1080@59.98Hz")).map(o => o.label), ["60 Hz"])
+  assert.deepEqual(plain(M.resolutionOptions(["1920x1080@75.00Hz"], "2560x1080@59.98Hz")).map(o => o.value), ["2560x1080", "1920x1080"])
+})
+
 test("scaleOptions: the four that divide the mode, plus the current one", () => {
   assert.deepEqual(plain(M.scaleOptions(1920, 1080, 1.5)).map(o => o.label), ["100%", "125%", "150%", "200%"])
   assert.deepEqual(plain(M.scaleOptions(1920, 1080, 1.6)).map(o => o.label), ["100%", "125%", "150%", "160%", "200%"])

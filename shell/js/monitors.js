@@ -360,9 +360,10 @@ function displayMake(o) {
 }
 
 // the sizes a monitor lists, largest first: [{ value: "2560x1600", label: "2560 × 1600" }]
-function resolutionOptions(modes) {
+// `current`: the mode in use, offered too when the monitor doesn't list it (as rateOptions)
+function resolutionOptions(modes, current) {
   const seen = []
-  for (const s of modes || []) {
+  for (const s of (modes || []).concat(current ? [current] : [])) {
     const m = parseMode(s)
     if (m && !seen.some(x => x.width === m.width && x.height === m.height)) seen.push(m)
   }
@@ -372,8 +373,15 @@ function resolutionOptions(modes) {
 
 // the refresh rates of one size, highest first: [{ value: <mode string>, label: "120 Hz" }];
 // two that round alike show two decimals
-function rateOptions(modes, width, height) {
-  const list = (modes || []).map(s => ({ s: s, m: parseMode(s) }))
+function rateOptions(modes, width, height, current) {
+  const all = (modes || []).slice()
+  // a mode the monitor doesn't list (a custom one): it is the one in use, so it is offered too
+  const now = current ? parseMode(current) : null
+  if (now && !all.some(s => {
+    const m = parseMode(s)
+    return m && m.width === now.width && m.height === now.height && Math.abs(m.refresh - now.refresh) <= 0.5
+  })) all.push(current)
+  const list = all.map(s => ({ s: s, m: parseMode(s) }))
     .filter(x => x.m && x.m.width === width && x.m.height === height)
     .sort((a, b) => b.m.refresh - a.m.refresh)
   const round = list.map(x => Math.round(x.m.refresh))

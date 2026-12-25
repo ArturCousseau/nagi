@@ -25,12 +25,16 @@ FocusScope {
   }
 
   readonly property var chosen: row ? row.options.find(o => String(o.value) === String(value)) : null
+  // nothing chosen: what applies by itself (a row's automaticCommand), an option or a bare name
+  readonly property string automatic: !chosen && !value && entry && entry.automatic ? entry.automatic : ""
+  readonly property var shown: chosen || (row && automatic !== "" ? row.options.find(o => String(o.value) === automatic)
+                                                                    || { value: automatic, label: automatic.replace(/\.desktop$/, "") } : null)
   property Item menu: null
 
   readonly property bool lit: area.containsMouse || activeFocus || menu !== null
   property real menuWidth: Math.max(width, Theme.settings.controlWidth)   // a view with long options sets it
 
-  readonly property bool pictured: !!chosen && chosen.icon !== undefined
+  readonly property bool pictured: !!shown && shown.icon !== undefined
   readonly property real pictureWidth: pictured ? Theme.settings.appIcon + Theme.space.sm : 0
 
   implicitWidth: Math.min(Theme.settings.controlWidth, pictureWidth + label.implicitWidth + Theme.settings.chevronGap + Theme.settings.chevronSize)
@@ -66,7 +70,7 @@ FocusScope {
     x: label.x + label.width - Math.min(label.implicitWidth, label.width) - root.pictureWidth
     anchors.verticalCenter: parent.verticalCenter
     size: Theme.settings.appIcon
-    source: root.pictured ? AppIcons.url(root.chosen.icon) : ""
+    source: root.pictured ? AppIcons.url(root.shown.icon) : ""
     backing: false
     fallbackIcon: ""
   }
@@ -79,10 +83,10 @@ FocusScope {
     anchors.rightMargin: Theme.settings.chevronGap
     anchors.verticalCenter: parent.verticalCenter
     horizontalAlignment: Text.AlignRight
-    text: root.chosen ? root.chosen.label : root.value === null || root.value === "" ? "Not set" : String(root.value)
+    text: root.shown ? root.shown.label + (root.automatic !== "" ? " (automatic)" : "") : root.value === null || root.value === "" ? "Not set" : String(root.value)
     elide: Text.ElideRight
     font.pixelSize: Theme.settings.controlSize
-    color: root.lit ? Theme.color.fgStrong : !root.chosen && !root.value ? Theme.color.off : Theme.color.item
+    color: root.lit ? Theme.color.fgStrong : !root.shown && !root.value ? Theme.color.off : Theme.color.item
   }
 
   Icon {

@@ -306,7 +306,7 @@
 #   nagi idle status [--json]                     idle: power source, times, seconds idle, stage,
 #                                                 inhibited (by whom), lock before sleep
 #   nagi idle inhibit [on|off|toggle]             stay awake: no idle stage runs (no argument:
-#                                                 print on|off; not kept across shell restarts, except nested)
+#                                                 print on|off; kept across shell restarts, off at the next login)
 #   nagi idle simulate ac|battery|off             pretend the power source (tests; only with
 #                                                 NAGI_NESTED=1 or NAGI_DRY_RUN=1)
 #   nagi settings open [page]                     the settings window (one: a second call focuses it
@@ -2138,20 +2138,28 @@ launch_detached() {
   echo "nagi: opened $what"
 }
 
+# the first of these that is installed; fails with none. With no terminal chosen
+# (settings.json apps.terminal) this is the one in use: `nagi default-app automatic terminal`
+first_terminal() {
+  local t
+  for t in "$@" xdg-terminal-exec "${TERMINAL:-}" ghostty alacritty kitty foot; do
+    { [[ -n $t ]] && command -v "$t" >/dev/null; } || continue
+    printf '%s\n' "$t"
+    return
+  done
+  return 1
+}
+
 # run_in_terminal <label> <command…>: in settings.json apps.terminal, xdg-terminal-exec,
 # $TERMINAL or the first found
 run_in_terminal() {
   local label=$1 t own
   shift
   own=$(sys_js default-app _terminal-command 2>/dev/null || true)
-  for t in "$own" xdg-terminal-exec "${TERMINAL:-}" ghostty alacritty kitty foot; do
-    { [[ -n $t ]] && command -v "$t" >/dev/null; } || continue
-    if [[ ${t##*/} == xdg-terminal-exec ]]; then launch_detached "$label" "$t" "$@"
-    else launch_detached "$label" "$t" -e "$@"
-    fi
-    return
-  done
-  die "no terminal found"
+  t=$(first_terminal "$own") || die "no terminal found"
+  if [[ ${t##*/} == xdg-terminal-exec ]]; then launch_detached "$label" "$t" "$@"
+  else launch_detached "$label" "$t" -e "$@"
+  fi
 }
 
 # in a terminal window: the command, then the window waits for Enter
@@ -2269,14 +2277,11 @@ open_editor() {
     # settings.json apps.terminal (nagi default-app set terminal …) first
     local own
     own=$(sys_js default-app _terminal-command 2>/dev/null || true)
-    for t in "$own" xdg-terminal-exec "${TERMINAL:-}" ghostty alacritty kitty foot; do
-      { [[ -n $t ]] && command -v "$t" >/dev/null; } || continue
-      if [[ ${t##*/} == xdg-terminal-exec ]]; then launch_detached "$path" "$t" "${ed[@]}" "$path"
-      else launch_detached "$path" "$t" -e "${ed[@]}" "$path"
-      fi
-      return
-    done
-    die "no terminal to run ${ed[0]} in"
+    t=$(first_terminal "$own") || die "no terminal to run ${ed[0]} in"
+    if [[ ${t##*/} == xdg-terminal-exec ]]; then launch_detached "$path" "$t" "${ed[@]}" "$path"
+    else launch_detached "$path" "$t" -e "${ed[@]}" "$path"
+    fi
+    return
   fi
   need xdg-mime
   need gtk-launch
@@ -3633,12 +3638,8 @@ cmd_launch() {
     return
   fi
   [[ $what == terminal ]] || launch_die "no default $what app (Settings > Default apps, or: nagi default-app set $what <desktop-id>)"
-  for t in xdg-terminal-exec "${TERMINAL:-}" ghostty alacritty kitty foot; do
-    { [[ -n $t ]] && command -v "$t" >/dev/null; } || continue
-    launch_detached terminal "$t"
-    return
-  done
-  launch_die "no terminal found"
+  t=$(first_terminal) || launch_die "no terminal found"
+  launch_detached terminal "$t"
 }
 
 # the player on the session bus (MPRIS) that is playing, else the first one
@@ -3878,6 +3879,7 @@ main() {
       cmd_planned update "${1:-}" "system nagi firmware" "${@:2}" ;;
     snapshot) shift; cmd_snapshot "$@" ;;
     _hold) shift; hold "$@" ;;
+    _first-terminal) first_terminal ;;
     menu) shift; cmd_menu "$@" ;;
     launcher) shift; cmd_launcher "$@" ;;
     clipboard) shift; cmd_clipboard "$@" ;;

@@ -85,8 +85,7 @@ Column {
       detail: index === 0 ? "Default" : ""
       line: "nagi keyboard list"
 
-      Row {
-        spacing: Theme.space.sm
+      over: [
         SettingsButton {
           id: up
           tab: true
@@ -94,7 +93,7 @@ Column {
           text: "Move up"
           line: "nagi keyboard move " + root.words(item.modelData).join(" ") + " up"
           onClicked: item.press(up, ["move"].concat(root.words(item.modelData), "up"), { id: item.modelData.id, action: "up" })
-        }
+        },
         SettingsButton {
           id: down
           tab: true
@@ -103,16 +102,17 @@ Column {
           line: "nagi keyboard move " + root.words(item.modelData).join(" ") + " down"
           onClicked: item.press(down, ["move"].concat(root.words(item.modelData), "down"), { id: item.modelData.id, action: "down" })
         }
-        SettingsButton {
-          id: remove
-          tab: true
-          visible: item.count > 1
-          text: "Remove"
-          line: "nagi keyboard remove " + root.words(item.modelData).join(" ")
-          onClicked: {
-            const next = root.layouts[item.index + 1] || root.layouts[item.index - 1]
-            item.press(remove, ["remove"].concat(root.words(item.modelData)), { id: next ? next.id : "", action: "remove" })
-          }
+      ]
+
+      SettingsButton {
+        id: remove
+        tab: true
+        visible: item.count > 1
+        text: "Remove"
+        line: "nagi keyboard remove " + root.words(item.modelData).join(" ")
+        onClicked: {
+          const next = root.layouts[item.index + 1] || root.layouts[item.index - 1]
+          item.press(remove, ["remove"].concat(root.words(item.modelData)), { id: next ? next.id : "", action: "remove" })
         }
       }
     }

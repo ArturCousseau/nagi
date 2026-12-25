@@ -133,6 +133,7 @@ Column {
           onLoaded: {
             item.entry = Qt.binding(() => slot.entry)
             item.at = Qt.binding(() => slot.index)
+            if (item.held !== undefined) item.held = Qt.binding(() => slot.held)
           }
         }
       }

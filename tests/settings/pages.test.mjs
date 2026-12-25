@@ -79,6 +79,9 @@ test("bad rows are dropped with a warning", () => {
     { id: "i", type: "info", label: "i" },
     toggle("k", { detailCommand: "echo hi" }),
     { id: "j", type: "button", label: "j", command: "nagi a", confirm: true },
+    { id: "l", type: "button", label: "l", command: "nagi a", confirm: { title: "T", button: "B", destructive: "no" } },
+    toggle("m", { themeValue: "dock.magnifyScale" }),
+    toggle("n", { automaticCommand: "echo hi" }),
     toggle("ok"), toggle("ok", { label: "again" })
   ]
   const { pages, warnings } = build(page(bad))

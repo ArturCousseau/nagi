@@ -128,11 +128,9 @@ Column {
         tint: tile.entry.tint || "neutral"
       }
 
-      MoveButtons {
-        anchors.verticalCenter: parent.verticalCenter
+      over: MoveButtons {
         at: tile.at
         places: tile.entry.places
-        shown: tile.engaged
         line: to => {
           const m = tile.entry.moves[to]
           return m ? "nagi applet move " + tile.entry.id + " " + m.section + " " + m.position : ""

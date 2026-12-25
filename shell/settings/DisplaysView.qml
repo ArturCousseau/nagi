@@ -45,7 +45,7 @@ Column {
                               : root.error
 
   property real pageWidth: width
-  spacing: 0
+  spacing: Theme.settings.rowSpacing
 
   // ------------------------------------------------------------ reading
 
@@ -245,7 +245,7 @@ Column {
     onMoved: (i, x, y) => root.moveOutput(i, x, y)
   }
 
-  Item { width: 1; height: Theme.displays.gap }
+  Item { width: 1; height: Math.max(0, Theme.displays.gap - 2 * Theme.settings.rowSpacing) }
 
   // ------------------------------------------------------------ the selected monitor
 
@@ -277,7 +277,7 @@ Column {
     label: "Resolution"
     hint: root.current ? "nagi monitor apply " + root.current.name + " --mode " + root.current.width + "x" + root.current.height : ""
     SelectBox {
-      row: ({ id: "resolution", options: root.current ? M.resolutionOptions(root.current.modes) : [] })
+      row: ({ id: "resolution", options: root.current ? M.resolutionOptions(root.current.modes, root.current.mode) : [] })
       value: root.current ? root.current.width + "x" + root.current.height : null
       pick: v => {
         const m = M.parseMode(v)
@@ -293,7 +293,7 @@ Column {
     label: "Refresh rate"
     hint: root.current ? "nagi monitor apply " + root.current.name + " --mode " + root.current.mode.replace(/Hz$/, "") : ""
     SelectBox {
-      readonly property var options: root.current ? M.rateOptions(root.current.modes, root.current.width, root.current.height) : []
+      readonly property var options: root.current ? M.rateOptions(root.current.modes, root.current.width, root.current.height, root.current.mode) : []
       row: ({ id: "rate", options: options })
       value: {
         const o = root.current
@@ -343,6 +343,7 @@ Column {
       activeFocusOnTab: true
       Keys.onSpacePressed: root.change({ enabled: !root.current.enabled })
       Keys.onReturnPressed: root.change({ enabled: !root.current.enabled })
+      Keys.onEnterPressed: root.change({ enabled: !root.current.enabled })
       PixelSwitch {
         id: pix
         applet: true
@@ -370,6 +371,7 @@ Column {
       activeFocusOnTab: true
       Keys.onSpacePressed: root.setPrimary(root.current.name, !mainPix.checked)
       Keys.onReturnPressed: root.setPrimary(root.current.name, !mainPix.checked)
+      Keys.onEnterPressed: root.setPrimary(root.current.name, !mainPix.checked)
       PixelSwitch {
         id: mainPix
         applet: true

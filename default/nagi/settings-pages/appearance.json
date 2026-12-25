@@ -42,7 +42,7 @@
           "get": "nagi theme icons get",
           "set": "nagi theme icons {value}",
           "optionsCommand": "nagi theme icons list --json",
-          "detail": "GTK, Qt and the shell's dock, menu and notifications. The shell takes it on its next restart",
+          "detail": "GTK and Qt; the shell on its next restart",
           "requires": [
             "node"
           ]
@@ -54,7 +54,7 @@
           "get": "nagi theme icons folders get",
           "set": "nagi theme icons folders {value}",
           "optionsCommand": "nagi theme icons folders list --json",
-          "detail": "Gruvbox Plus only. A small theme of your own over it (no password); the shell takes it on its next restart",
+          "detail": "Gruvbox Plus only; the shell on its next restart",
           "requires": [
             "node"
           ],

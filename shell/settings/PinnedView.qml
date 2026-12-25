@@ -102,10 +102,9 @@ Column {
         fallbackIcon: ""
       }
 
-      MoveButtons {
+      over: MoveButtons {
         at: tile.at
         places: tile.entry.places
-        shown: tile.engaged
         line: to => "nagi dock move " + tile.entry.id + " " + root.positionFor(tile.entry.id, to)
         onMoveTo: to => root.reorder(tile.entry.id, to)
       }

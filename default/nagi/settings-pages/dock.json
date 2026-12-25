@@ -42,7 +42,7 @@
           "type": "slider",
           "label": "Magnification size",
           "detail": "Not set: the theme's size",
-          "key": "dock.magnifyScale",
+          "key": "dock.magnifyScale", "themeValue": "dock.magnifyScale",
           "min": 1,
           "max": 3,
           "step": 0.05,

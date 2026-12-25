@@ -845,8 +845,15 @@ function defaultApp(words) {
     const bin = app ? (app.exec.match(/^\s*("([^"]+)"|\S+)/) || [])[2] || (app.exec.match(/^\s*(\S+)/) || [])[1] : ""
     return print(bin || "")
   }
+  // the terminal in use while none is chosen: its desktop id (else its program's name), empty: none
+  if (verb === "automatic" && args.length === 1 && args[0] === "terminal") {
+    const bin = path.basename(run(path.join(root, "bin", "nagi"), ["_first-terminal"]).out.trim())
+    const own = bin === "xdg-terminal-exec" ? run(bin, ["--print-id"]).out.trim().split("\n")[0] : ""
+    const app = !own && handlers("terminal").find(h => path.basename(h.exec.split(/\s+/)[0] || "") === bin)
+    return print(own || (app ? app.value : bin))
+  }
   if (verb && args.length === 0 && Object.prototype.hasOwnProperty.call(ROLES, verb)) return print(defaultOf(verb))
-  fail("usage: nagi default-app roles | list <role> [--json] | <role> | set <role> <desktop-id>")
+  fail("usage: nagi default-app roles | list <role> [--json] | <role> | set <role> <desktop-id> | automatic terminal")
 }
 
 // ── main ────────────────────────────────────────────────────────────────

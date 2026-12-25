@@ -6,8 +6,8 @@ import "js/nav.js" as Nav
 import "../js/battery.js" as Words
 
 // The Power page's battery (`view: "battery"`): its rows marked `inView` (level, state,
-// health; `nagi settings get power.level`… still answer) as one row, "Battery", with the
-// battery panel's words under it: charge · time left · health, only what there is. Read from
+// health; `nagi settings get power.level`… still answer) as one row, "Level": the
+// charge at the right, the battery panel's words under the name (time left · health), only what there is. Read from
 // `nagi battery info --json` with the page's values.
 Column {
   id: root
@@ -47,8 +47,12 @@ Column {
   SettingsRow {
     visible: !!root.first
     width: root.width
-    row: root.first ? Object.assign({}, root.first, { label: "Battery", detail: "" }) : null
-    ownDetail: Words.summary(root.battery)
-    own: Item {}
+    row: root.first ? Object.assign({}, root.first, { detail: "" }) : null
+    ownDetail: Words.rest(root.battery)
+    own: Label {
+      text: Words.level(root.battery)
+      font.pixelSize: Theme.settings.controlSize
+      color: root.battery && root.battery.present ? Theme.color.item : Theme.color.off
+    }
   }
 }

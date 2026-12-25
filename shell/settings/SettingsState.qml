@@ -167,7 +167,7 @@ Singleton {
     root.errors = e
     // a read already under way saw the old value: its result is dropped
     if (valuesProc.running) valuesProc.stale = true
-    root.hint = Nav.rowCommand(root.current, row, text)
+    root.hint = Nav.rowCommand(root.current, Nav.withOptions(row, root.values[row.id]), text)
     root.run(["settings", "set", root.rowName(row), String(text)], (code, out) => {
       if (code !== 0 && root.page === page) {
         const e2 = Object.assign({}, root.errors)
@@ -198,7 +198,8 @@ Singleton {
       })
     }
     if (row.type === "button" && row.confirm) {
-      const err = Dialogs.ask({ title: row.confirm.title, button: row.confirm.button, detail: row.confirm.detail || "" }, go)
+      const err = Dialogs.ask({ title: row.confirm.title, button: row.confirm.button, detail: row.confirm.detail || "",
+                                destructive: row.confirm.destructive }, go)
       if (err) console.warn("settings: " + err)
     } else go()
   }

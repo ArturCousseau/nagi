@@ -62,12 +62,15 @@ Item {
   }
 
   // the `nagi` line in the header while the row is hovered or its control focused
-  function showHint() {
-    SettingsState.hint = Nav.rowCommand(SettingsState.current, root.row, root.value)
-  }
+  readonly property string line: Nav.rowCommand(SettingsState.current, root.shownRow, root.value)
+  property string hinted: ""       // the line it put in the header
+  function showHint() { SettingsState.hint = root.hinted = root.line }
   function hideHint() {
-    if (SettingsState.hint === Nav.rowCommand(SettingsState.current, root.row, root.value)) SettingsState.hint = ""
+    if (SettingsState.hint === root.hinted) SettingsState.hint = ""
+    root.hinted = ""
   }
+  // its value came or changed
+  onLineChanged: if (hinted !== "" && SettingsState.hint === hinted) showHint()
 
   Rectangle {
     id: flash

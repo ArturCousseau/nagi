@@ -31,6 +31,7 @@
           "label": "Terminal",
           "key": "settings.apps.terminal",
           "optionsCommand": "nagi default-app list terminal --json",
+          "automaticCommand": "nagi default-app automatic terminal",
           "emptyLabel": "No terminal installed",
           "detail": "Used by nagi to open editors in",
           "style": "menu",

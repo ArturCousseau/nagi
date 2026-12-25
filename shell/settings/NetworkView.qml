@@ -18,7 +18,7 @@ import "../js/wifi.js" as Model
 // --password-stdin` on stdin, never in an argument or a log. × on a saved one: Forget,
 // after the dialog. The order and sections are shell/js/wifi.js's (the bar's Wi-Fi panel shares
 // them): saved ones out of range stay in "known" (dim, no signal, no click), 5 and "Show all (N)".
-// Wi-Fi off: "Wi-Fi is off". A missing nmcli: nothing (the toggle says
+// Nothing around: "No networks found". Wi-Fi off: "Wi-Fi is off". A missing nmcli: nothing (the toggle says
 // "Needs nmcli").
 Column {
   id: root
@@ -39,6 +39,7 @@ Column {
   readonly property bool headBusy: !!root.current && !!Wifi.ui[root.current.ssid] && !!Wifi.ui[root.current.ssid].busy
   readonly property var known: root.current ? root.sections.known.filter(n => n.ssid !== root.current.ssid) : root.sections.known
   readonly property var sections: Model.sections(Wifi.networks, { showAll: root.showAllAway })
+  readonly property bool nothing: Wifi.networks.length === 0
   readonly property string showAllText: Model.showAllText(root.sections, root.showAllAway)
 
   // what is being done to a network, a failure in the page's words
@@ -168,6 +169,7 @@ Column {
     activeFocusOnTab: visible
     Keys.onSpacePressed: root.showAllAway = true
     Keys.onReturnPressed: root.showAllAway = true
+    Keys.onEnterPressed: root.showAllAway = true
 
     Label {
       anchors.verticalCenter: parent.verticalCenter
@@ -182,12 +184,19 @@ Column {
 
   // ---------------------------------------------------------- available
   ListSection {
-    visible: root.wifiOn && (root.sections.available.length > 0 || Wifi.searching)
+    visible: root.wifiOn && (root.sections.available.length > 0 || Wifi.searching || root.nothing)
     width: root.width
     pageWidth: root.pageWidth
     title: "Available"
     busy: Wifi.searching
     busyText: "searching…"
+  }
+  Label {
+    visible: root.wifiOn && root.nothing
+    height: visible ? Theme.settings.listRowHeight : 0
+    verticalAlignment: Text.AlignVCenter
+    text: Wifi.searching ? "" : "No networks found"     // its line is there from the start: no jump
+    color: Theme.color.off
   }
   Repeater {
     model: ScriptModel { values: root.wifiOn ? root.sections.available : []; objectProp: "ssid" }

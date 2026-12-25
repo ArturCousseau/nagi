@@ -38,7 +38,11 @@ test("row commands", () => {
   const dock = pages.find(p => p.id === "dock")
   const row = id => P.rowsOf(dock).find(r => r.id === id)
   assert.equal(N.rowCommand(dock, row("magnify"), "on"), "nagi settings set dock.magnify on")
-  assert.equal(N.rowCommand(dock, row("monitor"), ""), "nagi settings set dock.monitor ''")
+  const monitor = N.withOptions(row("monitor"), { value: "", options: [{ value: "", label: "Automatic" }] })
+  assert.equal(N.rowCommand(dock, monitor, ""), "nagi settings set dock.monitor ''")
+  // no value yet: the line that reads it, never an empty word
+  assert.equal(N.rowCommand(dock, row("magnify"), undefined), "nagi settings get dock.magnify")
+  assert.equal(N.rowCommand(dock, row("monitor"), ""), "nagi settings get dock.monitor")
   const notif = pages.find(p => p.id === "notifications")
   assert.equal(N.rowCommand(notif, P.rowsOf(notif)[0], "off"), "nagi settings set notifications.dnd off")
   assert.equal(N.rowCommand(notif, P.rowsOf(notif).find(r => r.id === "clear")), "nagi notify clear")

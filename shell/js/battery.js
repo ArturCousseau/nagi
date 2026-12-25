@@ -27,15 +27,18 @@ function status(state, timeToEmpty, timeToFull) {
   return "plugged in"
 }
 
-// Settings' one line, from `nagi battery info --json` ({ present, percent, state,
-// timeToEmpty, timeToFull, health }): charge · status · health, only what there is
-function summary(b) {
+// Settings' row, from `nagi battery info --json` ({ present, percent, state, timeToEmpty,
+// timeToFull, health }): `level` the charge at its right, `rest` status · health under its name,
+// only what there is
+function level(b) {
   if (!b) return ""
-  if (!b.present) return "No battery"
+  return !b.present ? "No battery" : typeof b.percent === "number" ? b.percent + "%" : ""
+}
+
+function rest(b) {
+  if (!b || !b.present) return ""
   const state = b.state === "fully-charged" ? "full" : b.state || ""
-  const out = []
-  if (typeof b.percent === "number") out.push(b.percent + "%")
-  out.push(status(state, b.timeToEmpty, b.timeToFull))
+  const out = [status(state, b.timeToEmpty, b.timeToFull)]
   if (typeof b.health === "number") out.push("health " + b.health + "%")
   return out.join(" · ")
 }

@@ -566,7 +566,10 @@ async function cmdValues(id) {
     // detailCommand: its output is the row's detail (failing or empty: the static detail)
     const detail = row.detailCommand ? runNagiAsync(row.detailCommand) : Promise.resolve(null)
     const count = row.count ? runNagiAsync(row.count.command) : Promise.resolve(null)
-    jobs.push(Promise.all([job, opts, detail, count]).then(([r, o, d, n]) => {
+    // automaticCommand: what applies while nothing is chosen
+    const auto = row.automaticCommand ? runNagiAsync(row.automaticCommand) : Promise.resolve(null)
+    jobs.push(Promise.all([job, opts, detail, count, auto]).then(([r, o, d, n, a]) => {
+      if (a && a.value) r = Object.assign({}, r, { automatic: a.value.split("\n")[0] })
       if (n && /^\d+$/.test(n.value)) r = Object.assign({}, r, { count: Number(n.value) })
       if (d && d.value) r = Object.assign({}, r, { detail: d.value.split("\n")[0] })
       // a folder: where it is (its detailCommand's output, else the value), and whether it is there

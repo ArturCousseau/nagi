@@ -153,12 +153,12 @@ finds it: it lands on the row that would show it (`Nav.shows`, `Nav.landing`).
 | `type` | Holds a value | Fields |
 |---|---|---|
 | `toggle` | yes | `key`, or `get` + `set`. Takes `on|off|true|false` |
-| `select` | yes | the same, and `options: [{ value, label }]` (string, number or boolean), or `optionsCommand`: a `nagi …` line printing that list as JSON (read with the values; `set` checks against it). Optional `emptyLabel`: shown when the list is empty (the row is off). `style: "themes"`: drawn as miniatures (ThemesControl); `"menu"`: always a box with a menu. An option of an `optionsCommand` may have an `icon` (icon theme name or path, "" = the generic one): shown before its label (`AppIcon` through `AppIcons`, as the dock) |
-| `slider` | yes | the same, and `min`, `max`, `step` (a value must be a step from `min`) |
+| `select` | yes | the same, and `options: [{ value, label }]` (string, number or boolean), or `optionsCommand`: a `nagi …` line printing that list as JSON (read with the values; `set` checks against it). Optional `emptyLabel`: shown when the list is empty (the row is off). `style: "themes"`: drawn as miniatures (ThemesControl); `"menu"`: always a box with a menu. An option of an `optionsCommand` may have an `icon` (icon theme name or path, "" = the generic one): shown before its label (`AppIcon` through `AppIcons`, as the dock). `automaticCommand` (47d; Terminal): a `nagi …` line printing what applies while nothing is chosen, shown as "foot (automatic)" (`values` gives it as `automatic`) |
+| `slider` | yes | the same, and `min`, `max`, `step` (a value must be a step from `min`). `themeValue: "<group>.<token>"` (47d; the dock's Magnification size): the theme's value, shown while the setting is unset, and where its first step starts |
 | `text` | yes | the same, and optional `allowEmpty`, `maxLength`, `pattern` (whole value) |
 | `folder` | yes | as `text`; drawn as its path in the detail (`~` for the home folder) and "Change…", the system's folder picker (FolderControl). `values` gives the path as `detail`, and `absent: true` when the folder isn't there (`warning`: "not there yet, it is made when first used") |
 | `link` | no | `page` (a page id) or `command` |
-| `button` | no | `command`; optional `buttonLabel`, and `confirm: { title, button, detail? }`: the window asks first. Anything destructive has one. `count: { command, none, one, many }` (46d): `command` prints how many things it acts on; the detail says it (`{count}` in `many`), at 0 the row is dimmed and the button does nothing. `prompt: { placeholder, maxLength? }` (46e): a text box before the button; what is written is the command's `{value}` word, one argument; empty: the button is dimmed. `detached: true`: the command ends the shell, so the window doesn't wait for it |
+| `button` | no | `command`; optional `buttonLabel`, and `confirm: { title, button, detail?, destructive? }`: the window asks first. Anything destructive has one; `destructive: false` (47d; Restart the shell): it deletes nothing and doesn't end the session, so the dialog's button is the neutral main one. `count: { command, none, one, many }` (46d): `command` prints how many things it acts on; the detail says it (`{count}` in `many`), at 0 the row is dimmed and the button does nothing. `prompt: { placeholder, maxLength? }` (46e): a text box before the button; what is written is the command's `{value}` word, one argument; empty: the button is dimmed. `detached: true`: the command ends the shell, so the window doesn't wait for it |
 | `keys` | read only | `command` (`nagi keys --caps <description>`: the binds with that description as lists of caps, `[["HYPR","Space"]]`; HYPR is one key). None: "Not bound" With `bind: "<id>"` (46c): the control records that shortcut (`nagi keys`). |
 | `info` | read only | `command` (its output) or `key` |
 
@@ -317,7 +317,8 @@ rules in `js/xkb.js`; commands in `system.md`).
   the `places` it can take). Reloads on `bar.json`.
 - **Reordering** (46e): `ReorderList`, one piece for the Bar page and the dock's Pinned: drag a line (the
   others make room, `motion.dockDrag`; it goes to the nearest of its `places`; a change from outside ends
-  the drag), or `MoveButtons` (Move up / Move down, shown while the line is hovered or has the focus, in
+  the drag), or `MoveButtons` (Move up / Move down, in `ListItem.over`: over the end of the texts, with a fade,
+  while the line is hovered or has the focus, so nothing moves and the detail has the whole width; in
   the Tab chain always; the focus follows the line, and goes to the other button at an end).
 - **Workspaces** (`view: "workspaceMonitors"`): in the custom style each line has its label's field (empty:
   the bar shows the number); another style keeps them, and a line then shows the bar's name or the one
@@ -401,5 +402,5 @@ rules in `js/xkb.js`; commands in `system.md`).
   keyboard focus follows the layout moved. "Add layout…" opens `LayoutPicker` in the window's overlay
   (search, ↑↓, Enter, Esc; the ones in use left out). The list is the `layout` row's
   `detailCommand` (`nagi keyboard list --json`), so it comes with the page's values.
-- **Power** battery (`BatteryView`): "82% · 3 h 40 min left · health 91%" from `nagi battery
-  info --json`, the battery panel's words, only what there is.
+- **Power** battery (`BatteryView`): a "Level" row: the charge at the right, the rest ("3 h 40 min left · health 91%")
+  under it, from `nagi battery info --json`, the battery panel's words, only what there is.

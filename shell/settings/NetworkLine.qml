@@ -135,7 +135,7 @@ Column {
           font.weight: Theme.font.textWeight
           font.pixelSize: Theme.size.text
           color: Theme.color.fg
-          selectionColor: Theme.color.surfaceAlt
+          selectionColor: Theme.color.border
           selectedTextColor: Theme.color.fg
           renderType: Theme.font.renderType
           activeFocusOnTab: root.open

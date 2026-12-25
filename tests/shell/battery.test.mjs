@@ -17,8 +17,10 @@ test("status: the panel's words", () => {
 })
 
 test("summary: charge, status and health, only what there is", () => {
-  assert.equal(B.summary(bat()), "82% · 3 h 40 min left · health 91%")
-  assert.equal(B.summary(bat({ state: "fully-charged", percent: 100, health: null })), "100% · full")
-  assert.equal(B.summary(bat({ present: false })), "No battery")
-  assert.equal(B.summary(null), "")
+  assert.equal(B.level(bat()), "82%")
+  assert.equal(B.rest(bat()), "3 h 40 min left · health 91%")
+  assert.equal(B.rest(bat({ state: "fully-charged", percent: 100, health: null })), "full")
+  assert.equal(B.level(bat({ present: false })), "No battery")
+  assert.equal(B.rest(bat({ present: false })), "")
+  assert.equal(B.level(null) + B.rest(null), "")
 })

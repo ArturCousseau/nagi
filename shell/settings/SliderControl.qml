@@ -4,7 +4,7 @@ import qs.components
 import "js/nav.js" as Nav
 
 // A slider row's control, settings.controlWidth wide: the value (font.display,
-// settings.controlSize, fg; not set: "—" in off), then a track (size.dividerWidth,
+// settings.controlSize, fg; not set: "—" in off, or the theme's (`themeValue`), in off too), then a track (size.dividerWidth,
 // color.border; the part up to the value fgSubtle) with a square knob (settings.sliderKnob,
 // fg). Drag or click: written on release. ←→ step (written after a pause).
 Item {
@@ -16,8 +16,13 @@ Item {
 
   // while dragging or stepping: the value shown, not yet written
   property var shown: null
-  readonly property var current: shown !== null ? shown : value
-  readonly property bool unset: current === null || current === ""
+  readonly property bool unset: shown === null && (value === null || value === "")
+  // what applies while nothing is set: a theme token
+  readonly property var themeValue: {
+    const at = row && row.themeValue ? row.themeValue.split(".") : null
+    return at && Theme[at[0]] && typeof Theme[at[0]][at[1]] === "number" ? Theme[at[0]][at[1]] : null
+  }
+  readonly property var current: shown !== null ? shown : unset ? themeValue : value
 
   implicitWidth: Theme.settings.controlWidth
   implicitHeight: Theme.settings.controlHeight
@@ -48,7 +53,7 @@ Item {
     width: Theme.settings.sliderValueWidth
     anchors.verticalCenter: parent.verticalCenter
     horizontalAlignment: Text.AlignRight
-    text: root.unset ? "—" : String(root.current)
+    text: root.current === null || root.current === "" ? "—" : String(root.current)
     font.family: Theme.font.display
     font.pixelSize: Theme.settings.controlSize
     color: root.unset ? Theme.color.off : Theme.color.fgStrong

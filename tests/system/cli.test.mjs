@@ -298,6 +298,7 @@ test("default apps: roles, lists, get and set by xdg-mime / xdg-settings / setti
   no(["default-app", "set", "colour", "x.desktop"], /no role 'colour'/)
   // terminal: a settings.json key, no system call
   assert.equal(ok(["default-app", "terminal"]), "")
+  assert.equal(ok(["default-app", "automatic", "terminal"]), "test-terminal.desktop")
   ok(["default-app", "set", "terminal", "test-terminal-2.desktop"])
   assert.deepEqual(JSON.parse(readFileSync(join(dir, "config", "settings.json"), "utf8")), { apps: { terminal: "test-terminal-2.desktop" } })
   assert.equal(ok(["default-app", "terminal"]), "test-terminal-2.desktop")
@@ -326,6 +327,8 @@ test("nagi settings values of the seven pages, against the fake system", t => {
   const apps = v("default-apps")
   assert.deepEqual(Object.keys(apps).sort(), ["audio", "browser", "editor", "files", "image", "mail", "pdf", "terminal", "video"])
   assert.equal(apps.editor.value, "test-editor.desktop")
+  // nothing chosen: what runs all the same (automaticCommand)
+  assert.deepEqual([apps.terminal.value, apps.terminal.automatic, apps.editor.automatic], [null, "test-terminal.desktop", undefined])
   assert.deepEqual(apps.editor.options.map(o => o.icon), ["", "text-editor"], "the apps' icons reach the window")
   assert.equal(apps.browser.detail, "Opens with Super + Shift + Return or Super + Shift + B")
   // reading the pages changes nothing

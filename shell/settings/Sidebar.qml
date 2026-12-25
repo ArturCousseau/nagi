@@ -39,10 +39,12 @@ FocusScope {
       if (!item) continue
       const y = item.mapToItem(list.contentItem, 0, 0).y
       const max = Math.max(0, list.contentHeight - list.height)
+      // clear of the fades at the two ends
+      const above = Theme.settings.fadeHeight, below = 2 * Theme.settings.fadeHeight
       if (first) list.contentY = 0
-      else if (y < list.contentY) list.contentY = Math.max(0, y - Theme.settings.itemHeight)
-      else if (y + item.height > list.contentY + list.height)
-        list.contentY = Math.min(max, y + item.height - list.height + Theme.settings.itemHeight)
+      else if (y - above < list.contentY) list.contentY = Math.max(0, y - above)
+      else if (y + item.height + below > list.contentY + list.height)
+        list.contentY = Math.min(max, y + item.height - list.height + below)
       return
     }
   }
@@ -303,6 +305,29 @@ FocusScope {
           }
         }
       }
+    }
+  }
+
+  // more above or below: the list fades out there, so nothing looks cut (under the search) and
+  // a short window says that it goes on
+  Rectangle {
+    anchors.top: list.top
+    width: list.width
+    height: Theme.settings.fadeHeight
+    visible: list.contentY > 0
+    gradient: Gradient {
+      GradientStop { position: 0; color: Theme.color.bg }
+      GradientStop { position: 1; color: Qt.alpha(Theme.color.bg, 0) }
+    }
+  }
+  Rectangle {
+    anchors.bottom: list.bottom
+    width: list.width
+    height: 2 * Theme.settings.fadeHeight
+    visible: list.contentY < list.contentHeight - list.height - 1
+    gradient: Gradient {
+      GradientStop { position: 0; color: Qt.alpha(Theme.color.bg, 0) }
+      GradientStop { position: 1; color: Theme.color.bg }
     }
   }
 

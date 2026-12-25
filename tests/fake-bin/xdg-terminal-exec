@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Fake for the tests and `nested start --fake-system`: the terminal it says is a fake app's; to open
+# one it runs the real program.
+if [[ ${1:-} == --print-id ]]; then echo test-terminal.desktop; exit; fi
+here=$(cd "$(dirname "$0")" && pwd)
+PATH=$(tr ':' '\n' <<<"$PATH" | grep -vxF "$here" | paste -sd:) exec xdg-terminal-exec "$@"

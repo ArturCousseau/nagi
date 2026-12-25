@@ -5,7 +5,9 @@ import qs.components
 // One item of a list on the settings pages (a network, a device, a profile): the name
 // (settings.rowSize), the stamp after it when `stamp`, the description under it
 // (settings.detailSize; `warning`: color.warning), and the `trailing` items at the right
-// (the default property). `clickable`: Tab reaches it, a click / Space / Enter is
+// (the default property). `over`: buttons shown over the end of the texts, before the trailing items, while
+// engaged (Move up / Move down): they take no room, so the texts have the whole width and the line's
+// height never changes. `clickable`: Tab reaches it, a click / Space / Enter is
 // `activated`. `dim`: name in off. Hover: surfaceAlt behind (layout.settings akane: the name
 // in fgStrong, no band). `line`: the `nagi` line shown in the header while hovered or focused.
 // `engaged`: hovered, or the focus is on it or on one of its trailing items.
@@ -22,6 +24,8 @@ Item {
   property string line: ""
   property Component lead: null      // something before the name (a page's tile, an app's icon)
   default property alias trailing: trail.data
+  property alias over: overRow.data
+  property bool held: false          // being dragged (ReorderList): on its band, the buttons away
   signal activated()
 
   readonly property bool akane: Theme.layout.settings === "akane"
@@ -81,7 +85,7 @@ Item {
     anchors.left: parent.left
     anchors.leftMargin: root.lead ? before.width + Theme.settings.leadGap : 0
     anchors.right: trail.left
-    anchors.rightMargin: Theme.space.lg
+    anchors.rightMargin: trail.width > 0 ? Theme.space.lg : 0
     anchors.verticalCenter: parent.verticalCenter
     spacing: Theme.settings.detailGap
 
@@ -115,6 +119,38 @@ Item {
       text: root.detail
       font.pixelSize: Theme.settings.detailSize
       color: root.warning ? Theme.color.warning : root.akane ? Theme.color.off : Theme.color.fgSubtle
+    }
+  }
+
+  // on the page's color, which comes in over the texts from the left
+  Item {
+    id: overlay
+    readonly property bool shown: root.engaged && !root.held && overRow.width > 0
+    anchors.right: trail.left
+    width: overRow.width + Theme.space.lg + (trail.width > 0 ? Theme.space.lg : 0)
+    height: parent.height
+    opacity: shown ? 1 : 0
+
+    Rectangle {
+      anchors.right: parent.left
+      width: Theme.settings.overFade
+      height: parent.height
+      gradient: Gradient {
+        orientation: Gradient.Horizontal
+        GradientStop { position: 0; color: Qt.alpha(Theme.color.bgAlt, 0) }
+        GradientStop { position: 1; color: Theme.color.bgAlt }
+      }
+    }
+    Rectangle {
+      anchors.fill: parent
+      color: Theme.color.bgAlt
+    }
+    // never in the way of a drag while they don't show; Tab reaches them always
+    Row {
+      id: overRow
+      x: Theme.space.lg
+      anchors.verticalCenter: parent.verticalCenter
+      spacing: Theme.space.sm
     }
   }
 

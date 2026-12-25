@@ -59,6 +59,7 @@ Item {
       activeFocusOnTab: visible
       Keys.onSpacePressed: root.picked(box.index)
       Keys.onReturnPressed: root.picked(box.index)
+      Keys.onEnterPressed: root.picked(box.index)
       FocusRing { shown: box.activeFocus }
 
       Column {
@@ -147,6 +148,7 @@ Item {
         activeFocusOnTab: true
         Keys.onSpacePressed: root.picked(off.modelData.number - 1)
         Keys.onReturnPressed: root.picked(off.modelData.number - 1)
+        Keys.onEnterPressed: root.picked(off.modelData.number - 1)
         FocusRing { shown: off.activeFocus }
         Label {
           id: offLabel

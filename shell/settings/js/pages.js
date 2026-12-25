@@ -258,7 +258,7 @@ function whenError(w) {
 function rowError(r) {
   if (TYPES.indexOf(r.type) < 0) return "type is not one of " + TYPES.join(", ")
   if (!isText(r.label)) return "no label"
-  for (const k of ["command", "get", "set", "detailCommand"])
+  for (const k of ["command", "get", "set", "detailCommand", "automaticCommand"])
     if (r[k] !== undefined && !isNagi(r[k])) return k + " is not a `nagi …` command"
   if (r.key !== undefined && !parseKey(r.key)) return "key '" + r.key + "' (<" + FILES.join("|") + ">.<name>)"
   if (VALUE_TYPES.indexOf(r.type) >= 0) {
@@ -284,6 +284,7 @@ function rowError(r) {
   if (r.requires !== undefined && requiresError(r.requires)) return requiresError(r.requires)
   if (r.when !== undefined && whenError(r.when)) return whenError(r.when)
   if (r.optional !== undefined && !(typeof r.optional === "boolean" && r.requires !== undefined)) return "optional is true or false, on a row with requires"
+  if (r.themeValue !== undefined && !(r.type === "slider" && /^[A-Za-z]+\.[A-Za-z]+$/.test(r.themeValue))) return "themeValue is a slider's <group>.<token>"
   if (r.type === "slider") {
     if (![r.min, r.max, r.step].every(v => typeof v === "number" && isFinite(v))) return "needs min, max and step"
     if (!(r.min < r.max) || !(r.step > 0)) return "needs min < max and step > 0"
@@ -297,6 +298,7 @@ function rowError(r) {
     if (r.buttonLabel !== undefined && !isText(r.buttonLabel)) return "buttonLabel must be text"
     if (r.confirm !== undefined && !(isObject(r.confirm) && isText(r.confirm.title) && isText(r.confirm.button)))
       return "confirm needs title and button"
+    if (isObject(r.confirm) && r.confirm.destructive !== undefined && typeof r.confirm.destructive !== "boolean") return "confirm.destructive is not true or false"
     if (r.detached !== undefined && typeof r.detached !== "boolean") return "detached is not true or false"
     if (r.prompt !== undefined && !(isObject(r.prompt) && isText(r.prompt.placeholder) && /(^|\s)\{value\}(\s|$)/.test(r.command)))
       return "prompt needs a placeholder, and command a {value} word"

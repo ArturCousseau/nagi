@@ -52,8 +52,12 @@ function quote(s) {
 // the `nagi` line a row stands for (shown in the page's corner while it is hovered or
 // focused); value: the row's current value as `set` takes it
 function rowCommand(page, row, value) {
+  if (!page || !row) return ""
+  // no value yet (unset, or still being read): reading it, never an empty word
+  const none = value === undefined || value === null || (value === "" && !row.allowEmpty && !(row.options || []).some(o => o.value === ""))
+  if (["toggle", "select", "slider", "text", "folder"].indexOf(row.type) >= 0 && none) return "nagi settings get " + rowName(page, row)
   if (["toggle", "select", "slider", "text", "folder"].indexOf(row.type) >= 0)
-    return "nagi settings set " + rowName(page, row) + " " + quote(value === undefined || value === null ? "" : value)
+    return "nagi settings set " + rowName(page, row) + " " + quote(value)
   if (row.type === "link") return row.page ? "nagi settings open " + row.page : row.command
   if (row.type === "button" && row.prompt)
     return row.command.replace("{value}", "<" + row.prompt.placeholder.toLowerCase() + ">")

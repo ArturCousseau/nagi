@@ -59,11 +59,16 @@ FocusScope {
     font.weight: Theme.font.textWeight
     font.pixelSize: Theme.settings.controlSize
     color: Theme.color.fg
-    selectionColor: Theme.color.surfaceAlt
+    selectionColor: Theme.color.border
     selectedTextColor: Theme.color.fg
     renderType: Theme.font.renderType
     onAccepted: root.accepted()
-    onActiveFocusChanged: if (!activeFocus) root.leaving()
+    // a long value shows its beginning while it isn't edited
+    onTextChanged: if (!activeFocus) cursorPosition = 0
+    onActiveFocusChanged: if (!activeFocus) {
+      root.leaving()
+      cursorPosition = 0
+    }
     Keys.onEscapePressed: event => {
       event.accepted = false
       if (root.cancel) root.cancel(event)
