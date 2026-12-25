@@ -10,9 +10,9 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("../../", import.meta.url))
-const SERIAL = "SERIAL0042"
-const monitor = (name, extra = {}) => ({ id: 0, name, make: "Acme", model: "Panel " + name, serial: SERIAL + name,
-  description: "Acme Panel " + name + " " + SERIAL + name, disabled: false, ...extra })
+const HIDDEN = "SERIAL0042"
+const monitor = (name, extra = {}) => ({ id: 0, name, make: "Acme", model: "Panel " + name, serial: HIDDEN + name,
+  description: "Acme Panel " + name + " " + HIDDEN + name, disabled: false, ...extra })
 
 function setup(monitors = [monitor("DP-1"), monitor("DP-2")]) {
   const T = mkdtempSync(join(tmpdir(), "nagi-wsmon-"))
@@ -51,10 +51,10 @@ test("workspace monitor: a port is kept by description; the serial never shows",
   let r = nagi("5", "DP-2")
   assert.equal(r.status, 0, r.stderr)
   assert.deepEqual(settings().displays.workspaceMonitors["5"],
-    { monitor: "desc:Acme Panel DP-2 " + SERIAL + "DP-2", port: "DP-2", model: "Panel DP-2" })
+    { monitor: "desc:Acme Panel DP-2 " + HIDDEN + "DP-2", port: "DP-2", model: "Panel DP-2" })
   assert.match(lua(), /monitors = \{ \[5\] = "desc:Acme Panel DP-2 /)
   assert.match(lua(), /workspace_rule\(\{ workspace = "5", monitor = "desc:Acme Panel DP-2 [^"]*", persistent = true \}\)/)
-  for (const text of [r.stdout, nagi("--json").stdout, nagi().stdout]) assert.ok(!text.includes(SERIAL), text)
+  for (const text of [r.stdout, nagi("--json").stdout, nagi().stdout]) assert.ok(!text.includes(HIDDEN), text)
   assert.equal(list().workspaces.find(w => w.id === 5).monitor.connected, true)
   // unplugged: the choice stays, by port and model
   connect([monitor("DP-1")])
