@@ -12,6 +12,6 @@ Singleton {
 
   // the `list` layout's workspaces (windows/js/workspaces.js)
   function listed(workspaces: var, shown: int): var {
-    return S.listed(workspaces, shown)
+    return S.listed(workspaces, shown, Settings.workspaces.ids)
   }
 }

@@ -81,6 +81,11 @@ Singleton {
       return Number.isInteger(n) && n >= 1 && n <= 10 ? n : 5
     }
     readonly property var labels: root.get("workspaces", "labels") || ({})
+    // the workspaces there are, or null: 1–10 (`nagi workspace add | remove`)
+    readonly property var ids: {
+      const v = root.get("workspaces", "ids")
+      return Array.isArray(v) && v.length > 0 ? v : null
+    }
     readonly property var labelOptions: ({ style: style, labels: labels })
   }
 

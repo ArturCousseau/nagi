@@ -67,8 +67,9 @@
       ]
     },
     {
-      "id": "labels",
-      "title": "Custom labels",
+      "id": "monitors",
+      "title": "Monitors",
+      "view": "workspaceMonitors",
       "rows": [
         {
           "id": "label1",
@@ -77,7 +78,13 @@
           "key": "settings.workspaces.labels.1",
           "allowEmpty": true,
           "maxLength": 32,
-          "inView": true
+          "inView": true,
+          "when": {
+            "row": "style",
+            "is": [
+              "custom"
+            ]
+          }
         },
         {
           "id": "label2",
@@ -86,7 +93,13 @@
           "key": "settings.workspaces.labels.2",
           "allowEmpty": true,
           "maxLength": 32,
-          "inView": true
+          "inView": true,
+          "when": {
+            "row": "style",
+            "is": [
+              "custom"
+            ]
+          }
         },
         {
           "id": "label3",
@@ -95,7 +108,13 @@
           "key": "settings.workspaces.labels.3",
           "allowEmpty": true,
           "maxLength": 32,
-          "inView": true
+          "inView": true,
+          "when": {
+            "row": "style",
+            "is": [
+              "custom"
+            ]
+          }
         },
         {
           "id": "label4",
@@ -104,7 +123,13 @@
           "key": "settings.workspaces.labels.4",
           "allowEmpty": true,
           "maxLength": 32,
-          "inView": true
+          "inView": true,
+          "when": {
+            "row": "style",
+            "is": [
+              "custom"
+            ]
+          }
         },
         {
           "id": "label5",
@@ -113,7 +138,13 @@
           "key": "settings.workspaces.labels.5",
           "allowEmpty": true,
           "maxLength": 32,
-          "inView": true
+          "inView": true,
+          "when": {
+            "row": "style",
+            "is": [
+              "custom"
+            ]
+          }
         },
         {
           "id": "label6",
@@ -122,7 +153,13 @@
           "key": "settings.workspaces.labels.6",
           "allowEmpty": true,
           "maxLength": 32,
-          "inView": true
+          "inView": true,
+          "when": {
+            "row": "style",
+            "is": [
+              "custom"
+            ]
+          }
         },
         {
           "id": "label7",
@@ -131,7 +168,13 @@
           "key": "settings.workspaces.labels.7",
           "allowEmpty": true,
           "maxLength": 32,
-          "inView": true
+          "inView": true,
+          "when": {
+            "row": "style",
+            "is": [
+              "custom"
+            ]
+          }
         },
         {
           "id": "label8",
@@ -140,7 +183,13 @@
           "key": "settings.workspaces.labels.8",
           "allowEmpty": true,
           "maxLength": 32,
-          "inView": true
+          "inView": true,
+          "when": {
+            "row": "style",
+            "is": [
+              "custom"
+            ]
+          }
         },
         {
           "id": "label9",
@@ -149,7 +198,13 @@
           "key": "settings.workspaces.labels.9",
           "allowEmpty": true,
           "maxLength": 32,
-          "inView": true
+          "inView": true,
+          "when": {
+            "row": "style",
+            "is": [
+              "custom"
+            ]
+          }
         },
         {
           "id": "label10",
@@ -158,27 +213,24 @@
           "key": "settings.workspaces.labels.10",
           "allowEmpty": true,
           "maxLength": 32,
-          "inView": true
+          "inView": true,
+          "when": {
+            "row": "style",
+            "is": [
+              "custom"
+            ]
+          }
         }
-      ],
-      "view": "labels",
-      "when": {
-        "row": "style",
-        "is": [
-          "custom"
-        ]
-      }
-    },
-    {
-      "id": "monitors",
-      "title": "Monitors",
-      "view": "workspaceMonitors",
-      "rows": []
+      ]
     }
   ],
   "keywords": [
     "monitor",
     "display",
-    "screen"
+    "screen",
+    "add",
+    "remove",
+    "label",
+    "name"
   ]
 }

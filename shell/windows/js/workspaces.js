@@ -58,14 +58,16 @@ function strip(workspaces, windows, current, opts) {
 }
 
 // The `list` layout's workspaces: 1…shown, then every one above with a window or on a
-// screen, then the named ones in the same case (special ones never).
+// screen, then the named ones in the same case (special ones never). `ids` (settings.json
+// workspaces.ids, or null): one of 1…shown that isn't in it only shows as the ones above do.
 // workspaces: [{ id, name, windows: count, active: on a monitor }] → [{ id, name }]
-function listed(workspaces, shown) {
+function listed(workspaces, shown, ids) {
   const real = (workspaces || []).filter(w => w && w.id !== 0 && String(w.name).indexOf("special:") !== 0)
   const byId = {}
   for (const w of real) byId[w.id] = w
   const out = []
-  for (let i = 1; i <= shown; i++) out.push({ id: i, name: byId[i] ? String(byId[i].name) : String(i) })
+  const always = i => i <= shown && (!ids || ids.indexOf(i) >= 0)
+  for (let i = 1; i <= shown; i++) if (always(i) || (byId[i] && (byId[i].windows > 0 || byId[i].active))) out.push({ id: i, name: byId[i] ? String(byId[i].name) : String(i) })
   const live = real.filter(w => w.windows > 0 || w.active)
   const above = live.filter(w => w.id > shown).sort((a, b) => a.id - b.id)
   const named = live.filter(w => w.id < 0).sort((a, b) => String(a.name) < String(b.name) ? -1 : 1)

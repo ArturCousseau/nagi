@@ -91,7 +91,9 @@
 #                                                 settings.json workspaces.style)
 #   nagi workspace layout [monitors|list]         one square per monitor, or every workspace
 #   nagi workspace shown [1-10]                   the `list` layout: workspaces always there
-#   nagi workspace label <1-10> [text]            a workspace's custom label (no text: clear);
+#   nagi workspace add [<id>] | remove <id>       the workspaces there are (1-10 at first; no id:
+#                                                 the lowest free one); a removed one's windows stay
+#   nagi workspace label <1-99> [text]            a workspace's custom label (no text: clear);
 #                                                 `workspaces` works for `workspace` too
 #   nagi keyboard layout [next|prev|<n>]          the active keyboard layout (main keyboard:
 #                                                 "br"); next / prev / n (0 = first): switch
@@ -1645,23 +1647,18 @@ cmd_workspace_rename() {
 
 cmd_workspace() {
   local action=${1:-} ws=${2:-}
-  local usage="usage: nagi workspace go <id|name> | rename <id> [name] | style [kanji|numbers|custom] | layout [monitors|list] | shown [1-10] | label <1-10> [text] | monitor [<id> [main|auto|<monitor>]] [--json]"
+  local usage="usage: nagi workspace go <id|name> | rename <id> [name] | style [kanji|numbers|custom] | layout [monitors|list] | shown [1-10] | label <1-99> [text] | add [<id>] | remove <id> | monitor [<id> [main|second|<monitor>]] [--json]"
   case $action in
     rename) shift; cmd_workspace_rename "$@"; return ;;
-    monitor)
+    monitor | label | add | remove)
       shift
       command -v node >/dev/null || die "needs 'node' (not in PATH; package: nodejs)"
-      env NAGI_PATH="$NAGI_PATH" NAGI_CONFIG_DIR="$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-settings.mjs" workspace-monitor "$@"
+      env NAGI_PATH="$NAGI_PATH" NAGI_CONFIG_DIR="$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-settings.mjs" "workspace-$action" "$@"
       return ;;
     style | layout | shown)
       (($# <= 2)) || die "$usage"
       if (($# == 1)); then cmd_settings get "settings.workspaces.$action"
       else cmd_settings set "settings.workspaces.$action" "$ws"; fi
-      return ;;
-    label)
-      (($# == 2 || $# == 3)) && [[ $ws =~ ^([1-9]|10)$ ]] || die "$usage"
-      if [[ -n ${3:-} ]]; then cmd_settings set "settings.workspaces.labels.$ws" "$3"
-      else cmd_settings reset "settings.workspaces.labels.$ws"; fi
       return ;;
   esac
   [[ $action == go && -n $ws ]] || die "$usage"

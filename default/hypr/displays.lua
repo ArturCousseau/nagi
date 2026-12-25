@@ -15,7 +15,7 @@
 -- nagi_display (settings.lua): { primary = "desc:<make model serial>" or a port (a headless
 -- output has no description; "": no main display), workspaces = { 1, 2, 3, 4 } (the ones on
 -- the main display), second = { 5, 6 } (the ones on the other monitor), monitors =
--- { [7] = "desc:…" } (the ones fixed to a monitor) }.
+-- { [7] = "desc:…" } (the ones fixed to a monitor), removed = { 8 } (taken out by the user) }.
 -- Read at each event: settings.lua loads after this file.
 local function choice()
   local d = rawget(_G, "nagi_display")
@@ -157,6 +157,10 @@ local function set_rules(d, ids, to)
     local rule = { workspace = tostring(id), monitor = to[id].name }
     if not second[id] then rule.persistent = true end
     hl.workspace_rule(rule)
+  end
+  -- one taken out goes when it is empty, whatever a plan says
+  for _, id in ipairs(d.removed or {}) do
+    hl.workspace_rule({ workspace = tostring(id), persistent = false })
   end
 end
 

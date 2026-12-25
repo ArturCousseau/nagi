@@ -128,20 +128,30 @@ function primaryWorkspaces(displays) {
   return list.filter((id, i) => Number.isInteger(id) && id >= 1 && id <= 99 && list.indexOf(id) === i)
 }
 
+// the workspaces there are, in order: settings.json `workspaces.ids` (whole ids 1–99, set by
+// `nagi workspace add | remove`); without it 1–10 and the higher ones `displays` names
+function workspaceIds(workspaces, displays) {
+  const valid = list => list.map(Number).filter((id, i, all) => Number.isInteger(id) && id >= 1 && id <= 99 && all.indexOf(id) === i)
+    .sort((a, b) => a - b)
+  const own = isObject(workspaces) && Array.isArray(workspaces.ids) ? valid(workspaces.ids) : []
+  if (own.length) return own
+  const named = isObject(displays) && isObject(displays.workspaceMonitors) ? Object.keys(displays.workspaceMonitors) : []
+  return valid([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].concat(primaryWorkspaces(displays), named))
+}
+
 // where each workspace goes (task 47c): "main", "second" (the other monitor, whichever it is)
 // or a monitor's selector. Unset: settings.json `displays.primaryWorkspaces` are "main", the
-// rest of 1–10 "second"; `displays.workspaceMonitors` { "<id>": "main" | "second" | { monitor:
+// rest "second"; `displays.workspaceMonitors` { "<id>": "main" | "second" | { monitor:
 // "desc:…" or a port, port, model } } says otherwise → { "<id>": "main" | "second" | selector }
-function workspaceChoices(displays) {
+function workspaceChoices(displays, workspaces) {
   const out = {}
-  for (let id = 1; id <= 10; id++) out[id] = "second"
-  for (const id of primaryWorkspaces(displays)) out[id] = "main"
+  const main = primaryWorkspaces(displays)
   const own = isObject(displays) && isObject(displays.workspaceMonitors) ? displays.workspaceMonitors : {}
-  for (const id of Object.keys(own)) {
-    if (!/^[1-9][0-9]?$/.test(id)) continue
+  for (const id of workspaceIds(workspaces, displays)) {
     const v = own[id]
-    if (v === "main" || v === "second") out[id] = v
-    else if (isObject(v) && typeof v.monitor === "string" && v.monitor.trim() !== "") out[id] = v.monitor.trim()
+    out[id] = v === "main" || v === "second" ? v
+      : isObject(v) && typeof v.monitor === "string" && v.monitor.trim() !== "" ? v.monitor.trim()
+      : main.indexOf(id) >= 0 ? "main" : "second"
   }
   return out
 }
@@ -150,19 +160,22 @@ function workspaceChoices(displays) {
 // an output without a description) and each workspace's choice → the Lua lines: the global
 // default/hypr/displays.lua reads and a persistent rule per main or fixed workspace (the
 // second monitor's rules are made there, which knows which one that is); "" with neither a
-// main display nor a fixed workspace ("main" and "second" mean nothing without a main one)
-function displayRules(displays) {
+// main display nor a fixed workspace ("main" and "second" mean nothing without a main one).
+// `removed`: the ones of 1–10 and of the main ones that were taken out
+function displayRules(displays, workspaces) {
   const primary = isObject(displays) && typeof displays.primary === "string" ? displays.primary.trim() : ""
-  const choices = workspaceChoices(displays)
+  const choices = workspaceChoices(displays, workspaces)
   const ids = Object.keys(choices).map(Number).sort((a, b) => a - b)
   const main = primary === "" ? [] : ids.filter(id => choices[id] === "main")
   const second = primary === "" ? [] : ids.filter(id => choices[id] === "second")
   const own = ids.filter(id => choices[id] !== "main" && choices[id] !== "second")
   if (primary === "" && own.length === 0) return ""
-  const seconds = second.length === 0 ? "" : ", second = { " + second.join(", ") + " }"
+  const removed = workspaceIds(null, displays).filter(id => ids.indexOf(id) < 0)
   const monitors = own.length === 0 ? ""
     : ", monitors = { " + own.map(id => "[" + id + "] = " + luaString(choices[id])).join(", ") + " }"
-  return "nagi_display = { primary = " + luaString(primary) + ", workspaces = { " + main.join(", ") + " }" + seconds + monitors + " }\n"
+  return "nagi_display = { primary = " + luaString(primary) + ", workspaces = { " + main.join(", ") + " }"
+    + ", second = { " + second.join(", ") + " }" + monitors
+    + (removed.length === 0 ? "" : ", removed = { " + removed.join(", ") + " }") + " }\n"
     + main.concat(own).sort((a, b) => a - b).map(id => "hl.workspace_rule({ workspace = " + luaString(String(id))
       + ", monitor = " + luaString(choices[id] === "main" ? primary : choices[id]) + ", persistent = true })\n").join("")
 }
@@ -170,7 +183,7 @@ function displayRules(displays) {
 // hypr.json (and settings.json's workspaces and displays) → the text of <config>/hypr/settings.lua
 function hyprLua(obj, workspaces, displays) {
   const table = luaValue(isObject(obj) ? obj : {}, "", "")
-  const rules = workspaceRules(workspaces) + displayRules(displays)
+  const rules = workspaceRules(workspaces) + displayRules(displays, workspaces)
   return "-- Written by `nagi settings` from ../hypr.json and ../settings.json (workspaces, displays):\n"
     + "-- don't edit, it is replaced.\n"
     + (table === null ? (rules ? "" : "-- No overrides.\n") : "hl.config(" + table + ")\n")

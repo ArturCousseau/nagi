@@ -126,7 +126,7 @@ function writeHypr(name, object) {
   if (name === "settings") {
     let old = null
     try { old = fs.readFileSync(file, "utf8") } catch (e) {}
-    if (old === null ? Values.workspaceRules(merged.workspaces) + Values.displayRules(merged.displays) === "" : old === text) return
+    if (old === null ? Values.workspaceRules(merged.workspaces) + Values.displayRules(merged.displays, merged.workspaces) === "" : old === text) return
   }
   writeAtomic(file, text)
   if (reloads()) spawnSync("hyprctl", ["reload"], { stdio: "ignore" })
@@ -623,7 +623,7 @@ function cmdPrimary(args) {
       port: m ? m.name : null, make: m ? m.make : null, model: m ? m.model : null,
       active: !!m && !m.disabled
     },
-    workspaces: Object.entries(Values.workspaceChoices(merged.displays)).filter(e => e[1] === "main").map(e => Number(e[0]))
+    workspaces: Object.entries(Values.workspaceChoices(merged.displays, merged.workspaces)).filter(e => e[1] === "main").map(e => Number(e[0]))
   }
   if (json) console.log(JSON.stringify(out))
   else if (!out.primary) console.log("nagi: no main display (workspaces: today's rule)")
@@ -636,14 +636,73 @@ function cmdPrimary(args) {
 // make, model and serial, and neither the output nor --json ever shows the serial)
 const Spaces = load("windows/js/workspaces.js")
 
-function workspaceName(id, merged) {
+// its own text (style "custom"), the bar's name for it, the one Hyprland has (`hypr`: id → a
+// name of the user's config), else the style's; "": just its number
+function workspaceName(id, merged, hypr) {
+  const style = merged.workspaces || {}
+  const own = Spaces.label(id, "", style)
+  if (style.style === "custom" && own !== String(id)) return own
   const names = {}
   const bar = readObject(userFile("bar")) || defaultsOf("bar")
   for (const part of ["left", "center", "right"])
     for (const e of bar[part] || []) if (e && e.id === "workspaces" && e.names) Object.assign(names, e.names)
   if (typeof names[id] === "string" && names[id]) return names[id]
-  const label = Spaces.label(id, "", merged.workspaces)
-  return label === String(id) ? "" : label
+  if (hypr[id]) return hypr[id]
+  return own === String(id) ? "" : own
+}
+
+function hyprJson(what) {
+  const r = spawnSync("hyprctl", ["-j", what], { encoding: "utf8", timeout: 5000 })
+  try {
+    const v = JSON.parse(r.stdout)
+    return Array.isArray(v) ? v : []
+  } catch (e) { return [] }
+}
+
+// `nagi workspace add [<id>]` (no id: the lowest free one) and `remove <id>`: settings.json
+// `workspaces.ids`. A removed one keeps its label and monitor for when it comes back, and its
+// windows: it is only no longer kept, listed or placed
+function cmdWorkspaceList(verb, args) {
+  const usage = verb === "add" ? "usage: nagi workspace add [<1-99>]" : "usage: nagi workspace remove <id>"
+  if (args.length > 1 || (verb === "remove" && !args.length) || (args.length && !/^[1-9][0-9]?$/.test(args[0]))) die(usage)
+  const obj = userOf("settings", true)
+  const merged = Merge.deepMerge(defaultsOf("settings"), obj)
+  const ids = Values.workspaceIds(merged.workspaces, merged.displays)
+  let id = args.length ? Number(args[0]) : 1
+  if (!args.length) while (ids.includes(id)) id++
+  if (id > 99) die("no free workspace: 1 to 99 are all there")
+  if (verb === "add" && ids.includes(id)) die("workspace " + id + " is already there")
+  if (verb === "remove" && !ids.includes(id)) die("no workspace " + id + " (nagi workspace monitor)")
+  if (verb === "remove" && ids.length === 1) die("workspace " + id + " is the last one")
+  writeIds(obj, verb === "add" ? ids.concat(id) : ids.filter(x => x !== id))
+  console.log("nagi: workspace " + id + (verb === "add" ? " added" : " removed"))
+}
+
+// settings.json with `workspaces.ids`; the default list isn't written
+function withIds(obj, ids) {
+  const list = ids.slice().sort((a, b) => a - b)
+  const displays = Merge.deepMerge(defaultsOf("settings"), obj).displays
+  const next = JSON.stringify(list) === JSON.stringify(Values.workspaceIds(null, displays)) ? Values.unsetPath(obj, ["workspaces", "ids"])
+    : Values.setPath(obj, ["workspaces", "ids"], list)
+  if (next.error) die(userFile("settings") + ": " + next.error)
+  return next.object
+}
+function writeIds(obj, ids) {
+  writeUser("settings", withIds(obj, ids))
+}
+
+// `nagi workspace label <id> [<text>]`: no text clears it
+function cmdWorkspaceLabel(args) {
+  if (args.length < 1 || args.length > 2 || !/^[1-9][0-9]?$/.test(args[0])) die("usage: nagi workspace label <1-99> [text]")
+  const text = String(args[1] || "").trim()
+  if (text.length > 32) die("a label has at most 32 characters")
+  if (/[\u0000-\u001f\u007f]/.test(text)) die("a label is one line of text")
+  const obj = userOf("settings", true)
+  const at = ["workspaces", "labels", args[0]]
+  const next = text === "" ? Values.unsetPath(obj, at) : Values.setPath(obj, at, text)
+  if (next.error) die(userFile("settings") + ": " + next.error)
+  if (next.changed !== false) writeUser("settings", next.object)
+  console.log("nagi: workspace " + args[0] + (text === "" ? ": label cleared" : ": " + text))
 }
 
 // the lid, read as default/hypr/displays.lua does (NAGI_LID_FILE: nested only)
@@ -669,7 +728,9 @@ function cmdWorkspaceMonitor(args) {
   if (rest.length === 2) {
     const word = rest[1]
     const obj = userOf("settings", true)
-    const main = Values.primaryWorkspaces(Merge.deepMerge(defaultsOf("settings"), obj).displays)
+    const now = Merge.deepMerge(defaultsOf("settings"), obj)
+    const main = Values.primaryWorkspaces(now.displays)
+    const ids = Values.workspaceIds(now.workspaces, now.displays)
     let value = word
     if (word !== "main" && word !== "second") {
       if (word.startsWith("-")) die(usage)
@@ -679,27 +740,31 @@ function cmdWorkspaceMonitor(args) {
       value = { monitor: Monitors.primarySelector(m), port: m.name, model: String(m.model || "") }
     }
     // what the workspace would be without an entry of its own: then none is kept
-    const implied = main.includes(id) ? "main" : id <= 10 ? "second" : ""
+    const implied = main.includes(id) ? "main" : "second"
     const next = value === implied ? Values.unsetPath(obj, ["displays", "workspaceMonitors", String(id)])
       : Values.setPath(obj, ["displays", "workspaceMonitors", String(id)], value)
     if (next.error) die(userFile("settings") + ": " + next.error)
-    if (next.changed !== false) writeUser("settings", next.object)
+    // a monitor for one that isn't there adds it
+    if (!ids.includes(id)) writeIds(next.object, ids.concat(id))
+    else if (next.changed !== false) writeUser("settings", next.object)
   }
 
   const merged = Merge.deepMerge(defaultsOf("settings"), userOf("settings", false))
   const displays = merged.displays || {}
-  const choices = Values.workspaceChoices(displays)
+  const choices = Values.workspaceChoices(displays, merged.workspaces)
   const own = displays.workspaceMonitors || {}
-  const ws = spawnSync("hyprctl", ["-j", "workspaces"], { encoding: "utf8", timeout: 5000 })
-  let spaces = []
-  try { spaces = JSON.parse(ws.stdout) } catch (e) {}
+  const spaces = hyprJson("workspaces")
+  const names = {}
+  for (const w of hyprJson("workspacerules")) if (w.defaultName) names[w.workspaceString] = String(w.defaultName)
+  for (const w of spaces) if (w.id > 0 && w.name && w.name !== String(w.id)) names[w.id] = String(w.name)
+  const labels = merged.workspaces.labels || {}
   const internal = process.env.NAGI_NESTED === "1" ? process.env.NAGI_INTERNAL || "" : ""
   const closed = lidClosed()
   const on = monitors.filter(m => !m.disabled).map(m => Object.assign({}, m, { mirror: !!m.mirrorOf && m.mirrorOf !== "none" }))
   const primary = typeof displays.primary === "string" ? displays.primary.trim() : ""
   const entry = n => {
     const c = choices[n]
-    const at = Array.isArray(spaces) ? spaces.find(w => w.id === n) : null
+    const at = spaces.find(w => w.id === n)
     let monitor = null
     if (c && c !== "main" && c !== "second") {
       const m = Monitors.primaryOf(monitors, c)
@@ -707,15 +772,16 @@ function cmdWorkspaceMonitor(args) {
       monitor = { port: m ? m.name : String(kept.port || ""), model: m ? String(m.model || "") : String(kept.model || ""),
         connected: !!m && !m.disabled }
     }
-    return { id: n, name: workspaceName(n, merged), choice: !c ? "none" : c === "main" || c === "second" ? c : "monitor", monitor: monitor,
+    return { id: n, name: workspaceName(n, merged, names), label: labels[n] === undefined ? "" : String(labels[n]), choice: !c ? "none" : c === "main" || c === "second" ? c : "monitor", monitor: monitor,
       port: Monitors.workspacePort(on, c, primary, closed, internal),
       on: at ? at.monitor : null }
   }
-  const listed = new Set(id ? [id] : [...Array(10).keys()].map(i => i + 1).concat(Object.keys(choices).map(Number)))
+  const listed = id ? [id] : Object.keys(choices).map(Number)
   const out = {
-    workspaces: [...listed].sort((a, b) => a - b).map(entry),
+    workspaces: listed.sort((a, b) => a - b).map(entry),
     monitors: Monitors.litMonitors(on, closed, internal).map(m => ({ port: m.name, model: String(m.model || "") })),
-    primary: primary !== ""
+    primary: primary !== "",
+    custom: merged.workspaces.style === "custom"
   }
   if (json) return console.log(JSON.stringify(out))
   // where each one is now: the monitor chosen, or the one that stands in for it
@@ -727,6 +793,14 @@ function cmdWorkspaceMonitor(args) {
 }
 
 const [verb, ...rest] = process.argv.slice(2)
+if (verb === "workspace-add" || verb === "workspace-remove") {
+  cmdWorkspaceList(verb.slice(10), rest)
+  process.exit(0)
+}
+if (verb === "workspace-label") {
+  cmdWorkspaceLabel(rest)
+  process.exit(0)
+}
 if (verb === "workspace-monitor") {
   cmdWorkspaceMonitor(rest)
   process.exit(0)

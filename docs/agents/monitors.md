@@ -133,9 +133,13 @@ workspace goes to **now** (`port` in `--json`, `Monitors.workspacePort`, the sam
 "second" or "Not connected" there (the user's decision). A pick is kept in
 `displays.workspaceMonitors` by make, model and serial (its description; a headless output: the
 port). The serial is never printed, nor in `--json`. Without a pick:
-`displays.primaryWorkspaces` (repo default 1–4) are "main", the rest of 1–10 "second" (the
+`displays.primaryWorkspaces` (repo default 1–4) are "main", the rest "second" (the
 first lit monitor that isn't the main one). The CLI also takes those two words, to go back to
 them; what a workspace would be anyway isn't written.
+
+The workspaces are 1–10 until one is added or removed (`workspaces.ids`, `settings.md`). A removed
+one has no rule: `nagi_display.removed` makes it not persistent, whatever a plan says, so it goes
+when it is empty; opened again, it opens where the person is.
 
 It is the same path as the main display's: `settings.lua` gets `nagi_display.second` and
 `.monitors` and one persistent rule per main or fixed workspace; `displays.lua` keeps each on

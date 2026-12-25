@@ -56,5 +56,6 @@ test("the list layout: 1 to shown, then the ones in use above, named last", () =
   const list = W.listed([ws(2, 1), ws(6), ws(7, 2), ws(9, 0, true), ws(-1337, 1, false, "mail"),
     ws(-98, 1, false, "special:minimized")], 5)
   assert.deepEqual(plain(list).map(w => w.id), [1, 2, 3, 4, 5, 7, 9, -1337])
+  assert.deepEqual(plain(W.listed([ws(2), ws(3, 1)], 4, [1, 4, 5])).map(w => w.id), [1, 3, 4])   // 2 and 3 removed, 3 in use
   assert.deepEqual(plain(W.listed([], 2)), [{ id: 1, name: "1" }, { id: 2, name: "2" }])
 })

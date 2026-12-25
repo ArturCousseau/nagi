@@ -19,7 +19,7 @@ function setup(monitors = [monitor("DP-1"), monitor("DP-2")]) {
   const bin = join(T, "bin"), config = join(T, "config")
   for (const d of [bin, config]) mkdirSync(d)
   writeFileSync(join(bin, "hyprctl"), `#!/bin/sh
-case "$*" in *monitors*) cat "${T}/monitors.json" ;; *workspaces*) echo '[{"id":5,"monitor":"DP-2"}]' ;; *) echo ok; echo "$*" >>"${T}/hyprctl.log" ;; esac
+case "$*" in *workspacerules*) echo '[{"workspaceString":"6","defaultName":"Q"}]' ;; *monitors*) cat "${T}/monitors.json" ;; *workspaces*) echo '[{"id":5,"monitor":"DP-2"}]' ;; *) echo ok; echo "$*" >>"${T}/hyprctl.log" ;; esac
 `)
   chmodSync(join(bin, "hyprctl"), 0o755)
   const connect = list => writeFileSync(join(T, "monitors.json"), JSON.stringify(list))
@@ -27,11 +27,12 @@ case "$*" in *monitors*) cat "${T}/monitors.json" ;; *workspaces*) echo '[{"id":
   const env = { PATH: bin + ":" + process.env.PATH, HOME: T, NAGI_CONFIG_DIR: config, XDG_CONFIG_HOME: config, NAGI_HYPR: "", NAGI_NESTED: "" }
   const found = spawnSync("sh", ["-c", "command -v hyprctl"], { env, encoding: "utf8" })
   assert.equal(found.stdout.trim(), join(bin, "hyprctl"), "the shim must be first in PATH")
-  const nagi = (...args) => spawnSync(join(root, "bin/nagi"), ["workspace", "monitor", ...args], { env, encoding: "utf8", timeout: 30000 })
+  const workspace = (...args) => spawnSync(join(root, "bin/nagi"), ["workspace", ...args], { env, encoding: "utf8", timeout: 30000 })
+  const nagi = (...args) => workspace("monitor", ...args)
   const settings = () => JSON.parse(readFileSync(join(config, "settings.json"), "utf8"))
   const lua = () => readFileSync(join(config, "hypr/settings.lua"), "utf8")
   const list = () => JSON.parse(nagi("--json").stdout)
-  return { T, config, nagi, settings, lua, list, connect, env }
+  return { T, config, workspace, nagi, settings, lua, list, connect, env }
 }
 
 const save = (config, object) => writeFileSync(join(config, "settings.json"), JSON.stringify(object))
@@ -109,5 +110,50 @@ test("workspace monitor: port is where each goes now, only monitors that are on 
   assert.deepEqual([...new Set(Object.values(ports()))], ["DP-1"])
   connect([monitor("DP-2", { id: 1 })])
   assert.deepEqual([...new Set(Object.values(ports()))], ["DP-2"])
+  rmSync(T, { recursive: true, force: true })
+})
+
+test("workspace add / remove: the lowest free one; removed ones leave the list and the rules", () => {
+  const { T, config, workspace, nagi, settings, lua, list } = setup()
+  const ids = () => list().workspaces.map(w => w.id)
+  save(config, { displays: { primary: "DP-1" } })
+  assert.equal(workspace("add").status, 0)
+  assert.deepEqual(ids(), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+  assert.equal(list().workspaces.at(-1).choice, "second")
+  assert.equal(workspace("remove", "11").status, 0)
+  assert.equal(settings().workspaces, undefined)        // the default list isn't written
+  assert.equal(nagi("8", "DP-2").status, 0)
+  for (const id of ["2", "8"]) assert.equal(workspace("remove", id).status, 0)
+  assert.deepEqual(ids(), [1, 3, 4, 5, 6, 7, 9, 10])
+  assert.match(lua(), /workspaces = \{ 1, 3, 4 \}, second = \{ 5, 6, 7, 9, 10 \}, removed = \{ 2, 8 \}/)
+  assert.doesNotMatch(lua(), /workspace = "[28]"/)
+  assert.notEqual(workspace("remove", "8").status, 0)
+  assert.notEqual(workspace("add", "3").status, 0)
+  assert.notEqual(workspace("add", "0").status, 0)
+  assert.equal(workspace("add").status, 0)              // 2 comes back first
+  assert.equal(workspace("add", "8").status, 0)         // with the monitor it had
+  assert.equal(list().workspaces.find(w => w.id === 8).port, "DP-2")
+  assert.equal(nagi("20", "DP-2").status, 0)            // a monitor for a new one adds it
+  assert.equal(ids().at(-1), 20)
+  save(config, { workspaces: { ids: [4] } })
+  assert.notEqual(workspace("remove", "4").status, 0)
+  rmSync(T, { recursive: true, force: true })
+})
+
+test("workspace names: the user's own Hyprland name, and labels in the custom style", () => {
+  const { T, config, workspace, settings, list } = setup()
+  const six = () => list().workspaces.find(w => w.id === 6)
+  save(config, {})
+  assert.equal(six().name, "Q")
+  assert.equal(workspace("label", "6", " Mail ").status, 0)
+  assert.equal(workspace("label", "12", "Far").status, 0)
+  assert.deepEqual(settings().workspaces.labels, { 6: "Mail", 12: "Far" })
+  assert.deepEqual([six().name, six().label, list().custom], ["Q", "Mail", false])
+  save(config, { workspaces: { style: "custom", labels: { 6: "Mail" } } })
+  assert.deepEqual([six().name, list().custom], ["Mail", true])
+  assert.equal(workspace("label", "6").status, 0)
+  assert.equal(six().label, "")
+  assert.notEqual(workspace("label", "6", "x".repeat(33)).status, 0)
+  assert.notEqual(workspace("label", "six", "x").status, 0)
   rmSync(T, { recursive: true, force: true })
 })

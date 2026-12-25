@@ -243,7 +243,6 @@ FocusScope {
       : view === "audio" ? "AudioView.qml"
       : view === "battery" ? "BatteryView.qml"
       : view === "layouts" ? "LayoutsView.qml"
-      : view === "labels" ? "LabelsView.qml"
       : view === "workspaceMonitors" ? "WorkspaceMonitorsView.qml"
       : view === "pinned" ? "PinnedView.qml"
       : view === "about" ? "AboutView.qml"
