@@ -88,8 +88,8 @@ Full wording and reasons: `docs/agents/safety.md`.
 - Keybinds: **HYPR** means it is `CTRL + ALT + SUPER` (a remapped Caps Lock).
 - Stamp red (`color.active`) is the only "active" color; nothing else is red.
 - Kanji is decoration only. "Empty" style: no borders on panels.
-- Nagi themes the toolkits (GTK 3/4, Qt) and Vicinae, nothing else: an individual app
-  (Ghostty or any other) keeps its own theme. Never add one to `nagi theme apps`.
+- Nagi themes the toolkits (GTK 3/4, Qt), nothing else: an individual app
+  (Ghostty, Vicinae or any other) keeps its own theme. Never add one to `nagi theme apps`.
 - Every UI action is a `nagi` command (`bin/nagi`); behaviour options go in
   `settings.json` / `dock.json`.
 - Destructive actions ask first in a confirmation dialog.

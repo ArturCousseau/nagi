@@ -252,7 +252,7 @@
 #   nagi theme icons [<name>] [--folders <color>|default] [--json]
 #                                                 the icon theme of GTK, qt6ct and the shell (none: show them)
 #   nagi theme icons list [--json] | get | folders [list|get|<color>]
-#   nagi theme apps [--json] [--reset]            GTK, Qt and Vicinae in Nagi's colors, no app's
+#   nagi theme apps [--json] [--reset]            GTK and Qt in Nagi's colors, no app's
 #                                                 own theme (--reset: the user's files as before)
 #   nagi theme apps status [--json|--line]        what each has
 #   nagi theme wallpaper [<file>|none|default] [--json]

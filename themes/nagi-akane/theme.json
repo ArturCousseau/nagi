@@ -48,8 +48,7 @@
   },
   "ansi": {
     "blue": "#7aa2f7",
-    "magenta": "#bb9af7",
-    "cyan": "#7dcfff"
+    "magenta": "#bb9af7"
   },
   "font": {
     "display": "Shippori Mincho",

@@ -30,7 +30,7 @@
           "command": "nagi theme apps",
           "buttonLabel": "Apply",
           "detailCommand": "nagi theme apps status --line",
-          "detail": "GTK, Qt and Vicinae; other apps keep their own theme. To take them out: nagi theme apps --reset",
+          "detail": "GTK 3, GTK 4 and Qt; an app keeps its own theme. To take them out: nagi theme apps --reset",
           "requires": [
             "node"
           ]

@@ -1,5 +1,5 @@
 // `nagi theme apps [--json] [--reset]` and `apps status [--json|--line]`: the toolkits (GTK
-// 3 and 4, Qt) and Vicinae in Nagi's colors, and NOTHING else: an app keeps its own theme
+// 3 and 4, Qt) in Nagi's colors, and NOTHING else: an app keeps its own theme
 // (docs/agents/theme.md). One source: themes/<name>/theme.json (what Theme reads). Each gets a generated file beside its config and ONE line (or value) in the user's own file that
 // brings it in; <config>/theme.json `apps.edits` records exactly what was added or changed, so
 // --reset puts the user's files back byte for byte. Files are written through links (a config
@@ -27,7 +27,7 @@ function palette() {
   const c = {}
   for (const k of ["bg", "bgAlt", "surface", "surfaceAlt", "border", "fg", "fgMuted", "fgSubtle", "off", "offMuted", "offDim",
     "active", "activeFg", "warning", "charging", "scrim"]) c[k] = get("color", k)
-  for (const k of ["blue", "magenta", "cyan"]) c[k] = get("ansi", k)
+  for (const k of ["blue", "magenta"]) c[k] = get("ansi", k)
   return c
 }
 
@@ -83,22 +83,6 @@ function qtScheme(c) {
   const line = (name, text) => name + "=" + roles(text).map(v => "#ff" + v.slice(1)).join(", ")
   return "; " + HEADER + "\n[ColorScheme]\n" + line("active_colors", c.fg) + "\n" + line("disabled_colors", c.offMuted) + "\n" + line("inactive_colors", c.fg) + "\n"
 }
-
-// Vicinae's theme file, version 1 (`vicinae theme template`); what is left out is derived
-function vicinaeTheme(c) {
-  const q = v => "\"" + v + "\""
-  const table = (name, keys) => "\n[" + name + "]\n" + Object.entries(keys).map(([k, v]) => k + " = " + q(v)).join("\n") + "\n"
-  return "# " + HEADER + "\n\n[meta]\nversion = 1\nname = \"Nagi\"\ndescription = \"Nagi's own colors\"\nvariant = \"dark\"\ninherits = \"vicinae-dark\"\n" +
-    table("colors.core", { accent: c.active, accent_foreground: c.activeFg, background: c.bgAlt, foreground: c.fg, secondary_background: c.bg, border: c.border }) +
-    table("colors.accents", { blue: c.blue, green: c.charging, magenta: c.magenta, orange: c.warning, red: c.active, yellow: c.warning, cyan: c.cyan, purple: c.magenta }) +
-    table("colors.text", { muted: c.fgSubtle, placeholder: c.off }) +
-    table("colors.input", { border: c.border, border_focus: c.active }) +
-    table("colors.list.item.hover", { background: c.surface }) +
-    table("colors.list.item.selection", { background: c.surfaceAlt, secondary_background: c.surface }) +
-    table("colors.grid.item", { background: c.surface })
-}
-
-const vicinaeImport = () => "// " + HEADER + "\n{\n  \"theme\": {\n    \"light\": { \"name\": \"nagi\" },\n    \"dark\": { \"name\": \"nagi\" }\n  }\n}\n"
 
 // ── the user's files ────────────────────────────────────────────────────
 // Each step says how to see it is there, how to put it in and how to take it out. `edits`
@@ -197,63 +181,6 @@ function gsettingsStep(id, key, value) {
   }
 }
 
-// JSONC with the comments blanked (same length, so positions hold)
-const blankComments = text => text.replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m, str) => str || m.replace(/[^\n]/g, " "))
-
-// the top level of a JSONC object: where its "{" is, and its keys → where each value starts
-function topLevel(text) {
-  const s = blankComments(text)
-  const keys = {}
-  let depth = 0, open = -1
-  const re = /"((?:\\.|[^"\\])*)"(\s*:\s*)?|[{}[\]]/g
-  for (let m; (m = re.exec(s));) {
-    if (m[0] === "{" || m[0] === "[") { if (depth === 0 && open < 0 && m[0] === "{") open = m.index; depth++ }
-    else if (m[0] === "}" || m[0] === "]") depth--
-    else if (depth === 1 && m[2] !== undefined) keys[m[1]] = m.index + m[0].length
-  }
-  return { open, keys, blank: s }
-}
-
-// "nagi-theme.json" in Vicinae's `imports`
-function importStep(id, file, name) {
-  const quoted = "\"" + name + "\""
-  const has = text => { const t = topLevel(text); return t.keys.imports !== undefined && blankComments(text).slice(t.keys.imports, text.indexOf("]", t.keys.imports) + 1).includes(quoted) }
-  return {
-    id, file,
-    present: () => has(read(file) || ""),
-    add() {
-      const before = read(file)
-      if (before === null) {
-        const insert = "{\n  \"imports\": [" + quoted + "]\n}\n"
-        writeFile(file, insert)
-        return { id, file, insert, created: true }
-      }
-      const t = topLevel(before)
-      if (t.open < 0) throw new Error("not a JSON object")
-      let pos, insert
-      if (t.keys.imports !== undefined) {
-        pos = t.keys.imports + 1
-        const empty = t.blank.slice(pos).trimStart().startsWith("]")
-        insert = quoted + (empty ? "" : ", ")
-      } else {
-        pos = t.open + 1
-        const empty = t.blank.slice(pos).trimStart().startsWith("}")
-        insert = "\n  \"imports\": [" + quoted + "]" + (empty ? "\n" : ",")
-      }
-      writeFile(file, before.slice(0, pos) + insert + before.slice(pos))
-      return { id, file, insert }
-    },
-    remove(edit) {
-      const text = read(file)
-      if (text === null) return
-      if (edit && edit.created && text === edit.insert) return fs.rmSync(file, { force: true })
-      if (edit && edit.insert && text.includes(edit.insert)) return writeFile(file, text.replace(edit.insert, ""))
-      // Vicinae rewrote the file (its settings window): take our entry out of the array
-      if (has(text)) writeFile(file, text.replace(new RegExp("\\s*" + quoted.replace(/\./g, "\\.") + "\\s*,?"), ""))
-    },
-  }
-}
-
 // ── the targets ─────────────────────────────────────────────────────────
 
 const cfg = (...p) => path.join(xdgConfig, ...p)
@@ -292,16 +219,6 @@ function targets(c) {
       ],
       hint: "apps take it when started again",
     },
-    {
-      id: "vicinae", label: "Vicinae",
-      present: () => inPath("vicinae") || fs.existsSync(cfg("vicinae")),
-      files: [[path.join(xdgData, "vicinae/themes/nagi.toml"), vicinaeTheme(c)], [cfg("vicinae/nagi-theme.json"), vicinaeImport()]],
-      steps: [importStep("vicinae.import", cfg("vicinae/settings.json"), "nagi-theme.json")],
-      // the main file wins over what it imports
-      overridden: () => topLevel(read(cfg("vicinae/settings.json")) || "").keys.theme !== undefined
-        ? "settings.json has its own \"theme\", which wins: `vicinae theme set nagi`" : "",
-      hint: "restart it if it doesn't change by itself",
-    },
   ]
 }
 
@@ -316,11 +233,10 @@ function stateOf(t) {
   if (t.files.some(([, content], i) => now[i] !== content)) return { state: "outdated", note: "the tokens changed or a file is gone" }
   const missing = t.steps.filter(s => !s.present())
   if (missing.length) return { state: "incomplete", note: "not brought in: " + [...new Set(missing.map(s => s.file || "gsettings"))].join(", ") }
-  const over = t.overridden ? t.overridden() : ""
-  return over ? { state: "overridden", note: over } : { state: "applied", note: "" }
+  return { state: "applied", note: "" }
 }
 
-const WORDS = { applied: "applied", off: "not applied", outdated: "outdated", incomplete: "incomplete", overridden: "overridden", blocked: "blocked", unavailable: "not installed" }
+const WORDS = { applied: "applied", off: "not applied", outdated: "outdated", incomplete: "incomplete", blocked: "blocked", unavailable: "not installed" }
 
 function report(list) {
   return list.map(t => ({ id: t.id, label: t.label, ...stateOf(t), files: t.files.map(f => f[0]) }))
@@ -355,6 +271,71 @@ function retireGhostty(edits) {
   return changed
 }
 
+// JSONC with the comments blanked (same length, so positions hold)
+const blankComments = text => text.replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m, str) => str || m.replace(/[^\n]/g, " "))
+
+// the top level of a JSONC object: where its "{" is, and its keys → where each value starts
+function topLevel(text) {
+  const s = blankComments(text)
+  const keys = {}
+  let depth = 0, open = -1
+  const re = /"((?:\\.|[^"\\])*)"(\s*:\s*)?|[{}[\]]/g
+  for (let m; (m = re.exec(s));) {
+    if (m[0] === "{" || m[0] === "[") { if (depth === 0 && open < 0 && m[0] === "{") open = m.index; depth++ }
+    else if (m[0] === "}" || m[0] === "]") depth--
+    else if (depth === 1 && m[2] !== undefined) keys[m[1]] = m.index + m[0].length
+  }
+  return { open, keys, blank: s }
+}
+
+// ── Vicinae, taken out ──────────────────────────────────────────────────
+// Until 47a it had a theme of Nagi's: two generated files and "nagi-theme.json" in the `imports` of its
+// settings.json. All go, on `apps` and on `apps --reset`. A settings.json that is a link (a
+// dotfiles repo) isn't written: the entry to take out is named.
+
+const VICINAE_IMPORT = "nagi-theme.json"
+
+// → { changed: the files changed, byHand: the settings.json left with the entry or "" }
+function retireVicinae(edits) {
+  const edit = edits.get("vicinae.import")
+  edits.delete("vicinae.import")
+  const changed = []
+  for (const file of [path.join(xdgData, "vicinae/themes/nagi.toml"), cfg("vicinae", VICINAE_IMPORT)]) {
+    if (!ours(read(file))) continue
+    fs.rmSync(file, { force: true })
+    changed.push(file)
+  }
+  // nothing of ours was there: an import of that name is the user's
+  if (!changed.length && !edit) return { changed, byHand: "" }
+  const file = cfg("vicinae/settings.json")
+  const text = read(file)
+  const quoted = "\"" + VICINAE_IMPORT + "\""
+  const t = text === null ? null : topLevel(text)
+  const has = t && t.keys.imports !== undefined && t.blank.slice(t.keys.imports, t.blank.indexOf("]", t.keys.imports) + 1).includes(quoted)
+  let byHand = ""
+  if (has && target(file) !== file) byHand = file
+  else if (has) {
+    if (edit && edit.created && text === edit.insert) fs.rmSync(file, { force: true })
+    else if (edit && edit.insert && text.includes(edit.insert)) writeFile(file, text.replace(edit.insert, ""))
+    // Vicinae rewrote the file (its settings window): our entry out of the array
+    else writeFile(file, text.replace(new RegExp("\\s*" + quoted.replace(/\./g, "\\.") + "\\s*,?"), ""))
+    changed.push(file)
+  }
+  for (const dir of [cfg("vicinae"), path.join(xdgData, "vicinae/themes")]) try { fs.rmdirSync(dir) } catch (e) { /* the user's files are there */ }
+  return { changed, byHand }
+}
+
+// both, as lines for the report: [[label, text]]
+function retireAll(edits) {
+  const lines = []
+  const ghostty = retireGhostty(edits)
+  if (ghostty.length) lines.push(["Ghostty", retired(ghostty)])
+  const v = retireVicinae(edits)
+  if (v.changed.length) lines.push(["Vicinae", retired(v.changed)])
+  if (v.byHand) lines.push(["Vicinae", "left for you: take \"" + VICINAE_IMPORT + "\" out of \"imports\" in " + v.byHand + linked(v.byHand)])
+  return lines
+}
+
 const retired = changed => "taken out (apps keep their own theme); changed " + changed.join(", ")
 
 // ── apply and reset ─────────────────────────────────────────────────────
@@ -364,10 +345,9 @@ const linked = file => { const to = target(file); return to === file ? "" : " (a
 function applyAll(list, json) {
   const state = readState()
   const edits = new Map(((state.apps && state.apps.edits) || []).map(e => [e.id, e]))
-  const lines = []
-  const ghostty = retireGhostty(edits)
-  if (ghostty.length) {
-    lines.push(["Ghostty", retired(ghostty)])
+  const recorded = edits.size
+  const lines = retireAll(edits)
+  if (lines.length || edits.size !== recorded) {
     state.apps = { edits: [...edits.values()] }
     writeState(state)
   }
@@ -402,7 +382,7 @@ function applyAll(list, json) {
 function resetAll(list, json) {
   const state = readState()
   const edits = new Map(((state.apps && state.apps.edits) || []).map(e => [e.id, e]))
-  const ghostty = retireGhostty(edits)
+  const gone = retireAll(edits)
   for (const t of list) {
     for (const s of [...t.steps].reverse()) {
       const edit = edits.get(s.id)
@@ -412,13 +392,13 @@ function resetAll(list, json) {
     for (const [file] of t.files) if (ours(read(file))) fs.rmSync(file, { force: true })
   }
   // folders that held nothing but ours
-  for (const dir of [cfg("qt6ct/colors"), cfg("qt6ct"), cfg("gtk-3.0"), cfg("gtk-4.0"), cfg("vicinae"), path.join(xdgData, "vicinae/themes")])
+  for (const dir of [cfg("qt6ct/colors"), cfg("qt6ct"), cfg("gtk-3.0"), cfg("gtk-4.0")])
     try { fs.rmdirSync(dir) } catch (e) { /* not empty, or not there */ }
   delete state.apps
   writeState(state)
   if (json) return print({ targets: report(list) })
   console.log("nagi: Nagi's colors taken out of the apps (they take it when started again)")
-  if (ghostty.length) console.log("  Ghostty  " + retired(ghostty))
+  for (const [k, v] of gone) console.log("  " + k.padEnd(9) + v)
 }
 
 export function apps(args) {
