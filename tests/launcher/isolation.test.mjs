@@ -21,6 +21,9 @@ mkdirSync(join(temp, "bin"))
 writeFileSync(join(temp, "bin/wl-copy"), "#!/bin/sh\ncat >/dev/null\n")
 chmodSync(join(temp, "bin/wl-copy"), 0o755)
 
+// a Math answer's id: the answer itself (expression, result, full value)
+const ANSWER = 'calc:["2+2","4","4"]'
+
 function run(env, ext, req) {
   return spawnSync(join(repo, "shell/launcher/extensions", ext, "backend.mjs"), [JSON.stringify(req)],
     { env: { PATH: join(temp, "bin") + ":" + process.env.PATH, NAGI_TEST_GUARD: process.env.NAGI_TEST_GUARD, ...env }, encoding: "utf8" })
@@ -34,14 +37,14 @@ test("Math keeps its history under NAGI_STATE_DIR, nowhere else", { skip: qalc ?
   const state = join(temp, "state")
   mkdirSync(state)
   const env = { HOME: join(temp, "home"), NAGI_STATE_DIR: state, NAGI_QALC_DATA: join(temp, "qdata") }
-  const r = run(env, "math", { command: "math", context: "action", action: "copy", item: "calc:2+2", preferences: {} })
+  const r = run(env, "math", { command: "math", context: "action", action: "copy", item: ANSWER, preferences: {} })
   assert.equal(r.status, 0, r.stderr)
   assert.ok(existsSync(join(state, "math")), "the history is in <state>/math: " + readdirSync(state))
 })
 
 test("a state folder inside the real home throws under the guard", () => {
   const env = { HOME: realHome, NAGI_QALC_DATA: join(temp, "qdata"), XDG_STATE_HOME: join(realHome, ".local/state") }
-  const r = run(env, "math", { command: "math", context: "action", action: "copy", item: "calc:2+2", preferences: {} })
+  const r = run(env, "math", { command: "math", context: "action", action: "copy", item: ANSWER, preferences: {} })
   assert.notEqual(r.status, 0)
   assert.match(r.stderr, /test guard: .* inside the real home/)
 })
