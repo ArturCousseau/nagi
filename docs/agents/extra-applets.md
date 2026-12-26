@@ -36,7 +36,8 @@ runs. Loaded only when its tools exist
   asked (a request would start the daemon).
 - **Switching Tailscale off** (37a): the panel runs `nagi tailscale connections` first (`ss`
   established TCP between this device's tailnet addresses and a machine's) and asks only
-  when there is one, or when it can't tell. Not seen: Tailscale SSH (served by tailscaled),
+  when there is one, or when it can't tell; the dialog is destructive (red button, focus on
+  Cancel): an Enter by mistake would end an SSH session. Not seen: Tailscale SSH (served by tailscaled),
   UDP, subnet routes. `nagi tailscale down` itself never asks.
 - **Tailscale:** up / down / exit node need, once, `sudo tailscale set --operator=$USER`.
 - **GitHub:** `gh`'s own sign-in; no token is read or printed. My pull requests come from a
