@@ -250,3 +250,25 @@ function freeArea(m, bar) {
 function fitSide(want, free, margin) {
   return free > 2 * margin ? Math.min(want, Math.floor(free - 2 * margin)) : want
 }
+
+// the open window `c` (one of `hyprctl -j clients`) on its monitor `m`, after the monitors
+// changed: null when it is inside the free area already (or isn't Nagi's to place: tiled, full
+// screen), else where it goes → { x, y, width, height }. A side shrinks only when it is longer
+// than the area; a window that sticks out comes back in, `margin` from the edge if there is room.
+function refit(c, m, bar, margin) {
+  if (!c || !m || !c.floating || c.fullscreen > 0) return null
+  const free = freeArea(m, bar)
+  if (!(free.width > 0) || !(free.height > 0)) return null
+  const r = isList(m.reserved) && m.reserved.length === 4 ? m.reserved : [0, bar, 0, 0]
+  const side = (at, size, from, room) => {
+    const end = from + room
+    if (at >= from - 1 && at + size <= end + 1) return { at: at, size: size }
+    const s = size > room ? fitSide(size, room, margin) : size
+    const gap = Math.min(margin, (room - s) / 2)
+    return { at: Math.round(Math.max(from + gap, Math.min(at, end - gap - s))), size: s }
+  }
+  const x = side(c.at[0], c.size[0], m.x + r[0], free.width)
+  const y = side(c.at[1], c.size[1], m.y + r[1], free.height)
+  if (x.at === c.at[0] && y.at === c.at[1] && x.size === c.size[0] && y.size === c.size[1]) return null
+  return { x: x.at, y: y.at, width: x.size, height: y.size }
+}

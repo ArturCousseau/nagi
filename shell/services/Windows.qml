@@ -248,6 +248,12 @@ Singleton {
     return ""
   }
 
+  // a floating window to `r` ({ x, y, width, height }): the settings window after its monitor
+  // changed. Focus and pointer stay
+  function place(address, r) {
+    root._eval(W.placeLua(W.normalizeAddress(address), r))
+  }
+
   function restore(address, where) {
     const a = W.normalizeAddress(address)
     if (!a) return "no window given"

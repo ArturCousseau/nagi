@@ -114,6 +114,25 @@ test("the window's side at opening", () => {
   assert.equal(N.fitSide(820, 0, 12), 820)
 })
 
+test("the open window after its monitor changed", () => {
+  // 1280×720 at 1.5, 40 px of bar: 853×440 free, from 0,40
+  const m = { x: 0, y: 0, width: 1280, height: 720, scale: 1.5, transform: 0, reserved: [0, 40, 0, 0] }
+  const c = (at, size, more) => ({ at, size, floating: true, fullscreen: 0, ...more })
+  const fit = (win, mon = m) => plain(N.refit(win, mon, 40, 12))
+  assert.deepEqual(fit(c([120, 50], [1040, 660])), { x: 12, y: 52, width: 829, height: 416 })
+  // inside already, at the edge too: neither size nor place changes
+  assert.equal(fit(c([0, 40], [853, 440])), null)
+  assert.equal(fit(c([200, 100], [400, 300])), null)
+  // it fits but sticks out: only the place; and only on that axis
+  assert.deepEqual(fit(c([700, 100], [400, 300])), { x: 441, y: 100, width: 400, height: 300 })
+  // a monitor away from 0,0
+  assert.deepEqual(fit(c([0, 0], [400, 300]), { ...m, x: -2000, y: 500 }), { x: -1559, y: 552, width: 400, height: 300 })
+  // not Nagi's to place
+  for (const more of [{ floating: false }, { fullscreen: 2 }]) assert.equal(fit(c([700, 100], [1400, 900], more)), null)
+  assert.equal(fit(null), null)
+  assert.equal(fit(c([0, 0], [1, 1]), { scale: 0 }), null)
+})
+
 test("sidebar keys", () => {
   assert.equal(N.moveIn(["a", "b", "c"], "b", 1), "c")
   assert.equal(N.moveIn(["a", "b", "c"], "c", 1), "c")

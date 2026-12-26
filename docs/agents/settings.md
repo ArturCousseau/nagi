@@ -257,7 +257,10 @@ rules in `js/xkb.js`; commands in `system.md`).
   `settings.width × height`, less where the focused monitor's free area (`hyprctl monitors`: without the bar and
   a dock that reserves room) doesn't have it, `settings.screenMargin` each side (`Nav.freeArea`,
   `fitSide`; measured once per `open`, so a resize by hand stays; the size isn't remembered).
-  Never smaller than `minWidth × minHeight`.
+  Never smaller than `minWidth × minHeight` (less on a monitor without that room).
+  When its monitor changes while it is open (scale, size, another monitor; `SettingsWindow._fit`,
+  `Nav.refit`), it goes back inside the free area, shrinking only a side that is too long. One that
+  fits keeps its size and place, so it doesn't grow back; a tiled or full screen one is Hyprland's.
   `default/hypr/windows.lua` makes it float, centred (loaded by the base config and by the
   nested session).
 - **One**: shell.qml loads it while `SettingsState.open`. A second `open` finds it among

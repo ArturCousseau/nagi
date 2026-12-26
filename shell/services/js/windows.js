@@ -204,6 +204,14 @@ function moveLua(address, target) {
     + "\", workspace = \"" + luaString(target) + "\", follow = false }))\n")
 }
 
+// the Lua that puts a floating window at `r` ({ x, y, width, height }, logical, global)
+function placeLua(address, r) {
+  const w = "window = \"address:" + luaString(address) + "\""
+  const n = v => Math.round(Number(v)) || 0
+  return withoutWarp("hl.dispatch(hl.dsp.window.resize({ " + w + ", x = " + n(r.width) + ", y = " + n(r.height) + " }))\n"
+    + "hl.dispatch(hl.dsp.window.move({ " + w + ", x = " + n(r.x) + ", y = " + n(r.y) + " }))\n")
+}
+
 // the Lua that focuses `address` (switching to its workspace) without moving the pointer:
 // the dock's left click and the menu's window rows
 function focusLua(address) {
