@@ -75,7 +75,8 @@ function primaryLabel(item) {
 
 // the ctrl K panel: the item's actions whose title matches, each with its index, then the
 // launcher's own ({ id, title, key, icon }), numbered after the item's. `group` draws the
-// sections: 0 the first action, 1 the extension's, 2 the launcher's
+// sections: 0 the first action, 1 the extension's, 2 the launcher's, 3 the item's
+// that say `last` (an app's Uninstall…)
 function panel(item, query, builtins) {
   if (!item) return []
   const q = String(query || "").trim().toLowerCase()
@@ -84,8 +85,9 @@ function panel(item, query, builtins) {
     if (q === "" || a.title.toLowerCase().indexOf(q) >= 0)
       out.push({ index: index, id: a.id, title: a.title, key: a.key || "", icon: a.icon || "arrow-right", group: group })
   }
-  item.actions.forEach((a, i) => add(a, i, i === 0 ? 0 : 1))
+  item.actions.forEach((a, i) => { if (!a.last) add(a, i, i === 0 ? 0 : 1) })
   ;(builtins || []).forEach((b, i) => add(b, item.actions.length + i, 2))
+  item.actions.forEach((a, i) => { if (a.last) add(a, i, 3) })
   return out
 }
 

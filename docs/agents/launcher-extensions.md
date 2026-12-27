@@ -227,7 +227,8 @@ order, ties keep the backend's), below apps and commands unless `rootTop`.
 **ctrl K**: the item's title; the first action, the extension's others, a line, then the engine's,
 for every item alike: Add to / Remove from Favorites `ctrl shift F`, Move Up / Down, Set / Change
 Alias… `ctrl shift A` (commands and apps), Configure… `ctrl shift O`, Remove from Recent
-`ctrl shift X` (when it is kept). "Search for actions…" filters them all.
+`ctrl shift X` (when it is kept). An action of the shell's own items with `last: true` comes after them, below a line
+of its own: an app's Uninstall… `ctrl shift U` (48b; `nagi remove app <id> --terminal`, which asks in its window, so no `confirm`). "Search for actions…" filters them all.
 
 **Keys**: ↑ ↓ move (round the ends; a grid: a row, and ← → a tile with an empty search) · ↵
 the first action · an action's key · ctrl K the panel (↑ ↓ ↵ and its search inside) · Tab or → at the end of the

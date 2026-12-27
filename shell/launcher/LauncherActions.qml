@@ -67,7 +67,7 @@ Rectangle {
         // a new section starts: a line above it
         readonly property bool divided: row.index > 0 && Launcher.panelActions[row.index - 1] !== undefined
           && Launcher.panelActions[row.index - 1].group !== row.modelData.group
-          && row.modelData.group === 2
+          && row.modelData.group >= 2
         readonly property real gap: divided ? 2 * Theme.launcher.panelSearchGap + Launcher.line : 0
 
         width: actionList.width

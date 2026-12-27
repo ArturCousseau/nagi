@@ -150,6 +150,8 @@ function fromApp(app, path) {
   if (path !== "") actions.push(action("folder", "Show in Folder", "run", { argv: ["nagi", "open", "--folder", path], key: "ctrl return", icon: "folder" }))
   actions.push(action("pin", "Pin to Dock", "run", { argv: ["nagi", "dock", "pin", app.id], key: "ctrl p", icon: "pin" }))
   if (path !== "") actions.push(action("copy-path", "Copy Desktop File Path", "copy", { text: path, key: "ctrl shift c", icon: "copy" }))
+  // it asks in its own window (nagi remove app), not here too. last: under the launcher's own
+  actions.push(action("uninstall", "Uninstall…", "run", { argv: ["nagi", "remove", "app", app.id, "--terminal"], key: "ctrl shift u", icon: "trash", last: true }))
   return {
     key: "apps/apps/" + app.id, id: app.id, kind: "app", title: str(app.name) || app.id,
     subtitle: "", icon: { kind: "theme", name: str(app.icon) || app.id, tint: "neutral" }, section: "",
