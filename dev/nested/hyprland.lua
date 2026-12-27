@@ -21,9 +21,10 @@ local function sh_quote(s)
   return "'" .. s:gsub("'", "'\\''") .. "'"
 end
 
--- First terminal that exists: $TERMINAL, ghostty, alacritty, kitty, foot.
+-- First terminal that exists: $TERMINAL, ghostty, alacritty, kitty, foot. With bash: Ghostty takes
+-- the account's shell whatever SHELL says, and its plugins would fill the empty cache (nagi-dev).
 local terminal = [[sh -c 'for t in "$TERMINAL" ghostty alacritty kitty foot; do ]]
-  .. [[[ -n "$t" ] && command -v "$t" >/dev/null && exec "$t"; done']]
+  .. [[[ -n "$t" ] && command -v "$t" >/dev/null && exec "$t" -e bash; done']]
 
 -- The Nagi shell, run directly (not via systemd-run: a unit would get the outer
 -- session's environment). No -n: the overlay shell of the outer session has the same
