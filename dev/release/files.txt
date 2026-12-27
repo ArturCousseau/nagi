@@ -33,6 +33,7 @@ bin/nagi-packages
 bin/nagi-settings.mjs
 bin/nagi-shortcuts.mjs
 bin/nagi-source.sh
+bin/nagi-steps.mjs
 bin/nagi-system.mjs
 bin/nagi-theme-apps.mjs
 bin/nagi-theme-lib.mjs
