@@ -46,7 +46,8 @@ Work in progress, in daily use on one laptop.
    (`sudo pacman -Syu`).
 2. Clone this repository where you want it to stay, then run `./install.sh` from a TTY
    (`./install.sh --dry-run` shows what it would do).
-3. Answer its root steps at the end (each is shown first), and set up a login.
+3. Answer its root steps at the end (each is shown first), choose your apps (browser, files, editor,
+   viewers; `nagi apps setup` does it again later), and set up a login.
 4. Reboot. `nagi doctor` tells what is still missing.
 
 ## Themes

@@ -14,7 +14,7 @@ default, as `nagi applet` does with `bar.json`); the shell never writes it.
 | Key | Default | Use |
 |---|---|---|
 | `monitor` | `""` | output the dock lives on; `""` or not connected = the main display (`services/MainDisplay.qml`, 47a: `displays.primary`, or the next monitor on while it is off, as `default/hypr/displays.lua`); live as monitors come and go. It lists the windows of every monitor. `nagi dock monitors [--json]` lists the choices (the main display, then port · model of the connected ones; never the serial number); `nagi settings set dock.monitor` takes only those, and Settings shows one that isn't connected as current |
-| `pinned` | ghostty, chromium, zed, nautilus | desktop entry ids, in order. A pin with no desktop entry and no window isn't shown (one warning) |
+| `pinned` | ghostty, chromium, nautilus | desktop entry ids, in order. A pin with no desktop entry and no window isn't shown (one warning). `nagi apps setup` pins the terminal, browser and file manager chosen, only while the user has no `pinned` of their own (or it is still what the setup wrote) |
 | `folders` | `~/Downloads` (modified, grid), `trash` (modified, list) | folder tiles after the apps, in order: `{ path, sort, view }`; path `~/…`, absolute, or `trash`; sort `name|kind|modified|size`, view `grid|list`. Written by `nagi dock pin-folder|unpin-folder` (and the popover's sort / view) |
 | `minimized` | `true` | the minimized windows' section (between open apps and folders). `false`: no section; minimizing still works. Not true/false: warning, `true` |
 | `restoreTo` | `"origin"` | where a restored window goes: `origin` (the workspace it was minimized from, going there; unknown origin: the current one) or `current`. Else: warning, `origin` |

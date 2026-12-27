@@ -59,7 +59,7 @@ Started once, by `autostart.lua`:
 | environment | `dbus-update-activation-environment --systemd`: D-Bus and the user's systemd get Nagi's variables with the display's (Hyprland and uwsm hand over only the latter). Nested (`NAGI_NESTED=1`): without `--systemd`, its private bus only. Done before the units below |
 | polkit | `hyprpolkitagent.service` (enabled by `install.sh`, started here too): the fallback; the shell of `nagi-shell.service` takes over and stops it (`polkit.md`). Never nested |
 | shell | `nagi-shell.service`, else directly (`install.md`) |
-| portals | D-Bus activated, no line here. The choice: `default/xdg-desktop-portal/hyprland-portals.conf` (Hyprland's: screen sharing, screenshots; GTK's: file chooser and the rest; secrets: gnome-keyring) |
+| portals | D-Bus activated, no line here. The choice: `default/xdg-desktop-portal/hyprland-portals.conf` (Hyprland's: screen sharing, screenshots; GTK's: the rest, and the file chooser until `nagi default-app set files` changes it, `system.md`; secrets: gnome-keyring) |
 | keyring | `gnome-keyring-daemon.socket` (user unit, enabled by `install.sh`); PAM opens it at login (root step) |
 | clipboard | `wl-clip-persist --clipboard regular` keeps a copy after its app closes. History: `nagi-clipboard.service` (`clipboard.md`); Vicinae is not started and none answers; never nested (it would replace the outer one) |
 | wallpaper | the shell's own background layer (`shell/wallpaper/`, `nagi theme wallpaper`, `theme.json`), only with `NAGI_HYPR=1` or `NAGI_NESTED=1` |

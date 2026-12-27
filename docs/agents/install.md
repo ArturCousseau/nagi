@@ -7,8 +7,9 @@
 For a freshly installed CachyOS, and safe to run again on the installed system (its sudo
 asks the user: Claude doesn't run it for real).
 
-**Rule: the defaults only point at what `packages.txt` installs**: the default dock pins no
-app that isn't in it (`tests/system/install.test.mjs`), and a bind needing an optional
+**Rule: the defaults only point at what `packages.txt` installs or `nagi apps setup` suggests**
+(`default/nagi/apps.json`; of the apps, only Ghostty is in `packages.txt`): the default dock pins no
+other app (`tests/system/install.test.mjs`), and a bind needing an optional
 package falls back without it (`SUPER + SPACE` is the Nagi launcher; Vicinae is optional and has no bind).
 
 **Rule: a new dependency goes into `packages.txt` (or `packages-aur.txt`) with a comment
@@ -48,6 +49,7 @@ Does:
   `pam_gnome_keyring` lines appended to greetd's or login's PAM file (below),
   `limine-snapper-sync` where its unit exists, and `install/greeter.sh` when the greeter's
   copy is missing or its files differ from the repo's (`greeter.md`).
+- `nagi apps setup` (`system.md`) when stdin and stdout are a terminal, else only its command. Cancelling it changes nothing.
 - Ends with `nagi doctor`.
 
 Doesn't: enable a login manager (greetd is installed, from `packages.txt`; enabling it is
@@ -93,6 +95,8 @@ enabled (only said), Quickshell built against another Qt (`quickshell
 --private-check-compat`: a warn; tests: only `$NAGI_SYSROOT/usr/bin/quickshell`), the hash of the copied files (in its `VERSION`) against the repo's,
 `/var/lib/nagi-greeter` (`greeter`, 0700), tuigreet, `watch` streams left by a former shell
 (`orphans`, a warn with the `kill`; tests: `$NAGI_PROC_DIR`). Exit 1 on a fail. Root's steps are warns.
+Apps: no Ghostty is a fail (`packages.txt`); no browser (`browser`) and types with no default app, or one that is gone
+(`default-apps`, one for all), are warns: `nagi apps setup`.
 An enabled user service that isn't running is a warn only inside a Nagi session.
 `unit:nagi-shell`: a warn when `~/.config/systemd/user/nagi-shell.service` differs from
 `default/systemd/` (the fix: `cp`, `daemon-reload`, `nagi shell restart`), or systemd still

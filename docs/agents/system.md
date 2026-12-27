@@ -91,6 +91,38 @@ Desktop entries come from `$XDG_DATA_HOME/applications`, then each `$XDG_DATA_DI
 used by `nagi open --editor` (its `Exec` program with `-e`, before xdg-terminal-exec,
 `$TERMINAL` and the known ones); unset: as before.
 
+An app of `apps.json` (below) fits its role whatever its `.desktop` declares, and gets **all** the role's types (VS Code's lacks
+`text/plain`). `default-app _all`: every role at once, JSON, for `nagi apps`.
+
+**The Open and Save dialogs follow the file manager** (`followPicker`): `set files` writes the `FileChooser` line of the portals'
+choice (`~/.config/xdg-desktop-portal/hyprland-portals.conf`, else your `portals.conf`): `strata;gtk` for Strata, `kde;gtk` for
+Dolphin when KDE's portal is there (never installed for it), else `gtk` (Nautilus, Thunar). Only that line, then
+`systemctl --user try-restart xdg-desktop-portal` (never in nested: it is the real one). Strata installed by hand gets its
+`.portal` and D-Bus service in `~/.local/share`. A portal Nagi doesn't know, or a link (dotfiles), is left alone, and it
+says the line to write. An app that opens GTK's dialog itself, without the portal, doesn't change.
+
+### `nagi apps` (50a)
+
+`nagi apps setup [--terminal]` · `nagi apps list [--json]`: `bin/nagi-apps.mjs`, with `nagi-ui.sh` for the screens,
+`nagi-packages _plan / _install` for the packages and `nagi default-app set` for the defaults. Settings > Default apps, the 凪
+menu's Install, the end of `install.sh`; stage 4's installer uses the same.
+
+**The list, `default/nagi/apps.json`.** `types`: the screens in order (`required`: terminal, browser). `apps`: `type`, `name`,
+`package`, `source` (`repos` | `aur`), `aur` (also there, for a system without CachyOS's repositories), `desktop`, `roles`, `about`
+(up to 44 characters), `suggested`, `required`, `chromium` (runs web apps), `needs` (packages that come with it), `picker` (its
+file dialogs' portal). A new app: check the package with `pacman -Si` / `yay -Si` and the id in its file list; tests need the fake to know it.
+
+- One screen a type. It starts on the app in use ("Keep current (…)", the only row for it), else on the suggested one. "None"
+  installs nothing and leaves a default there is as it is; for the browser only when one is installed. Terminal: Ghostty always,
+  the others marked with tab, then which is the default when there is more than one.
+- Esc goes back with the choices kept; on the first screen it cancels. At the summary "Back" returns to the last one, Esc cancels.
+- A browser with no `chromium`, and none installed: asks to add Chromium, only for web apps. Not asked when keeping the current one.
+- AUR only and no yay or paru: "unavailable", can't be chosen.
+- One confirmation. Then packages (the repositories' at once, on a failure each on its own; the AUR's one by one), the
+  defaults of what is there, the dock. A failure keeps the previous default; exit 1. A wrong password: nothing changes at all.
+- Keeping everything writes nothing, the dock's mark included. It never removes an app.
+- The dock: `dock.md`. State: `~/.local/state/nagi/apps-setup.json`.
+
 ## Snapshots and update
 
 Task 33. **Claude never runs `nagi-update`, `nagi snapshot`
@@ -164,9 +196,9 @@ background swapped (reverse): measured on Ghostty's themes, no pair of the 16 co
 draws the pointer and the marker outside the swap, so `■ ✓` stay on the normal background. Marked: `✓` and bold.
 Already installed: dimmed (SGR 2 in the row; `strip` takes it off on the band). The window, on the
 alternate screen: title, search, list, preview, then fixed at the bottom a line, the marked ones (also those the search hides,
-"+N" for what does not fit) and the keys (`--keys=`). fzf has only the middle (`--height=-N`): its own header and footer are
-indented and sit above the preview. `ui_frame` draws the rest on `/dev/tty`, run by fzf on `start,resize,multi`; it leaves the
-cursor on fzf's first row, since fzf counts its rows from there and a smaller terminal moves everything up. The bottom's rows are
+"+N" for what does not fit) and the keys (`--keys=`). fzf has the whole screen with a margin for the rest (`--margin=1,0,N,0`; with `--height`, 0.76 goes up a row at each
+resize, and Ghostty resizes as it opens): its own header and footer are indented and sit above the preview. `ui_frame` draws
+the rest on `/dev/tty`, run by fzf on `start,resize,multi`, and puts the cursor back. The bottom's rows are
 reserved when it opens; under 16 rows there is no line.
 
 **The preview** (`preview`, `details` in `nagi-packages`). One view at a time and the label says which: *Info* (name, version,
@@ -186,7 +218,7 @@ without `-u`; no snapshot (snap-pac makes them). `reason()` turns what the tool 
 Exit 1 when something failed.
 
 **Removing.** `-Rns`, all that leaves shown first. Refused, chosen or as a dependency: `packages.txt`,
-`packages-aur.txt` (so the default apps too), `base`, the kernel in use, the bootloader, the AUR helper.
+`packages-aur.txt` (Ghostty too), the last browser of `apps.json` installed (its reason said), `base`, the kernel in use, the bootloader, the AUR helper.
 
 **`nagi remove app <desktop-id>`** (the launcher's Uninstall…): what the app is comes from the `.desktop` the launcher uses
 (`nagi app paths`: the user's folder first), never from a name. `X-Nagi-Shortcut` (`nagi-shortcuts.mjs _kind`) → `remove tui|webapp`;
@@ -242,7 +274,8 @@ file and appends `{ tool, args }` to a log (stdin, where a password goes, is nev
 - Failures to try: `"denied": ["timedatectl", "powerprofilesctl", "rfkill"]` in the state
   → "Access denied" (as polkit); a wrong password; `rfkill.bluetooth: true` → Blocked.
 - `tests/fake-apps/applications/`: test desktop entries for `default-app`
-  (`NAGI_APP_DIRS=tests/fake-apps`).
+  (`NAGI_APP_DIRS=tests/fake-apps`). A package in the state with `desktop` writes its entry when installed and takes it away when
+  removed. `NAGI_FAKE_TERMINAL_ID`: the terminal xdg-terminal-exec says. `apps-world.mjs`: the setup's tests.
 - Tests (`tests/system/`, `tests/settings/engine.test.mjs`): `PATH=<a fake hyprctl>:tests/fake-bin:$PATH` (checked by
   `assertFakes`, `tests/fake-guard.mjs`, in every setup),
   temporary `NAGI_CONFIG_DIR`, `XDG_CONFIG_HOME`, `XDG_RUNTIME_DIR`, `NAGI_FAKE_SYSTEM`,
