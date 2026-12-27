@@ -75,8 +75,9 @@ take_names() {
   done
 }
 
+# (no stdin: it runs beside fzf, which has the keyboard)
 # "repo name version [installed]", a name once: the first repository is the one pacman takes
-sync_list() { pacman -Sl 2>/dev/null | awk '!seen[$2]++'; }
+sync_list() { pacman -Sl </dev/null 2>/dev/null | awk '!seen[$2]++'; }
 
 # REPO_OF[name] of every package in the repositories
 declare -A REPO_OF=()
@@ -626,7 +627,7 @@ remove_repo() {
         --footer='tab select · enter remove · alt-p preview · esc cancel' \
         --preview="$(printf %q "$SELF") _preview installed {1}" --preview-window='down,55%,wrap,border-top' \
         --bind='alt-p:toggle-preview' \
-      < <(pacman -Qe 2>/dev/null | awk 'FILENAME == ARGV[1] { aur[$1] = 1; next } { printf "%-36s %-28s %s\n", $1, $2, ($1 in aur ? "aur" : "") }' "$WORK/foreign" -)) || status=$?
+      < <(pacman -Qe </dev/null 2>/dev/null | awk 'FILENAME == ARGV[1] { aur[$1] = 1; next } { printf "%-36s %-28s %s\n", $1, $2, ($1 in aur ? "aur" : "") }' "$WORK/foreign" -)) || status=$?
     answered "$status"
     mapfile -t NAMES < <(awk '{ print $1 }' <<<"$picked")
   fi
