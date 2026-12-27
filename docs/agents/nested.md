@@ -11,6 +11,14 @@ systemd user manager are the real ones.
   `dev/bin/nagi-dev`. It takes the checkout it is in (`NAGI_DEV_PATH` overrides) and sets
   `NAGI_PATH` to it, so the shell and `nagi` inside are the worktree's. Run its tests with
   `env -u NAGI_PATH node --test tests/` (the session's `NAGI_PATH` is the main repo).
+- **Its own XDG folders, always** (49d): `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME` and
+  `XDG_CACHE_HOME` are `nested/xdg/{config,data,state,cache}` for Hyprland, its shell, what the private
+  bus starts and every `nested run`, with `--fake-system` or without: shortcuts, dconf, the keyring and app
+  configs written inside never reach the user's (48b nearly replaced a real shortcut). They start with only
+  Nagi's own GTK and Qt files (`default/gtk-*`, `qt6ct`); the user's icon themes come in for reading, through
+  `nested/host-data` in `XDG_DATA_DIRS`; their apps and web apps don't. The test terminals run bash, not the
+  user's shell (its plugins would download into the empty cache). `HOME` stays the real one: a program
+  that ignores XDG still writes there. `tests/nested/isolation.test.mjs`.
 - **Lock, idle and notifications are tested only in nested**, never in the real session.
 - What the private bus **activates** (portals) gets the nested display: `dev/nested/hyprland.lua`
   runs `dbus-update-activation-environment` first. Without it the bus kept the outer
@@ -132,7 +140,7 @@ systemd user manager are the real ones.
   Right after `nested start`, wait for the shell to answer first (a restart can race the
   autostart and leave two shells). Variables go into the shell's environment until the next restart, e.g.
   `NAGI_CONFIG_DIR=<dir>` for a test `settings.json` with short idle times, or `HOME` and
-  `XDG_{CONFIG,DATA,CACHE}_HOME` for the Settings page's theme actions (`theme.md`) (never edit
+  `XDG_{CONFIG,DATA,STATE,CACHE}_HOME` for the Settings page's theme actions (`theme.md`) (never edit
   `~/.config/nagi` for a test).
 - `dev/bin/nagi-dev nested logind-test on|off|emit <lock|unlock|sleep|resume>`: a fake login1
   (`dev/logind/fake-login1`, Python + GObject) on the nested session's private bus, and the

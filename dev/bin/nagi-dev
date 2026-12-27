@@ -72,7 +72,11 @@ Usage: nagi-dev <command>
                         greeter's installed copy started offscreen (install/greeter-files.sh),
                         then node --test tests/ (not with --quick)
 
-Repo: NAGI_DEV_PATH (default ~/Developer/projects/nagi), now $NAGI_DEV_PATH
+  release build [<dir>] nagi-<version>.tar.gz and its .sha256 from the last commit (git archive:
+                        without what .gitattributes keeps out), in <dir> (default: dist/, not
+                        versioned). Only files here: no tag, nothing sent
+
+Repo: the checkout this script is in (NAGI_DEV_PATH: another one), now $NAGI_DEV_PATH
 EOF
 }
 
@@ -114,6 +118,7 @@ shell_pids_on() {
 #   idle-inhibit  NAGI_IDLE_INHIBIT_FILE of the shell inside: "on" / "off", stay awake
 #                 (`nagi idle inhibit`), read at the shell's start and written on each
 #                 change, so it survives shell-restart. `nested start`: on; `--idle`: off
+#   xdg/          XDG_{CONFIG,DATA,STATE,CACHE}_HOME of everything inside
 #   trash/        NAGI_TRASH_DIR of the shell inside and of `nested run` (a test trash)
 #   downloads/    NAGI_DOWNLOADS_DIR of both (the menu's Downloads never lists the real one)
 #   captures/     NAGI_CAPTURES_DIR and NAGI_RECORDINGS_DIR of both: test captures never
@@ -132,6 +137,15 @@ NESTED_TRASH="$NESTED_DIR/trash"
 NESTED_DOWNLOADS="$NESTED_DIR/downloads"
 NESTED_CAPTURES="$NESTED_DIR/captures"
 NESTED_IDLE_FILE="$NESTED_DIR/idle-inhibit"
+# XDG_{CONFIG,DATA,STATE,CACHE}_HOME of everything inside, always (49d): shortcuts, icons, dconf,
+# the keyring, app configs and caches land here, never in the user's ~/.config or ~/.local.
+# (SHELL is bash: the test terminals leave the user's own shell setup alone, which would fill an
+# empty cache from the network)
+# What the shell needs from there to look the same comes in for reading only: the icon themes
+# (host-data/icons, a link in XDG_DATA_DIRS, where programs read and don't write) and Nagi's own
+# dark GTK and Qt files, copied
+NESTED_XDG="$NESTED_DIR/xdg"
+NESTED_HOST_DATA="$NESTED_DIR/host-data"
 # --base: the folder Nagi's base config reads user.lua and hyprmoncfg-monitors.lua from
 # (never the real ~/.config/hypr)
 NESTED_HYPR_USER="$NESTED_DIR/hypr-user"
@@ -286,6 +300,43 @@ nested_fake_env() {
   test_pipewire_env "$NESTED_PIPEWIRE"
 }
 
+nested_xdg_env() {
+  local k
+  for k in config data state cache; do printf 'XDG_%s_HOME=%s\0' "${k^^}" "$NESTED_XDG/$k"; done
+}
+
+nested_xdg_make() {
+  local f icons=${XDG_DATA_HOME:-$HOME/.local/share}/icons
+  mkdir -p "$NESTED_XDG"/{config,data,state,cache} "$NESTED_HOST_DATA"
+  if [[ -d $icons ]]; then ln -s "$icons" "$NESTED_HOST_DATA/icons"; fi
+  for f in gtk-3.0/settings.ini gtk-4.0/settings.ini qt6ct/qt6ct.conf; do
+    install -Dm644 "$NAGI_DEV_PATH/default/$f" "$NESTED_XDG/config/$f"
+  done
+}
+
+# what `nested run`, the restarted shell and the greeter get, NUL-separated: the nested display
+# and bus, the test folders, the fake system's when it is on. `nested start` gives Hyprland the
+# same folders
+nested_env() {
+  printf '%s\0' WAYLAND_DISPLAY="$(nested_get WAYLAND_DISPLAY)" \
+    HYPRLAND_INSTANCE_SIGNATURE="$(nested_get HYPRLAND_INSTANCE_SIGNATURE)" \
+    DBUS_SESSION_BUS_ADDRESS="$(nested_get DBUS_SESSION_BUS_ADDRESS)" \
+    NAGI_PATH="$NAGI_DEV_PATH" XDG_DATA_DIRS="$NAGI_DATA_DIRS:$NESTED_HOST_DATA" \
+    PATH="$NAGI_DEV_PATH/bin:$(nested_fake_path)$PATH"
+  nested_folders_env
+  nested_fake_env
+}
+
+nested_folders_env() {
+  printf '%s\0' NAGI_NESTED=1 NAGI_NESTED_TOOL="$NAGI_DEV_PATH/dev/bin/nagi-dev" \
+    NAGI_STATE_DIR="$NESTED_STATE" QS_DISABLE_CRASH_HANDLER=1 \
+    NAGI_CONFIG_DIR="$NESTED_CONFIG_DIR" NAGI_TRASH_DIR="$NESTED_TRASH" NAGI_DOWNLOADS_DIR="$NESTED_DOWNLOADS" \
+    NAGI_CAPTURES_DIR="$NESTED_CAPTURES" NAGI_RECORDINGS_DIR="$NESTED_CAPTURES" \
+    NAGI_IDLE_INHIBIT_FILE="$NESTED_IDLE_FILE" SHELL=/bin/bash HISTFILE="$NESTED_XDG/state/bash_history" \
+    NAGI_MONITOR_SOCKET="$NESTED_MONITOR_SOCKET" NAGI_MONITOR_PROFILES="$NESTED_MONITORD/config/profiles"
+  nested_xdg_env
+}
+
 # The document portal mounts $XDG_RUNTIME_DIR/doc: started by the nested session's private
 # bus with the real runtime dir, it takes the real one's mount and leaves it dead (report
 # 30). A service file in front of the system's gives it a runtime dir of its own.
@@ -342,6 +393,7 @@ nested_start() {
     base_env=(NAGI_NESTED_BASE=1 NAGI_HYPR_USER_DIR="$NESTED_HYPR_USER" NAGI_SHELL_LOG="$NESTED_DIR/shell.log")
   fi
   nested_write_dock_json
+  nested_xdg_make
   nested_portal_service
   mkdir -p "$NESTED_MONITORD"
   printf 'dofile(%s)\n' "$(jq -Rn --arg p "$NAGI_DEV_PATH/dev/nested/hyprland.lua" '$p')" >"$NESTED_CONFIG"
@@ -357,16 +409,13 @@ nested_start() {
   kb_layout=$(hyprctl getoption input:kb_layout -j 2>/dev/null | jq -r '.str // empty')
   kb_variant=$(hyprctl getoption input:kb_variant -j 2>/dev/null | jq -r '.str // empty')
   kb_options=$(hyprctl getoption input:kb_options -j 2>/dev/null | jq -r '.str // empty')
-  local -a fake_env
+  local -a folders fake_env
+  mapfile -d '' folders < <(nested_folders_env)
   mapfile -d '' fake_env < <(nested_fake_env)
   setsid env -u HYPRLAND_INSTANCE_SIGNATURE -u NAGI_DRY_RUN \
     -u NAGI_LOGIND_BUS -u NAGI_NESTED_BASE -u NAGI_HYPR_USER_DIR -u NAGI_SHELL_LOG -u NAGI_PATH \
-    "${base_env[@]}" \
-    NAGI_NESTED=1 NAGI_DEV_PATH="$NAGI_DEV_PATH" NAGI_STATE_DIR="$NESTED_STATE" QS_DISABLE_CRASH_HANDLER=1 \
-    NAGI_CONFIG_DIR="$NESTED_CONFIG_DIR" NAGI_TRASH_DIR="$NESTED_TRASH" NAGI_DOWNLOADS_DIR="$NESTED_DOWNLOADS" \
-    NAGI_CAPTURES_DIR="$NESTED_CAPTURES" NAGI_RECORDINGS_DIR="$NESTED_CAPTURES" \
-    NAGI_IDLE_INHIBIT_FILE="$NESTED_IDLE_FILE" \
-    NAGI_MONITOR_SOCKET="$NESTED_MONITOR_SOCKET" NAGI_MONITOR_PROFILES="$NESTED_MONITORD/config/profiles" XDG_DATA_DIRS="$NESTED_DIR/bus-data:$NAGI_DATA_DIRS" \
+    "${base_env[@]}" "${folders[@]}" \
+    NAGI_DEV_PATH="$NAGI_DEV_PATH" XDG_DATA_DIRS="$NESTED_DIR/bus-data:$NAGI_DATA_DIRS:$NESTED_HOST_DATA" \
     HYPRLAND_NO_SD_VARS=1 HYPRLAND_NO_SD_NOTIFY=1 \
     NAGI_NESTED_KB_LAYOUT="$kb_layout" NAGI_NESTED_KB_VARIANT="$kb_variant" \
     NAGI_NESTED_KB_OPTIONS="$kb_options" \
@@ -612,20 +661,9 @@ nested_status() {
 nested_run() {
   (($# > 0)) || die "usage: nagi-dev nested run <command…>"
   nested_require
-  local -a fake_env
-  mapfile -d '' fake_env < <(nested_fake_env)
-  exec env -u NAGI_LOGIND_BUS \
-    WAYLAND_DISPLAY="$(nested_get WAYLAND_DISPLAY)" \
-    HYPRLAND_INSTANCE_SIGNATURE="$(nested_get HYPRLAND_INSTANCE_SIGNATURE)" \
-    DBUS_SESSION_BUS_ADDRESS="$(nested_get DBUS_SESSION_BUS_ADDRESS)" \
-    NAGI_NESTED=1 NAGI_PATH="$NAGI_DEV_PATH" NAGI_STATE_DIR="$NESTED_STATE" QS_DISABLE_CRASH_HANDLER=1 \
-    NAGI_CONFIG_DIR="$NESTED_CONFIG_DIR" NAGI_TRASH_DIR="$NESTED_TRASH" NAGI_DOWNLOADS_DIR="$NESTED_DOWNLOADS" \
-    NAGI_CAPTURES_DIR="$NESTED_CAPTURES" NAGI_RECORDINGS_DIR="$NESTED_CAPTURES" \
-    NAGI_IDLE_INHIBIT_FILE="$NESTED_IDLE_FILE" \
-    NAGI_MONITOR_SOCKET="$NESTED_MONITOR_SOCKET" NAGI_MONITOR_PROFILES="$NESTED_MONITORD/config/profiles" XDG_DATA_DIRS="$NAGI_DATA_DIRS" \
-    PATH="$NAGI_DEV_PATH/bin:$(nested_fake_path)$PATH" \
-    "${fake_env[@]}" \
-    "$@"
+  local -a vars
+  mapfile -d '' vars < <(nested_env)
+  exec env -u NAGI_LOGIND_BUS "${vars[@]}" "$@"
 }
 
 # The nested output's mode, "WxH@scale" (empty if there is no WAYLAND-* output)
@@ -956,21 +994,9 @@ nested_press() {
 
 # like nested_run, without exec (for use inside nagi-dev)
 nested_run_quiet() {
-  local -a fake_env
-  mapfile -d '' fake_env < <(nested_fake_env)
-  env \
-    -u NAGI_LOGIND_BUS \
-    WAYLAND_DISPLAY="$(nested_get WAYLAND_DISPLAY)" \
-    HYPRLAND_INSTANCE_SIGNATURE="$(nested_get HYPRLAND_INSTANCE_SIGNATURE)" \
-    DBUS_SESSION_BUS_ADDRESS="$(nested_get DBUS_SESSION_BUS_ADDRESS)" \
-    NAGI_NESTED=1 NAGI_PATH="$NAGI_DEV_PATH" NAGI_STATE_DIR="$NESTED_STATE" QS_DISABLE_CRASH_HANDLER=1 \
-    NAGI_CONFIG_DIR="$NESTED_CONFIG_DIR" NAGI_TRASH_DIR="$NESTED_TRASH" NAGI_DOWNLOADS_DIR="$NESTED_DOWNLOADS" \
-    NAGI_CAPTURES_DIR="$NESTED_CAPTURES" NAGI_RECORDINGS_DIR="$NESTED_CAPTURES" \
-    NAGI_IDLE_INHIBIT_FILE="$NESTED_IDLE_FILE" \
-    NAGI_MONITOR_SOCKET="$NESTED_MONITOR_SOCKET" NAGI_MONITOR_PROFILES="$NESTED_MONITORD/config/profiles" XDG_DATA_DIRS="$NAGI_DATA_DIRS" \
-    PATH="$NAGI_DEV_PATH/bin:$(nested_fake_path)$PATH" \
-    "${fake_env[@]}" \
-    "$@"
+  local -a vars
+  mapfile -d '' vars < <(nested_env)
+  env -u NAGI_LOGIND_BUS "${vars[@]}" "$@"
 }
 
 # only the quickshell on the nested display; the overlay shell outside is not touched
@@ -1014,7 +1040,7 @@ nested_shell_restart() {
 nested_shell_restart_cmd() {
   local a
   for a in "$@"; do
-    [[ $a =~ ^(NAGI_[A-Z_]+|HOME|XDG_(CONFIG|DATA|CACHE)_HOME|PIPEWIRE_REMOTE)=.*$ ]] || die "usage: nagi-dev nested shell-restart [NAGI_X=value…]"
+    [[ $a =~ ^(NAGI_[A-Z_]+|HOME|XDG_(CONFIG|DATA|STATE|CACHE)_HOME|PIPEWIRE_REMOTE)=.*$ ]] || die "usage: nagi-dev nested shell-restart [NAGI_X=value…]"
   done
   nested_shell_restart "$@"
 }
@@ -1230,11 +1256,53 @@ check() {
   echo "check: all fine$( ((quick)) && echo " (--quick: not the test suite)")"
 }
 
+# ------------------------------------------------------------------ release
+
+# release build [<dir>]: git archive of HEAD (.gitattributes: what stays out, the commit in COMMIT).
+# The same commit gives the same bytes: the files' dates are the commit's, gzip keeps no name or
+# date, and the modes don't follow the user's git config
+release_build() {
+  local dir=${1:-$NAGI_DEV_PATH/dist} version name tmp files size
+  local -a git=(git -C "$NAGI_DEV_PATH")
+  command -v git >/dev/null || die "release build: needs git"
+  [[ $("${git[@]}" rev-parse --show-toplevel 2>/dev/null) -ef $NAGI_DEV_PATH ]] || die "release build: $NAGI_DEV_PATH is not a clone"
+  if [[ -n $("${git[@]}" status --porcelain) ]]; then
+    "${git[@]}" status --short | head -n 20 >&2
+    die "release build: commit (or remove) these first: a package comes from a commit"
+  fi
+  version=$("${git[@]}" show HEAD:VERSION | head -n1)
+  [[ $version =~ ^[0-9]+(\.[0-9]+)+([-.][A-Za-z0-9.]+)?$ ]] || die "release build: VERSION is \"$version\""
+  name=nagi-$version
+  mkdir -p "$dir"
+  dir=$(cd "$dir" && pwd)
+  tmp=$(mktemp -d "$dir/.build.XXXXXX")
+  # shellcheck disable=SC2064 # its value now
+  trap "rm -rf ${tmp@Q}" EXIT
+  "${git[@]}" -c tar.umask=0022 -c core.autocrlf=false -c core.attributesFile=/dev/null \
+    archive --format=tar --prefix="$name/" -o "$tmp/$name.tar" HEAD
+  files=$(tar -tf "$tmp/$name.tar" | grep -vc '/$')
+  gzip -n -9 "$tmp/$name.tar"
+  (cd "$tmp" && sha256sum "$name.tar.gz" >"$name.tar.gz.sha256")
+  mv "$tmp/$name.tar.gz" "$tmp/$name.tar.gz.sha256" "$dir/"
+  size=$(stat -c %s "$dir/$name.tar.gz")
+  echo "$dir/$name.tar.gz"
+  echo "  commit  $("${git[@]}" rev-parse HEAD)"
+  echo "  size    $(numfmt --to=iec --suffix=B "$size") ($size bytes)"
+  echo "  files   $files"
+  echo "  sha256  $(cut -d' ' -f1 "$dir/$name.tar.gz.sha256")"
+}
+
+release() {
+  [[ ${1:-} == build && $# -le 2 && ${2:-} != -* ]] || die "usage: nagi-dev release build [<dir>]"
+  release_build "${2:-}"
+}
+
 # ------------------------------------------------------------------ main
 
 main() {
   case "${1:-}" in
     nested) shift; nested "$@" ;;
+    release) shift; release "$@" ;;
     check) shift; check "$@" ;;
     wallpapers) shift; exec node "$NAGI_DEV_PATH/dev/wallpapers.mjs" "$@" ;;
     -h | --help | help) usage ;;

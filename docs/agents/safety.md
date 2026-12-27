@@ -40,6 +40,10 @@ The `git push` rule is in `AGENTS.md` ("Git").
   `NAGI_CONFIG_DIR`), `NAGI_THUMBNAIL_DIR` for thumbnails. Check `nagi dock list --json`
   (`trash.dir`) before any empty. `nagi trash empty` with `NAGI_NESTED=1` refuses the real
   trash, but that is a net, not the rule.
+- **The user's own folders (hard, 49d):** tests never write to the real `~/.config`, `~/.local/share`,
+  `~/.local/state` or `~/.cache`. In nested, `nagi-dev` gives everything XDG folders of its own
+  (`nested.md`); a test outside it sets `HOME` and every `XDG_*_HOME`. A program that ignores XDG and
+  writes under `HOME` isn't covered: give it a `HOME` too.
 - **Typing into windows (hard):** synthetic keys are sent only with
   `dev/bin/nagi-dev nested type [--on <target>] <text>` and `nested key [--on <target>]
   <combo>…`. Never a bare `wtype` or `hl.dsp.send_shortcut`, not even through `nested run`.
