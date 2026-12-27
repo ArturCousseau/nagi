@@ -418,7 +418,7 @@ s_packages() {
 }
 
 s_driver() {
-  local i left=0 fix="sudo chwd -a, or https://wiki.cachyos.org (the desktop may not open without it)"
+  local i left=0 fix="sudo chwd -a (without it the desktop may not open)"
   if ((!DRIVER)); then note "in use"; return 0; fi
   if ((!DRY)) && ! command -v chwd >/dev/null; then sudo pacman -S --needed --noconfirm -- chwd || true; fi
   act sudo chwd -a || { flag "CachyOS's chwd could not install the graphics driver." "$fix"; note "not installed"; return 0; }
@@ -448,7 +448,7 @@ s_aur() {
   if ! helper=$(aur_helper); then
     # from CachyOS's repositories; base-devel is what makepkg builds with
     act sudo pacman -S --needed --noconfirm -- yay base-devel \
-      || { flag "yay could not be installed: nothing from the AUR." "sudo pacman -S yay base-devel, then: yay -S ${AUR_MISSING[*]}"; note "no yay"; return 0; }
+      || { flag "yay could not be installed: nothing from the AUR." "sudo pacman -S yay base-devel, then run this again"; note "no yay"; return 0; }
     helper=yay
   fi
   if [[ $helper == yay ]]; then quiet=(--noconfirm --answerclean None --answerdiff None --answeredit None --sudoflags -n)
@@ -899,7 +899,7 @@ draw_end() {
     while IFS=$'\t' read -r text fix; do
       if ((++shown > 4)); then out "  More of these: nagi doctor"; break; fi
       wrapped 2 "$(plain "$text")"
-      [[ -z $fix ]] || out "    $(cut_to "$(plain "$fix")" $((SCREEN_COLUMNS - 6)))"
+      [[ -z $fix ]] || wrapped 4 "$(plain "$fix")"  # never cut: somebody types it
     done <"$RUN/flags"
   fi
   out

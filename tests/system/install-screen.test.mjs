@@ -38,12 +38,20 @@ test("the whole way: facts, Details, the password once, the steps, Restart now",
   await x.press("right", "enter")
   await at(x, /Details\n[\s\S]*scroll/)
   let seen = x.screen.text
-  for (let i = 0; i < 12; i++) { await x.press(" "); seen += x.screen.text; fits(x) }
+  const place = () => /(\d+)-(\d+) of (\d+)/.exec(x.screen.text) || [0, 0, 0, 1]
+  while (place()[2] !== place()[3]) {
+    const was = place()[2]
+    x.send(" ")
+    await x.until(() => place()[2] !== was && place()[1], "the next page")
+    seen += x.screen.text; fits(x)
+  }
   for (const re of [/hyprland +/, /hyprmoncfg-bin/, /\/etc\/pam\.d\/nagi-lock/, /\/etc\/greetd\/config\.toml/, /greetd\.service/, /nagi-shell\.service/]) assert.match(seen, re)
   await x.press("esc")
-  assert.match(x.screen.text, /Install +> Details +Cancel/)
+  await at(x, /Install +> Details +Cancel/)
   assert.deepEqual(s.calls().filter(changing), [])
-  await x.press("left", "enter")
+  await x.press("left")
+  await at(x, /> Install +Details/)
+  await x.press("enter")
   await at(x, /> +(Packages|AUR) .*\d:\d\d/)
   assert.match(x.screen.text, /Installing +\d of 9/)
   assert.match(x.screen.text, /install\.log[\s\S]*ctrl\+c stops/)

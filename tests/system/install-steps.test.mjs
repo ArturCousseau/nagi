@@ -25,7 +25,7 @@ test("a failure in each step: what stops, what goes on, and the next try finishe
   assert.equal(r.status, 0, text(r))
   assert.match(text(r), /number 2, from the last try/)
   assert.match(text(r), /chwd could not install the graphics driver/)
-  assert.match(text(r), /yay could not be installed[\s\S]*yay -S hyprmoncfg-bin gruvbox-plus-icon-theme/)
+  assert.match(text(r), /yay could not be installed[\s\S]*sudo pacman -S yay base-devel, then run this again/)
   assert.match(text(r), /lock screen's PAM file was not written/)
   assert.ok(s.state().systemd.system.enabled.includes("greetd.service"))
   assert.ok(!s.state().systemd.user.enabled.includes("hyprmoncfgd.service"))

@@ -69,7 +69,7 @@ test("curl | bash in a terminal: the installer has the keyboard", async t => {
 test("a whole installation from it; again with the same version, and with the next one", async t => {
   const s = machine(t)
   // what a person has there already
-  for (const [f, what] of [["wallpapers/mine.png", "png"], ["extras/mine/state.json", "{}"]]) {
+  for (const [f, what] of [["wallpapers/mine.png", "png"], [join("extras", "mine", "state.json"), "{}"]]) {
     mkdirSync(join(s.base, f, ".."), { recursive: true })
     writeFileSync(join(s.base, f), what)
   }

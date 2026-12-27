@@ -66,8 +66,10 @@ title() { out; out "  $(style bold Nagi)  $1"; out; }
 # wrapped <indent> <text>: words in lines
 wrapped() {
   local indent=$1 line="" w width=$((SCREEN_COLUMNS - 3 - $1))
+  local -a words
+  read -ra words <<<"$2"
   ((width <= 76)) || width=76
-  for w in $2; do
+  for w in "${words[@]}"; do
     if [[ -n $line ]] && ((${#line} + ${#w} + 1 > width)); then
       out "$(printf '%*s' "$indent" '')$line"
       line=$w
