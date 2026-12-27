@@ -162,8 +162,12 @@ removes (its default is "no"), a failure and an AUR package's warnings. The user
 **The lists** (`ui_fzf`, under `ui_pick` and `ui_choose`). The current item: `■` and a band, the terminal's text and
 background swapped (reverse): measured on Ghostty's themes, no pair of the 16 colors reads in dark and light ones alike. fzf
 draws the pointer and the marker outside the swap, so `■ ✓` stay on the normal background. Marked: `✓` and bold.
-Already installed: dimmed (SGR 2 in the row; `strip` takes it off on the band). `ui_footer` writes the marked ones,
-also those the search hides, "+N" for what does not fit, and the keys (`--keys=`); fzf runs it on `start,resize,multi`.
+Already installed: dimmed (SGR 2 in the row; `strip` takes it off on the band). The window, on the
+alternate screen: title, search, list, preview, then fixed at the bottom a line, the marked ones (also those the search hides,
+"+N" for what does not fit) and the keys (`--keys=`). fzf has only the middle (`--height=-N`): its own header and footer are
+indented and sit above the preview. `ui_frame` draws the rest on `/dev/tty`, run by fzf on `start,resize,multi`; it leaves the
+cursor on fzf's first row, since fzf counts its rows from there and a smaller terminal moves everything up. The bottom's rows are
+reserved when it opens; under 16 rows there is no line.
 
 **The preview** (`preview`, `details` in `nagi-packages`). One view at a time and the label says which: *Info* (name, version,
 origin, description, then only Size / Needs / Optional / Website, for the AUR Trust / Needs / Website, to remove Size / Used by),

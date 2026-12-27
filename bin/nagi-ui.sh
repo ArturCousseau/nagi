@@ -59,9 +59,9 @@ ui_fzf() {
   ui_need fzf || return 1
   # the user's own fzf look and keys stay out: the keys in the footer are the ones that work
   env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND fzf \
-    --ansi --reverse --no-separator --padding=0,1 --gutter=' ' --footer-border=none --info=inline-right --prompt='Search: ' \
-    --header-first --highlight-line --pointer='■ ' --marker='✓ ' \
-    --color='16,fg:-1,bg:-1,fg+:-1:regular:strip:reverse,bg+:-1,selected-fg:-1:bold,selected-bg:-1,gutter:-1,pointer:1,marker:-1:bold,prompt:-1:dim,hl:-1:underline,hl+:-1:regular:strip:underline:reverse,selected-hl:-1:bold:underline,info:-1:dim,header:-1:bold,footer:-1,spinner:-1:dim,border:-1:dim,preview-border:-1:dim,preview-label:-1:bold,scrollbar:-1:dim' \
+    --ansi --reverse --no-separator --padding=0,1 --gutter=' ' --info=inline-right --prompt='Search: ' \
+    --highlight-line --pointer='■ ' --marker='✓ ' \
+    --color='16,fg:-1,bg:-1,fg+:-1:regular:strip:reverse,bg+:-1,selected-fg:-1:bold,selected-bg:-1,gutter:-1,pointer:1,marker:-1:bold,prompt:-1:dim,hl:-1:underline,hl+:-1:regular:strip:underline:reverse,selected-hl:-1:bold:underline,info:-1:dim,spinner:-1:dim,border:-1:dim,preview-border:-1:dim,preview-label:-1:bold,scrollbar:-1:dim' \
     --with-shell='bash -c' "$@" || status=$?
   case $status in
     0) ;;
@@ -71,9 +71,12 @@ ui_fzf() {
 }
 
 # ui_pick <title> <what Enter does> [--keys=<more keys, "alt-p preview">] [--name=<field with the
-# name, 1>] [fzf options…]: the lines of stdin → the chosen ones
+# name, 1>] [fzf options…]: the lines of stdin → the chosen ones.
+# The window, on a screen of its own: the title, fzf (search, list, preview), then at the bottom,
+# always there, a line, the marked ones and the keys. The title and the bottom are drawn here
+# (ui_frame): fzf would put them in the list, indented, and above the preview
 ui_pick() {
-  local title=$1 verb=$2 keys='' name=1 a draw
+  local title=$1 verb=$2 keys='' name=1 a draw rows=24 columns=80 bottom status=0 screen=0
   local -a options=()
   shift 2
   for a in "$@"; do
@@ -83,13 +86,49 @@ ui_pick() {
       *) options+=("$a") ;;
     esac
   done
-  draw="bash $(printf '%q ' "$UI_SELF" ui_footer "$verb" "$keys")"
-  ui_fzf --multi --header="$title" --footer="$(ui_footer "$verb" "$keys")" \
-    --bind="start,resize,multi:transform-footer:$draw {+$name}" "${options[@]}"
+  ui_need fzf || return 1
+  if [[ -t 2 ]]; then
+    screen=1
+    read -r rows columns < <(stty size <&2)
+  fi
+  # the keys' lines at this width, one for the marked ones, and the line above unless the window is short
+  bottom=$(($(FZF_SELECT_COUNT=0 FZF_COLUMNS=$((columns - 2)) ui_footer "$verb" "$keys" | wc -l) + 1 + (rows >= 16)))
+  draw="execute-silent(bash $(printf '%q ' "$UI_SELF" ui_frame "$bottom" "$title" "$verb" "$keys"){q} {+$name})"
+  # {q}: with no line to stand for {+…} (still loading, nothing found) fzf would not run it
+  # the cursor on the second row: fzf starts there
+  ((!screen)) || printf '\e[?1049h\e[2J\e[2;1H' >&2
+  ui_fzf --multi --height=-$((bottom + 1)) \
+    --bind="start,resize,multi:$draw" "${options[@]}" || status=$?
+  ((!screen)) || printf '\e[?1049l' >&2
+  return "$status"
 }
 
-# ui_footer <what Enter does> <more keys> [marked name…]: under the search, the marked ones (also
-# those the search hides; what does not fit is "+N"), then the keys, on more lines when narrow
+# ui_frame <rows at the bottom> <title> <what Enter does> <more keys> <the search> [marked name…]: what is around
+# fzf, drawn at once. The cursor goes back to its column, on fzf's first row (the search, where fzf
+# leaves it and counts its rows from): a terminal made smaller may have moved everything up
+ui_frame() {
+  local bottom=$1 title=$2 rows columns out rule i at
+  local -a lines
+  shift 2
+  read -r rows columns < <(stty size </dev/tty) || return 0
+  mapfile -t lines < <(FZF_COLUMNS=$((columns - 2)) ui_footer "$1" "$2" "${@:4}")
+  # made narrower since: what fits
+  lines=("${lines[@]:0:bottom}")
+  if ((${#lines[@]} < bottom && rows >= 16)); then
+    printf -v rule '%*s' $((columns - 2)) ''
+    lines=($'\e[2m'"${rule// /─}"$'\e[0m' "${lines[@]}")
+  fi
+  out=$'\e7\e[1;1H\e[2K \e[1m'"$title"$'\e[0m'
+  for ((i = 0; i < bottom; i++)); do
+    at=$((i - bottom + ${#lines[@]}))
+    out+=$'\e['"$((rows - bottom + 1 + i));1H"$'\e[2K'
+    ((at < 0)) || out+=" ${lines[at]}"
+  done
+  printf '%s\e8\e[2d' "$out" >/dev/tty
+}
+
+# ui_footer <what Enter does> <more keys> [marked name…]: the marked ones (also those the search
+# hides; what does not fit is "+N"), then the keys, on more lines when narrow
 ui_footer() {
   local verb=$1 keys=$2 width=${FZF_COLUMNS:-0} n=${FZF_SELECT_COUNT:-0} line='' more='' name key
   shift 2
@@ -144,9 +183,13 @@ ui_input() {
 
 # ui_choose <label> <option…>: one of a few, as in the searches
 ui_choose() {
-  local label=$1
+  local label=$1 status=0
   shift
-  printf '%s\n' "$@" | ui_fzf --no-multi --no-input --no-info --height='~100%' --padding=0 --header="$label" --bind='j:down,k:up'
+  # not fzf's header: it would be indented
+  [[ ! -t 2 ]] || printf '\e[1m%s\e[0m\n' "$label" >&2
+  printf '%s\n' "$@" | ui_fzf --no-multi --no-input --no-info --height='~100%' --padding=0 --bind='j:down,k:up' || status=$?
+  [[ ! -t 2 ]] || printf '\e[1A\r\e[2K' >&2
+  return "$status"
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
