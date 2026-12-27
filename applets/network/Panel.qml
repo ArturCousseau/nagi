@@ -49,10 +49,11 @@ AppletPanel {
   // the network whose password field is open ("" = none)
   property string pskFor: ""
 
-  title: "Wi-Fi"
+  // a machine with only a cable: nothing here is about Wi-Fi
+  title: Wifi.card ? "Wi-Fi" : "Network"
   kanji: "網"
-  dimmed: !on
-  switchVisible: Wifi.usable
+  dimmed: !on && !(root.wired && !Wifi.card)
+  switchVisible: Wifi.usable && Wifi.card
   switchChecked: on
   onSwitchToggled: root.act(null, on ? "off" : "on")
   settingsLabel: "Network settings"
@@ -105,8 +106,8 @@ AppletPanel {
 
   // ------------------------------------------------------------ empty / off
   Label {
-    visible: !root.on || root.knownRows.length + root.sections.available.length + (root.current ? 1 : 0) === 0
-    text: !Wifi.usable ? "no Wi-Fi" : !root.on ? "Wi-Fi is off"
+    visible: !root.on && !(root.wired && !Wifi.card) || root.on && root.knownRows.length + root.sections.available.length + (root.current ? 1 : 0) === 0
+    text: !Wifi.usable ? "no Wi-Fi" : !Wifi.card ? "not connected" : !root.on ? "Wi-Fi is off"
         : Wifi.searching ? "searching…" : "no networks"
     font.pixelSize: root.theme.applet.secondarySize
     color: root.on ? root.theme.color.fgSubtle : root.theme.color.off

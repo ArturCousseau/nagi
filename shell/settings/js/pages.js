@@ -248,6 +248,13 @@ function requiresError(list) {
   return ""
 }
 
+// `hardware` of a page, a section or a row: it is there only on a machine that has it
+// (bin/nagi-settings.mjs looks)
+const HARDWARE = ["battery", "bluetooth", "wifi", "camera"]
+function hardwareError(h) {
+  return HARDWARE.indexOf(h) >= 0 ? "" : "hardware is one of " + HARDWARE.join(", ")
+}
+
 // `when` of a row or a section: { row: <id of another row of the page>, is: [values] }
 function whenError(w) {
   return isObject(w) && isText(w.row) && Array.isArray(w.is) && w.is.length > 0
@@ -282,6 +289,7 @@ function rowError(r) {
   if (r.inView !== undefined && typeof r.inView !== "boolean") return "inView is not true or false"
   if (r.emptyLabel !== undefined && !isText(r.emptyLabel)) return "emptyLabel must be text"
   if (r.requires !== undefined && requiresError(r.requires)) return requiresError(r.requires)
+  if (r.hardware !== undefined && hardwareError(r.hardware)) return hardwareError(r.hardware)
   if (r.when !== undefined && whenError(r.when)) return whenError(r.when)
   if (r.optional !== undefined && !(typeof r.optional === "boolean" && r.requires !== undefined)) return "optional is true or false, on a row with requires"
   if (r.themeValue !== undefined && !(r.type === "slider" && /^[A-Za-z]+\.[A-Za-z]+$/.test(r.themeValue))) return "themeValue is a slider's <group>.<token>"
@@ -326,6 +334,7 @@ function checkPages(pages, warn) {
     if (page.group !== undefined && !GROUPS.some(g => g.id === page.group)) { say("page '" + p.id + "': group is one of " + GROUPS.map(g => g.id).join(", ") + " (ignored)"); delete page.group }
     if (page.tint !== undefined && TINTS.indexOf(page.tint) < 0) { say("page '" + p.id + "': tint is one of " + TINTS.join(", ") + " (ignored)"); delete page.tint }
     if (page.keywords !== undefined && !(Array.isArray(page.keywords) && page.keywords.every(isText))) { say("page '" + p.id + "': keywords is not a list of words (ignored)"); delete page.keywords }
+    if (page.hardware !== undefined && hardwareError(page.hardware)) { say("page '" + p.id + "': " + hardwareError(page.hardware) + " (ignored)"); delete page.hardware }
     if (page.symbol !== undefined && typeof page.symbol !== "boolean") { say("page '" + p.id + "': symbol is not true or false (ignored)"); delete page.symbol }
     if (page.command !== undefined && !isNagi(page.command)) {
       say("page '" + p.id + "': command is not a `nagi …` command (ignored)")
@@ -342,6 +351,10 @@ function checkPages(pages, warn) {
         if (requiresError(section.requires)) say("section '" + page.id + "." + section.id + "': requires is a list of command names (ignored)")
         else needs = section.requires
         delete section.requires
+      }
+      if (section.hardware !== undefined && hardwareError(section.hardware)) {
+        say("section '" + page.id + "." + section.id + "': " + hardwareError(section.hardware) + " (ignored)")
+        delete section.hardware
       }
       if (section.when !== undefined && whenError(section.when)) {
         say("section '" + page.id + "." + section.id + "': " + whenError(section.when) + " (ignored)")

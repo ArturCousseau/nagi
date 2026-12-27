@@ -18,6 +18,8 @@ AppletWidget {
   readonly property var devices: Networking.devices ? Networking.devices.values : []
   readonly property bool wired: simulate !== "" ? simulate === "wired"
                               : devices.some(d => d.type === DeviceType.Wired && d.connected)
+  // no Wi-Fi card: the cable's icon, dimmed while nothing is plugged in
+  readonly property bool card: simulate !== "" || devices.some(d => d.type === DeviceType.Wifi)
   readonly property bool wifiConnected: simulate !== "" ? simulate === "connected" || simulate === "portal"
                                       : devices.some(d => d.type === DeviceType.Wifi && d.connected)
   readonly property bool wifiOn: simulate !== "" ? simulate !== "off" : Networking.wifiEnabled
@@ -25,7 +27,7 @@ AppletWidget {
                                : Networking.connectivity === NetworkConnectivity.Portal
   hidden: simulate === "" && Networking.backend === NetworkBackendType.None
 
-  readonly property string icon: wired ? "ethernet" : !wifiOn ? "wifi-off" : "wifi"
+  readonly property string icon: wired || !card ? "ethernet" : !wifiOn ? "wifi-off" : "wifi"
   readonly property color tint: portal ? theme.color.warning
                               : (wired || wifiConnected) ? (settings.muted === true ? theme.color.fgMuted : theme.color.fg)
                               : theme.color.off

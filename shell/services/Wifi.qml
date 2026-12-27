@@ -35,7 +35,9 @@ Singleton {
   }
   // NetworkManager answers
   readonly property bool usable: root._fakeDir !== "" ? root._fake !== null : Networking.backend !== NetworkBackendType.None
-  readonly property bool on: root.usable && (root._fake ? root._fake.on : Networking.wifiEnabled)
+  // there is a Wi-Fi card: NetworkManager calls the radio on without one too
+  readonly property bool card: root._fake ? root._fake.card : root._devices.some(d => d.type === DeviceType.Wifi)
+  readonly property bool on: root.usable && root.card && (root._fake ? root._fake.on : Networking.wifiEnabled)
   readonly property bool wired: root._fake ? root._fake.wired : root._devices.some(d => d.type === DeviceType.Wired && d.connected)
   readonly property bool portal: root._fake ? root._fake.portal : Networking.connectivity === NetworkConnectivity.Portal
   // the network connected now, { ssid, signal, security, known }, or null

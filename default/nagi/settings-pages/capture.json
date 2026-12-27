@@ -58,6 +58,7 @@
         },
         {
           "id": "camera",
+          "hardware": "camera",
           "type": "toggle",
           "label": "Camera window",
           "key": "settings.capture.camera",
@@ -68,6 +69,7 @@
         },
         {
           "id": "camera-device",
+          "hardware": "camera",
           "type": "select",
           "label": "Camera",
           "key": "settings.capture.cameraDevice",
@@ -82,6 +84,7 @@
         },
         {
           "id": "camera-corner",
+          "hardware": "camera",
           "type": "select",
           "label": "First corner",
           "detail": "Where the window opens until you move it",
@@ -113,6 +116,7 @@
         },
         {
           "id": "camera-size",
+          "hardware": "camera",
           "type": "select",
           "label": "Size",
           "key": "settings.capture.cameraSize",
@@ -136,6 +140,7 @@
         },
         {
           "id": "camera-mirror",
+          "hardware": "camera",
           "type": "toggle",
           "label": "Mirror",
           "key": "settings.capture.cameraMirror",

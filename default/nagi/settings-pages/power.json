@@ -11,6 +11,7 @@
     {
       "id": "status",
       "title": "Battery",
+      "hardware": "battery",
       "requires": [
         "upower"
       ],
@@ -259,6 +260,7 @@
     {
       "id": "battery",
       "title": "On battery",
+      "hardware": "battery",
       "rows": [
         {
           "id": "batteryDim",

@@ -147,6 +147,8 @@ Every row: `id` (unique in its page), `type`, `label`; optional `detail`, `detai
 ["cmd", …]` (commands that must be in `PATH`; one missing: the row shows, off, detail
 "Needs <cmd>", no control; `values` gives `{ unavailable }`, `get` / `set` refuse it). With
 `optional: true` a row whose command is missing isn't on the page at all (Btrfs Assistant).
+`hardware: "battery" | "bluetooth" | "wifi" | "camera"` (51a; a row, a section or a page): not in the window on a machine without it (read
+from `/sys`, `NAGI_SYSROOT` in tests); a page's `view` and `command` go with its first section.
 `when: { row: "<id>", is: [<value>…] }` (46e, a row or a section): shown only while that row of the
 page has one of those values. Hidden isn't gone: `get` / `set` take it, its value stays, and search
 finds it: it lands on the row that would show it (`Nav.shows`, `Nav.landing`).

@@ -6,6 +6,7 @@
   "tint": "blue",
   "group": "system",
   "order": 70,
+  "hardware": "bluetooth",
   "view": "bluetooth",
   "command": "nagi bluetooth devices",
   "refresh": 5,

@@ -83,13 +83,15 @@ function withoutAddress(list) {
   return (list || []).map(n => n.active ? Object.assign({}, n, { active: false, ip: null, portal: false }) : n)
 }
 
-// the live state out of the fake system's state.json (nested tests): { on, current, wired, portal }
+// the live state out of the fake system's state.json (nested tests): { on, card, current, wired, portal }
 function fakeLive(st) {
   const w = st.wifi
-  const on = !!w.radio && !(st.rfkill && st.rfkill.wlan)
+  const card = w.card !== false
+  const on = card && !!w.radio && !(st.rfkill && st.rfkill.wlan)
   const n = on && w.active ? w.networks.find(n => n.ssid === w.active) : null
   return {
     on: on,
+    card: card,
     current: n ? { ssid: n.ssid, signal: n.signal, security: n.security, known: w.saved.some(c => c.ssid === n.ssid) } : null,
     wired: !!(st.wired && st.wired.connected),
     portal: st.connectivity === "portal"

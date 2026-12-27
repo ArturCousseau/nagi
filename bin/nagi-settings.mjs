@@ -189,6 +189,23 @@ function missing(row) {
   return ""
 }
 
+// does this machine have it (a page's, section's or row's `hardware`)? Read from /sys: no process. The
+// fake system has everything, unless its test brings a /sys of its own (NAGI_SYSROOT)
+function has(hardware) {
+  if (!hardware || (process.env.NAGI_FAKE_SYSTEM && !process.env.NAGI_SYSROOT)) return true
+  const sys = path.join(process.env.NAGI_SYSROOT || "/", "sys/class")
+  const list = d => { try { return fs.readdirSync(path.join(sys, d)) } catch (e) { return [] } }
+  const read = f => { try { return fs.readFileSync(path.join(sys, f), "utf8").trim() } catch (e) { return "" } }
+  switch (hardware) {
+  // the computer's own: a mouse's battery says scope "Device"
+  case "battery": return list("power_supply").some(n => read("power_supply/" + n + "/type") === "Battery" && read("power_supply/" + n + "/scope") !== "Device")
+  case "bluetooth": return list("bluetooth").some(n => n.startsWith("hci"))
+  case "wifi": return list("net").some(n => fs.existsSync(path.join(sys, "net", n, "phy80211")) || fs.existsSync(path.join(sys, "net", n, "wireless")))
+  case "camera": return list("video4linux").some(n => n.startsWith("video"))
+  }
+  return true
+}
+
 function needs(row, name) {
   const cmd = missing(row)
   if (cmd) die(name + ": needs " + cmd + " (not in PATH)")
@@ -323,8 +340,32 @@ function spaceHolder() {
   return r.status === 0 ? r.stdout.trim() : ""
 }
 
+// `nagi keyboard init <layouts> [variants] [options]` (install.sh, once): the system installer's
+// keyboard, "br" or "us,br" "intl,", only while nobody chose one, in the pages or in user.lua. No Hyprland asked
+function keyboardInit(rules, [layouts, variants, options]) {
+  const object = userOf("hypr", true)
+  const userLua = tryRead(path.join(process.env.NAGI_HYPR_USER_DIR
+    || path.join(process.env.XDG_CONFIG_HOME || path.join(process.env.HOME, ".config"), "hypr"), "user.lua"))
+  if (Values.getPath(object, KB.layout) !== undefined || /^(?!\s*--).*\bkb_layout\b/m.test(userLua))
+    return console.log("nagi: keyboard: yours, left alone")
+  const pairs = Xkb.pairsOf(layouts, variants).slice(0, Xkb.MAX)
+  const bad = pairs.find(p => !/^[A-Za-z0-9_-]+$/.test(p.layout) || !/^[A-Za-z0-9_-]*$/.test(p.variant) || !xkbHas(rules, p.layout, p.variant))
+  if (bad || pairs.length === 0) die("keyboard: no layout '" + (bad ? bad.layout + (bad.variant ? " " + bad.variant : "") : layouts) + "' (nagi keyboard available)")
+  const text = Xkb.written(pairs)
+  let next = object
+  for (const [key, value] of [[KB.layout, text.layout], [KB.variant, text.variant]].concat(options ? [[KB.options, options]] : [])) {
+    const r = Values.setPath(next, key, value)
+    if (r.error) die(userFile("hypr") + ": " + r.error)
+    next = r.object
+  }
+  // us as it comes is Hyprland's own default: nothing to write
+  if (text.layout !== "us" || text.variant !== "" || options) writeUser("hypr", next)
+  console.log("nagi: keyboard " + pairs.map(p => Xkb.nameOf(rules, p.layout, p.variant)).join(" · "))
+}
+
 const KEYBOARD_USAGE = "usage: nagi keyboard list [--json] | available [--json] | add <layout> [variant] | remove <layout> [variant]"
   + " | move <layout> [variant] up|down | switch-key [none|alt+alt|super+space] | switch-key --list [--json]"
+  + " | init <layouts> [variants] [options]"
 
 function cmdKeyboard(args) {
   const json = args[args.length - 1] === "--json"
@@ -362,6 +403,7 @@ function cmdKeyboard(args) {
     writePairs(next.pairs)
     return console.log("nagi: keyboard layouts " + next.pairs.map(p => named(p).name).join(" · "))
   }
+  if (verb === "init" && rest.length >= 1 && rest.length <= 3) return keyboardInit(rules, rest)
   if (verb !== "switch-key" || rest.length > 1) usage()
   const options = kbValue(KB.options)
   if (options === null) die("keyboard: can't read the options (no Hyprland answers)")
@@ -509,9 +551,14 @@ function isFolder(p) {
 }
 
 function cmdPages(json) {
-  const all = pages()
-  // an `optional` row whose tool isn't here is not on the page (a page read by the window)
-  for (const p of all) for (const s of p.sections) s.rows = s.rows.filter(r => !(r.optional && missing(r)))
+  // what this machine doesn't have is not in the window, nor an `optional` row whose tool isn't here
+  const all = pages().filter(p => has(p.hardware))
+  for (const p of all) {
+    // a page's view is drawn after its first section, and its command is about it: they go with it
+    if (p.sections.length && !has(p.sections[0].hardware) && p.view) { delete p.view; delete p.command }
+    p.sections = p.sections.filter(s => has(s.hardware))
+    for (const s of p.sections) s.rows = s.rows.filter(r => has(r.hardware) && !(r.optional && missing(r)))
+  }
   if (json) {
     console.log(JSON.stringify(all, null, 2))
     return
