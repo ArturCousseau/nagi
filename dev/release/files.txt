@@ -27,10 +27,12 @@ bin/nagi-extra-applets.mjs
 bin/nagi-keys.mjs
 bin/nagi-launcher-run
 bin/nagi-launcher.mjs
+bin/nagi-login-shell.mjs
 bin/nagi-logind
 bin/nagi-monitor.mjs
 bin/nagi-packages
 bin/nagi-settings.mjs
+bin/nagi-setup-lib.mjs
 bin/nagi-shortcuts.mjs
 bin/nagi-source.sh
 bin/nagi-steps.mjs
@@ -84,6 +86,8 @@ default/wallpapers/nagi-*/*.png
 default/wallpapers/lock/nagi-*/*.png
 default/wallpapers/greeter/nagi-*/*.png
 default/xdg-desktop-portal/hyprland-portals.conf
+default/zsh/nagi.zsh
+default/zsh/prompt.zsh
 themes/*/theme.json
 
 # the shell and its applets

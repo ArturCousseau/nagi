@@ -12,7 +12,7 @@
 #   nagi-packages _in-repos <name>                    exit 0 when a repository has it
 #   nagi-packages _owner <file>                       the package that owns a file
 #   nagi-packages _plan <name…>                       what installing these of the repositories brings, in a line
-#   nagi-packages _install <report> <name…> [-- <AUR name…>]    nagi apps setup, which asked already: no
+#   nagi-packages _install <report> <name…> [-- <AUR name…>]    nagi apps | login-shell setup, which asked already: no
 #                                                      question. What came of each goes to the file <report>
 #                                                      ("ok|failed <name> [why]", then "log <path>"), for it to
 #                                                      show. Exit 4: no password, nothing was tried
@@ -440,7 +440,7 @@ aur_each() {
   done
 }
 
-# what nagi apps setup installs: it showed it and asked
+# what a setup (nagi apps, nagi login-shell) installs: it showed it and asked
 install_asked() {
   local n report=$1
   local -a repo=() aur=()
@@ -453,7 +453,7 @@ install_asked() {
     need_helper
   fi
   work_dir
-  start_log "nagi apps setup ${repo[*]} ${aur[*]}"
+  start_log "${NAGI_SETUP:-nagi apps setup} ${repo[*]} ${aur[*]}"
   SUDO_REFUSED=4 start_sudo
   if ((${#repo[@]})); then repo_run "${repo[@]}"; fi
   if ((${#aur[@]})); then aur_each "${aur[@]}"; fi
@@ -638,6 +638,11 @@ read_protected() {
     bin=$(command -v "$HELPER")
     mapfile -t names < <(pacman -Qqo -- "$bin" 2>/dev/null)
     protect "it is the AUR helper" "${names[@]:-$HELPER}"
+  fi
+  bin=$(getent passwd "$EUID" | cut -d: -f7)
+  if [[ -n $bin ]]; then
+    mapfile -t names < <(pacman -Qqo -- "$bin" 2>/dev/null)
+    protect "it is your login shell (nagi login-shell setup)" "${names[@]}"
   fi
   for f in packages.txt packages-aur.txt; do
     mapfile -t names < <(sed 's/#.*//' "$NAGI_PATH/$f" | awk 'NF { print $1 }')

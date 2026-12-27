@@ -143,6 +143,14 @@
           "detail": "A step for each type, in a terminal; nothing changes before you confirm",
           "command": "nagi apps setup --terminal",
           "buttonLabel": "Set up apps…"
+        },
+        {
+          "id": "login-shell",
+          "type": "button",
+          "label": "Terminal shell",
+          "detailCommand": "nagi login-shell",
+          "command": "nagi login-shell setup --terminal",
+          "buttonLabel": "Change shell…"
         }
       ]
     }

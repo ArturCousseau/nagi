@@ -18,6 +18,7 @@
 // passkey asks "Confirm passkey N (yes/no)".
 import fs from "node:fs"
 import { spawnSync } from "node:child_process"
+import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -606,6 +607,18 @@ const PKGDB = {
   },
 }
 
+// a package that is a shell (shell: "/usr/bin/fish"): its file and its line in /etc/shells, only under a test's
+// $NAGI_SYSROOT
+function shellOf(db, name) {
+  const file = db.sync.find(p => p.name === name)?.shell, root = process.env.NAGI_SYSROOT
+  if (!file || !root) return
+  fs.mkdirSync(path.dirname(root + file), { recursive: true })
+  fs.mkdirSync(root + "/etc", { recursive: true })
+  fs.writeFileSync(root + file, "", { mode: 0o755 })
+  fs.appendFileSync(root + "/etc/shells", file.replace("/usr", "") + "\n" + file + "\n")
+  ;(db.owners || (db.owners = {}))[file] = name
+}
+
 // the desktop entry of a package that comes or goes: only in a test's folder
 function desktopOf(db, name, comes) {
   const d = [...db.sync, ...db.aur].find(p => p.name === name)?.desktop
@@ -744,7 +757,7 @@ function packageDb() {
   for (const p of coming) if (p.fails) err(p.fails)
   if (st.installMs) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, st.installMs)
   for (const p of coming) inst[p.name] = { version: p.version, size: p.size * 3, deps: p.deps || [], explicit: !p.asDep }
-  for (const p of coming) desktopOf(db, p.name, true)
+  for (const p of coming) { desktopOf(db, p.name, true); shellOf(db, p.name) }
   save()
 }
 
@@ -843,6 +856,22 @@ function uwsm() {
 }
 
 function app2unit() {}
+
+// the login shell: st.loginShell. getent knows only this user; chsh: st.chshDenied (a wrong password)
+function getent() {
+  const me = os.userInfo()
+  if (args[0] !== "passwd" || ![me.username, String(me.uid)].includes(args[1])) process.exit(2)
+  out([me.username, "x", me.uid, me.gid, "", process.env.HOME, st.loginShell || "/usr/bin/bash"].join(":"))
+}
+
+function chsh() {
+  if (st.chshDenied) die("Password: chsh: PAM: Authentication failure")
+  if (args[0] !== "-s" || args.length !== 2) die("chsh: unexpected arguments")
+  if (st.chshDies) process.kill(process.pid, "SIGINT")
+  st.loginShell = args[1]
+  save()
+  out("Shell changed.")
+}
 
 // sudo runs only the fakes of pacman, systemctl and snapper; anything else is just logged
 function sudo() {
@@ -1055,6 +1084,6 @@ function curl() {
 // there to be found (the applets' `requires`); a call is only logged
 function present() {}
 
-const tools = { fzf, gum, fwupdmgr, curl, docker, tailscale, ss, gh, lsblk, udisksctl, localsend: present, claude: present, ssh: present, checkupdates, snapper, df, pkexec, qs, quickshell: qs, hyprctl, uwsm, app2unit, pacman, paru: pacman, yay: pacman, gsettings, dconf, sudo, systemctl, nmcli, rfkill, bluetoothctl, wpctl, pactl, powerprofilesctl, upower, timedatectl, "xdg-mime": xdgMime, "xdg-settings": xdgSettings }
+const tools = { getent, chsh, fzf, gum, fwupdmgr, curl, docker, tailscale, ss, gh, lsblk, udisksctl, localsend: present, claude: present, ssh: present, checkupdates, snapper, df, pkexec, qs, quickshell: qs, hyprctl, uwsm, app2unit, pacman, paru: pacman, yay: pacman, gsettings, dconf, sudo, systemctl, nmcli, rfkill, bluetoothctl, wpctl, pactl, powerprofilesctl, upower, timedatectl, "xdg-mime": xdgMime, "xdg-settings": xdgSettings }
 if (!tools[tool]) die("fake-system: unknown tool " + tool, 2)
 tools[tool]()

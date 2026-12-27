@@ -38,11 +38,11 @@ ui_need() {
   return 1
 }
 
-# in the nested session (tests by hand) only the fake pacman and sudo: never the machine's
+# in the nested session (tests by hand) only the fake pacman, sudo and chsh: never the machine's
 ui_nested_guard() {
   local t
   [[ ${NAGI_NESTED:-} == 1 ]] || return 0
-  for t in pacman sudo; do
+  for t in pacman sudo chsh; do
     [[ $(command -v "$t") == */fake-bin/$t ]] && continue
     echo "nested: refused, $t is the real one (this nested session has no fake system)" >&2
     return 1

@@ -61,7 +61,7 @@ function setup(t) {
 
 const writes = list => list.filter(c => !/^(-t|-g|-J|-e|-i|-f|show|get|get-volume|get-default-sink|get-default-source|list|list-timezones|query|devices|info)$/.test(c.args[0]) &&
   !(c.tool === "nmcli" && c.args[0] === "radio" && c.args.length === 2) &&
-  !(c.tool === "nmcli" && c.args[0] === "networking" && c.args[1] === "connectivity"))
+  !(c.tool === "nmcli" && c.args[0] === "networking" && c.args[1] === "connectivity") && c.tool !== "getent")
 
 test("wifi: radio, list, connect (open, known, new with a password), disconnect, forget", t => {
   const { ok, no, calls, state } = setup(t)
@@ -335,7 +335,7 @@ test("nagi settings values of the seven pages, against the fake system", t => {
   const lang = v("language")
   assert.deepEqual([lang.language.value, lang.timezone.value, lang.clock.value, lang.weekStart.value], ["en_US.UTF-8", "Europe/Lisbon", "auto", "auto"])
   const apps = v("default-apps")
-  assert.deepEqual(Object.keys(apps).sort(), ["audio", "browser", "editor", "files", "image", "mail", "pdf", "terminal", "video"])
+  assert.deepEqual(Object.keys(apps).sort(), ["audio", "browser", "editor", "files", "image", "login-shell", "mail", "pdf", "terminal", "video"])
   assert.equal(apps.editor.value, "test-editor.desktop")
   // nothing chosen: what runs all the same (automaticCommand)
   assert.deepEqual([apps.terminal.value, apps.terminal.automatic, apps.editor.automatic], [null, "test-terminal.desktop", undefined])

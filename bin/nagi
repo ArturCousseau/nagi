@@ -359,6 +359,10 @@
 #                                                 after one question; again later to change one
 #   nagi apps list [--all|--json]                 the app in use for each type and what else is
 #                                                 installed; --all: every app it offers
+#   nagi login-shell                              the shell of the terminals: which one, and whether
+#                                                 Zsh has Nagi's config
+#   nagi login-shell setup [--terminal]           choose it: Zsh with Nagi's config, or Fish or Bash as
+#                                                 they come; installs it, after one question
 #   nagi install package|aur [name…]              packages, from the repositories or the AUR: with
 #                                                 no name, a search (tab: several); asks once
 #   nagi install tui [command] [name]             a terminal program as an app of the launcher
@@ -2264,6 +2268,24 @@ cmd_apps() {
   fi
 }
 
+# nagi login-shell: the shell of the terminals (bin/nagi-login-shell.mjs); `nagi shell` is the graphical one
+cmd_login_shell() {
+  local a window=0
+  local -a words=()
+  for a in "$@"; do
+    if [[ $a == --terminal ]]; then window=1; else words+=("$a"); fi
+  done
+  case "${words[*]}" in
+    setup) ;;
+    "") ((!window)) || die "usage: nagi login-shell [setup [--terminal]]" ;;
+    *) die "usage: nagi login-shell [setup [--terminal]]" ;;
+  esac
+  need node
+  if ((window)); then run_floating "nagi login-shell setup" "$NAGI_PATH/bin/nagi" _hold "$NAGI_PATH/bin/nagi-login-shell.mjs" setup
+  else NAGI_PATH="$NAGI_PATH" exec "$NAGI_PATH/bin/nagi-login-shell.mjs" "${words[@]}"
+  fi
+}
+
 # nagi update last: what the settings' About page uses
 update_last() {
   local file=${NAGI_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nagi}/last-update.json when
@@ -4022,6 +4044,7 @@ main() {
     record) shift; cmd_record "$@" ;;
     install | remove) cmd_installer "$@" ;;
     apps) shift; cmd_apps "$@" ;;
+    login-shell) shift; cmd_login_shell "$@" ;;
     update)
       if [[ $# == 2 && $2 == last ]]; then update_last; else cmd_installer "$@"; fi ;;
     snapshot) shift; cmd_snapshot "$@" ;;
