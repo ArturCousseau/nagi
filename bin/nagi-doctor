@@ -262,6 +262,21 @@ check_keys() {
   check keys warn "keys: $(jq -r '.problems | join("; ")' <<<"$out")" "$(jq -r '.fix' <<<"$out")"
 }
 
+# Super + Space opens the launcher (or whatever `nagi keys` has on it) and also switches the
+# keyboard layout: the page doesn't offer that switch while the key is taken, but it may have
+# been chosen before, or in user.lua
+check_space_key() {
+  command -v node >/dev/null || return 0
+  command -v lua >/dev/null || return 0
+  local now holder
+  now=$("$REPO/bin/nagi" keyboard switch-key 2>/dev/null) || return 0
+  [[ $now == super+space || $now == *grp:win_space_toggle* ]] || return 0
+  holder=$("$REPO/bin/nagi" keys who "SUPER + SPACE" 2>/dev/null) || return 0
+  [[ -n $holder ]] || return 0
+  check space-key warn "Super + Space does two things: $holder, and switching the keyboard layout" \
+    "nagi keyboard switch-key alt+alt (or none), or free the key: nagi keys set <id> <keys> (ids: nagi keys list)"
+}
+
 # Hyprland runs the config it read at its start or last reload; a newer base file (an update, a
 # merge) counts only after another one: until then its keys are the old ones (47b2)
 check_hypr_loaded() {
@@ -659,6 +674,7 @@ check_theme_apps
 check_user_themes
 check_wallpaper
 check_keys
+check_space_key
 check_hypr_loaded
 check_launcher_shortcuts
 check_clipboard

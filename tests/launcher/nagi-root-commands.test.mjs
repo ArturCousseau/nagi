@@ -71,7 +71,7 @@ test("the power commands are root commands that do what the power menu does (nev
   for (const verb of ["reboot", "poweroff", "logout"]) assert.match(dialogs, new RegExp("\\b" + verb + ":"))
 })
 
-test("the System category is gone from the menu (power is HYPR+ESC and these root commands)", () => {
+test("the System category is gone from the menu (power is SUPER+ESC and these root commands)", () => {
   const menu = JSON.parse(readFileSync(join(repo, "default/nagi/menu.json"), "utf8")).items
   assert.ok(!JSON.stringify(menu).includes("system."))
   assert.deepEqual(menu.map(m => m.id), ["capture", "settings", "install", "remove", "update", "toggle"])

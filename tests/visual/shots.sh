@@ -159,7 +159,7 @@ fi   # ONLY=settings
 echo '{ "input": { "kb_layout": "br,us", "kb_variant": "abnt2,intl", "kb_options": "grp:alts_toggle" } }' > "$cfg/hypr.json"
 run nagi notify clear >/dev/null
 # 46a: the settings window, Shizuka then Akane (the binds: a nested session without --base has none)
-run hyprctl eval 'hl.bind("CTRL + ALT + SUPER + SPACE", hl.dsp.exec_cmd("true"), { description = "Launcher" }); hl.bind("CTRL + ALT + SUPER + SHIFT + SPACE", hl.dsp.exec_cmd("true"), { description = "Nagi menu" }); hl.bind("SUPER + I", hl.dsp.exec_cmd("true"), { description = "Settings" })' >/dev/null
+run hyprctl eval 'hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("true"), { description = "Launcher" }); hl.bind("SUPER + SHIFT + SPACE", hl.dsp.exec_cmd("true"), { description = "Nagi menu" }); hl.bind("SUPER + I", hl.dsp.exec_cmd("true"), { description = "Settings" })' >/dev/null
 # the Workspaces page with everything it can show; the bar goes back after it
 custom_labels() {
   local kv

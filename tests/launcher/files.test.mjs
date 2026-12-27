@@ -254,12 +254,12 @@ test("nagi launcher shortcuts set: saved and applied, a taken key refused, none 
   assert.notEqual(nagi(["shortcuts", "set", "nothing", "HYPR + Q"]).status, 0)
 })
 
-test("the defaults: Downloads HYPR+SHIFT+D, Screenshots HYPR+SHIFT+S; a taken one is left out", () => {
+test("the defaults: Downloads SUPER+D, Screenshots SUPER+SHIFT+S; a taken one is left out", () => {
   const w = world()
   const nagi = (args) => spawnSync(join(repo, "bin/nagi"), ["launcher", ...args], { env: env(w), encoding: "utf8" })
   writeFileSync(join(w, "binds.json"), "[]")
-  assert.deepEqual(JSON.parse(nagi(["caps"]).stdout), { "apps/apps": ["HYPR", "A"], "downloads/downloads": ["HYPR", "Shift", "D"], "screenshots/screenshots": ["HYPR", "Shift", "S"], "clipboard/clipboard": ["HYPR", "Shift", "V"] })
-  writeFileSync(join(w, "binds.json"), JSON.stringify([{ modmask: 76, key: "S", description: "Taken", mouse: false, submap: "" }].map(b => Object.assign(b, { modmask: 76 | 1 }))))
+  assert.deepEqual(JSON.parse(nagi(["caps"]).stdout), { "apps/apps": ["Super", "A"], "downloads/downloads": ["Super", "D"], "screenshots/screenshots": ["Super", "Shift", "S"], "clipboard/clipboard": ["Super", "V"] })
+  writeFileSync(join(w, "binds.json"), JSON.stringify([{ modmask: 76, key: "S", description: "Taken", mouse: false, submap: "" }].map(b => Object.assign(b, { modmask: 64 | 1 }))))
   const check = JSON.parse(nagi(["shortcuts", "check", "--json"]).stdout)
   assert.equal(check.ok, false)
   assert.ok(check.problems.some(p => /screenshots\/screenshots.*Hyprland binds it already/.test(p)))

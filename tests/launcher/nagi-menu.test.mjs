@@ -118,16 +118,16 @@ test("the root shows Favorites first, in the chosen order, and not again below",
   assert.deepEqual(plain(View.root(false, [], [], [{ item: cmds[0] }], [], [])).filter(r => r.type === "section").map(r => r.label), ["Commands"])
 })
 
-test("the Hyprland binds: HYPR+SPACE is the launcher, nothing starts or binds Vicinae in the base", () => {
+test("the Hyprland binds: SUPER+SPACE is the launcher, nothing starts or binds Vicinae in the base", () => {
   const binds = readFileSync(join(repo, "default/hypr/bindings.lua"), "utf8")
-  assert.match(binds, /HYPR \.\. " \+ SPACE", nagi_launcher\(""\)/)
-  assert.match(binds, /SHIFT \+ SPACE", nagi_launcher\("nagi"\)/)
+  assert.match(binds, /"SUPER \+ SPACE", nagi_launcher\(""\)/)
+  assert.match(binds, /"SUPER \+ SHIFT \+ SPACE", nagi_launcher\("nagi"\)/)
   assert.match(binds, /SUPER \+ CTRL \+ C", nagi_launcher\("nagi\/capture"\)/)
   const auto = readFileSync(join(repo, "default/hypr/autostart.lua"), "utf8")
   for (const text of [binds, auto.replace(/^--.*$/gm, "")]) assert.doesNotMatch(text.replace(/^--.*$/gm, ""), /vicinae/i)
   const sc = JSON.parse(readFileSync(join(repo, "default/nagi/launcher.json"), "utf8")).shortcuts
-  assert.equal(sc["downloads/downloads"], "HYPR + SHIFT + D")
-  assert.equal(sc["apps/apps"], "HYPR + A")
+  assert.equal(sc["downloads/downloads"], "SUPER + D")
+  assert.equal(sc["apps/apps"], "SUPER + A")
 })
 
 test("Capture is lean (45d2): the bar, recording, Screenshots, the folder, its Settings page; no copy of the bar's own modes", () => {

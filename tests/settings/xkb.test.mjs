@@ -197,6 +197,9 @@ test("settings get|set hypr.input.kb_*: the pairs hold", t => {
 test("switch-key: the other options stay; Super + Space only when free", t => {
   const s = setup(t)
   assert.equal(s.ok("keyboard", "switch-key"), "alt+alt")
+  // the launcher has it by default (49a)
+  assert.match(s.run("keyboard", "switch-key", "super+space").stderr, /used by Launcher/)
+  s.ok("keys", "set", "launcher", "SUPER + R")
   s.ok("settings", "set", "input.switchKey", "super+space")
   assert.deepEqual(s.input(), { kb_options: "grp:win_space_toggle,compose:ralt" })
   s.ok("keyboard", "switch-key", "none")

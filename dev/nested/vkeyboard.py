@@ -13,7 +13,7 @@
 #
 # A step: `+alt` (press), `-alt` (release), `tab` (press and release), `sleep:<ms>`.
 # Keys: alt (ALT_L), shift (SHIFT_L), ctrl, super, tab, grave (code:49), return, escape, a
-# (a bind's letter: the launcher's HYPR + A).
+# (a bind's letter: the launcher's SUPER + A).
 # No dependencies: the wire protocol is written by hand, as in vpointer.py.
 
 import os

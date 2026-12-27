@@ -10,9 +10,6 @@
 
 local nagi = "'" .. (nagi_path or os.getenv("NAGI_PATH")) .. "/bin/nagi' "
 
--- HYPR: CTRL + ALT + SUPER held together (a remapped Caps Lock, e.g. with keyd)
-local HYPR = "CTRL + ALT + SUPER"
-
 local function run(command)
   return hl.dsp.exec_cmd(nagi .. command)
 end
@@ -119,9 +116,10 @@ bind("editor", "SUPER + SHIFT + N", run("launch editor"), { description = "Edito
 
 -- MENU, POWER, LOCK
 -- ─────────────────
+-- launcher, nagi-menu and launcher.json's four: `nagi keys scheme hyper` moves them to HYPR
 category = "Nagi"
-bind("launcher", HYPR .. " + SPACE", nagi_launcher(""), { description = "Launcher" })
-bind("nagi-menu", HYPR .. " + SHIFT + SPACE", nagi_launcher("nagi"), { description = "Nagi menu" })
+bind("launcher", "SUPER + SPACE", nagi_launcher(""), { description = "Launcher" })
+bind("nagi-menu", "SUPER + SHIFT + SPACE", nagi_launcher("nagi"), { description = "Nagi menu" })
 bind("capture-menu", "SUPER + CTRL + C", nagi_launcher("nagi/capture"), { description = "Capture menu" })
 bind("power-menu", "SUPER + ESCAPE", run("power menu"), { description = "Power menu" })
 bind("power-button", "XF86PowerOff", run("power menu"), { description = "Power menu (power button)" })

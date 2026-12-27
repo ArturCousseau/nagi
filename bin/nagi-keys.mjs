@@ -6,6 +6,7 @@
 // ║      the described binds of the running Hyprland (or the defaults)   ║
 // ║  list [--json]      every shortcut: Nagi's, the launcher's, user.lua ║
 // ║  set <id> <keys|none> · on|off <id> · reset <id|--all>               ║
+// ║  scheme [super|hyper]   the launcher's six keys: SUPER, or HYPR      ║
 // ║  who <keys>         what uses a combination ("": free)               ║
 // ║  opens <id>…        "Opens with <keys>" of the ones that are on      ║
 // ║  apply              writes <config>/hypr/keys.lua from keys.json     ║
@@ -15,7 +16,7 @@
 // Env (tests): NAGI_CONFIG_DIR, XDG_CONFIG_HOME, NAGI_PATH, NAGI_LAUNCHER_BINDS (a file with
 // `hyprctl binds -j`'s answer, instead of asking Hyprland).
 // The repo's files are only read; written: <config>/keys.json and <config>/hypr/keys.lua.
-import { readFileSync, writeFileSync, mkdirSync, renameSync, realpathSync, existsSync } from "node:fs"
+import { readFileSync, writeFileSync, mkdirSync, renameSync, realpathSync, existsSync, statSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { join, dirname } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -27,7 +28,19 @@ const HOME = process.env.HOME || homedir()
 const CONFIG = process.env.NAGI_CONFIG_DIR || join(process.env.XDG_CONFIG_HOME || join(HOME, ".config"), "nagi")
 const USER_FILE = join(CONFIG, "keys.json")
 const LUA_FILE = join(CONFIG, "hypr/keys.lua")
+const LAUNCHER_FILE = join(CONFIG, "launcher.json")
 const LAUNCHER_TAG = "Nagi launcher: "
+
+// `nagi keys scheme hyper`: the six keys for who has HYPR (CTRL + ALT + SUPER) on one key.
+// The other scheme, "super", is Nagi's defaults (bindings.lua, default/nagi/launcher.json).
+const HYPER = {
+  "launcher": "HYPR + SPACE",
+  "nagi-menu": "HYPR + SHIFT + SPACE",
+  "apps/apps": "HYPR + A",
+  "clipboard/clipboard": "HYPR + SHIFT + V",
+  "downloads/downloads": "HYPR + SHIFT + D",
+  "screenshots/screenshots": "HYPR + SHIFT + S"
+}
 
 function fail(text, code = 1) {
   console.error("nagi: keys: " + text)
@@ -231,11 +244,12 @@ function rows(s) {
 
 // ------------------------------------------------------------------ who holds a key
 
-// every key in use but `id`'s: [{ mods, key, name }]
+// every key in use but those of `id` (one or a list): [{ mods, key, name }]
 function taken(s, id) {
   const out = []
+  const skip = [].concat(id).filter(i => i !== "")
   for (const r of registry()) {
-    if (r.id === id && id !== "") continue
+    if (skip.includes(r.id)) continue
     const got = s.at.claimed.get(r)
     if (got) for (const b of got) out.push({ mods: b.mods, key: b.key, name: r.name || r.description })
     const own = r.id ? s.eff.get(r.id) : { keys: r.keys, on: true }
@@ -248,7 +262,7 @@ function taken(s, id) {
   for (const b of s.at.user)
     if (!b.release) out.push({ mods: b.mods, key: b.key, name: (b.description || "a bind") + " (user.lua)" })
   for (const c of launcherTable()) {
-    if (c.key === id || !c.on || c.state !== "ok") continue
+    if (skip.includes(c.key) || !c.on || c.state !== "ok") continue
     const k = readComb(c.shortcut)
     out.push({ mods: k.mods, key: k.key, name: c.name + " (launcher)" })
   }
@@ -362,6 +376,99 @@ function change(verb, id, value) {
   console.log(`nagi: ${id}: ${now.keys || "no key"}${now.on ? "" : " (off)"}`)
 }
 
+// ------------------------------------------------------------------ the scheme
+
+// Hyprland still runs an older bindings.lua (an update without a reload): its launcher key
+// would look like one of user.lua's. As `nagi doctor`'s hypr-loaded
+function reloadIfBehind() {
+  if (process.env.NAGI_LAUNCHER_BINDS || (process.env.NAGI_HYPR !== "1" && process.env.NAGI_NESTED !== "1")) return
+  const r = spawnSync("hyprctl", ["eval", 'error("nagi_loaded=" .. tostring(nagi_loaded))'], { encoding: "utf8" })
+  const m = /nagi_loaded=(\d+)/.exec((r.stdout || "") + (r.stderr || ""))
+  if (m && Number(m[1]) < Math.floor(statSync(join(REPO, "default/hypr/bindings.lua")).mtimeMs / 1000))
+    spawnSync("hyprctl", ["reload"], { stdio: "ignore" })
+}
+
+// the six, each { id, name, keys, at: super | hyper | custom, why: "" or what keeps it out }
+function schemeRows(s) {
+  const list = rows(s)
+  return Object.keys(HYPER).map(id => {
+    const row = list.find(r => r.id === id)
+    const own = s.eff.get(id) || { keys: row.keys, on: row.enabled || row.keys === "" }
+    const c = own.keys ? readComb(own.keys) : null
+    const at = c && same(c, readComb(row.default)) ? "super" : c && same(c, readComb(HYPER[id])) ? "hyper" : "custom"
+    const why = !row.editable ? row.reason.toLowerCase() : !own.keys ? "has no key" : !own.on ? "turned off"
+      : at === "custom" ? "changed by hand" : ""
+    return { id, name: row.name, keys: row.editable ? own.keys : row.keys, default: row.default, at: why ? "custom" : at, why }
+  })
+}
+
+const shown = keys => keys ? keys.replace("CTRL + ALT + SUPER", "HYPR") : "-"
+
+function scheme(name) {
+  if (name) reloadIfBehind()
+  const s = state()
+  const six = schemeRows(s)
+  if (!name) {
+    const now = ["super", "hyper"].find(n => six.every(r => r.at === n)) || "custom"
+    console.log(now)
+    if (now === "custom") for (const r of six)
+      console.log(`  ${r.name.padEnd(18)}  ${shown(r.keys).padEnd(20)}  ${r.why || r.at}`)
+    return
+  }
+
+  // both files are read before either is written
+  if (!s.user.valid) fail(USER_FILE + " is not a JSON object: fix it first")
+  let own = {}
+  if (existsSync(LAUNCHER_FILE)) {
+    try { own = JSON.parse(readFileSync(LAUNCHER_FILE, "utf8")) } catch { own = null }
+    if (!isObject(own)) fail(LAUNCHER_FILE + " is not a JSON object: fix it first")
+  }
+  const entries = Object.assign({}, s.user.entries)
+  const shortcuts = isObject(own.shortcuts) ? Object.assign({}, own.shortcuts) : {}
+
+  const movers = six.filter(r => !r.why && r.at !== name)
+  const held = taken(s, movers.map(r => r.id))
+  const moved = [], refused = []
+  for (const r of movers) {
+    const to = name === "hyper" ? HYPER[r.id] : r.default
+    const holder = ctx.holder(readComb(to), held)
+    if (holder) { refused.push({ r, to, holder }); continue }
+    moved.push({ r, to })
+    if (r.id.includes("/")) {
+      if (name === "hyper") shortcuts[r.id] = to
+      else delete shortcuts[r.id]
+    } else {
+      const e = Object.assign({}, entries[r.id])
+      delete e.keys
+      delete e.on   // it is on: only a turned off one says so
+      if (name === "hyper") e.keys = ctx.parse(to).combo
+      if (Object.keys(e).length) entries[r.id] = e
+      else delete entries[r.id]
+    }
+  }
+
+  if (moved.some(m => m.r.id.includes("/"))) {
+    if (Object.keys(shortcuts).length) own.shortcuts = shortcuts
+    else delete own.shortcuts
+    write(LAUNCHER_FILE, JSON.stringify(own, null, 2) + "\n")
+  }
+  if (moved.some(m => !m.r.id.includes("/"))) write(USER_FILE, JSON.stringify(entries, null, 2) + "\n")
+  if (moved.length) apply(entries)
+
+  console.log(moved.length ? `nagi: keys: scheme ${name}, ${moved.length} changed` : `nagi: keys: scheme ${name}, nothing to change`)
+  for (const m of moved) console.log(`  ${m.r.name.padEnd(18)}  ${shown(m.r.keys)} → ${shown(m.to)}`)
+  for (const r of six) if (r.why) console.log(`  ${r.name.padEnd(18)}  ${shown(r.keys)}  left as it is: ${r.why}`)
+  for (const { r, to, holder } of refused)
+    console.error(`warning: ${r.name} stays on ${shown(r.keys)}: ${shown(to)} is used by ${holder.name}`)
+  if (!s.at.live) console.error("warning: Hyprland's binds could not be read: user.lua was not checked")
+  if (moved.some(m => same(readComb(m.to), readComb("SUPER + SPACE")))) {
+    const sw = spawnSync(join(REPO, "bin/nagi"), ["keyboard", "switch-key"], { encoding: "utf8" })
+    if (/super\+space|win_space_toggle/.test(sw.stdout || ""))
+      console.error("warning: Super + Space also switches the keyboard layout. Another key for that: nagi keyboard switch-key alt+alt")
+  }
+  process.exitCode = refused.length ? 1 : 0
+}
+
 function check(json) {
   const s = state()
   const problems = s.problems.slice()
@@ -390,7 +497,7 @@ function described(args) {
   const defaults = args[0] === "--markdown" && args[1] === "--defaults"
   if (one ? args.length !== 2 : defaults ? args.length !== 2
     : args.length > 1 || (args.length === 1 && args[0] !== "--json" && args[0] !== "--markdown"))
-    fail("usage: nagi keys [--json|--markdown [--defaults]|--caps <description>] | list|set|on|off|reset|who|opens|apply|check")
+    fail("usage: nagi keys [--json|--markdown [--defaults]|--caps <description>] | list|set|on|off|reset|scheme|who|opens|apply|check")
   let binds
   if (defaults) binds = registry().map(b => {
     const c = readComb(b.keys)
@@ -428,7 +535,10 @@ if (verb === "list") {
   }
 } else if (verb === "set" && a && b !== undefined) change("set", a, args.slice(2).join(" "))
 else if ((verb === "on" || verb === "off" || verb === "reset") && a && args.length === 2) change(verb, a)
-else if (verb === "who" && a) {
+else if (verb === "scheme") {
+  if (args.length > 2 || (a !== undefined && a !== "super" && a !== "hyper")) fail("usage: nagi keys scheme [super|hyper]", 2)
+  scheme(a)
+} else if (verb === "who" && a) {
   const spec = args.slice(1).join(" ")
   const why = ctx.problem(readComb(spec))
   if (why) fail(`${spec}: ${why}`)

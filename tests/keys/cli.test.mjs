@@ -82,7 +82,7 @@ test("set, remove, off, on, reset: keys.json and keys.lua", () => {
 test("a taken key is refused with the name, the old one stays: Nagi, user.lua, the launcher", () => {
   const w = world(live([[64, "U", "My notes"], [64, "Y", ""]]))
   for (const [keys, who] of [["SUPER + W", /Close window/], ["SUPER + U", /My notes \(user\.lua\)/],
-    ["SUPER + Y", /a bind \(user\.lua\)/], ["HYPR + A", /Applications \(launcher\)/], ["SUPER + 3", /Workspace 1/],
+    ["SUPER + Y", /a bind \(user\.lua\)/], ["SUPER + A", /Applications \(launcher\)/], ["SUPER + 3", /Workspace 1/],
     ["ALT + grave", /window of this app/]]) {
     const r = w.nagi("set", "settings", keys)
     assert.equal(r.status, 1, keys)
@@ -120,7 +120,7 @@ test("launcher commands: listed with and without a key, off keeps the key, reset
   assert.equal(rows["emoji/emoji"].enabled, false)
   assert.equal(w.nagi("off", "apps/apps").status, 0)
   rows = w.rows()
-  assert.deepEqual([rows["apps/apps"].keys, rows["apps/apps"].enabled, rows["apps/apps"].changed], ["CTRL + ALT + SUPER + A", false, true])
+  assert.deepEqual([rows["apps/apps"].keys, rows["apps/apps"].enabled, rows["apps/apps"].changed], ["SUPER + A", false, true])
   assert.ok(!w.lua || !readFileSync(w.file("hypr/launcher.lua"), "utf8").includes("toggle apps/apps"))
   assert.equal(w.nagi("on", "apps/apps").status, 0)
   assert.equal(w.nagi("set", "emoji/emoji", "HYPR + E").status, 0)
@@ -165,6 +165,143 @@ test("a bad keys.json or an unknown id: the defaults, and check says so", () => 
   w.done()
 })
 
+const HYPER = { "launcher": "HYPR + SPACE", "nagi-menu": "HYPR + SHIFT + SPACE", "apps/apps": "HYPR + A",
+  "clipboard/clipboard": "HYPR + SHIFT + V", "downloads/downloads": "HYPR + SHIFT + D", "screenshots/screenshots": "HYPR + SHIFT + S" }
+const spelt = k => k.replace("HYPR", "CTRL + ALT + SUPER")
+const launcherJson = w => JSON.parse(readFileSync(w.file("launcher.json"), "utf8"))
+// what Hyprland would answer after the reload that `scheme` asks for
+function reloaded(w, extra = []) {
+  const keys = existsSync(w.file("keys.json")) ? w.json() : {}
+  writeFileSync(join(w.h, "binds.json"), JSON.stringify(live(extra).map(b => {
+    const id = (registry.find(r => r.description === b.description && r.id) || {}).id
+    if (!id || !keys[id] || !keys[id].keys) return b
+    const parts = keys[id].keys.split(" + "), key = parts.pop()
+    return Object.assign({}, b, { modmask: parts.reduce((m, p) => m | MODS[p], 0), key })
+  })))
+}
+
+test("the defaults need no HYPR and no two are the same", () => {
+  const w = world()
+  const rows = Object.values(w.rows()).filter(r => r.keys && !r.keys.includes("…"))
+  for (const r of rows) assert.ok(!r.keys.startsWith("CTRL + ALT + SUPER"), r.id)
+  assert.equal(new Set(rows.map(r => r.keys.toUpperCase())).size, rows.length)
+  assert.equal(w.nagi("check").status, 0)
+  assert.equal(w.nagi("who", "SUPER + SPACE").stdout.trim(), "Launcher")
+  w.done()
+})
+
+test("scheme: super → hyper → super, twice each, nothing left behind", () => {
+  const w = world()
+  const kept = { shortcuts: { "emoji/emoji": "HYPR + SHIFT + E" }, aliases: { "apps/apps": "a" } }
+  writeFileSync(w.file("launcher.json"), JSON.stringify(kept))
+  writeFileSync(w.file("keys.json"), JSON.stringify({ lock: { keys: "SUPER + U" } }))
+  assert.equal(w.nagi("scheme").stdout, "super\n")
+  let r = w.nagi("scheme", "hyper")
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /scheme hyper, 6 changed/)
+  reloaded(w)
+  assert.equal(w.nagi("scheme").stdout, "hyper\n")
+  let rows = w.rows()
+  for (const [id, keys] of Object.entries(HYPER)) assert.equal(rows[id].keys, spelt(keys), id)
+  assert.match(readFileSync(w.file("hypr/launcher.lua"), "utf8"), /hl\.bind\("CTRL \+ ALT \+ SUPER \+ SHIFT \+ V", open\("clipboard\/clipboard"\)/)
+  const files = ["keys.json", "launcher.json", "hypr/keys.lua", "hypr/launcher.lua"]
+  const before = files.map(f => readFileSync(w.file(f), "utf8"))
+  assert.match(w.nagi("scheme", "hyper").stdout, /nothing to change/)
+  assert.deepEqual(files.map(f => readFileSync(w.file(f), "utf8")), before)
+  assert.equal(w.nagi("scheme", "super").status, 0)
+  reloaded(w)
+  assert.equal(w.nagi("scheme").stdout, "super\n")
+  assert.deepEqual(launcherJson(w), kept)
+  assert.deepEqual(w.json(), { lock: { keys: "SUPER + U" } })
+  assert.match(w.nagi("scheme", "super").stdout, /nothing to change/)
+  assert.equal(w.nagi("check").status, 0)
+  assert.equal(w.nagi("scheme", "banana").status, 2)
+  w.done()
+})
+
+test("scheme: twice from nothing writes no file", () => {
+  const w = world()
+  assert.match(w.nagi("scheme", "super").stdout, /nothing to change/)
+  for (const f of ["keys.json", "launcher.json", "hypr/keys.lua"]) assert.ok(!existsSync(w.file(f)), f)
+  w.done()
+})
+
+test("scheme: a key changed, removed or turned off by hand stays and is listed", () => {
+  const w = world()
+  writeFileSync(w.file("keys.json"), JSON.stringify({ launcher: { keys: "SUPER + R" }, "nagi-menu": { on: false } }))
+  const own = { shortcuts: { "apps/apps": "SUPER + Z", "downloads/downloads": "" }, shortcutsOff: { "clipboard/clipboard": true } }
+  writeFileSync(w.file("launcher.json"), JSON.stringify(own))
+  writeFileSync(join(w.h, "binds.json"), JSON.stringify(live([], ["launcher", "nagi-menu"]).concat({ modmask: 64, key: "R", description: "Launcher", submap: "" })))
+  const r = w.nagi("scheme", "hyper")
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /1 changed/)
+  assert.match(r.stdout, /Launcher +SUPER \+ R +left as it is: changed by hand/)
+  assert.match(r.stdout, /Nagi menu .*turned off/)
+  assert.match(r.stdout, /Applications +SUPER \+ Z .*changed by hand/)
+  assert.match(r.stdout, /Clipboard History .*turned off/)
+  assert.match(r.stdout, /Downloads .*has no key/)
+  assert.deepEqual(w.json(), { launcher: { keys: "SUPER + R" }, "nagi-menu": { on: false } })
+  assert.deepEqual(launcherJson(w).shortcuts, Object.assign({}, own.shortcuts, { "screenshots/screenshots": "HYPR + SHIFT + S" }))
+  assert.match(w.nagi("scheme").stdout, /^custom\n/)
+  assert.equal(w.nagi("scheme", "super").status, 0)
+  assert.deepEqual(launcherJson(w), own)
+  w.done()
+})
+
+test("scheme: a key of user.lua's, or of another shortcut, keeps only that one out", () => {
+  const w = world(live([[76, "SPACE", "My notes"]]))
+  writeFileSync(w.file("launcher.json"), JSON.stringify({ shortcuts: { "emoji/emoji": "HYPR + A" } }))
+  const r = w.nagi("scheme", "hyper")
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /4 changed/)
+  assert.match(r.stderr, /Launcher stays on SUPER \+ SPACE: HYPR \+ SPACE is used by My notes \(user\.lua\)/)
+  assert.match(r.stderr, /Applications stays on SUPER \+ A: HYPR \+ A is used by .*Emoji.* \(launcher\)/)
+  assert.deepEqual(Object.keys(w.json()), ["nagi-menu"])
+  assert.match(w.nagi("scheme").stdout, /^custom\n/)
+  w.done()
+})
+
+test("scheme: a bind user.lua moved is user.lua's", () => {
+  const w = world(live([[64, "X", "Launcher"]], ["launcher"]))
+  const r = w.nagi("scheme", "hyper")
+  assert.match(r.stdout, /5 changed/)
+  assert.match(r.stdout, /Launcher +SUPER \+ X +left as it is: set in user\.lua/)
+  assert.ok(!w.json().launcher)
+  w.done()
+})
+
+test("scheme: a broken keys.json or launcher.json: nothing is written", () => {
+  for (const f of ["keys.json", "launcher.json"]) {
+    const w = world()
+    writeFileSync(w.file(f), "{ nope")
+    const r = w.nagi("scheme", "hyper")
+    assert.equal(r.status, 1)
+    assert.match(r.stderr, new RegExp(f.replace(".", "\\.") + " is not a JSON object"))
+    assert.equal(readFileSync(w.file(f), "utf8"), "{ nope")
+    for (const other of ["keys.json", "launcher.json", "hypr/keys.lua", "hypr/launcher.lua"].filter(o => o !== f)) assert.ok(!existsSync(w.file(other)), other)
+    w.done()
+  }
+})
+
+test("Super + Space for the launcher and for the layout: scheme and doctor say so", () => {
+  const w = world()
+  const env = Object.assign({}, process.env, { HOME: w.h, XDG_CONFIG_HOME: join(w.h, "xdg"), NAGI_CONFIG_DIR: w.file(""), NAGI_LAUNCHER_BINDS: join(w.h, "binds.json") })
+  delete env.NAGI_HYPR
+  const doctor = () => JSON.parse(spawnSync(join(repo, "bin/nagi"), ["doctor", "--json"], { env, encoding: "utf8" }).stdout).checks.find(c => c.id === "space-key")
+  writeFileSync(w.file("hypr.json"), JSON.stringify({ input: { kb_options: "" } }))
+  assert.equal(doctor(), undefined)
+  writeFileSync(w.file("hypr.json"), JSON.stringify({ input: { kb_options: "compose:ralt,grp:win_space_toggle" } }))
+  const c = doctor()
+  assert.equal(c.status, "warn")
+  assert.match(c.text, /two things: Launcher, and switching/)
+  assert.match(c.fix, /switch-key alt\+alt/)
+  w.nagi("scheme", "hyper")
+  reloaded(w)
+  assert.equal(doctor(), undefined)
+  assert.match(w.nagi("scheme", "super").stderr, /also switches the keyboard layout/)
+  w.done()
+})
+
 test("Hyprland --verify-config: with the user's keys, and with a broken keys.lua", () => {
   const w = world()
   const conf = join(w.h, "main.lua")
@@ -177,6 +314,15 @@ test("Hyprland --verify-config: with the user's keys, and with a broken keys.lua
     const r = verify()
     assert.equal(r.status, 0, text + "\n" + r.stdout.slice(-600))
     assert.match(r.stdout, /config ok/, text)
+  }
+  // both schemes, as `nagi keys scheme` writes them
+  rmSync(w.file("hypr/keys.lua"))
+  for (const name of ["hyper", "super"]) {
+    assert.equal(w.nagi("scheme", name).status, 0)
+    reloaded(w)
+    const r = verify()
+    assert.equal(r.status, 0, name + "\n" + r.stdout.slice(-600))
+    assert.match(r.stdout, /config ok/, name)
   }
   w.done()
 })

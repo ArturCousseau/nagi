@@ -324,7 +324,7 @@
 #   nagi about repository                         open Nagi's repository in the browser
 #   nagi launch terminal|browser|files|editor     the default app of that role (terminal, none
 #                                                 chosen: the first found)
-#   nagi launch apps                              the launcher's root (HYPR + SPACE)
+#   nagi launch apps                              the launcher's root (SUPER + SPACE)
 #   nagi shell status                             is the shell running, as nagi-shell.service or
 #                                                 outside systemd (exit 3: not running)
 #   nagi shell restart | stop                     the nagi-shell.service (it ends with TERM)
@@ -344,6 +344,8 @@
 #   nagi keys list [--json]                       every shortcut: Nagi's, the launcher's, user.lua's
 #   nagi keys set <id> <keys|none>                change a key (a taken one is refused)
 #   nagi keys on|off <id> | reset <id|--all>      turn a shortcut on or off, back to the default
+#   nagi keys scheme [super|hyper]                the launcher's six keys on SUPER (the default)
+#                                                 or HYPR; alone: super, hyper or custom
 #   nagi keys who <keys>                          what uses a combination (nothing: it is free)
 #   nagi keys opens <id>…                         "Opens with <keys>", the ones that are on
 #   nagi keys apply | check [--json]              write <config>/hypr/keys.lua / what doctor says
@@ -3686,7 +3688,7 @@ launch_die() {
   die "launch: $1"
 }
 
-# The launcher's root (HYPR + SPACE), since 45d. The Vicinae it replaced is still installed and
+# The launcher's root (SUPER + SPACE), since 45d. The Vicinae it replaced is still installed and
 # is opened by hand (`vicinae toggle`, after `vicinae server`).
 launch_apps() {
   if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then

@@ -1,9 +1,9 @@
 {
   "shortcuts": {
-    "apps/apps": "HYPR + A",
-    "downloads/downloads": "HYPR + SHIFT + D",
-    "screenshots/screenshots": "HYPR + SHIFT + S",
-    "clipboard/clipboard": "HYPR + SHIFT + V"
+    "apps/apps": "SUPER + A",
+    "downloads/downloads": "SUPER + D",
+    "screenshots/screenshots": "SUPER + SHIFT + S",
+    "clipboard/clipboard": "SUPER + V"
   },
   "recent": { "halfLifeDays": 7, "count": 5, "exclude": [] }
 }

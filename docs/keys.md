@@ -5,8 +5,10 @@ The binds of Nagi's base config (`default/hypr/bindings.lua`). Generated, don't 
 On a running system `nagi keys` lists yours, `~/.config/hypr/user.lua`'s included, and
 Settings > Shortcuts (or `nagi keys set`) changes them.
 
-"HYPR" is `CTRL + ALT + SUPER` held together (a remapped Caps Lock): the table spells it
-out. `~/.config/hypr/user.lua` loads after these; the Settings pages' file loads after it.
+The launcher's own keys (Applications `SUPER + A`, Clipboard `SUPER + V`, Downloads
+`SUPER + D`, Screenshots `SUPER + SHIFT + S`) come from `default/nagi/launcher.json`.
+`nagi keys scheme hyper` moves these four, the launcher and the Nagi menu to HYPR
+(`CTRL + ALT + SUPER` on one key). `~/.config/hypr/user.lua` loads after these; the Settings pages' file loads after it.
 
 "code:49": bound by the physical key (left of 1). "also locked": works on the lock screen too.
 
@@ -17,8 +19,8 @@ out. `~/.config/hypr/user.lua` loads after these; the Settings pages' file loads
 | `SUPER + SHIFT + B` | Browser |  |
 | `SUPER + SHIFT + F` | File manager |  |
 | `SUPER + SHIFT + N` | Editor |  |
-| `SUPER + CTRL + ALT + SPACE` | Launcher |  |
-| `SUPER + SHIFT + CTRL + ALT + SPACE` | Nagi menu |  |
+| `SUPER + SPACE` | Launcher |  |
+| `SUPER + SHIFT + SPACE` | Nagi menu |  |
 | `SUPER + CTRL + C` | Capture menu |  |
 | `SUPER + ESCAPE` | Power menu |  |
 | `XF86PowerOff` | Power menu (power button) |  |

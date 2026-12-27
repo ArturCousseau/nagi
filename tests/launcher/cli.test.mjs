@@ -133,13 +133,13 @@ test("shortcuts: defaults, conflicts, bad keys, the generated binds", () => {
   const h = home()
   install(h, "t-list")
   writeFileSync(join(h, "binds.json"), JSON.stringify([{ modmask: 76, key: "L", description: "Lock", submap: "" },
-    { modmask: 76, key: "A", description: "Nagi launcher: Applications", submap: "" }, { modmask: 76, key: "SPACE", description: "Launcher: Vicinae", submap: "" }]))
+    { modmask: 64, key: "A", description: "Nagi launcher: Applications", submap: "" }, { modmask: 76, key: "SPACE", description: "Launcher: Vicinae", submap: "" }]))
   writeFileSync(join(h, "config/launcher.json"), JSON.stringify({ shortcuts: {
     "t-list/items": "HYPR + L", "t-list": "SUPER + SHIFT + I", "t-list/ping": "HYPR + SPACE", "nope": "HYPR + N", "t-list/x": "HYPR + + " } }))
   const r = JSON.parse(nagi(h, ["shortcuts", "--json"]).stdout)
   const by = Object.fromEntries(r.list.map(s => [s.command, s]))
   assert.equal(by["apps/apps"].state, "ok", "its own old bind is not a conflict")
-  assert.deepEqual(plain(by["apps/apps"].caps), ["HYPR", "A"])
+  assert.deepEqual(plain(by["apps/apps"].caps), ["Super", "A"])
   assert.match(by["t-list/items"].reason, /binds it already \(Lock\)/)
   assert.deepEqual([by["t-list"].state, by["t-list"].combo], ["ok", "SUPER + SHIFT + I"])
   assert.match(by["t-list/ping"].reason, /binds it already \(Launcher: Vicinae\)/)
@@ -148,7 +148,7 @@ test("shortcuts: defaults, conflicts, bad keys, the generated binds", () => {
   assert.notEqual(nagi(h, ["shortcuts", "check"]).status, 0)
   assert.equal(nagi(h, ["shortcuts", "apply"]).status, 0)
   const lua = readFileSync(join(h, "config/hypr/launcher.lua"), "utf8")
-  assert.match(lua, /hl\.bind\("CTRL \+ ALT \+ SUPER \+ A", open\("apps\/apps"\), \{ description = "Nagi launcher: Applications" \}\)/)
+  assert.match(lua, /hl\.bind\("SUPER \+ A", open\("apps\/apps"\), \{ description = "Nagi launcher: Applications" \}\)/)
   assert.match(lua, /hl\.bind\("SUPER \+ SHIFT \+ I", open\("t-list"\)/)
   assert.match(lua, /-- left out: t-list\/items \(HYPR \+ L\)/)
   assert.doesNotMatch(lua, /\+ L"/)
@@ -161,7 +161,7 @@ test("shortcuts: defaults, conflicts, bad keys, the generated binds", () => {
   nagi(c, ["shortcuts", "apply"])
   assert.equal(nagi(c, ["shortcuts", "check"]).status, 0)
   const caps = JSON.parse(nagi(c, ["caps"]).stdout)
-  assert.deepEqual(caps, { "apps/apps": ["HYPR", "A"], "downloads/downloads": ["HYPR", "Shift", "D"], "screenshots/screenshots": ["HYPR", "Shift", "S"], "clipboard/clipboard": ["HYPR", "Shift", "V"] })
+  assert.deepEqual(caps, { "apps/apps": ["Super", "A"], "downloads/downloads": ["Super", "D"], "screenshots/screenshots": ["Super", "Shift", "S"], "clipboard/clipboard": ["Super", "V"] })
 })
 
 test("nagi app index: paths and the entries that say Hidden", () => {
