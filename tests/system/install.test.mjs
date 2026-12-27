@@ -27,7 +27,7 @@ function setup(t) {
   // a clean environment: nothing of the real session
   const env = { PATH: [fakeSession, fakeBin, join(home, ".local/bin"), process.env.PATH].join(":"),
     HOME: home, XDG_CONFIG_HOME: config, XDG_STATE_HOME: join(home, ".local/state"), XDG_DATA_HOME: join(home, ".local/share"),
-    XDG_RUNTIME_DIR: join(dir, "run"), NAGI_FAKE_SYSTEM: fake, NAGI_SYSROOT: sys, NAGI_PROC_DIR: join(dir, "proc"), LANG: "C.UTF-8" }
+    XDG_RUNTIME_DIR: join(dir, "run"), NAGI_FAKE_SYSTEM: fake, NAGI_SYSROOT: sys, NAGI_PROC_DIR: join(dir, "proc"), NAGI_APP_DIRS: join(dir, "data"), LANG: "C.UTF-8" }
   assertFakes(env)
   assertSessionFakes(env)
   const run = (cmd, args, extra) => spawnSync(cmd, args, { encoding: "utf8", env: { ...env, ...extra } })
@@ -72,14 +72,17 @@ test("first run, then a second one that changes nothing", t => {
   // no input: no root step runs, so sudo is pacman and system services only
   assert.ok(c.filter(x => x.startsWith("sudo ")).every(x => /^sudo (pacman -S|systemctl enable --now) /.test(x)))
   assert.match(first.stdout, /HandlePowerKey=ignore/)
-  assert.match(first.stdout, new RegExp("0 fail, " + (7 + (CLIP ? 1 : 0)) + " warn"))
+  assert.match(first.stdout, new RegExp("0 fail, " + (9 + (CLIP ? 1 : 0)) + " warn"))
   assert.ok(c.includes("systemctl --user enable hyprpolkitagent.service"))
   assert.ok(c.includes("systemctl --user enable gnome-keyring-daemon.socket"))
   const pac = c.find(x => x.startsWith("sudo pacman -S --needed "))
-  for (const p of ["chromium", "hyprpolkitagent", "xdg-desktop-portal-hyprland", "xdg-desktop-portal-gtk", "gnome-keyring", "wl-clip-persist"])
+  for (const p of ["ghostty", "hyprpolkitagent", "xdg-desktop-portal-hyprland", "xdg-desktop-portal-gtk", "gnome-keyring", "wl-clip-persist"])
     assert.ok(pac.split(" ").includes(p), p)
   assert.equal(readFileSync(join(s.config, "xdg-desktop-portal/hyprland-portals.conf"), "utf8"),
     readFileSync(join(repo, "default/xdg-desktop-portal/hyprland-portals.conf"), "utf8"))
+  // chosen in nagi apps setup: with no terminal to ask in, only said
+  for (const p of ["chromium", "nautilus"]) assert.ok(!pac.split(" ").includes(p), p)
+  assert.match(first.stdout, /== default apps\nto choose the browser, .*: nagi apps setup\n/)
   assert.match(first.stdout, /pam_gnome_keyring\.so auto_start/)
 
   // the dark look: files only where there were none, keys only while unset
@@ -239,7 +242,7 @@ test("doctor: fails on an empty HOME; after the install and root's steps, all ok
   assert.equal(empty.of("service:nagi-shell"), "fail")
 
   assert.equal(s.run(install, []).status, 0)
-  assert.deepEqual(doctor().bad, [...(CLIP ? ["clipboard warn"] : []), "pam warn", "keyring-pam warn", "power-key warn", "snapshots warn",
+  assert.deepEqual(doctor().bad, ["browser warn", "default-apps warn", ...(CLIP ? ["clipboard warn"] : []), "pam warn", "keyring-pam warn", "power-key warn", "snapshots warn",
     "greeter-copy warn", "greeter-state warn", "tuigreet warn"])
   // inside the session, an enabled service that isn't running is worth a warning
   assert.equal(doctor({ NAGI_HYPR: "1" }).of("service:nagi-shell"), "warn")
@@ -267,7 +270,7 @@ test("doctor: fails on an empty HOME; after the install and root's steps, all ok
   writeFileSync(join(s.sys, "etc/pam.d/greetd"), "auth       optional     pam_gnome_keyring.so\n")
   assert.equal(s.run("systemctl", ["enable", "--now", "limine-snapper-sync.service"]).status, 0)
   // the greeter's side (tests/system/greeter-install.test.mjs)
-  assert.deepEqual(doctor().bad, [...(CLIP ? ["clipboard warn"] : []), "greeter-copy warn", "greeter-state warn", "tuigreet warn"])
+  assert.deepEqual(doctor().bad, ["browser warn", "default-apps warn", ...(CLIP ? ["clipboard warn"] : []), "greeter-copy warn", "greeter-state warn", "tuigreet warn"])
 
   writeFileSync(join(s.config, "hypr/user.lua"), "hl.config({\n")
   const luac = spawnSync("sh", ["-c", "command -v luac"]).status === 0
@@ -360,9 +363,28 @@ test("a portals choice of yours is never written over or hidden", t => {
   }
 })
 
-test("the default dock pins only what packages.txt installs", () => {
+test("doctor: no Ghostty is a fail, no browser a warning, one warning for every type with no app or one that is gone", t => {
+  const s = setup(t)
+  const of = id => JSON.parse(s.run(nagi, ["doctor", "--json"]).stdout).checks.find(c => c.id === id)
+  assert.equal(of("package:ghostty").status, "fail")
+  assert.deepEqual([of("browser").status, of("browser").fix], ["warn", "nagi apps setup"])
+  const apps = join(s.env.NAGI_APP_DIRS, "applications"), state = join(s.env.NAGI_FAKE_SYSTEM, "state.json")
+  mkdirSync(apps, { recursive: true })
+  const add = (id, mime) => writeFileSync(join(apps, id), `[Desktop Entry]\nType=Application\nName=x\nExec=x\nMimeType=${mime};\n`)
+  add("test-browser.desktop", "x-scheme-handler/http"); add("test-editor.desktop", "text/plain"); add("all.desktop", "image/png")
+  const st = JSON.parse(readFileSync(state, "utf8"))
+  for (const m of ["image/png", "application/pdf", "audio/mpeg"]) st.mime.defaults[m] = "all.desktop"
+  writeFileSync(state, JSON.stringify(st))
+  assert.equal(of("browser").status, "ok")
+  assert.deepEqual([of("default-apps").text, of("default-apps").fix], ["no default app for: files (test-files.desktop is gone), video", "nagi apps setup"])
+  st.mime.defaults["video/mp4"] = st.mime.defaults["inode/directory"] = "all.desktop"
+  writeFileSync(state, JSON.stringify(st))
+  assert.equal(of("default-apps").status, "ok")
+})
+
+test("the default dock pins only what packages.txt installs or nagi apps setup suggests", () => {
   const packages = readFileSync(join(repo, "packages.txt"), "utf8").split("\n").map(l => l.replace(/#.*/, "").trim()).filter(Boolean)
-  const owner = { "com.mitchellh.ghostty": "ghostty", chromium: "chromium", "org.gnome.Nautilus": "nautilus" }
+  const { apps } = JSON.parse(readFileSync(join(repo, "default/nagi/apps.json"), "utf8"))
   for (const id of JSON.parse(readFileSync(join(repo, "default/nagi/dock.json"), "utf8")).pinned)
-    assert.ok(packages.includes(owner[id]), id + " is pinned: its package goes into packages.txt")
+    assert.ok(apps.some(a => a.desktop === id + ".desktop" && a.suggested && (!a.required || packages.includes(a.package))), id + " is pinned: it is a suggested app of apps.json")
 })

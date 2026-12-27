@@ -2,7 +2,8 @@
 # Nagi's installer, for a freshly installed CachyOS. Run it from the clone: the repo stays
 # where it is. Safe to run again.
 #
-#   ./install.sh              packages, user files, user services, then `nagi doctor`
+#   ./install.sh              packages, user files, user services, the default apps (nagi apps
+#                             setup, in a terminal), then `nagi doctor`
 #   ./install.sh --dry-run    print every action, do nothing
 #
 # sudo for pacman / yay / paru, to enable system services and for the root steps: each of
@@ -397,6 +398,18 @@ Logging in, one of:
 Snapshots come from the system: choose Btrfs + Limine in the CachyOS installer.
 Then log out and in again (the dark Qt theme and icons are read at the session's start).
 STEPS
+
+# ------------------------------------------------------------------ default apps
+
+# the browser, the file manager, the viewers: chosen, not in packages.txt
+step "default apps"
+if ((DRY)); then
+  say "would run: nagi apps setup"
+elif [[ -t 0 && -t 1 ]]; then
+  "$REPO/bin/nagi" apps setup || say "to choose them later: nagi apps setup"
+else
+  say "to choose the browser, the file manager and the other apps: nagi apps setup"
+fi
 
 # ------------------------------------------------------------------ check
 

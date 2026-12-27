@@ -86,5 +86,4 @@ pacman-contrib            # checkupdates
 
 # apps the defaults point at
 ghostty                   # terminal (pinned in the default dock)
-chromium                  # web browser (pinned in the default dock)
-nautilus                  # files (pinned in the default dock; "show in files")
+# the browser, the files, the viewers…: chosen in nagi apps setup (default/nagi/apps.json)

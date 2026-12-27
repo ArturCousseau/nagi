@@ -66,6 +66,58 @@ check_packages() {
   done
 }
 
+# ------------------------------------------------------------------ default apps
+
+# is this desktop entry there? ("a-b.desktop" may be a/b.desktop)
+entry_there() {
+  local dir
+  for dir in "${APP_DIRS[@]}"; do
+    [[ -n $dir ]] || continue
+    if [[ -f $dir/applications/$1 || -f $dir/applications/${1/-//} ]]; then return 0; fi
+  done
+  return 1
+}
+
+# a browser, and an app that opens each of the types `nagi apps setup` asks about
+check_apps() {
+  local -a APP_DIRS files=() bad=()
+  local dir pair id browser=0
+  if [[ -n ${NAGI_APP_DIRS:-} ]]; then IFS=: read -ra APP_DIRS <<<"$NAGI_APP_DIRS"
+  else IFS=: read -ra APP_DIRS <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+  fi
+  for dir in "${APP_DIRS[@]}"; do
+    [[ -z $dir ]] || files+=("$dir"/applications/*.desktop)
+  done
+  if grep -qsE '^MimeType=.*x-scheme-handler/https?(;|$)' "${files[@]}" /dev/null; then
+    browser=1
+    check browser ok "a web browser is installed"
+  else
+    check browser warn "no web browser is installed" "nagi apps setup"
+  fi
+  command -v xdg-mime >/dev/null && command -v xdg-settings >/dev/null || return 0
+  if command -v node >/dev/null; then
+    # unset is fine: the first one found is used
+    id=$("$REPO/bin/nagi" default-app terminal 2>/dev/null)
+    [[ -z $id ]] || entry_there "$id" || bad+=("terminal ($id is gone)")
+  fi
+  for pair in browser: files:inode/directory "text editor:text/plain" images:image/png PDF:application/pdf video:video/mp4 music:audio/mpeg; do
+    if [[ $pair == browser: ]]; then
+      ((browser)) || continue
+      id=$(xdg-settings get default-web-browser 2>/dev/null)
+    else
+      id=$(xdg-mime query default "${pair#*:}" 2>/dev/null)
+    fi
+    if [[ -z $id ]]; then bad+=("${pair%%:*}")
+    elif ! entry_there "$id"; then bad+=("${pair%%:*} ($id is gone)")
+    fi
+  done
+  if ((${#bad[@]})); then
+    check default-apps warn "no default app for: $(printf '%s, ' "${bad[@]}" | sed 's/, $//')" "nagi apps setup"
+  else
+    check default-apps ok "every type has a default app"
+  fi
+}
+
 # ------------------------------------------------------------------ user files
 
 check_command() {
@@ -654,6 +706,7 @@ check_greeter() {
 
 check_packages packages.txt "sudo pacman"
 check_packages packages-aur.txt "$(command -v yay >/dev/null && echo yay || echo paru)"
+check_apps
 check_command
 check_hypr_main
 check_user_lua
