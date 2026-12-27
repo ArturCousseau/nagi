@@ -14,7 +14,8 @@ function kinds(path, folders) {
   const out = []
   if (under(f.extensions) || (f.tools || []).indexOf(path) >= 0) out.push("extensions")
   if (under(f.apps)) out.push("apps")
-  if (f.config && path === f.config + "/launcher.json") out.push("shortcuts", "recents")
+  if (f.config && path === f.config + "/keys.json") out.push("shortcuts")
+  if (f.config && path === f.config + "/launcher.json") out.push("recents")
   if (f.state && path === f.state + "/launcher.json") out.push("favorites")
   if (f.state && path === f.state + "/launcher-recent.json") out.push("recents")
   return out

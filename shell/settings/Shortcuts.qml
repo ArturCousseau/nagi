@@ -103,7 +103,7 @@ Singleton {
     const err = Dialogs.ask({
       title: "Reset Nagi's shortcuts to their defaults?",
       button: "Reset",
-      detail: "Every Nagi bind goes back to its key. Launcher hotkeys, aliases and user.lua are left as they are."
+      detail: "Every Nagi and launcher hotkey goes back to its default key. Aliases and user.lua are left as they are."
     }, () => root._change("", ["keys", "reset", "--all"]))
     if (err) console.warn("settings: " + err)
   }

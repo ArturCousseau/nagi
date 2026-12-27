@@ -229,25 +229,9 @@ check_wallpaper() {
   fi
 }
 
-# the launcher's shortcuts (launcher.json → <config>/hypr/launcher.lua): one that clashes
-# with a bind Hyprland has, names no command or is not a key, and a file not written since
-check_launcher_shortcuts() {
-  command -v node >/dev/null || return 0
-  command -v jq >/dev/null || return 0
-  local out problems fix
-  out=$("$REPO/bin/nagi" launcher shortcuts check --json 2>/dev/null) || true
-  [[ -n $out ]] || return 0
-  if [[ $(jq -r '.ok' <<<"$out") == true ]]; then
-    check launcher-shortcuts ok "launcher shortcuts: $(jq -r 'if .checked then "no conflicts" else "written (Hyprland not asked)" end' <<<"$out")"
-    return
-  fi
-  problems=$(jq -r '.problems | join("; ")' <<<"$out")
-  fix=$(jq -r '.fix' <<<"$out")
-  check launcher-shortcuts warn "launcher shortcuts: $problems" "$fix"
-}
-
 # the user's keys (keys.json → <config>/hypr/keys.lua): a bad file or id (the defaults are
-# used), a file not written since, a key user.lua binds on top of Nagi's
+# used), a file not written since, a default left out for the user's key, a command of an
+# extension that is gone, a key user.lua binds on top of Nagi's
 check_keys() {
   command -v node >/dev/null || return 0
   command -v jq >/dev/null || return 0
@@ -676,7 +660,6 @@ check_wallpaper
 check_keys
 check_space_key
 check_hypr_loaded
-check_launcher_shortcuts
 check_clipboard
 check_emoji_font
 check_launcher_files

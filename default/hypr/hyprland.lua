@@ -62,12 +62,6 @@ local config_home = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.con
 -- NAGI_HYPR_USER_DIR: another folder, for tests (the nested session).
 load_user((os.getenv("NAGI_HYPR_USER_DIR") or (config_home .. "/hypr")) .. "/user.lua")
 
--- LAUNCHER SHORTCUTS
--- ──────────────────
--- Written by `nagi launcher shortcuts apply` from launcher.json (a bind per launcher
--- command; ones that clash with a bind above are left out, `nagi doctor` says so).
-load_user((os.getenv("NAGI_CONFIG_DIR") or (config_home .. "/nagi")) .. "/hypr/launcher.lua")
-
 -- SETTINGS
 -- ────────
 -- Last: what the Settings pages set always wins.

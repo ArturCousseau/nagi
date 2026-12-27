@@ -1,9 +1,3 @@
 {
-  "shortcuts": {
-    "apps/apps": "SUPER + A",
-    "downloads/downloads": "SUPER + D",
-    "screenshots/screenshots": "SUPER + SHIFT + S",
-    "clipboard/clipboard": "SUPER + V"
-  },
   "recent": { "halfLifeDays": 7, "count": 5, "exclude": [] }
 }

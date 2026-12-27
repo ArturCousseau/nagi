@@ -69,6 +69,7 @@ const upgraded = c => c.startsWith("yay -Syu")
 
 test("happy path: checks, list, copy, snapshot, yay, smoke test, record", t => {
   const s = setup(t)
+  writeFileSync(join(s.config, "nagi/launcher.json"), JSON.stringify({ shortcuts: { "emoji/emoji": "SUPER + E" }, aliases: { "apps/apps": "a" } }))
   const r = s.run(nagi, ["update"], "y\n")
   assert.equal(r.status, 0, r.stdout + r.stderr)
   assert.match(r.stdout, /\* hyprland {2}0\.57\.2-1 → 0\.58\.0-1\n\s+https:\/\/github\.com\/hyprwm\/Hyprland\/releases\/tag\/v0\.58\.0/)
@@ -99,6 +100,9 @@ test("happy path: checks, list, copy, snapshot, yay, smoke test, record", t => {
   assert.equal(j.rebootRecommended, true)
   assert.equal(j.configCopy, at)
   assert.ok(Math.abs(Date.now() - Date.parse(j.date)) < 60000)
+  // the older launcher.json's shortcuts are moved on the way (49b)
+  assert.deepEqual(JSON.parse(readFileSync(join(s.config, "nagi/keys.json"), "utf8")), { "emoji/emoji": { keys: "SUPER + E" } })
+  assert.deepEqual(JSON.parse(readFileSync(join(s.config, "nagi/launcher.json"), "utf8")), { aliases: { "apps/apps": "a" } })
 })
 
 test("a no at the list changes nothing", t => {
@@ -114,10 +118,14 @@ test("a no at the list changes nothing", t => {
 
 test("nothing to update: no question, no snapshot", t => {
   const s = setup(t, { updates: { repo: [], aur: [] } })
+  writeFileSync(join(s.config, "nagi/launcher.json"), JSON.stringify({ shortcuts: { "emoji/emoji": "SUPER + E" }, aliases: { "apps/apps": "a" } }))
   const r = s.run(update, [])
   assert.equal(r.status, 0, r.stderr)
   assert.match(r.stdout, /Nothing to update/)
   assert.ok(!s.calls().some(c => created(c) || upgraded(c)))
+  // the older launcher.json's shortcuts are moved on the way (49b)
+  assert.deepEqual(JSON.parse(readFileSync(join(s.config, "nagi/keys.json"), "utf8")), { "emoji/emoji": { keys: "SUPER + E" } })
+  assert.deepEqual(JSON.parse(readFileSync(join(s.config, "nagi/launcher.json"), "utf8")), { aliases: { "apps/apps": "a" } })
 })
 
 test("the update asks nothing: yay takes its defaults", t => {

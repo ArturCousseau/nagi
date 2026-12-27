@@ -5,7 +5,8 @@
 -- ║  description: `nagi keys`, docs/keys.md and Settings > Shortcuts     ║
 -- ║  come from them. An id: the user may change its key or turn it off   ║
 -- ║  (keys.json → <config>/hypr/keys.lua, `nagi keys set`); id false:    ║
--- ║  read only. Personal binds go in ~/.config/hypr/user.lua.            ║
+-- ║  read only. keys "": no key until the user gives it one. An id with  ║
+-- ║  "/" is a launcher command. Personal binds: ~/.config/hypr/user.lua. ║
 -- ╚══════════════════════════════════════════════════════════════════════╝
 
 local nagi = "'" .. (nagi_path or os.getenv("NAGI_PATH")) .. "/bin/nagi' "
@@ -17,7 +18,7 @@ end
 -- The launcher's keys (47b2): the shell is told by an event on Hyprland's own socket, which it
 -- reads already, so no process stands between the key and the window. A shell that isn't there
 -- has none of its layers: then the command runs, and a notice of Hyprland's says why nothing
--- opened. A global: <config>/hypr/launcher.lua uses it. key: "" (the root), "ext" or "ext/cmd".
+-- opened. A global. key: "" (the root), "ext" or "ext/cmd".
 function nagi_launcher(key)
   return function()
     for _, l in ipairs(hl.get_layers({})) do
@@ -37,7 +38,10 @@ end
 -- ════════════════════════════════════════════════════════════════════════
 -- `<config>/hypr/keys.lua`, written by `nagi keys`: return { [id] = { keys = "…", off = true } }.
 -- A bind is born on its key, nothing is unbound afterwards. A file or an entry that is wrong
--- never takes a bind away: the default is bound.
+-- never takes a bind away: the default is bound. A key the user chose wins over a default on the
+-- same key, also one that comes with an update: the default is left out (`nagi doctor` says so).
+-- A command of an extension that isn't Nagi's has { keys, name, file } (its manifest): bound at
+-- the end of this file while the manifest is there.
 
 local overrides = {}
 local function load_overrides()
@@ -76,9 +80,42 @@ end
 -- nagi_binds_dump (bin/nagi-binds.lua): the defaults, as data
 if not nagi_binds_dump then load_overrides() end
 
+-- one spelling per combination, to compare them ("shift + SUPER + a": "SHIFT SUPER A");
+-- code:49 is the key left of 1
+local function combo(keys)
+  local parts = {}
+  for part in keys:gmatch("[^+]+") do parts[#parts + 1] = (part:gsub("%s", "")):upper() end
+  local key = table.remove(parts) or ""
+  table.sort(parts)
+  parts[#parts + 1] = key == "CODE:49" and "GRAVE" or key
+  return table.concat(parts, " ")
+end
+
+local function exists(path)
+  local f = io.open(path, "r")
+  if f then f:close() end
+  return f ~= nil
+end
+
+local extension_commands = {}   -- the ids with a manifest, in order
+local claimed = {}              -- a combination → the id the user gave it to
+for id, own in pairs(overrides) do
+  if type(id) == "string" and type(own) == "table" and own.off ~= true and type(own.keys) == "string" and own.keys ~= "" and valid(own.keys) then
+    local command = type(own.file) == "string" and type(own.name) == "string"
+    if not command then claimed[combo(own.keys)] = id
+    elseif id:match("^[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*$") and exists(own.file) then
+      claimed[combo(own.keys)] = id
+      extension_commands[#extension_commands + 1] = id
+    end
+  end
+end
+table.sort(extension_commands)
+
 -- what was asked for, in order: bin/nagi-binds.lua reads it
 nagi_binds = {}
 local category = ""
+local bound = {}      -- the ids on the key the user chose
+local left_out = {}   -- defaults on a key the user gave to another bind
 
 local function bind(id, keys, action, opts, group)
   nagi_binds[#nagi_binds + 1] = { id = id or "", category = category, keys = keys,
@@ -89,9 +126,18 @@ local function bind(id, keys, action, opts, group)
     if own.off == true then return end
     if type(own.keys) == "string" then
       if own.keys == "" then return end
-      if valid(own.keys) and pcall(hl.bind, own.keys, action, opts) then return end
+      if valid(own.keys) and pcall(hl.bind, own.keys, action, opts) then
+        bound[id] = true
+        return
+      end
       print("Nagi: keys of '" .. id .. "' are not a key, the default is used: " .. own.keys)
     end
+  end
+  if keys == "" then return end
+  local holder = claimed[combo(keys)]
+  if holder and holder ~= id then
+    left_out[#left_out + 1] = { holder = holder, keys = keys, action = action, opts = opts }
+    return
   end
   hl.bind(keys, action, opts)
 end
@@ -110,17 +156,47 @@ local ALTTAB = { id = "", name = "", reason = "ALT is watched by Nagi" }
 category = "Apps"
 bind("terminal", "SUPER + RETURN", run("launch terminal"), { description = "Terminal" })
 bind("browser", "SUPER + SHIFT + RETURN", run("launch browser"), { description = "Browser" })
-bind("browser-alt", "SUPER + SHIFT + B", run("launch browser"), { description = "Browser" })
+bind("browser-alt", "", run("launch browser"), { description = "Browser" })
 bind("files", "SUPER + SHIFT + F", run("launch files"), { description = "File manager" })
 bind("editor", "SUPER + SHIFT + N", run("launch editor"), { description = "Editor" })
 
--- MENU, POWER, LOCK
--- ─────────────────
--- launcher, nagi-menu and launcher.json's four: `nagi keys scheme hyper` moves them to HYPR
+-- LAUNCHER
+-- ────────
+-- launcher, nagi-menu and the four commands with a key: `nagi keys scheme hyper` moves them to HYPR
 category = "Nagi"
 bind("launcher", "SUPER + SPACE", nagi_launcher(""), { description = "Launcher" })
 bind("nagi-menu", "SUPER + SHIFT + SPACE", nagi_launcher("nagi"), { description = "Nagi menu" })
 bind("capture-menu", "SUPER + CTRL + C", nagi_launcher("nagi/capture"), { description = "Capture menu" })
+
+-- Its own extensions' commands (shell/launcher/extensions/*/manifest.json: the same ids and names)
+category = "Launcher"
+for _, c in ipairs({
+  { "apps/apps", "SUPER + A", "Applications" },
+  { "clipboard/clipboard", "SUPER + V", "Clipboard History" },
+  { "downloads/downloads", "SUPER + D", "Downloads" },
+  { "screenshots/screenshots", "SUPER + SHIFT + S", "Screenshots" },
+  { "emoji/emoji", "", "Emoji" },
+  { "files/files", "", "Files" },
+  { "math/math", "", "Math" },
+  { "nagi/nagi", "", "Nagi Menu" },
+  { "nagi/capture", "", "Capture" },
+  { "nagi/toggle", "", "Toggle" },
+  { "nagi/theme", "", "Switch Theme" },
+  { "nagi/wallpaper", "", "Change Wallpaper" },
+  { "nagi/lock", "", "Lock" },
+  { "nagi/suspend", "", "Suspend" },
+  { "nagi/restart", "", "Restart" },
+  { "nagi/shutdown", "", "Shut Down" },
+  { "nagi/logout", "", "Log Out" },
+  { "nagi/clear-recent", "", "Clear Recent" },
+  { "nagi/about", "", "About Nagi" },
+}) do
+  bind(c[1], c[2], nagi_launcher(c[1]), { description = c[3] })
+end
+
+-- POWER, LOCK
+-- ───────────
+category = "Nagi"
 bind("power-menu", "SUPER + ESCAPE", run("power menu"), { description = "Power menu" })
 bind("power-button", "XF86PowerOff", run("power menu"), { description = "Power menu (power button)" })
 bind("lock", "SUPER + CTRL + L", run("system lock"), { description = "Lock the screen" })
@@ -152,13 +228,13 @@ bind("record", "ALT + PRINT", run("record toggle"), { description = "Record the 
 -- ─────
 category = "Windows"
 bind("window.close", "SUPER + W", hl.dsp.window.close(), { description = "Close window" })
-bind("window.close-alt", "SUPER + Q", hl.dsp.window.close(), { description = "Close window" })
+bind("window.close-alt", "", hl.dsp.window.close(), { description = "Close window" })
 bind("window.minimize", "SUPER + M", run("window minimize"), { description = "Minimize window" })
 bind("window.float", "SUPER + T", hl.dsp.window.float({ action = "toggle" }), { description = "Float / tile window" })
 bind("window.fullscreen", "SUPER + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }), { description = "Full screen" })
 bind("window.maximize", "SUPER + ALT + F", hl.dsp.window.fullscreen({ mode = "maximized" }), { description = "Maximize" })
 bind("window.split", "SUPER + J", hl.dsp.layout("togglesplit"), { description = "Turn the split" })
-bind("window.pseudo", "SUPER + P", hl.dsp.window.pseudo(), { description = "Pseudo-tile window" })
+bind("window.pseudo", "", hl.dsp.window.pseudo(), { description = "Pseudo-tile window" })
 
 -- FOCUS, SWAP, RESIZE
 -- ───────────────────
@@ -339,6 +415,20 @@ for _, m in ipairs({
   { "media.previous", "XF86AudioPrev", "media previous", "Previous track", false },
 }) do
   bind(m[1], m[2], run(m[3]), { description = m[4], locked = true, repeating = m[5] })
+end
+
+
+-- ════════════════════════════════════════════════════════════════════════
+-- THE USER'S EXTENSIONS, AND WHAT WAS LEFT OUT
+-- ════════════════════════════════════════════════════════════════════════
+
+for _, id in ipairs(extension_commands) do
+  local own = overrides[id]
+  if pcall(hl.bind, own.keys, nagi_launcher(id), { description = own.name }) then bound[id] = true end
+end
+-- the bind that was to take the key is not there (an id Nagi no longer has): the default is
+for _, b in ipairs(left_out) do
+  if not bound[b.holder] then hl.bind(b.keys, b.action, b.opts) end
 end
 
 

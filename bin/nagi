@@ -32,10 +32,7 @@
 #                                                 ~/.config/nagi/launcher/extensions) and state
 #   nagi launcher ext new <name>                  a working skeleton in the user's folder
 #   nagi launcher ext secret set|clear|status <ext> <id>   an extension's secret (Secret Service)
-#   nagi launcher shortcuts [list] [--json]       launcher.json's shortcuts and their conflicts
-#   nagi launcher shortcuts apply | check [--json]  write <config>/hypr/launcher.lua / check it
-#   nagi launcher shortcuts set <cmd> <keys|none> one command's key: checked (a taken key is
-#                                                 refused), saved in launcher.json, applied
+#                                                 (a command's key: nagi keys set ext/cmd <keys>)
 #   nagi clipboard status [--json] | wipe        the clipboard history (cliphist): the service, its entries;
 #                                                 watch / store are what nagi-clipboard.service runs
 #   nagi launcher submap hold [seconds]           (the Configure page) an empty Hyprland submap while
@@ -342,13 +339,16 @@
 #                                                 the running Hyprland's binds that have a
 #                                                 description (--defaults: Nagi's, docs/keys.md)
 #   nagi keys list [--json]                       every shortcut: Nagi's, the launcher's, user.lua's
-#   nagi keys set <id> <keys|none>                change a key (a taken one is refused)
+#   nagi keys set <id> <keys|none> [--json]       change a key (a taken one is refused); a
+#                                                 launcher command's id is "ext/cmd" (apps/apps)
 #   nagi keys on|off <id> | reset <id|--all>      turn a shortcut on or off, back to the default
 #   nagi keys scheme [super|hyper]                the launcher's six keys on SUPER (the default)
 #                                                 or HYPR; alone: super, hyper or custom
 #   nagi keys who <keys>                          what uses a combination (nothing: it is free)
 #   nagi keys opens <id>…                         "Opens with <keys>", the ones that are on
 #   nagi keys apply | check [--json]              write <config>/hypr/keys.lua / what doctor says
+#   nagi keys migrate [--dry-run]                 move an older launcher.json's shortcuts to
+#                                                 keys.json (install.sh and nagi update do it)
 #   nagi toggle nightlight                        not implemented yet
 #   nagi wallpaper [set <file>|clear]             the older name of `nagi theme wallpaper`
 #   nagi style theme|font                         not implemented yet
@@ -1494,7 +1494,7 @@ cmd_menu() {
 }
 
 # ------------------------------------------------------------------ launcher
-# The launcher lives in the shell (shell/launcher); its extensions and shortcuts in
+# The launcher lives in the shell (shell/launcher); its extensions in
 # bin/nagi-launcher.mjs (docs/agents/launcher-extensions.md).
 
 launcher_js() {
@@ -1550,9 +1550,9 @@ cmd_clipboard() {
 
 cmd_launcher() {
   local action=${1:-toggle} out json
-  local usage="usage: nagi launcher [open|close|toggle] [ext[/cmd]] | status [--json] | ext list|new|secret | shortcuts [list|apply|check|set] | config pref|alias | favorite add|remove|up|down|list | recent list|remove|clear"
+  local usage="usage: nagi launcher [open|close|toggle] [ext[/cmd]] | status [--json] | ext list|new|secret | config pref|alias | favorite add|remove|up|down|list | recent list|remove|clear"
   case $action in
-    ext | shortcuts | caps | config | favorite | recent | folders) launcher_js "$@" ;;
+    ext | shortcuts | commands | config | favorite | recent | folders) launcher_js "$@" ;;
     submap) launcher_submap "${2:-}" "${3:-}" ;;
     open | close | toggle)
       (($# <= 2)) || die "$usage"

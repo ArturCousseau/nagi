@@ -6,18 +6,15 @@
 // ║    ext list [--json]          the extensions and their state         ║
 // ║    ext new <name>             a working skeleton (user folder)       ║
 // ║    ext secret set|clear|status <ext> <id>   the Secret Service       ║
-// ║    shortcuts [list] [--json]  launcher.json's shortcuts, conflicts   ║
-// ║    shortcuts apply            writes <config>/hypr/launcher.lua      ║
-// ║    shortcuts check [--json]   exit 1 on conflicts / a stale file     ║
-// ║    shortcuts set <cmd> <keys|none> [--json]   one command's key, checked ║
+// ║    commands                   every command, JSON (`nagi keys`)      ║
 // ║    config pref <ext> <id> <json value>   an extension preference      ║
 // ║    config alias <cmd|key> <alias|none>   a command's or app's alias   ║
 // ║    recent open|remove|clear|list        opened items, frecency       ║
 // ║    folders [<path>…]          what the shell watches for changes     ║
 // ║  Format: docs/agents/launcher-extensions.md.                         ║
 // ╚══════════════════════════════════════════════════════════════════════╝
-// Env (tests): NAGI_PATH, NAGI_CONFIG_DIR, XDG_CONFIG_HOME, XDG_DATA_HOME,
-// NAGI_LAUNCHER_BINDS (a file with `hyprctl binds -j`'s answer, instead of asking Hyprland)
+// The commands' keys are `nagi keys`' (bin/nagi-keys.mjs).
+// Env (tests): NAGI_PATH, NAGI_CONFIG_DIR, XDG_CONFIG_HOME, XDG_DATA_HOME
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync, chmodSync, renameSync, accessSync, constants } from "node:fs"
 import { spawnSync } from "node:child_process"
@@ -32,8 +29,6 @@ const CONFIG = process.env.NAGI_CONFIG_DIR || join(process.env.XDG_CONFIG_HOME |
 const DATA = process.env.XDG_DATA_HOME || join(HOME, ".local/share")
 const NATIVE = join(REPO, "shell/launcher/extensions")
 const USER = join(CONFIG, "launcher/extensions")
-const HYPR_FILE = join(CONFIG, "hypr/launcher.lua")
-const BIND_TAG = "Nagi launcher: "
 
 function die(msg, code = 1) {
   process.stderr.write("nagi: " + msg + "\n")
@@ -253,112 +248,29 @@ function extSecret(op, extId, id) {
   }
 }
 
-// ------------------------------------------------------------------ shortcuts
+// ------------------------------------------------------------------ commands
 
-// combinations are read, drawn and compared as everywhere in Nagi (shell/js/combo.js)
-const Combo = pure("js/combo.js")
-const parseCombo = spec => Combo.parse(spec)
-const caps = spec => parseCombo(spec) ? Array.from(Combo.capsFor(spec)) : []
-
-// launcher.json: the repo's defaults, then the user's (same keys win; "" or null: none);
-// `shortcutsOff` { "ext/cmd": true }: the key is kept, not bound
-function config() {
-  const base = readJson(join(REPO, "default/nagi/launcher.json")) || {}
+// `commands`: every command there is, for `nagi keys`. file: its extension's manifest
+function commandsList() {
   const user = readJson(join(CONFIG, "launcher.json"))
-  const defaults = isObject(base.shortcuts) ? base.shortcuts : {}
-  const shortcuts = Object.assign({}, defaults, isObject(user) && isObject(user.shortcuts) ? user.shortcuts : {})
-  const off = isObject(user) && isObject(user.shortcutsOff) ? user.shortcutsOff : {}
-  return { shortcuts, defaults, off, userValid: user === undefined || isObject(user) }
-}
-
-// the binds Hyprland has now, other than the launcher's own
-function liveBinds() {
-  let list
-  if (process.env.NAGI_LAUNCHER_BINDS) list = readJson(process.env.NAGI_LAUNCHER_BINDS)
-  else {
-    const r = spawnSync("hyprctl", ["binds", "-j"], { encoding: "utf8" })
-    try { list = r.status === 0 ? JSON.parse(r.stdout) : null } catch { list = null }
-  }
-  if (!Array.isArray(list)) return null
-  return list.filter(b => !String(b.description || "").startsWith(BIND_TAG) && !b.mouse && (b.submap || "") === "")
-}
-
-// every shortcut with its state: ok | off | conflict | unknown | invalid
-function shortcuts(override, turningOn) {
-  const conf = config()
-  const map = override || conf.shortcuts
-  const exts = parsed()
-  const binds = liveBinds()
+  const aliases = isObject(user) && isObject(user.aliases) ? user.aliases : {}
   const out = []
-  for (const [key, spec] of Object.entries(map)) {
-    if (spec === null || spec === "") continue
-    const c = parseCombo(spec)
-    const target = Manifest.find(exts, key)
-    const s = { command: key, key: target ? target.cmd.key : key, shortcut: String(spec), combo: c ? c.combo : "", caps: caps(spec), name: target ? target.cmd.name : "", state: "ok", reason: "" }
-    if (!c) Object.assign(s, { state: "invalid", reason: "not a key combination: " + spec })
-    else if (Combo.problem(c)) Object.assign(s, { state: "invalid", reason: spec + " " + Combo.problem(c) })
-    else if (!target) Object.assign(s, { state: "unknown", reason: "no launcher command '" + key + "'" })
-    else if (conf.off[target.cmd.key] === true && target.cmd.key !== turningOn) Object.assign(s, { state: "off", reason: "turned off" })
-    else {
-      const same = out.find(o => o.state === "ok" && o.key === target.cmd.key)
-      const twin = out.find(o => o.state === "ok" && o.combo === c.combo)
-      const taken = binds && binds.find(b => Combo.same(c, { mods: b.modmask, key: String(b.key) }))
-      if (same) Object.assign(s, { state: "conflict", reason: "the same command as " + same.command })
-      else if (twin) Object.assign(s, { state: "conflict", reason: "the same keys as " + twin.command })
-      else if (taken) Object.assign(s, { state: "conflict", reason: "Hyprland binds it already (" + (taken.description || "a bind of user.lua") + ")" })
-    }
-    out.push(s)
+  for (const e of scan()) {
+    const ext = Manifest.parse(e).ext
+    if (!ext) continue
+    for (const c of ext.commands)
+      out.push({ key: c.key, name: c.name, extension: ext.name, icon: c.icon || ext.icon, tint: c.tint,
+                 alias: String(aliases[c.key] || ""), file: join(e.dir, "manifest.json") })
   }
-  return { list: out, checked: binds !== null }
+  process.stdout.write(JSON.stringify(out) + "\n")
 }
 
-function lua(list) {
-  const lines = [
-    "-- Written by `nagi launcher shortcuts apply` from launcher.json (default/nagi/launcher.json,",
-    "-- then " + join(CONFIG, "launcher.json") + "). Don't edit: change launcher.json and apply again.",
-    "local nagi = \"'\" .. (nagi_path or os.getenv(\"NAGI_PATH\")) .. \"/bin/nagi' \"",
-    "-- the base config's (default/hypr/bindings.lua): it tells the shell without a process",
-    "local open = nagi_launcher or function(key) return hl.dsp.exec_cmd(nagi .. \"launcher toggle \" .. key) end",
-    ""
-  ]
-  for (const s of list) {
-    if (s.state === "off") continue
-    if (s.state !== "ok") {
-      lines.push(`-- left out: ${s.command} (${s.shortcut}): ${s.reason}`)
-      continue
-    }
-    lines.push(`hl.bind(${JSON.stringify(s.combo)}, open(${JSON.stringify(s.command)}), { description = ${JSON.stringify(BIND_TAG + s.name)} })`)
-  }
-  return lines.join("\n") + "\n"
-}
-
-function shortcutsList(json) {
-  const r = shortcuts()
-  if (json) {
-    process.stdout.write(JSON.stringify(r) + "\n")
-    return
-  }
-  for (const s of r.list) process.stdout.write(`${s.command.padEnd(24)} ${(s.combo || s.shortcut).padEnd(26)} ${s.state}${s.reason ? "  (" + s.reason + ")" : ""}\n`)
-  if (!r.checked) process.stdout.write("warning: Hyprland's binds could not be read: conflicts not checked\n")
-}
-
-function shortcutsApply(quiet, ifChanged) {
-  const r = shortcuts()
-  const text = lua(r.list)
-  if (ifChanged) {
-    let current = ""
-    try { current = readFileSync(HYPR_FILE, "utf8") } catch {}
-    if (current === text) return
-  }
-  mkdirSync(dirname(HYPR_FILE), { recursive: true })
-  writeFileSync(HYPR_FILE + ".tmp", text)
-  renameSync(HYPR_FILE + ".tmp", HYPR_FILE)
-  if (!quiet) {
-    for (const s of r.list.filter(x => x.state !== "ok" && x.state !== "off")) process.stderr.write(`warning: ${s.command} (${s.shortcut}) left out: ${s.reason}\n`)
-    process.stdout.write(`nagi: wrote ${HYPR_FILE} (${r.list.filter(x => x.state === "ok").length} shortcuts)\n`)
-  }
-  // reload only a Hyprland that loads the file: Nagi's base config, or nested
-  if (process.env.NAGI_HYPR === "1" || process.env.NAGI_NESTED === "1") spawnSync("hyprctl", ["reload"], { stdio: "ignore" })
+// the older `shortcuts …`: the same thing in `nagi keys`
+function shortcutsMoved(verb, args) {
+  const words = args.filter(a => a !== "--json").map(a => /^[\w/-]+$/.test(a) ? a : "'" + a + "'")
+  const now = ["set", "on", "off", "reset"].includes(verb) ? [verb, ...(words.length ? words : ["<ext/cmd>"])].join(" ")
+    : verb === "apply" || verb === "check" ? verb : "list"
+  die("the launcher's shortcuts are in `nagi keys` now: nagi keys " + now, 2)
 }
 
 // the user's launcher.json, to change and write back (everything else in it kept)
@@ -380,129 +292,6 @@ function commandOf(name) {
   const found = Manifest.find(parsed(), name || "")
   if (!found) die(`no launcher command '${name || ""}'`)
   return found
-}
-
-// `shortcuts set <cmd> <keys|none>`: judged first (a taken key is not saved), then written to
-// launcher.json and applied. { ok, shortcut, combo, caps, state, reason }
-function shortcutsSet(name, spec, json) {
-  const found = commandOf(name)
-  const key = found.cmd.key
-  const remove = spec === undefined || ["", "none", "-"].includes(spec.trim().toLowerCase())
-  const user = userConfig()
-  const own = isObject(user.shortcuts) ? Object.assign({}, user.shortcuts) : {}
-  const merged = Object.assign({}, config().shortcuts)
-  const exts = parsed()
-  // every spelling of this command ("apps", "apps/apps") gives way to its one full key
-  for (const k of Object.keys(merged)) {
-    const t = Manifest.find(exts, k)
-    if (t && t.cmd.key === key && k !== key) {
-      merged[k] = ""
-      own[k] = ""
-    }
-  }
-  let result = { ok: true, shortcut: "", combo: "", caps: [], state: "none", reason: "" }
-  const offs = isObject(user.shortcutsOff) ? Object.assign({}, user.shortcutsOff) : {}
-  delete offs[key]   // a new key (or none) turns it on
-  if (remove) {
-    merged[key] = ""
-    own[key] = ""
-  } else {
-    const c = parseCombo(spec)
-    if (!c) {
-      result = { ok: false, shortcut: spec, combo: "", caps: [], state: "invalid", reason: "not a key combination: " + spec }
-    } else if (Combo.problem(c)) {
-      result = { ok: false, shortcut: spec, combo: c.combo, caps: caps(spec), state: "invalid", reason: spec + " " + Combo.problem(c) }
-    } else {
-      merged[key] = spec
-      let mine = shortcuts(merged, key).list.find(x => x.key === key)
-      // a command listed after this one holds the key too: the list only marks the later one
-      const other = shortcuts().list.find(x => x.state === "ok" && x.key !== key && Combo.same(c, parseCombo(x.shortcut)))
-      if (mine && mine.state === "ok" && other) mine = Object.assign({}, mine, { state: "conflict", reason: "the same keys as " + other.command })
-      if (mine && mine.state !== "ok") result = { ok: false, shortcut: spec, combo: mine.combo, caps: mine.caps, state: mine.state, reason: mine.reason }
-      else result = { ok: true, shortcut: spec, combo: c.combo, caps: caps(spec), state: "ok", reason: "" }
-      own[key] = spec
-    }
-  }
-  if (result.ok) {
-    user.shortcuts = own
-    if (Object.keys(offs).length) user.shortcutsOff = offs
-    else delete user.shortcutsOff
-    writeUserConfig(user)
-    shortcutsApply(true)
-  }
-  if (json) process.stdout.write(JSON.stringify(result) + "\n")
-  else process.stdout.write(result.ok ? `nagi: ${key}: ${result.combo || "no shortcut"}\n` : `nagi: ${key}: ${result.reason}\n`)
-  process.exitCode = result.ok ? 0 : 1
-}
-
-// `shortcuts on|off <cmd>`: the key stays in launcher.json; on again only if it is free
-function shortcutsToggle(name, on) {
-  const key = commandOf(name).cmd.key
-  const user = userConfig()
-  const offs = isObject(user.shortcutsOff) ? Object.assign({}, user.shortcutsOff) : {}
-  const list = shortcuts().list
-  const mine = list.find(s => s.key === key)
-  if (!mine) die(`${key} has no shortcut`)
-  if (on) {
-    const judged = shortcuts(null, key).list.find(s => s.key === key)
-    if (judged.state !== "ok") die(`${key}: ${judged.reason}`)
-    delete offs[key]
-  } else offs[key] = true
-  if (Object.keys(offs).length) user.shortcutsOff = offs
-  else delete user.shortcutsOff
-  writeUserConfig(user)
-  shortcutsApply(true)
-  process.stdout.write(`nagi: ${key}: ${on ? "on" : "off"}\n`)
-}
-
-// `shortcuts reset <cmd>`: back to the repo's key (or none), on
-function shortcutsReset(name) {
-  const key = commandOf(name).cmd.key
-  const def = config().defaults[key]
-  const user = userConfig()
-  const own = isObject(user.shortcuts) ? Object.assign({}, user.shortcuts) : {}
-  const offs = isObject(user.shortcutsOff) ? Object.assign({}, user.shortcutsOff) : {}
-  const exts = parsed()
-  for (const k of Object.keys(own)) {
-    const t = Manifest.find(exts, k)
-    if (k === key || (t && t.cmd.key === key)) delete own[k]
-  }
-  delete offs[key]
-  if (def) {
-    const judged = shortcuts(Object.assign({}, config().defaults, own, { [key]: def }), key).list.find(s => s.key === key)
-    if (judged && judged.state !== "ok") die(`${key}: ${judged.reason}`)
-  }
-  if (Object.keys(own).length) user.shortcuts = own
-  else delete user.shortcuts
-  if (Object.keys(offs).length) user.shortcutsOff = offs
-  else delete user.shortcutsOff
-  writeUserConfig(user)
-  shortcutsApply(true)
-  process.stdout.write(`nagi: ${key}: ${def || "no shortcut"}\n`)
-}
-
-// `shortcuts table --json`: every command with its key, for `nagi keys list`
-function shortcutsTable() {
-  const conf = config()
-  const r = shortcuts()
-  const user = readJson(join(CONFIG, "launcher.json"))
-  const aliases = isObject(user) && isObject(user.aliases) ? user.aliases : {}
-  const commands = []
-  for (const e of parsed()) {
-    for (const c of e.commands) {
-      const s = r.list.find(x => x.key === c.key)
-      const def = String(conf.defaults[c.key] || "")
-      const spec = s ? s.shortcut : ""
-      const d = parseCombo(def), now = parseCombo(spec)
-      commands.push({
-        key: c.key, name: c.name, extension: e.name, icon: c.icon || e.icon, tint: c.tint, alias: String(aliases[c.key] || ""),
-        shortcut: now ? now.combo : spec, default: d ? d.combo : "", on: conf.off[c.key] !== true,
-        changed: (d ? d.combo : "") !== (now ? now.combo : spec) || conf.off[c.key] === true,
-        state: s ? s.state : "none", reason: s && s.state !== "ok" && s.state !== "off" ? s.reason : ""
-      })
-    }
-  }
-  process.stdout.write(JSON.stringify({ commands, checked: r.checked }) + "\n")
 }
 
 // `config pref <ext> <id> <json value>`: checked against the manifest's type
@@ -549,24 +338,6 @@ function configAlias(name, alias) {
   user.aliases = map
   writeUserConfig(user)
   process.stdout.write(`nagi: ${key}: ${clear ? "no alias" : "alias " + a}\n`)
-}
-
-// doctor: problems as { state: ok | warn, text, fix }
-function shortcutsCheck(json) {
-  const r = shortcuts()
-  const problems = r.list.filter(s => s.state !== "ok" && s.state !== "off").map(s => `${s.command} (${s.shortcut}): ${s.reason}`)
-  let current = ""
-  try { current = readFileSync(HYPR_FILE, "utf8") } catch {}
-  // the file as apply would write it now (conflicts are judged without its own binds)
-  const stale = current !== lua(r.list)
-  if (stale) problems.push(current === "" ? HYPR_FILE + " is missing" : HYPR_FILE + " is out of date")
-  const result = { ok: problems.length === 0, problems, checked: r.checked, fix: problems.length > (stale ? 1 : 0)
-    ? "change the keys in " + join(CONFIG, "launcher.json") + (stale ? ", then: nagi launcher shortcuts apply" : "")
-    : "nagi launcher shortcuts apply" }
-  if (json) process.stdout.write(JSON.stringify(result) + "\n")
-  else if (result.ok) process.stdout.write("nagi: launcher shortcuts ok\n")
-  else for (const p of problems) process.stdout.write("warning: " + p + "\n")
-  process.exitCode = result.ok ? 0 : 1
 }
 
 // ------------------------------------------------------------------ favorites (45d)
@@ -708,14 +479,9 @@ if (group === "ext") {
   else if (sub === "secret") extSecret(rest[0], rest[1], rest[2])
   else die("usage: nagi launcher ext list [--json] | new <name> | secret set|clear|status <ext> <id>", 2)
 } else if (group === "shortcuts") {
-  if (!sub || sub === "list" || sub === "--json") shortcutsList(json)
-  else if (sub === "apply") shortcutsApply(rest.includes("--if-changed"), rest.includes("--if-changed"))
-  else if (sub === "on" || sub === "off") shortcutsToggle(rest[0], sub === "on")
-  else if (sub === "reset") shortcutsReset(rest[0])
-  else if (sub === "table") shortcutsTable()
-  else if (sub === "check") shortcutsCheck(json)
-  else if (sub === "set" && rest[0]) shortcutsSet(rest[0], rest.filter(a => a !== "--json")[1], json)
-  else die("usage: nagi launcher shortcuts [list] [--json] | apply | check [--json] | set <cmd> <keys|none> [--json]", 2)
+  shortcutsMoved(sub, rest)
+} else if (group === "commands") {
+  commandsList()
 } else if (group === "config") {
   if (sub === "pref" && rest.length >= 3) configPref(rest[0], rest[1], rest[2])
   else if (sub === "alias" && rest.length >= 1) configAlias(rest[0], rest[1])
@@ -743,11 +509,6 @@ if (group === "ext") {
   else die("usage: nagi launcher recent open|remove|clear | list [--json]", 2)
 } else if (group === "folders") {
   folders(process.argv.slice(3))
-} else if (group === "caps") {
-  // the shell: the key caps of every working shortcut, by command
-  const out = {}
-  for (const s of shortcuts().list) if (s.state === "ok") out[s.key] = s.caps
-  process.stdout.write(JSON.stringify(out) + "\n")
 } else {
-  die("usage: nagi launcher ext … | shortcuts … | config … | favorite … | recent …", 2)
+  die("usage: nagi launcher ext … | commands | config … | favorite … | recent …", 2)
 }

@@ -330,7 +330,7 @@ test("nagi settings values of the seven pages, against the fake system", t => {
   // nothing chosen: what runs all the same (automaticCommand)
   assert.deepEqual([apps.terminal.value, apps.terminal.automatic, apps.editor.automatic], [null, "test-terminal.desktop", undefined])
   assert.deepEqual(apps.editor.options.map(o => o.icon), ["", "text-editor"], "the apps' icons reach the window")
-  assert.equal(apps.browser.detail, "Opens with Super + Shift + Return or Super + Shift + B")
+  assert.equal(apps.browser.detail, "Opens with Super + Shift + Return")
   // reading the pages changes nothing
   assert.equal(writes(calls()).length, 0)
   for (const tool of new Set(calls().map(c => c.tool))) assert.ok(TOOLS.includes(tool))

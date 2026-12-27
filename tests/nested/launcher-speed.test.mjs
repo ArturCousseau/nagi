@@ -129,7 +129,7 @@ test("nested: an app installed, an extension made and a shortcut set count at th
   await close()
   writeFileSync(join(temp, "data/applications/nagi-test-new.desktop"), "[Desktop Entry]\nType=Application\nName=Nagi Test New\nExec=true\n")
   extension("t-new", "Test New", `echo '{"items":[]}'\n`)
-  const set = nested("run", "env", "NAGI_CONFIG_DIR=" + join(temp, "config"), "nagi", "launcher", "shortcuts", "set", "t-new/a", "HYPR + SHIFT + F9")
+  const set = nested("run", "env", "NAGI_CONFIG_DIR=" + join(temp, "config"), "nagi", "keys", "set", "t-new/a", "HYPR + SHIFT + F9")
   assert.equal(set.status, 0, set.stderr + set.stdout)
   await sleep(1500)
   await open()
@@ -138,7 +138,7 @@ test("nested: an app installed, an extension made and a shortcut set count at th
   const s = status()
   assert.ok(s.titles.includes("Nagi Test New"), "the app: " + s.titles)
   assert.ok(s.titles.includes("Test New"), "the extension: " + s.titles)
-  assert.deepEqual(s.caps["t-new/a"], ["HYPR", "Shift", "F9"])
+  assert.deepEqual(s.caps["t-new/a"], ["Super", "Shift", "Ctrl", "Alt", "F9"])
   await close()
 })
 

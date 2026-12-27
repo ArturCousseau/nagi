@@ -125,9 +125,8 @@ test("the Hyprland binds: SUPER+SPACE is the launcher, nothing starts or binds V
   assert.match(binds, /SUPER \+ CTRL \+ C", nagi_launcher\("nagi\/capture"\)/)
   const auto = readFileSync(join(repo, "default/hypr/autostart.lua"), "utf8")
   for (const text of [binds, auto.replace(/^--.*$/gm, "")]) assert.doesNotMatch(text.replace(/^--.*$/gm, ""), /vicinae/i)
-  const sc = JSON.parse(readFileSync(join(repo, "default/nagi/launcher.json"), "utf8")).shortcuts
-  assert.equal(sc["downloads/downloads"], "SUPER + D")
-  assert.equal(sc["apps/apps"], "SUPER + A")
+  assert.match(binds, /"downloads\/downloads", "SUPER \+ D"/)
+  assert.match(binds, /"apps\/apps", "SUPER \+ A"/)
 })
 
 test("Capture is lean (45d2): the bar, recording, Screenshots, the folder, its Settings page; no copy of the bar's own modes", () => {

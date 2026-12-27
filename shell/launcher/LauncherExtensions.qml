@@ -157,9 +157,13 @@ Singleton {
     return typeof root.aliases[key] === "string" ? root.aliases[key] : ""
   }
 
-  // `nagi launcher …` for the Configure page: done(code, stdout, stderr)
+  // `nagi launcher …`, and any other `nagi …`, for the Configure page: done(code, stdout, stderr)
   function cli(args, done) {
-    const p = cliRun.createObject(root, { command: [root.nagi, "launcher"].concat(args) })
+    root.command(["launcher"].concat(args), done)
+  }
+
+  function command(args, done) {
+    const p = cliRun.createObject(root, { command: [root.nagi].concat(args) })
     p.finished.connect((code, out, err) => {
       p.destroy()
       done(code, out, err)
@@ -183,13 +187,12 @@ Singleton {
 
   // done({ ok, combo, caps, reason }): the conflict check is the answer's
   function setHotkey(key, keys, done) {
-    root.cli(["shortcuts", "set", key, keys === "" ? "none" : keys, "--json"], (code, out, err) => {
+    root.command(["keys", "set", key, keys === "" ? "none" : keys, "--json"], (code, out, err) => {
       let r = { ok: false, reason: err.trim().replace(/^nagi: /, "") || "failed", caps: [] }
       try {
         r = JSON.parse(out)
       } catch (e) {}
       if (r.ok) {
-        userConfig.reload()
         root._readCaps()
       }
       done(r)
@@ -499,7 +502,7 @@ Singleton {
   Process {
     id: capsReader
     property bool again: false
-    command: [root.nagi, "launcher", "caps"]
+    command: [root.nagi, "keys", "caps"]
     stdout: StdioCollector { id: capsOut }
     onExited: code => {
       if (again) Qt.callLater(() => root._again(capsReader))

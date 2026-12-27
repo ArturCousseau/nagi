@@ -221,12 +221,11 @@ else
   act install -Dm644 "$REPO/default/hypr/user-template.lua" "$USER_LUA"
 fi
 if [[ -d $NAGI_CONFIG ]]; then say "$NAGI_CONFIG: there"; else act mkdir -p "$NAGI_CONFIG"; fi
-# the launcher's shortcuts as binds (launcher.json → <config>/hypr/launcher.lua), once: later
-# changes are `nagi launcher shortcuts apply`'s
-if [[ -e $NAGI_CONFIG/hypr/launcher.lua ]]; then
-  say "$NAGI_CONFIG/hypr/launcher.lua: there"
+# an older Nagi kept the launcher's shortcuts in launcher.json: into keys.json, once
+if ((DRY)); then
+  say "would run: nagi keys migrate"
 else
-  act env NAGI_CONFIG_DIR="$NAGI_CONFIG" "$REPO/bin/nagi" launcher shortcuts apply
+  env NAGI_CONFIG_DIR="$NAGI_CONFIG" "$REPO/bin/nagi" keys migrate || warn "the launcher's older shortcuts stay in launcher.json; fix that, then: nagi keys migrate"
 fi
 
 step "portals"

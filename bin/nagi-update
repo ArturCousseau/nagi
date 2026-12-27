@@ -313,6 +313,12 @@ shell_unit() {
   fi
 }
 
+# an older Nagi kept the launcher's shortcuts in launcher.json (until 49b)
+migrate_keys() {
+  ((!DRY)) || return 0
+  "$NAGI" keys migrate >/dev/null || say "warning: the launcher's older shortcuts were not moved to keys.json (nagi keys migrate)"
+}
+
 smoke_test() {
   head_ "smoke test"
   RESTARTED=false REBOOT=false
@@ -400,6 +406,7 @@ ui_header Update System
 prechecks
 list_updates
 if [[ -z $REPO_UPDATES$AUR_UPDATES ]]; then
+  migrate_keys
   say "Nothing to update."
   exit 0
 fi
@@ -423,6 +430,9 @@ if ! upgrade; then
   mirrors_hint
   exit 1
 fi
+
+STEP="the launcher's keys"
+migrate_keys
 
 STEP="the greeter"
 greeter_step

@@ -129,39 +129,22 @@ test("backends: a slow search is cancelled with its children", async () => {
   assert.equal(M.interpret(b.cmd, done.status, done.stdout, "").value.items[0].title, "Result for abc")
 })
 
-test("shortcuts: defaults, conflicts, bad keys, the generated binds", () => {
+test("commands: every one, with its manifest; the older shortcuts verbs name the new command", () => {
   const h = home()
   install(h, "t-list")
-  writeFileSync(join(h, "binds.json"), JSON.stringify([{ modmask: 76, key: "L", description: "Lock", submap: "" },
-    { modmask: 64, key: "A", description: "Nagi launcher: Applications", submap: "" }, { modmask: 76, key: "SPACE", description: "Launcher: Vicinae", submap: "" }]))
-  writeFileSync(join(h, "config/launcher.json"), JSON.stringify({ shortcuts: {
-    "t-list/items": "HYPR + L", "t-list": "SUPER + SHIFT + I", "t-list/ping": "HYPR + SPACE", "nope": "HYPR + N", "t-list/x": "HYPR + + " } }))
-  const r = JSON.parse(nagi(h, ["shortcuts", "--json"]).stdout)
-  const by = Object.fromEntries(r.list.map(s => [s.command, s]))
-  assert.equal(by["apps/apps"].state, "ok", "its own old bind is not a conflict")
-  assert.deepEqual(plain(by["apps/apps"].caps), ["Super", "A"])
-  assert.match(by["t-list/items"].reason, /binds it already \(Lock\)/)
-  assert.deepEqual([by["t-list"].state, by["t-list"].combo], ["ok", "SUPER + SHIFT + I"])
-  assert.match(by["t-list/ping"].reason, /binds it already \(Launcher: Vicinae\)/)
-  assert.equal(by.nope.state, "unknown")
-  assert.equal(by["t-list/x"].state, "invalid")
-  assert.notEqual(nagi(h, ["shortcuts", "check"]).status, 0)
-  assert.equal(nagi(h, ["shortcuts", "apply"]).status, 0)
-  const lua = readFileSync(join(h, "config/hypr/launcher.lua"), "utf8")
-  assert.match(lua, /hl\.bind\("SUPER \+ A", open\("apps\/apps"\), \{ description = "Nagi launcher: Applications" \}\)/)
-  assert.match(lua, /hl\.bind\("SUPER \+ SHIFT \+ I", open\("t-list"\)/)
-  assert.match(lua, /-- left out: t-list\/items \(HYPR \+ L\)/)
-  assert.doesNotMatch(lua, /\+ L"/)
-  const check = JSON.parse(nagi(h, ["shortcuts", "check", "--json"]).stdout)
-  assert.equal(check.problems.some(p => /out of date|missing/.test(p)), false)
-  assert.equal(check.ok, false)
-  // a clean config: check passes once applied
-  const c = home()
-  assert.match(JSON.parse(nagi(c, ["shortcuts", "check", "--json"]).stdout).problems[0], /missing/)
-  nagi(c, ["shortcuts", "apply"])
-  assert.equal(nagi(c, ["shortcuts", "check"]).status, 0)
-  const caps = JSON.parse(nagi(c, ["caps"]).stdout)
-  assert.deepEqual(caps, { "apps/apps": ["Super", "A"], "downloads/downloads": ["Super", "D"], "screenshots/screenshots": ["Super", "Shift", "S"], "clipboard/clipboard": ["Super", "V"] })
+  writeFileSync(join(h, "config/launcher.json"), JSON.stringify({ aliases: { "t-list/items": "it" } }))
+  const list = JSON.parse(nagi(h, ["commands"]).stdout)
+  const mine = list.find(c => c.key === "t-list/items")
+  assert.equal(mine.alias, "it")
+  assert.equal(mine.file, join(h, "config/launcher/extensions/t-list/manifest.json"))
+  assert.ok(list.some(c => c.key === "apps/apps" && c.name === "Applications"))
+  for (const [args, now] of [[["set", "apps/apps", "SUPER + Z"], /nagi keys set apps\/apps 'SUPER \+ Z'/], [["off", "apps/apps"], /nagi keys off apps\/apps/],
+    [["apply"], /nagi keys apply/], [["list", "--json"], /nagi keys list/], [[], /nagi keys list/]]) {
+    const r = nagi(h, ["shortcuts", ...args])
+    assert.equal(r.status, 2)
+    assert.match(r.stderr, now)
+  }
+  assert.ok(!existsSync(join(h, "config/hypr")))
 })
 
 test("nagi app index: paths and the entries that say Hidden", () => {

@@ -232,38 +232,22 @@ test("Screenshots: the folder comes from the capture's config; a missing one is 
   assert.equal(own.items.length, 1)
 })
 
-test("nagi launcher shortcuts set: saved and applied, a taken key refused, none removes", () => {
+test("nagi keys set --json (the Configure page's): saved and applied, a taken key refused, none removes", () => {
   const w = world()
-  const nagi = (args, more) => spawnSync(join(repo, "bin/nagi"), ["launcher", ...args], { env: env(w, more), encoding: "utf8", maxBuffer: 1 << 26 })
+  const nagi = args => spawnSync(join(repo, "bin/nagi"), ["keys", ...args], { env: env(w), encoding: "utf8", maxBuffer: 1 << 26 })
+  const json = args => JSON.parse(nagi(args).stdout)
+  const lua = () => readFileSync(join(w, "config/hypr/keys.lua"), "utf8")
   writeFileSync(join(w, "binds.json"), JSON.stringify([{ modmask: 76, key: "Y", description: "Something", mouse: false, submap: "" }]))
-  let r = nagi(["shortcuts", "set", "downloads", "HYPR + SHIFT + X", "--json"])
-  assert.equal(r.status, 0, r.stderr)
-  assert.deepEqual(JSON.parse(r.stdout).caps, ["HYPR", "Shift", "X"])
-  assert.equal(JSON.parse(readFileSync(join(w, "config/launcher.json"), "utf8")).shortcuts["downloads/downloads"], "HYPR + SHIFT + X")
-  assert.match(readFileSync(join(w, "config/hypr/launcher.lua"), "utf8"), /SHIFT \+ X.*open\("downloads\/downloads"\)/)
-  r = nagi(["shortcuts", "set", "screenshots", "HYPR + Y", "--json"])
+  assert.deepEqual(json(["set", "downloads/downloads", "HYPR + SHIFT + X", "--json"]), { ok: true, keys: "CTRL + ALT + SUPER + SHIFT + X", caps: ["Super", "Shift", "Ctrl", "Alt", "X"], reason: "" })
+  assert.match(lua(), /\["downloads\/downloads"\] = \{ keys = "CTRL \+ ALT \+ SUPER \+ SHIFT \+ X" \}/)
+  const r = nagi(["set", "screenshots/screenshots", "HYPR + Y", "--json"])
   assert.equal(r.status, 1)
-  const bad = JSON.parse(r.stdout)
-  assert.equal(bad.ok, false)
-  assert.match(bad.reason, /Hyprland binds it already \(Something\)/)
-  assert.equal(JSON.parse(readFileSync(join(w, "config/launcher.json"), "utf8")).shortcuts["screenshots/screenshots"], undefined)
-  assert.equal(nagi(["shortcuts", "set", "downloads", "banana", "--json"]).status, 1)
-  assert.equal(nagi(["shortcuts", "set", "downloads", "none"]).status, 0)
-  assert.equal(JSON.parse(nagi(["caps"]).stdout)["downloads/downloads"], undefined)
-  assert.match(readFileSync(join(w, "config/hypr/launcher.lua"), "utf8"), /^(?!.*downloads\/downloads"\)).*$/ms)
-  assert.notEqual(nagi(["shortcuts", "set", "nothing", "HYPR + Q"]).status, 0)
-})
-
-test("the defaults: Downloads SUPER+D, Screenshots SUPER+SHIFT+S; a taken one is left out", () => {
-  const w = world()
-  const nagi = (args) => spawnSync(join(repo, "bin/nagi"), ["launcher", ...args], { env: env(w), encoding: "utf8" })
-  writeFileSync(join(w, "binds.json"), "[]")
-  assert.deepEqual(JSON.parse(nagi(["caps"]).stdout), { "apps/apps": ["Super", "A"], "downloads/downloads": ["Super", "D"], "screenshots/screenshots": ["Super", "Shift", "S"], "clipboard/clipboard": ["Super", "V"] })
-  writeFileSync(join(w, "binds.json"), JSON.stringify([{ modmask: 76, key: "S", description: "Taken", mouse: false, submap: "" }].map(b => Object.assign(b, { modmask: 64 | 1 }))))
-  const check = JSON.parse(nagi(["shortcuts", "check", "--json"]).stdout)
-  assert.equal(check.ok, false)
-  assert.ok(check.problems.some(p => /screenshots\/screenshots.*Hyprland binds it already/.test(p)))
-  assert.equal(JSON.parse(nagi(["caps"]).stdout)["screenshots/screenshots"], undefined)
+  assert.deepEqual([JSON.parse(r.stdout).ok, JSON.parse(r.stdout).reason], [false, "CTRL + ALT + SUPER + Y is used by Something (user.lua)"])
+  assert.equal(json(["caps"])["screenshots/screenshots"].join(" "), "Super Shift S")
+  assert.equal(json(["set", "downloads/downloads", "banana", "--json"]).ok, false)
+  assert.equal(json(["set", "downloads/downloads", "none", "--json"]).ok, true)
+  assert.equal(json(["caps"])["downloads/downloads"], undefined)
+  assert.match(json(["set", "nothing/here", "HYPR + Q", "--json"]).reason, /no launcher command/)
 })
 
 test("nagi launcher config pref / alias: checked, written, one alias per command", () => {
@@ -310,16 +294,19 @@ test("Configure rows: Hotkey and Alias, then the preferences, filtered by the se
   const rec = C.rows(ext, { key: "clip/h" }, {}, "", ["HYPR", "V"], { recording: true }, "")
   assert.equal(rec[1].keys.length, 0)
   assert.match(rec[1].description, /Esc cancels/)
+  // a refused key while it still records: the reason shows at once
+  const held = C.rows(ext, { key: "clip/h" }, {}, "", [], { recording: true, message: "Hold Ctrl, Alt or Super too", warn: true }, "")
+  assert.deepEqual([held[1].description, held[1].warn, held[1].hint], ["Hold Ctrl, Alt or Super too", true, "Recording…"])
   const warn = C.rows(ext, { key: "clip/h" }, {}, "", [], { message: "Hyprland binds it already", warn: true }, "")
   assert.equal(warn[1].warn, true)
   // an extension with no preferences: only the Command group
   assert.equal(C.rows({ id: "a", name: "A", preferences: [] }, {}, {}, "", [], {}, "").filter(r => r.type === "section").length, 1)
 })
 
-test("the key recorder: what it records is what `nagi launcher` accepts", () => {
+test("the key recorder: what it records is what `nagi keys` accepts", () => {
   const C = load("js/combo.js")
-  // what it records is what `nagi launcher` accepts
+  // what it records is what `nagi keys` accepts
   const w = world()
-  const r = spawnSync(join(repo, "bin/nagi"), ["launcher", "shortcuts", "set", "downloads", C.recorded(true, true, true, true, 0x44).combo, "--json"], { env: env(w), encoding: "utf8" })
+  const r = spawnSync(join(repo, "bin/nagi"), ["keys", "set", "downloads/downloads", C.recorded(true, true, true, true, 0x44).combo, "--json"], { env: env(w), encoding: "utf8" })
   assert.equal(JSON.parse(r.stdout).ok, true)
 })
