@@ -4,7 +4,8 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { ALL, G, KEEP, SUGGESTED, apps, changing, files, go, id, setup, types } from "./apps-world.mjs"
+import { ALL, G, KEEP, SUGGESTED, apps, changing, files, go, id, nagi, setup, types } from "./apps-world.mjs"
+import { terminal } from "../terminal.mjs"
 
 // the options a screen shows
 const rows = text => text.split("\n").map(l => /^ {4}[› ] (?:\[.\] )?(\S.*?)(?: {2}|$)/.exec(l)?.[1]).filter(Boolean)
@@ -136,9 +137,9 @@ test("another terminal as the default; one Nagi doesn't list stays when kept", a
   s.run(["default-app", "set", "terminal", "wez.desktop"])
   const again = await go(s, [[G], "WezTerm", "keep", ...none])
   assert.match(again.stdout, /Nothing to change/)
-  // the first row, though it isn't Nagi's
-  assert.deepEqual(rows(again.seen[0]).slice(0, 2), ["WezTerm", "Ghostty"])
-  assert.match(again.seen[1], /■ Terminal +WezTerm, Ghostty, Foot, Kitty\n +Which one opens by default\?\n\n {4}› WezTerm .* in use\n/)
+  // after Nagi's own
+  assert.deepEqual(rows(again.seen[0]).slice(-1), ["WezTerm"])
+  assert.match(again.seen[1], /■ Terminal +WezTerm, Ghostty, Foot, Kitty\n +Which one opens by default\?\n\n[\s\S]* {4}› WezTerm .* in use\n/)
 })
 
 test("the dock: a changed one is left alone; the one setup made follows a later change", async t => {
@@ -172,4 +173,57 @@ test("a default whose app is gone is none; the list says what is installed and t
   assert.equal(s.run(["apps", "x"]).status, 1)
   // it only asks in a terminal
   assert.match(s.run(["apps", "setup"]).stderr, /asks in a terminal/)
+})
+
+// apps that are not in apps.json: [id, name, what it opens, its Comment]
+const others = (s, list) => { for (const [id, name, mime, comment] of list) writeFileSync(join(s.data, "applications", id + ".desktop"),
+  "[Desktop Entry]\nType=Application\nName=" + name + "\nExec=sh\nMimeType=" + mime + ";\n" + (comment ? "Comment=" + comment + "\nComment[pt_BR]=outro\n" : "")) }
+const VLC = ["vlc", "VLC", "video/mp4;audio/mpeg", "Plays everything"]
+
+test("an installed app that isn't in the list: after the list's, with its Comment, chosen like any other", async t => {
+  const s = setup(t, { installed: ["Ghostty", "Chromium", "Showtime"], browser: "Chromium", defaults: { video: "Showtime" } })
+  others(s, [VLC, ["mpv", "mpv", "video/mp4"], ["notes", "Notes", "text/x-other"]])
+  const before = s.json()
+  assert.deepEqual(before.video.apps.filter(a => !a.listed).map(a => [a.name, a.package, a.source, a.installed, a.default]), [["mpv", null, null, true, false], ["VLC", null, null, true, false]])
+  assert.ok(before.video.apps.find(a => a.name === "Showtime").listed)
+  // the same apps as `nagi default-app list`
+  const same = JSON.parse(s.run(["default-app", "list", "video", "--json"]).stdout).map(a => a.value).sort()
+  assert.deepEqual(before.video.apps.filter(a => a.installed).map(a => a.desktop).sort(), same)
+  assert.ok(!before.editor.apps.some(a => a.name === "Notes"))
+  assert.match(s.run(["apps", "list"]).stdout, /\n {2}Video +Showtime +mpv, VLC\n/)
+  assert.match(s.run(["apps", "list", "--all"]).stdout, /\n {4}VLC +installed, not in Nagi's list\n/)
+
+  const r = await go(s, [[G], "keep", "none", "none", "none", "none", "VLC", "none", "yes"])
+  assert.equal(r.status, 0, r.all)
+  assert.deepEqual(rows(r.seen[6]).slice(-2), ["mpv", "VLC"])
+  assert.match(r.seen[6], / VLC +Plays everything +installed\n/)
+  assert.match(r.seen.at(-1), /Video +VLC +new default\n/)
+  assert.deepEqual(s.calls().filter(c => /^(sudo|yay -S)/.test(c)), [])
+  assert.equal(s.read().mime.defaults["video/mp4"], "vlc.desktop")
+  // in use now: the cursor is there, and no "None"
+  const again = await go(s, [[G], "keep", "none", "none", "none", "none", "keep", "none"])
+  assert.match(again.seen[6], / {4}› VLC +Plays everything +in use\n/)
+  assert.ok(!rows(again.seen[6]).includes("None"))
+  assert.match(s.run(["apps", "list", "--all"]).stdout, /\n {4}VLC +in use, not in Nagi's list\n/)
+})
+
+test("a Chromium browser that isn't in the list runs web apps: Chromium is not offered with it", async t => {
+  const s = setup(t, { installed: ["Ghostty", "Firefox"], browser: "Firefox" })
+  others(s, [["vivaldi-stable", "Vivaldi", "x-scheme-handler/https"], ["plain", "Plain", "x-scheme-handler/https"]])
+  const r = await go(s, [[G], "Vivaldi", "cancel"])
+  assert.match(r.seen[2], /3 of 8/)
+  assert.match((await go(s, [[G], "Plain", "cancel"])).seen[2], /Plain isn't one/)
+})
+
+test("many of them in a low window: they scroll; the list cuts with +N", async t => {
+  const s = setup(t, { installed: ["Ghostty", "Chromium"], browser: "Chromium" })
+  others(s, Array.from({ length: 30 }, (_, i) => ["player" + i, "Player number " + i, "video/mp4", "A long line of what it does that never fits in a window as narrow as this one is"]))
+  const r = await go(s, [[G], "keep", "none", "none", "none", "none", "cancel"], { rows: 12, columns: 70 })
+  assert.match(r.seen[6], /\d+-\d+ of \d+\n/)
+  assert.ok(r.seen[6].split("\n").every(l => l.length <= 70))
+  const m = terminal(t, [nagi, "apps", "list"], { env: s.env, rows: 40, columns: 90 })
+  await m.ended()
+  assert.match(m.screen.text, /Video +none +Player number 0, .*\n +Player.*, \+\d\d\n {2}Music/)
+  // in a pipe, all of them
+  assert.match(s.run(["apps", "list"]).stdout, /Player number 9\n/)
 })

@@ -18,6 +18,7 @@ import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { fileURLToPath } from "node:url"
+import { CHROMIUM } from "./nagi-apps-lib.mjs"
 
 const ROOT = process.env.NAGI_PATH || path.dirname(path.dirname(fs.realpathSync(fileURLToPath(import.meta.url))))
 const HOME = process.env.HOME || os.homedir()
@@ -281,8 +282,6 @@ function askIcon(kind, suggested, prog, tmp) {
 }
 
 // ── browsers ────────────────────────────────────────────────────────────
-
-const CHROMIUM = /(^|[^a-z])(chromium|google-chrome|chrome|brave|microsoft-edge|msedge|vivaldi|opera|helium|thorium|cromite)/i
 
 function desktopEntry(id) {
   const dirs = process.env.NAGI_APP_DIRS ? process.env.NAGI_APP_DIRS.split(":")

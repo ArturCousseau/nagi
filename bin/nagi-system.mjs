@@ -15,7 +15,7 @@ import fs from "node:fs"
 import path from "node:path"
 import vm from "node:vm"
 import { spawn, spawnSync } from "node:child_process"
-import { appList, dataDirs, desktopEntries } from "./nagi-apps-lib.mjs"
+import { ROLES, appList, dataDirs, desktopEntries, handlersOf } from "./nagi-apps-lib.mjs"
 
 const root = process.env.NAGI_PATH || path.resolve(import.meta.dirname, "..")
 
@@ -744,21 +744,6 @@ function locale(words) {
 
 // ── default apps ────────────────────────────────────────────────────────
 
-// each role's MIME types, the first is the one asked for and always set; the others are
-// set only when the app lists them, or is one of Nagi's list for that role (default/nagi/apps.json:
-// Zed lists only text/plain and opens them all, VS Code not even that). browser: xdg-settings; terminal: settings.json
-const ROLES = {
-  browser: ["x-scheme-handler/http", "x-scheme-handler/https", "text/html"],
-  files: ["inode/directory"],
-  editor: ["text/plain", "text/markdown", "text/x-log", "application/json", "application/x-shellscript", "text/x-python",
-    "text/x-csrc", "text/x-chdr", "text/x-c++src", "application/xml", "text/css", "text/javascript", "application/toml", "application/yaml"],
-  image: ["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp", "image/svg+xml", "image/tiff", "image/avif", "image/heic"],
-  video: ["video/mp4", "video/x-matroska", "video/webm", "video/quicktime", "video/x-msvideo", "video/mpeg", "video/ogg"],
-  audio: ["audio/mpeg", "audio/flac", "audio/ogg", "audio/x-wav", "audio/wav", "audio/mp4", "audio/aac", "audio/opus", "audio/x-vorbis+ogg"],
-  pdf: ["application/pdf"],
-  mail: ["x-scheme-handler/mailto"],
-  terminal: [],
-}
 const ROLE_LABELS = { browser: "Web browser", files: "Files", editor: "Text editor", image: "Images", video: "Video",
   audio: "Music", pdf: "PDF", mail: "Mail", terminal: "Terminal" }
 
@@ -767,16 +752,7 @@ function role(name) {
   return name
 }
 
-function handlers(r) {
-  const entries = desktopEntries()
-  const known = appList(root).apps.filter(a => a.roles.indexOf(r) >= 0).map(a => a.desktop)
-  const fits = r === "terminal" ? e => e.categories.indexOf("TerminalEmulator") >= 0
-    : r === "browser" ? e => e.mime.indexOf("x-scheme-handler/http") >= 0 || e.mime.indexOf("x-scheme-handler/https") >= 0
-    : e => e.mime.indexOf(ROLES[r][0]) >= 0
-  return entries.filter(e => known.indexOf(e.id) >= 0 || fits(e))
-    .map(e => ({ value: e.id, label: e.name, mime: e.mime, exec: e.exec, icon: e.icon, known: known.indexOf(e.id) >= 0 }))
-    .sort((a, b) => a.label.localeCompare(b.label) || a.value.localeCompare(b.value))
-}
+const handlers = r => handlersOf(r, desktopEntries(), appList(root).apps)
 
 // `nagi settings …` of this repo (the terminal is a settings.json key)
 function nagiSettings(args) {

@@ -8,20 +8,15 @@
 //
 // Exit: 0 done, 1 something failed, 130 cancelled. Tests: NAGI_APP_DIRS.
 import fs from "node:fs"
-import os from "node:os"
 import path from "node:path"
-import { execFile, spawnSync } from "node:child_process"
-import { fileURLToPath } from "node:url"
-import { appList, desktopEntries } from "./nagi-apps-lib.mjs"
-import { BOLD, DIM, NOTHING, RED, answerColumn, clean, colored, interactive, pad, paint, partsColumn, runSteps, stepLines, width, wrap } from "./nagi-steps.mjs"
+import { CHROMIUM, appList, desktopEntries, handlersOf } from "./nagi-apps-lib.mjs"
+import { BOLD, DIM, NOTHING, RED, answerColumn, clean, colored, cut, interactive, pad, paint, partsColumn, runSteps, stepLines, width, wrap } from "./nagi-steps.mjs"
+import { CANCELLED, ROOT, Stop, columns, count, guard, install, main, read, rule, say, show, title, weigh } from "./nagi-setup-lib.mjs"
 
-const ROOT = process.env.NAGI_PATH || path.dirname(path.dirname(fs.realpathSync(fileURLToPath(import.meta.url))))
 const HOME = process.env.HOME || ""
 const CONFIG = process.env.NAGI_CONFIG_DIR || path.join(process.env.XDG_CONFIG_HOME || path.join(HOME, ".config"), "nagi")
 const STATE = process.env.NAGI_STATE_DIR || path.join(process.env.XDG_STATE_HOME || path.join(HOME, ".local/state"), "nagi")
 const NAGI = path.join(ROOT, "bin/nagi")
-const PACKAGES = path.join(ROOT, "bin/nagi-packages")
-const CANCELLED = 130
 const DOCK_TYPES = ["terminal", "browser", "files"]
 
 const TITLE = ["Setup", "Default apps"]
@@ -37,22 +32,13 @@ const ABOUT = {
   audio: "Plays music and other sound files",
 }
 
-class Stop extends Error {
-  constructor(status, message) { super(message || ""); this.status = status }
-}
-const say = line => console.log(line)
-const columns = () => process.stdout.columns || 80
-// a line of [text, style] pieces
-const show = line => say(paint(line, Infinity, colored(process.stdout)).out.trimEnd())
-const read = (cmd, args) => spawnSync(cmd, args, { encoding: "utf8", input: "", maxBuffer: 1 << 26 })
 const nagi = (...args) => read(NAGI, args)
-const count = (n, noun) => n + " " + noun + (n === 1 ? "" : "s")
 const names = apps => apps.map(a => a.name).join(", ")
 
 // ── what there is ───────────────────────────────────────────────────────
 
-// the list, with each app's state: installed, where it comes from, why it can't be had; and each
-// type's app in use
+// the list, with each app's state: installed, where it comes from, why it can't be had; after each type's,
+// the other installed apps that open it (`listed` false: `nagi default-app list` has them too); its app in use
 function survey() {
   const { types, apps } = appList(ROOT)
   const entries = new Map(desktopEntries().map(e => [e.id, e]))
@@ -67,11 +53,14 @@ function survey() {
       : repos.has(a.package) ? "" : "not in the repositories (nagi update gets the package lists)"
   }
   for (const t of types) {
-    t.apps = apps.filter(a => a.type === t.id)
+    const listed = apps.filter(a => a.type === t.id).map(a => ({ ...a, listed: true }))
+    t.apps = [...listed, ...handlersOf(t.id, [...entries.values()], apps).filter(h => !listed.some(a => a.desktop === h.value))
+      .map(h => ({ type: t.id, name: clean(h.label), desktop: h.value, about: clean(h.comment), installed: true, unavailable: "", listed: false, chromium: CHROMIUM.test(h.value) }))]
     const id = using[t.id]
     // one that was removed is none
     t.current = entries.has(id) ? { desktop: id, name: t.apps.find(a => a.desktop === id)?.name || entries.get(id).name } : null
-    t.unlisted = t.current && !t.apps.some(a => a.desktop === id) ? t.current : null
+    // a default that doesn't say it opens the type (set by hand)
+    if (t.current && !t.apps.some(a => a.desktop === id)) t.apps.push({ type: t.id, ...t.current, about: clean(entries.get(id).comment), installed: true, unavailable: "", listed: false })
   }
   const type = id => types.find(t => t.id === id)
   const browsers = [...entries.values()].filter(e => e.mime.some(m => /^x-scheme-handler\/https?$/.test(m))).length
@@ -86,13 +75,11 @@ const tag = (t, a) => t.current?.desktop === a.desktop ? "in use" : a.installed 
 
 // ── nagi apps list ──────────────────────────────────────────────────────
 
-const title = text => show([["  "], [(process.stdout.isTTY ? "凪  " : "") + text, BOLD]])
-
 function list(how) {
   const { types } = survey()
   if (how === "--json") {
     return say(JSON.stringify(types.map(t => ({ id: t.id, label: t.label, required: !!t.required, default: t.current,
-      apps: t.apps.map(a => ({ name: a.name, package: a.package, source: a.from, desktop: a.desktop, about: a.about, installed: a.installed,
+      apps: t.apps.map(a => ({ name: a.name, package: a.package || null, source: a.from || null, listed: a.listed, desktop: a.desktop, about: a.about, installed: a.installed,
         default: t.current?.desktop === a.desktop, suggested: !!a.suggested, required: !!a.required, unavailable: a.unavailable || null })) }))))
   }
   title("Default apps")
@@ -104,7 +91,7 @@ function list(how) {
   const room = process.stdout.isTTY ? Math.max(12, columns() - 4 - label - used) : Infinity
   show([["  " + pad("", label)], [pad("In use", used) + "Also installed", DIM]])
   for (const t of types) {
-    const also = wrap(t.apps.filter(a => a.installed && a.desktop !== t.current?.desktop).map(a => a.name), room, ", ")
+    const also = few(t.apps.filter(a => a.installed && a.desktop !== t.current?.desktop).map(a => a.name), room)
     for (let i = 0; i < Math.max(1, also.length); i++) {
       show([["  "], [pad(i ? "" : t.label, label), DIM], [pad(i ? "" : clean(t.current?.name) || "none", used), t.current ? BOLD : RED], [also[i] || ""]])
     }
@@ -113,16 +100,30 @@ function list(how) {
   show([["  Change them: nagi apps setup" + (process.stdout.isTTY ? " · every" : ", every") + " option: nagi apps list --all", DIM]])
 }
 
+// names in at most two lines, then "+N"
+function few(names, room) {
+  const all = wrap(names, room, ", ")
+  if (all.length <= 2) return all
+  for (let n = names.length - 1; n > 0; n--) {
+    const lines = wrap([...names.slice(0, n), "+" + (names.length - n)], room, ", ")
+    if (lines.length <= 2) return lines
+  }
+  return ["+" + names.length]
+}
+
 function listAll(types) {
-  const apps = types.flatMap(t => [...(t.unlisted ? [t.unlisted] : []), ...t.apps])
-  const col = f => Math.max(...apps.map(a => width(clean(f(a))))) + 3
+  const apps = types.flatMap(t => t.apps), tty = process.stdout.isTTY
+  const widest = f => Math.max(...apps.map(a => width(clean(f(a)))))
+  const col = f => widest(f) + 3
+  const other = tag => tag + (tty ? " · " : ", ") + "not in Nagi's list"
   const origin = a => a.from === "aur" ? "AUR" : ""
-  const [name, pack, from] = [col(a => a.name), col(a => a.package), col(origin)]
+  // a long name of somebody's app doesn't push the rest away
+  const [name, pack, from] = [tty ? Math.min(28, widest(a => a.name)) + 3 : col(a => a.name), col(a => a.package), col(origin)]
   types.forEach((t, i) => {
     if (i) say("")
     show([["  "], [t.label, BOLD]])
-    for (const a of [...(t.unlisted ? [t.unlisted] : []), ...t.apps]) {
-      show([["    "], [pad(clean(a.name), name), a.unavailable ? DIM : a.desktop === t.current?.desktop ? BOLD : ""], [pad(a.package || "", pack) + pad(origin(a), from)], [tag(t, a), DIM]])
+    for (const a of t.apps) {
+      show([["    "], [pad(cut(clean(a.name), name - 3), name), a.unavailable ? DIM : a.desktop === t.current?.desktop ? BOLD : ""], [pad(a.package || "", pack) + pad(origin(a), from)], [a.listed ? tag(t, a) : other(tag(t, a)), DIM]])
     }
   })
 }
@@ -130,7 +131,6 @@ function listAll(types) {
 // ── the steps ───────────────────────────────────────────────────────────
 
 const row = (t, a) => ({ id: a.desktop, name: a.name, about: a.about, origin: a.from === "aur" ? "AUR" : "", tag: tag(t, a), blocked: a.unavailable })
-const unlisted = t => t.unlisted ? [{ id: t.unlisted.desktop, name: t.unlisted.name, about: "Not one of Nagi's list", tag: "in use" }] : []
 
 function steps(world) {
   return world.types.map(t => {
@@ -138,7 +138,7 @@ function steps(world) {
     if (t.id === "terminal") return { ...step, ...terminalStep(world, t) }
     return { ...step,
       // "None" leaves a default there is as it is: where there is one, keeping it is the row in use
-      options: () => [...unlisted(t), ...t.apps.map(a => row(t, a)),
+      options: () => [...t.apps.map(a => row(t, a)),
         ...(!t.current && (!t.required || world.browsers) ? [{ id: "none", name: "None", about: "No default for this", last: true }] : [])],
       start: () => t.current?.desktop || t.apps.find(a => a.suggested).desktop,
       ...(t.id === "browser" ? { more: said => webappsStep(world, said) } : {}),
@@ -148,8 +148,7 @@ function steps(world) {
 
 // several terminals, then which one is the default. What is there already can't be unmarked: setup removes nothing
 function terminalStep(world, t) {
-  const all = [...unlisted(t).map(r => ({ ...r, locked: "it is in use, and setup removes nothing" })),
-    ...t.apps.map(a => ({ ...row(t, a), locked: a.required ? "Nagi's own terminal, always installed" : a.installed ? "installed already, and setup removes nothing" : "" }))]
+  const all = t.apps.map(a => ({ ...row(t, a), locked: a.required ? "Nagi's own terminal, always installed" : a.installed ? "installed already, and setup removes nothing" : "" }))
   return {
     many: true,
     options: () => all,
@@ -220,34 +219,12 @@ function summary(world, said) {
   const aur = todo.built.length ? [(todo.repos.length ? "not counting " : "built here: ") + names(todo.built) + " (AUR)"] : []
   if (!todo.repos.length) return { ...out, total: total(), detail: aur.join("") }
   return { ...out, total: total(), later: async signal => {
-    // "12 dependencies · download 80 MiB · on disk 240 MiB"
-    const said = await new Promise(done => execFile(PACKAGES, ["_plan", ...todo.repos], { signal }, (e, text) => done(e ? "" : text.trim())))
-    const [, deps, down, disk] = /^(?:(.*) · )?download (.*) · on disk (.*)$/.exec(said) || []
+    const { deps, down, disk } = await weigh(todo.repos, signal)
     return { total: total(down), detail: [...(deps ? ["with " + deps] : []), ...(disk ? [disk + " on disk"] : []), ...aur].join(" · ") }
   } }
 }
 
 // ── doing it ────────────────────────────────────────────────────────────
-
-// → { ok(name), why(name), log }: what came of each package
-function install(todo) {
-  const none = { ok: () => true, why: () => "", log: "" }
-  if (!todo.repos.length && !todo.aur.length) return none
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nagi-apps-")), report = path.join(dir, "report")
-  try {
-    const r = spawnSync(PACKAGES, ["_install", report, ...todo.repos, ...(todo.aur.length ? ["--", ...todo.aur] : [])], { stdio: "inherit" })
-    if (r.status === null || r.status === CANCELLED) throw new Stop(CANCELLED)
-    // no password: it said so, and nothing at all is changed
-    if (r.status === 4) throw new Stop(1)
-    let text = ""
-    try { text = fs.readFileSync(report, "utf8") } catch (e) {}
-    const lines = text.split("\n").map(l => /^(\S+) (\S+) ?(.*)$/.exec(l)).filter(Boolean)
-    const of = (what, name) => lines.find(l => l[1] === what && l[2] === name)
-    return { ok: name => !!of("ok", name), why: name => clean(of("failed", name)?.[3]) || "not installed", log: lines.find(l => l[1] === "log")?.slice(2).filter(Boolean).join(" ") || "" }
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true })
-  }
-}
 
 function apply(world, said, answers) {
   const todo = plan(world, said)
@@ -255,7 +232,7 @@ function apply(world, said, answers) {
   say("")
   title(TITLE.join(" › "))
   say("")
-  const got = install(todo)
+  const got = install("nagi apps setup", todo)
   const there = new Set(desktopEntries().map(e => e.id))
   const done = [], notes = []
   let failed = false
@@ -284,9 +261,7 @@ function apply(world, said, answers) {
   })
   const column = answerColumn(rows.map(r => r.label)), at = partsColumn(rows.filter(r => r.parts.length).map(r => r.answer), column, columns())
   if (todo.repos.length || todo.aur.length) {
-    say("")
-    show([["  "], ["─".repeat(Math.max(1, columns() - 4)), DIM]])
-    say("")
+    rule()
   }
   for (const r of rows) for (const l of stepLines(r, { column, at, columns: columns() })) show(l)
   const pins = done.some(d => DOCK_TYPES.includes(d.type.id)) ? dock(world, done, there) : null
@@ -329,8 +304,7 @@ function write(file, value) {
 
 async function setup() {
   if (!interactive()) throw new Stop(1, "it asks in a terminal: nagi apps setup --terminal")
-  const guard = spawnSync("bash", ["-c", '. "$1"; ui_nested_guard && ui_need pacman', "bash", path.join(ROOT, "bin/nagi-ui.sh")], { stdio: ["ignore", "inherit", "inherit"] })
-  if (guard.status !== 0) throw new Stop(1)
+  guard()
   const world = survey(), asked = steps(world)
   const { status, answers } = await runSteps({ title: TITLE, steps: asked, summary: said => summary(world, said) })
   if (status === "cancelled") throw new Stop(CANCELLED)
@@ -342,14 +316,9 @@ async function setup() {
   return apply(world, answers, Object.fromEntries(asked.map(s => [s.id, s.answer ? s.answer(answers) : clean(s.options(answers).find(o => o.id === answers[s.id]).name)])))
 }
 
-try {
+await main(async () => {
   const [verb, ...rest] = process.argv.slice(2)
   if (verb === "setup" && !rest.length) process.exitCode = await setup()
   else if (verb === "list" && (!rest.length || (rest.length === 1 && ["--all", "--json"].includes(rest[0])))) list(rest[0])
   else throw new Stop(1, "usage: nagi apps setup [--terminal] | list [--all|--json]")
-} catch (e) {
-  if (!(e instanceof Stop)) throw e
-  if (e.status === CANCELLED) say("Cancelled.")
-  else if (e.message) console.error("nagi: " + e.message)
-  process.exitCode = e.status
-}
+})
