@@ -176,7 +176,8 @@ Exit 1 when something failed.
 **TUIs and web apps.** `$XDG_DATA_HOME/applications/nagi-tui-<slug>.desktop` and
 `nagi-webapp-<slug>.desktop`, with `X-Nagi-Shortcut=tui|webapp`: only a regular file with that key is listed,
 replaced or deleted. Icons: `$XDG_DATA_HOME/nagi/icons/`. A TUI runs `nagi launch tui
-org.nagi.tui.float|tile.<slug> "<command>"` (`bash -c`); a web app `nagi launch webapp "<url>"`: `--app=` in the
+nagi-tui-<slug>`: the command is in the file's `X-Nagi-Command` (`bash -c`), not in `Exec`, because Quickshell leaves a
+quoted `%%` as it is; its window's app id is `org.nagi.tui.float|tile.<slug>`. A web app `nagi launch webapp "<url>"`: `--app=` in the
 default browser when it is a Chromium, else in Chromium. `StartupWMClass` is the app id Chromium gives that
 address in the profile "Default", with the prefix of the browser in use when it was added: after changing to a browser with
 another prefix (Brave, Edge, Vivaldi), or with another profile, add it again for the dock's icon. The site's

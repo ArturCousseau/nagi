@@ -362,7 +362,7 @@
 #   nagi install|remove|update … --terminal       the same in a floating window (the menu's way)
 #   nagi update last                              when the last one was, and its snapshot
 #   nagi launch webapp <url>                      a web site in a window of its own (Chromium)
-#   nagi launch tui <app-id> <command>            a terminal with that app id (org.nagi.tui.…)
+#   nagi launch tui <shortcut>                    a TUI of `nagi install tui` (nagi-tui-<name>)
 #   nagi snapshot [--json] <description>          a snapper snapshot of root, "nagi: …"
 #                                                 (asks for sudo); prints its number
 #   nagi snapshot --terminal <description>        the same in a new terminal
@@ -3707,8 +3707,14 @@ launch_webapp() {
 }
 
 launch_tui() {
-  [[ $# == 2 && $1 =~ ^org\.nagi\.tui\.(float|tile)\.[a-z0-9_-]+$ && -n $2 ]] || die "usage: nagi launch tui org.nagi.tui.float|tile.<name> <command>"
-  TERMINAL_APP_ID=$1 run_in_terminal "$2" bash -c "$2"
+  local out id command
+  [[ $# == 1 && -n $1 ]] || die "usage: nagi launch tui nagi-tui-<name>"
+  need node
+  need jq
+  out=$(NAGI_PATH="$NAGI_PATH" "$NAGI_PATH/bin/nagi-shortcuts.mjs" _tui "$1" 2>&1) || launch_die "${out#nagi: }"
+  id=$(jq -r '.[0]' <<<"$out")
+  command=$(jq -r '.[1]' <<<"$out")
+  TERMINAL_APP_ID=$id run_in_terminal "$1" bash -c "$command"
 }
 
 # the default app of a role (settings, Default apps); no terminal chosen: the first found
@@ -3718,7 +3724,7 @@ cmd_launch() {
     webapp) shift; launch_webapp "$@"; return ;;
     tui) shift; launch_tui "$@"; return ;;
   esac
-  [[ $# -eq 1 && $what =~ ^(terminal|browser|files|editor|apps)$ ]] || die "usage: nagi launch terminal|browser|files|editor|apps | webapp <url> | tui <app-id> <command>"
+  [[ $# -eq 1 && $what =~ ^(terminal|browser|files|editor|apps)$ ]] || die "usage: nagi launch terminal|browser|files|editor|apps | webapp <url> | tui <shortcut>"
   if [[ $what == apps ]]; then
     launch_apps
     return

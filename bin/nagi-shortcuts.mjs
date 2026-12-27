@@ -6,6 +6,7 @@
 //   nagi-shortcuts.mjs install tui [command] [name] | install webapp [url] [name]
 //   nagi-shortcuts.mjs remove tui|webapp [name…]
 //   nagi-shortcuts.mjs _browser <url>     the command that opens it as an app (JSON argv)
+//   nagi-shortcuts.mjs _tui <shortcut>    [the window's app id, the command] of a TUI (JSON)
 //
 // A shortcut is Nagi's when its file has the key X-Nagi-Shortcut: only those are listed,
 // replaced or deleted. Icons Nagi stored: $XDG_DATA_HOME/nagi/icons/<the file's name>.<ext>.
@@ -104,7 +105,7 @@ function own(file, kind) {
   try { keys = entryKeys(fs.readFileSync(file, "utf8")) } catch (e) { return null }
   if (keys[KEY] !== kind) return null
   const name = (keys.Name || path.basename(file, ".desktop")).replace(new RegExp(CONTROL, "g"), "?")
-  return { file, name, id: path.basename(file, ".desktop"), command: keys["X-Nagi-Command"] || "", url: keys["X-Nagi-Url"] || "" }
+  return { file, name, id: path.basename(file, ".desktop"), command: keys["X-Nagi-Command"] || "", wmClass: keys.StartupWMClass || "", url: keys["X-Nagi-Url"] || "" }
 }
 
 function shortcuts(kind) {
@@ -366,7 +367,8 @@ function installTui([givenCommand, givenName]) {
     // no part of an app id starts with a digit
     const appId = "org.nagi.tui." + windowed + "." + slug(name).replace(/^(?=\d)/, "_")
     store({ kind: "tui", id, file, name, icon, comment: "Terminal program", wmClass: appId,
-      exec: "nagi launch tui " + appId + " " + execArg(command), extra: [["X-Nagi-Command", command]] })
+      // the command is not in Exec: Quickshell leaves a quoted %% as it is
+      exec: "nagi launch tui " + id, extra: [["X-Nagi-Command", command]] })
   } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
 }
 
@@ -447,8 +449,14 @@ function remove(kind, names) {
 // ── main ────────────────────────────────────────────────────────────────
 
 function main([verb, kind, ...rest]) {
+  if (verb === "_tui" && kind && !rest.length) {
+    const s = /^nagi-tui-[a-z0-9-]+$/.test(kind) && own(path.join(APPS, kind + ".desktop"), "tui")
+    if (!s || !s.command || !/^org\.nagi\.tui\.(float|tile)\.[a-z0-9_-]+$/.test(s.wmClass)) die("no TUI of Nagi's called " + kind)
+    return say(JSON.stringify([s.wmClass, s.command]))
+  }
   if (verb === "_browser" && kind && !rest.length) {
-    const url = webUrl(kind), browser = webBrowser()
+    // Quickshell hands over the %% of an Exec key as it is; an address never has one before two digits
+    const url = webUrl(kind.replace(/%%(?=[0-9a-f]{2})/gi, "%")), browser = webBrowser()
     if (!browser) die(NO_BROWSER)
     return say(JSON.stringify([...browser.words, "--app=" + url]))
   }

@@ -152,6 +152,8 @@ test("launch webapp: the default browser when it is a Chromium, else Chromium, e
   const url = "https://a.test/x?b=1&c=$d"
   const s = setup(t, { browser: "brave-browser" })
   assert.equal(s.run(["launch", "webapp", url], [], dry).stdout, `would run: brave --app=${url}\n`)
+  // Quickshell leaves the %% of Exec
+  assert.equal(s.run(["launch", "webapp", "https://a.test/x%%20y"], [], dry).stdout, "would run: brave --app=https://a.test/x%20y\n")
   assert.equal(setup(t, { browser: "firefox" }).run(["launch", "webapp", url], [], dry).stdout, `would run: /usr/bin/chromium --app=${url}\n`)
   assert.equal(s.run(["launch", "webapp", "file:///etc/passwd"], [], dry).status, 1)
   const none = setup(t, { browser: "none" })
@@ -166,11 +168,14 @@ test("TUI: a shortcut that floats, a command with quotes, and back", t => {
   assert.equal(r.status, 0, r.all)
   const e = s.entry("nagi-tui-2-monitors")
   assert.equal(e.StartupWMClass, "org.nagi.tui.float._2-monitors")
-  assert.deepEqual(execWords(e.Exec), ["nagi", "launch", "tui", "org.nagi.tui.float._2-monitors", command])
+  assert.equal(e.Exec, "nagi launch tui nagi-tui-2-monitors")
+  assert.equal(e["X-Nagi-Command"], command)
   assert.equal(e.Icon, "utilities-terminal")
-  assert.equal(s.run(execWords(e.Exec).slice(1), [], { NAGI_DRY_RUN: "1" }).status, 0)
+  const opened = s.run(["launch", "tui", "nagi-tui-2-monitors"], [], { NAGI_DRY_RUN: "1" })
+  assert.ok(opened.stdout.endsWith(" bash -c " + command + "\n"), opened.all)
+  for (const bad of ["../x", "nagi-tui-nope", "nagi-webapp-x"]) assert.equal(s.run(["launch", "tui", bad]).status, 1)
   assert.equal(s.run(["install", "tui", "btop", "Tiled"], ["Tile", "btop"]).status, 0)
-  assert.match(s.entry("nagi-tui-tiled").Exec, /org\.nagi\.tui\.tile\.tiled "btop"/)
+  assert.equal(s.entry("nagi-tui-tiled").StartupWMClass, "org.nagi.tui.tile.tiled")
   // both kinds have lists of their own
   assert.match(s.run(["remove", "webapp"]).stdout, /No web app/)
   assert.equal(s.run(["remove", "tui", "2 Monitors"], ["no"]).status, 130)

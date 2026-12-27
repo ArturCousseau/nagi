@@ -58,7 +58,7 @@ test("install package: the search, one question, one transaction, the password o
   assert.match(r.stdout, /^凪 {2}Install › Package\n/)
   assert.match(r.stdout, /2 packages\n {4}btop 1\.4\.5-1\.1\n {4}lazygit 0\.55\.1-1/)
   assert.match(r.stdout, /2 dependencies\n {4}(perl-error git|git perl-error)/)
-  assert.match(r.stdout, /Download 1[0-9.]+MiB · on disk [0-9.]+MiB/)
+  assert.match(r.stdout, /Download 1[0-9.]+ MiB · on disk [0-9.]+ MiB/)
   assert.match(r.stdout, /Installed \(2\)\n {4}btop lazygit/)
   assert.doesNotMatch(r.stdout, /Failed|Press any key/)
   const c = s.calls()
@@ -324,8 +324,6 @@ test("the words: usage, the older ones are gone, --terminal", t => {
   writeFileSync(join(s.dir, "terminals/xdg-terminal-exec"), "#!/bin/sh\n# --app-id=\n[ \"$1\" = --print-id ] && echo foot.desktop\n", { mode: 0o755 })
   writeFileSync(join(s.dir, "terminals/foot"), "", { mode: 0o755 })
   assert.match(run("update", "firmware", "--terminal"), /would run: .*foot --app-id=org\.nagi\.terminal -e /)
-  assert.match(run("launch", "tui", "org.nagi.tui.tile.btop", "btop -p 1"), /--app-id=org\.nagi\.tui\.tile\.btop (-e )?bash -c btop -p 1\n/)
-  assert.equal(s.run(["launch", "tui", "org.evil", "btop"]).status, 1)
 })
 
 test("in nested only the fakes, and a window opened there keeps them in its PATH", t => {

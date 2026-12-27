@@ -5,6 +5,7 @@
 #
 # Only the terminal's own ANSI colors. Red is the current item, the confirmation that removes
 # and a failure: nothing else.
+# (gum's own help line has a fixed gray: off)
 #
 # A question that is cancelled (Esc, Ctrl+C, a "No") ends with 130: `nagi _hold` closes the
 # window at once on it.
@@ -66,23 +67,24 @@ ui_pick() {
   esac
 }
 
-# ui_confirm [--danger] <question> <yes> [no]: 0 on a yes. --danger: red, and "no" is chosen
+# ui_confirm [--danger] <question> <yes> [no]: 0 on a yes. --danger: a red question, and "no" is
+# chosen (the button stays neutral: gum has one color for both, and a red "Cancel" misleads)
 ui_confirm() {
   local danger=0 status=0
   if [[ $1 == --danger ]]; then danger=1; shift; fi
   ui_need gum || return 1
   local -a look=(--prompt.foreground= --selected.foreground=0 --selected.background=7
     --unselected.foreground= --unselected.background= --default=true)
-  ((!danger)) || look=(--prompt.foreground=1 --selected.foreground=0 --selected.background=1
+  ((!danger)) || look=(--prompt.foreground=1 --selected.foreground=0 --selected.background=7
     --unselected.foreground= --unselected.background= --default=false)
-  gum confirm "${look[@]}" --affirmative="$2" --negative="${3:-Cancel}" -- "$1" || status=$?
+  gum confirm --no-show-help "${look[@]}" --affirmative="$2" --negative="${3:-Cancel}" -- "$1" || status=$?
   ((status == 0)) || return "$UI_CANCELLED"
 }
 
 # ui_input <label> [value] [placeholder]
 ui_input() {
   ui_need gum || return 1
-  gum input --prompt="$1  " --value="${2:-}" --placeholder="${3:-}" --width=0 --char-limit=0 \
+  gum input --no-show-help --prompt="$1  " --value="${2:-}" --placeholder="${3:-}" --width=0 --char-limit=0 \
     --prompt.foreground= --cursor.foreground= --placeholder.foreground=8 || return "$UI_CANCELLED"
 }
 
@@ -91,7 +93,7 @@ ui_choose() {
   local label=$1
   shift
   ui_need gum || return 1
-  gum choose --header="$label" --cursor='■ ' --cursor.foreground=1 --item.foreground= \
+  gum choose --no-show-help --header="$label" --cursor='■ ' --cursor.foreground=1 --item.foreground= \
     --selected.foreground= --header.foreground= -- "$@" || return "$UI_CANCELLED"
 }
 

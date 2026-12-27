@@ -53,7 +53,7 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
   [command] [name]`, `nagi install webapp [url] [name]`, `nagi remove package|tui|webapp [name…]`,
   `nagi update aur [name…]`, `nagi update firmware`; `nagi update system` is `nagi update`. All take
   `--terminal`. What the shortcuts they make run: `nagi launch webapp <url>`, `nagi launch tui
-  <app-id> <command>`.
+  <shortcut>`.
 - Which layouts there are (46d): `nagi keyboard list|available|add|remove|move|switch-key`
   (`system.md`). `nagi notify count`: how many the history holds. `nagi keys who <keys>`: what uses a
   combination (nothing: free); `nagi keys opens <id>…`: "Opens with Super + Return".
