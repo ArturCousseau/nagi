@@ -103,7 +103,7 @@ says the line to write. An app that opens GTK's dialog itself, without the porta
 
 ### `nagi apps` (50a)
 
-`nagi apps setup [--terminal]` · `nagi apps list [--json]`: `bin/nagi-apps.mjs`, with `nagi-ui.sh` for the screens,
+`nagi apps setup [--terminal]` · `nagi apps list [--all|--json]`: `bin/nagi-apps.mjs`, with `nagi-steps.mjs` for the screen,
 `nagi-packages _plan / _install` for the packages and `nagi default-app set` for the defaults. Settings > Default apps, the 凪
 menu's Install, the end of `install.sh`; stage 4's installer uses the same.
 
@@ -112,16 +112,50 @@ menu's Install, the end of `install.sh`; stage 4's installer uses the same.
 (up to 44 characters), `suggested`, `required`, `chromium` (runs web apps), `needs` (packages that come with it), `picker` (its
 file dialogs' portal). A new app: check the package with `pacman -Si` / `yay -Si` and the id in its file list; tests need the fake to know it.
 
-- One screen a type. It starts on the app in use ("Keep current (…)", the only row for it), else on the suggested one. "None"
-  installs nothing and leaves a default there is as it is; for the browser only when one is installed. Terminal: Ghostty always,
-  the others marked with tab, then which is the default when there is more than one.
-- Esc goes back with the choices kept; on the first screen it cancels. At the summary "Back" returns to the last one, Esc cancels.
-- A browser with no `chromium`, and none installed: asks to add Chromium, only for web apps. Not asked when keeping the current one.
-- AUR only and no yay or paru: "unavailable", can't be chosen.
-- One confirmation. Then packages (the repositories' at once, on a failure each on its own; the AUR's one by one), the
-  defaults of what is there, the dock. A failure keeps the previous default; exit 1. A wrong password: nothing changes at all.
+- One step a type, on one screen ("The steps screen", below); what each type is for is `ABOUT` in `nagi-apps.mjs`. The cursor
+  starts on the app in use, else on the suggested one. An app in use that isn't in the list is the first row.
+- One tag a row: `in use`, `installed`, `unavailable`, `suggested` (only when nothing is in use). `AUR` has a column of its own.
+- "None" installs and sets nothing. It is only there for a type with no app in use (it never took a default away: keeping the app
+  in use is the same); for the browser only when one is installed.
+- Terminal: several can be marked; Ghostty and the installed ones always are (setup removes nothing). More than one: which is the default.
+- A new browser with no `chromium`, and none installed: asks to add Chromium, only for web apps.
+- AUR only and no yay or paru: "unavailable"; Enter says why, there.
+- The summary: `+ install`, `new default`, what comes with it, on each type's line. Then packages (the repositories' at once, on a failure
+  each on its own; the AUR's one by one), the defaults of what is there, the dock. `nagi-packages _install <report> …` writes what came of
+  each package to a file, for the last lines: ✓, or ✗ in red with the reason and what stayed. Exit 1. A wrong password: nothing changes at all.
 - Keeping everything writes nothing, the dock's mark included. It never removes an app.
 - The dock: `dock.md`. State: `~/.local/state/nagi/apps-setup.json`.
+- `list`: a line a type; `--all`: every app. In a pipe only ASCII, no color.
+- `nagi _hold` sets `NAGI_HELD=1`: "Nothing to change" ended with a key already, so it exits 130 there and the window closes.
+
+### The steps screen (50a2)
+
+`bin/nagi-steps.mjs`, Node with no dependency: a set of questions in the terminal on one screen, then a summary with two buttons.
+It knows nothing of what it asks: use it for any other setup (50b, stage 4's installer), and keep it so.
+
+```js
+import { interactive, runSteps } from "./nagi-steps.mjs"
+if (!interactive()) …                       // say so; runSteps throws
+const { status, answers } = await runSteps({
+  title: ["Setup", "Shell"],                // 凪  Setup › Shell
+  steps: [{ id: "shell", label: "Shell", about: "Runs what you type", start: said => "zsh",
+    options: said => [{ id: "zsh", name: "Zsh", about: "…", tag: "in use" }, …] }],
+  summary: said => ({ changes: { shell: ["+ install", "new default"] }, total: "1 package", yes: "Install",
+    nothing: "", later: async signal => ({ total: "1 package, 2 MiB", detail: "" }) }),
+})                                          // status: done | nothing | cancelled; answers: { shell: "zsh" }
+```
+
+Every field is in the file's header: `many` (marks), `more` (a question that depends on the answer, inside the same step), `locked`, `blocked`
+(with the reason), `last` ("None"). `options`, `answer` and `more` are called at each drawing: compute before, never run a command there. After it, `stepLines` prints the
+same lines for the result.
+
+- The bottom stays in place: the screen is as tall as the tallest step, not as the window. Too low: answers on one line, no next steps, no
+  blank lines, then the options scroll. Only changed lines are drawn (synchronized output); a resize draws all.
+- Red: `■`, a refusal's reason, a failure. The band is reverse and nothing is dimmed on it. `NO_COLOR`: no styles; `›` marks the row.
+- Esc alone waits 50 ms, to tell it from an arrow. The terminal is restored at the end, on Ctrl+C, TERM, HUP and errors.
+- A Ghostty config with `ctrl+c=copy_to_clipboard` (no `performable:`) keeps Ctrl+C for itself: the program never gets it.
+- Tests: `tests/terminal.mjs` runs a program in a pty (`tests/in-pty.py`) and reads its screen; `tests/system/steps.test.mjs`,
+  and `go` in `apps-world.mjs`.
 
 ## Snapshots and update
 
@@ -181,6 +215,7 @@ real**, as `nagi-update`: tests and nested on the shims.
 |---|---|
 | `bin/nagi-packages` (bash) | packages and firmware: pacman, yay / paru, fwupdmgr |
 | `bin/nagi-shortcuts.mjs` (Node) | the `.desktop` of TUIs and web apps |
+| `bin/nagi-steps.mjs` (Node) | not theirs: the steps screen of `nagi apps setup` (above) |
 | `bin/nagi-ui.sh` (bash) | the header, fzf and gum with Nagi's look; sourced, or run as `nagi-ui.sh ui_<function>` |
 
 **The window.** `run_floating` in `bin/nagi`: the user's terminal with the app id `org.nagi.terminal`

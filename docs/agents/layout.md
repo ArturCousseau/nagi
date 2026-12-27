@@ -89,6 +89,7 @@ default/logind/          # 50-nagi.conf: the power button drop-in (install.sh, a
 default/xdg-desktop-portal/  # hyprland-portals.conf (install.sh)
 bin/nagi-source.sh       # clone or package? its commit (about, nagi-update, install/greeter.sh)
 bin/nagi-packages, bin/nagi-shortcuts.mjs, bin/nagi-ui.sh  # the installers: packages, TUIs and web apps, their look (system.md)
+bin/nagi-steps.mjs  # the steps screen: questions in the terminal, on one screen (system.md)
 default/systemd/         # nagi-shell.service (user unit); bin/nagi-doctor: `nagi doctor`
 default/hypr/            # the Hyprland base config (hypr.md): hyprland.lua loads the rest; fallback.lua, user-template.lua
 docs/                    # agents/ (per-area instructions), keys.md
