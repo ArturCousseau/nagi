@@ -568,6 +568,8 @@ function dconf() {
 //   sync   the repositories, in pacman's order: { repo, name, version, size, deps, conflicts }
 //   aur    { name, version, votes, deps, make, conflicts, buildFails }
 //   installed   name → { version, size, deps, explicit, aur, provides }
+//   sync and aur: desktop { id, name, mime, categories, exec }: the entry it installs, in the first of
+//   $NAGI_APP_DIRS (gone with the package; its owner is the package)
 //   any of them: desc, url, optional (lines "name: what for"), info (more or other fields of -Si / -Qi, whole lines)
 //   owners file → package (else: the installed package named as the program)
 // Failures: a package's fails (what pacman says on stderr), st.offline, st.pkgLocked,
@@ -602,6 +604,19 @@ const PKGDB = {
     "zen-browser-bin": { version: "1.17-1", size: 260000000, deps: [], explicit: true, aur: true },
     "nagi-test-tool": { version: "1.1.0-1", size: 9000000, deps: [], explicit: true, aur: true },
   },
+}
+
+// the desktop entry of a package that comes or goes: only in a test's folder
+function desktopOf(db, name, comes) {
+  const d = [...db.sync, ...db.aur].find(p => p.name === name)?.desktop
+  const dir = (process.env.NAGI_APP_DIRS || "").split(":")[0]
+  if (!d || !dir || dir === fileURLToPath(new URL("fake-apps", import.meta.url))) return
+  const file = path.join(dir, "applications", d.id)
+  if (!comes) return fs.rmSync(file, { force: true })
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, "[Desktop Entry]\nType=Application\nName=" + d.name + "\nExec=" + (d.exec || name) + " %U\nMimeType=" + (d.mime || []).map(m => m + ";").join("")
+    + "\nCategories=" + (d.categories || "") + "\n")
+  ;(db.owners || (db.owners = {}))[file] = name
 }
 
 function packageDb() {
@@ -662,7 +677,7 @@ function packageDb() {
     if (printing) return [...go].forEach(n => print({ name: n, version: inst[n].version }, inst[n].size))
     if (st.pkgLocked) err("error: failed to init transaction (unable to lock database)")
     if (!args.includes("--noconfirm")) logEvent({ event: "asked" })
-    for (const n of go) delete inst[n]
+    for (const n of go) { delete inst[n]; desktopOf(db, n, false) }
     return save()
   }
 
@@ -712,6 +727,7 @@ function packageDb() {
       if (p.fails) err(p.fails)
       if (p.buildFails) { out("main.c:3:1: error: test"); err("==> ERROR: A failure occurred in build().\n    Aborting...\n -> error making: " + n + "-exit status 4") }
       inst[n] = { version: p.version, size: 1000000, deps: p.deps, explicit: true, aur: true }
+      desktopOf(db, n, true)
       if (st.updates) st.updates.aur = st.updates.aur.filter(l => !l.startsWith(n + " "))
     }
     return save()
@@ -728,6 +744,7 @@ function packageDb() {
   for (const p of coming) if (p.fails) err(p.fails)
   if (st.installMs) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, st.installMs)
   for (const p of coming) inst[p.name] = { version: p.version, size: p.size * 3, deps: p.deps || [], explicit: !p.asDep }
+  for (const p of coming) desktopOf(db, p.name, true)
   save()
 }
 
@@ -857,6 +874,7 @@ function systemctl() {
   // NeedDaemonReload: st.needDaemonReload until a daemon-reload
   if (verb === "show" && args.some(a => a.includes("NeedDaemonReload"))) return out(st.needDaemonReload ? "yes" : "no")
   if (verb === "show") return out(String(st.mainPid || 0))
+  if (verb === "reload" || verb === "try-restart") return
   if (verb === "daemon-reload") { delete st.needDaemonReload; return save() }
   if (verb === "reset-failed" || verb === "import-environment") return
   if (verb === "enable") {
@@ -980,7 +998,7 @@ function udisksctl() {
 // fzf and gum (bin/nagi-ui.sh) with $NAGI_FAKE_ANSWERS, a JSON list: each question takes the
 // next one. None left: it fails with 99 and says so in the log, "unexpected question".
 // "cancel" (every one) = Esc. fzf: [the first word, or field, of the lines to choose]. gum confirm:
-// "yes" / "no"; input: the text (null: the value offered).
+// "yes" / "no"; "back" is Esc where a screen takes it (--expect). input: the text (null: the value offered).
 // Without that variable the shims run the real ones.
 function answer() {
   const file = process.env.NAGI_FAKE_ANSWERS
@@ -1000,9 +1018,11 @@ function fzf() {
   const lines = (args.includes("--ansi") ? text.replace(/\x1b\[[0-9;]*m/g, "") : text).split("\n").filter(Boolean)
   logEvent({ event: "offered", lines })
   const a = [answer()].flat()   // one word: ui_choose's
+  const expect = args.includes("--expect=esc")
+  if (expect && a[0] === "back") return out("esc\n" + lines[0])
   const hit = a.map(n => lines.find(l => l.split(/\s+/)[0] === n || l.split("\t").some(f => f.trim() === n)))
   if (hit.includes(undefined)) die("fake fzf: not in the list: " + a, 98)
-  out(hit.join("\n"))
+  out((expect ? "\n" : "") + hit.join("\n"))
 }
 
 function gum() {

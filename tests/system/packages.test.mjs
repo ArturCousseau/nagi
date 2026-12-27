@@ -79,7 +79,7 @@ test("fzf gets the keys, the preview and the marks", t => {
   const args = s.log().find(c => c.tool === "fzf" && c.args).args
   for (const a of ["--multi", "--pointer=■ ", "--marker=✓ ", "--highlight-line", "--ansi"]) assert.ok(args.includes(a), a)
   // the marked ones and the keys are drawn under the preview, not by fzf in its list
-  assert.ok(!args.some(a => /^--(header|footer)/.test(a)) && args.some(a => /^--height=-\d$/.test(a)))
+  assert.ok(!args.some(a => /^--(header|footer)/.test(a)) && args.some(a => /^--margin=1,0,\d,0$/.test(a)))
   assert.match(args.find(a => a.startsWith("--bind=start,resize,multi:execute-silent(")).replaceAll("\\", ""), /ui_frame \d .*Install › AUR Package.*alt-i all details.*alt-b PKGBUILD.*alt-p preview.* \{q\} \{\+1\}\)$/)
   assert.ok(args.includes("--bind=alt-p:toggle-preview"))
   assert.match(args.find(a => a.startsWith("--color=")), /fg\+:-1:regular:strip:reverse,bg\+:-1,selected-fg:-1:bold.*pointer:1,marker:-1/)

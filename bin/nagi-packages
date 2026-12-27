@@ -11,6 +11,9 @@
 #   nagi-packages _preview all-repo|all-aur|all-installed|pkgbuild <name> [repo]    alt-i, alt-b
 #   nagi-packages _in-repos <name>                    exit 0 when a repository has it
 #   nagi-packages _owner <file>                       the package that owns a file
+#   nagi-packages _plan <name…>                       what installing these of the repositories brings, in a line
+#   nagi-packages _install <name…> [-- <AUR name…>]   nagi apps setup, which asked already: no question.
+#                                                      Exit 4: no password, nothing was tried
 #
 # Exit: 0 all done, 1 something failed or was refused, 130 cancelled.
 # After the one confirmation nothing is asked: pacman and the AUR helper take the default
@@ -203,7 +206,8 @@ reason() {
 
 # the password once, kept valid until this script ends, however it ends
 start_sudo() {
-  sudo -v || die "sudo said no: nothing was changed"
+  [[ -z $KEEPALIVE ]] || return 0
+  sudo -v || { echo "nagi: sudo said no: nothing was changed" >&2; exit "${SUDO_REFUSED:-1}"; }
   local parent=$$
   (
     # its own nap is ended with it; the parent gone (even killed): it ends by itself
@@ -231,7 +235,8 @@ show_skipped() {
   failures
 }
 
-# finish <past> <command to try again>: what was done, what was not and why
+# finish <past> <command to try again> [--alone]: what was done, what was not and why. --alone: the
+# command takes no names
 finish() {
   local n
   local -a again=()
@@ -246,6 +251,7 @@ finish() {
   echo
   failures
   for n in "${FAILED[@]}"; do ! valid_name "$n" || again+=("$n"); done
+  if [[ ${3:-} == --alone ]]; then echo "  Try again: $2"; again=(); fi
   ((!${#again[@]})) || echo "  Try again: $2 ${again[*]}"
   [[ ! -f $LOG ]] || echo "  Log: ${LOG/#"$HOME"/\~}"
   return 1
@@ -361,8 +367,16 @@ install_repo() {
   work_dir
   start_log "nagi install package ${todo[*]}"
   start_sudo
+  repo_run "${todo[@]}"
+  finish Installed "nagi install package"
+}
+
+# repo_run <name…>: one transaction; when it fails, one by one
+repo_run() {
+  local n
+  local -a todo=("$@")
   if run sudo pacman -S --needed --noconfirm -- "${todo[@]}"; then
-    OK=("${todo[@]}")
+    OK+=("${todo[@]}")
   elif ((${#todo[@]} == 1)); then
     fail "${todo[0]}" "$(repo_reason "${todo[0]}")"
   else
@@ -372,7 +386,6 @@ install_repo() {
       if run sudo pacman -S --needed --noconfirm -- "$n"; then OK+=("$n"); else fail "$n" "$(repo_reason "$n")"; fi
     done
   fi
-  finish Installed "nagi install package"
 }
 
 # pacman names the two packages of a conflict on stdout, which stays the terminal's: asked again
@@ -405,12 +418,18 @@ aur_info() {
 
 # aur_run <Installed|Updated> <command to try again> <name…>: each one by itself
 aur_run() {
-  local past=$1 retry=$2 n
+  local past=$1 retry=$2
   shift 2
-  local -a quiet
-  mapfile -t quiet < <(helper_quiet)
   start_log "$retry $*"
   start_sudo
+  aur_each "$@"
+  finish "$past" "$retry"
+}
+
+aur_each() {
+  local n
+  local -a quiet
+  mapfile -t quiet < <(helper_quiet)
   for n in "$@"; do
     printf '\n%s\n' "$(ui_bold "── $n")"
     if run_all "$HELPER" -S "${quiet[@]}" "aur/$n"; then
@@ -419,7 +438,40 @@ aur_run() {
       fail "$n" "$(reason)"
     fi
   done
-  finish "$past" "$retry"
+}
+
+# what nagi apps setup installs: it showed it and asked
+install_asked() {
+  local -a repo=() aur=()
+  while (($#)) && [[ $1 != -- ]]; do repo+=("$1"); shift; done
+  ((!$#)) || shift
+  aur=("$@")
+  if ((${#aur[@]})); then
+    ((EUID != 0)) || die "run it as yourself: packages are not built as root"
+    need_helper
+  fi
+  work_dir
+  start_log "nagi apps setup ${repo[*]} ${aur[*]}"
+  SUDO_REFUSED=4 start_sudo
+  if ((${#repo[@]})); then repo_run "${repo[@]}"; fi
+  if ((${#aur[@]})); then aur_each "${aur[@]}"; fi
+  finish Installed "nagi apps setup" --alone
+}
+
+# "12 dependencies · download 80 MiB · on disk 240 MiB", nothing when pacman cannot tell
+plan_line() {
+  local repo name version size download=0 deps=0
+  local -A chosen=() coming=()
+  for name in "$@"; do chosen[$name]=1; done
+  while read -r repo name version size; do
+    [[ $repo != '!' ]] || continue
+    coming[$name]=1
+    download=$((download + size))
+    [[ -n ${chosen[$name]:-} ]] || deps=$((deps + 1))
+  done < <(plan_repo "$@")
+  ((${#coming[@]})) || return 0
+  ((deps == 0)) || printf '%s · ' "$(if ((deps == 1)); then echo "1 dependency"; else echo "$deps dependencies"; fi)"
+  printf 'download %s · on disk %s\n' "$(human "$download")" "$(human "$(installed_size "${!coming[@]}")")"
 }
 
 aur_pick() { # aur_pick <title> <verb>
@@ -586,6 +638,34 @@ read_protected() {
   done
 }
 
+# BROWSERS[package]: the web browsers installed. OTHER_BROWSER: one that is no package (Flatpak, by hand)
+declare -A BROWSERS=()
+OTHER_BROWSER=0
+LAST_BROWSER="it is the last web browser installed: choose another one first (nagi apps setup)"
+read_browsers() {
+  local dir file owner prog
+  local -a dirs
+  local -A owned=() loose=()
+  if [[ -n ${NAGI_APP_DIRS:-} ]]; then IFS=: read -ra dirs <<<"$NAGI_APP_DIRS"
+  else IFS=: read -ra dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+  fi
+  while IFS= read -r file; do
+    owner=$(pacman -Qqo -- "$file" 2>/dev/null) || owner=''
+    if valid_name "$owner"; then BROWSERS[$owner]=1 owned[${file##*/}]=1
+    else loose[${file##*/}]=$file
+    fi
+  done < <(for dir in "${dirs[@]}"; do
+    [[ -z $dir ]] || grep -lsE '^MimeType=.*x-scheme-handler/https?;?' "$dir"/applications/*.desktop
+  done)
+  # a user's file over a package's is that package's browser; one whose program is gone is none
+  for file in "${!loose[@]}"; do
+    [[ -z ${owned[$file]:-} ]] || continue
+    prog=$(sed -n 's/^Exec=//p' "${loose[$file]}" | head -1)
+    prog=${prog#\"}; prog=${prog%%[\" ]*}
+    if command -v -- "$prog" >/dev/null; then OTHER_BROWSER=1; fi
+  done
+}
+
 # removal <name…>: "name version size" of all that leaves; else the reason in $ERRORS, status 1
 removal() {
   local out
@@ -602,9 +682,13 @@ removal_reason() {
   if [[ -n $by ]]; then echo "needed by ${by// /, }"; else reason; fi
 }
 
-guarded() { # the protected names among "name version size" lines
-  local name rest
-  while read -r name rest; do [[ -z ${PROTECTED[$name]:-} ]] || echo "$name"; done <<<"$1"
+guarded() { # the protected names among "name version size" lines, and the browser that would be the last to go
+  local name rest gone=0 last=''
+  while read -r name rest; do
+    [[ -z ${PROTECTED[$name]:-} ]] || echo "$name"
+    if [[ -n ${BROWSERS[$name]:-} ]]; then gone=$((gone + 1)) last=$name; fi
+  done <<<"$1"
+  if ((gone && gone == ${#BROWSERS[@]} && !OTHER_BROWSER)); then echo "$last"; fi
 }
 
 # remove app: the app it began with
@@ -612,9 +696,10 @@ FROM=""
 
 BLOCKED=()
 block() { # block <name> <the protected one that would leave>
+  local why=${PROTECTED[$2]:-$LAST_BROWSER}
   BLOCKED+=("$1")
-  if [[ $1 == "$2" ]]; then WHY[$1]=${PROTECTED[$2]}
-  else WHY[$1]="$2 would leave with it, and ${PROTECTED[$2]}"
+  if [[ $1 == "$2" ]]; then WHY[$1]=$why
+  else WHY[$1]="$2 would leave with it, and $why"
   fi
 }
 
@@ -643,6 +728,7 @@ remove_repo() {
     mapfile -t NAMES < <(awk '{ print $1 }' <<<"$picked")
   fi
   read_protected
+  read_browsers
   local -a left=() go=() again=()
   for n in "${NAMES[@]}"; do
     # the exact name: a provided one is another package
@@ -988,6 +1074,11 @@ verb="$1 ${2:-}"
 case $verb in
   "_in-repos "*) sync_list | awk -v n="${2:-}" '$2 == n { f = 1 } END { exit !f }'; exit ;;
   "_owner "*) pacman -Qqo -- "${2:-}" 2>/dev/null; exit ;;
+  "_plan "* | "_install "*)
+    shift
+    for word in "$@"; do [[ $word == -- ]] || valid_name "$word" || die "not a package's name: '$word'"; done
+    if [[ $verb == _plan* ]]; then plan_line "$@"; else install_asked "$@"; fi
+    exit ;;
   "_preview "*) shift; preview "$@"; exit ;;
 esac
 (($# >= 2)) || usage

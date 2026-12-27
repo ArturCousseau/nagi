@@ -2,7 +2,7 @@
 # Fake for the tests and `nested start --fake-system`: the terminal it says is a fake app's; to open
 # one it runs foot, else the real program. PATH stays as it is: what runs inside must find the
 # fakes too (a pacman of the system behind a test window: never).
-if [[ ${1:-} == --print-id ]]; then echo test-terminal.desktop; exit; fi
+if [[ ${1:-} == --print-id ]]; then echo "${NAGI_FAKE_TERMINAL_ID:-test-terminal.desktop}"; exit; fi
 here=$(cd "$(dirname "$0")" && pwd)
 id=()
 if [[ ${1:-} == --app-id=* ]]; then id=("$1"); shift; fi

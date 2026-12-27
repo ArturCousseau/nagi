@@ -71,16 +71,22 @@ ui_fzf() {
 }
 
 # ui_pick <title> <what Enter does> [--keys=<more keys, "alt-p preview">] [--name=<field with the
-# name, 1>] [fzf options…]: the lines of stdin → the chosen ones.
+# name, 1>] [--one] [--esc=<what Esc does, cancel>] [fzf options…]: the lines of stdin → the chosen ones.
+# --one: only one. --few=<text>: a short list, the text where the search would be.
 # The window, on a screen of its own: the title, fzf (search, list, preview), then at the bottom,
 # always there, a line, the marked ones and the keys. The title and the bottom are drawn here
 # (ui_frame): fzf would put them in the list, indented, and above the preview
 ui_pick() {
   local title=$1 verb=$2 keys='' name=1 a draw rows=24 columns=80 bottom status=0 screen=0
   local -a options=()
+  # ui_footer reads them, also from inside fzf
+  local -x UI_ONE='' UI_ESC=cancel
   shift 2
   for a in "$@"; do
     case $a in
+      --one) UI_ONE=1 options+=(--no-multi) ;;
+      --few=*) options+=(--disabled --no-info --prompt="${a#*=}" --bind=j:down,k:up,change:clear-query) ;;
+      --esc=*) UI_ESC=${a#*=} ;;
       --keys=*) keys=${a#*=} ;;
       --name=*) name=${a#*=} ;;
       *) options+=("$a") ;;
@@ -95,17 +101,17 @@ ui_pick() {
   bottom=$(($(FZF_SELECT_COUNT=0 FZF_COLUMNS=$((columns - 2)) ui_footer "$verb" "$keys" | wc -l) + 1 + (rows >= 16)))
   draw="execute-silent(bash $(printf '%q ' "$UI_SELF" ui_frame "$bottom" "$title" "$verb" "$keys"){q} {+$name})"
   # {q}: with no line to stand for {+…} (still loading, nothing found) fzf would not run it
-  # the cursor on the second row: fzf starts there
-  ((!screen)) || printf '\e[?1049h\e[2J\e[2;1H' >&2
-  ui_fzf --multi --height=-$((bottom + 1)) \
+  # the whole screen for fzf, with room left around it: with --height, 0.76 goes up a row each time the
+  # terminal changes size (Ghostty does as it opens on a fractional scale) and the title hides the search
+  ((!screen)) || printf '\e[?1049h\e[2J' >&2
+  ui_fzf --multi --margin=1,0,$bottom,0 \
     --bind="start,resize,multi:$draw" "${options[@]}" || status=$?
   ((!screen)) || printf '\e[?1049l' >&2
   return "$status"
 }
 
 # ui_frame <rows at the bottom> <title> <what Enter does> <more keys> <the search> [marked name…]: what is around
-# fzf, drawn at once. The cursor goes back to its column, on fzf's first row (the search, where fzf
-# leaves it and counts its rows from): a terminal made smaller may have moved everything up
+# fzf, drawn at once. The cursor goes back to where fzf left it
 ui_frame() {
   local bottom=$1 title=$2 rows columns out rule i at
   local -a lines
@@ -124,7 +130,7 @@ ui_frame() {
     out+=$'\e['"$((rows - bottom + 1 + i));1H"$'\e[2K'
     ((at < 0)) || out+=" ${lines[at]}"
   done
-  printf '%s\e8\e[2d' "$out" >/dev/tty
+  printf '%s\e8' "$out" >/dev/tty
 }
 
 # ui_footer <what Enter does> <more keys> [marked name…]: the marked ones (also those the search
@@ -156,21 +162,25 @@ ui_footer() {
     else
       line+="${line:+ · }$key"
     fi
-  done < <(printf '%s\n' "tab select" "enter $verb"; [[ -z $keys ]] || printf '%s\n' "${keys// · /$'\n'}"; echo "esc cancel")
+  done < <([[ -n ${UI_ONE:-} ]] || echo "tab select"; echo "enter $verb"; [[ -z $keys ]] || printf '%s\n' "${keys// · /$'\n'}"; echo "esc ${UI_ESC:-cancel}")
   printf '\e[2m%s\e[0m\n' "$line"
 }
 
-# ui_confirm [--danger] <question> <yes> [no]: 0 on a yes. --danger: a red question, and "no" is
-# chosen (the button stays neutral: gum has one color for both, and a red "Cancel" misleads)
+# ui_confirm [--danger|--back] <question> <yes> [no]: 0 on a yes. --back: "no" is a step back (status
+# 2), Esc still cancels. --danger: a red question, and "no" is chosen (the button stays neutral: gum has one color for both, and a red "Cancel" misleads)
 ui_confirm() {
-  local danger=0 status=0
-  if [[ $1 == --danger ]]; then danger=1; shift; fi
+  local danger=0 back=0 status=0
+  case $1 in
+    --danger) danger=1; shift ;;
+    --back) back=1; shift ;;
+  esac
   ui_need gum || return 1
   local -a look=(--prompt.foreground= --selected.foreground=0 --selected.background=7
     --unselected.foreground= --unselected.background= --default=true)
   ((!danger)) || look=(--prompt.foreground=1 --selected.foreground=0 --selected.background=7
     --unselected.foreground= --unselected.background= --default=false)
   gum confirm --no-show-help "${look[@]}" --affirmative="$2" --negative="${3:-Cancel}" -- "$1" || status=$?
+  ((!back || status != 1)) || return 2
   ((status == 0)) || return "$UI_CANCELLED"
 }
 
