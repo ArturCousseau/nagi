@@ -1,0 +1,38 @@
+{
+  "types": [
+    { "id": "terminal", "label": "Terminal", "required": true },
+    { "id": "browser", "label": "Browser", "required": true },
+    { "id": "files", "label": "Files" },
+    { "id": "editor", "label": "Text Editor" },
+    { "id": "image", "label": "Images" },
+    { "id": "pdf", "label": "PDF" },
+    { "id": "video", "label": "Video" },
+    { "id": "audio", "label": "Music" }
+  ],
+  "apps": [
+    { "type": "terminal", "name": "Ghostty", "package": "ghostty", "source": "repos", "desktop": "com.mitchellh.ghostty.desktop", "roles": ["terminal"], "suggested": true, "required": true, "about": "Fast, native, Nagi's own terminal" },
+    { "type": "terminal", "name": "Alacritty", "package": "alacritty", "source": "repos", "desktop": "Alacritty.desktop", "roles": ["terminal"], "about": "Simple and fast, no tabs" },
+    { "type": "terminal", "name": "Foot", "package": "foot", "source": "repos", "desktop": "foot.desktop", "roles": ["terminal"], "about": "Light, made for Wayland" },
+    { "type": "terminal", "name": "Kitty", "package": "kitty", "source": "repos", "desktop": "kitty.desktop", "roles": ["terminal"], "about": "Tabs, splits and images" },
+
+    { "type": "browser", "name": "Chromium", "package": "chromium", "source": "repos", "desktop": "chromium.desktop", "roles": ["browser"], "suggested": true, "chromium": true, "about": "The open base of Chrome, runs web apps" },
+    { "type": "browser", "name": "Firefox", "package": "firefox", "source": "repos", "desktop": "firefox.desktop", "roles": ["browser"], "about": "Mozilla's, with its own engine" },
+    { "type": "browser", "name": "Zen", "package": "zen-browser-bin", "source": "repos", "aur": true, "desktop": "zen.desktop", "roles": ["browser"], "about": "Firefox with vertical tabs and workspaces" },
+    { "type": "browser", "name": "Brave", "package": "brave-bin", "source": "repos", "aur": true, "desktop": "brave-browser.desktop", "roles": ["browser"], "chromium": true, "about": "Blocks ads and trackers, runs web apps" },
+
+    { "type": "files", "name": "Nautilus", "package": "nautilus", "source": "repos", "desktop": "org.gnome.Nautilus.desktop", "roles": ["files"], "suggested": true, "about": "GNOME's file manager" },
+    { "type": "files", "name": "Thunar", "package": "thunar", "source": "repos", "desktop": "thunar.desktop", "roles": ["files"], "needs": ["gvfs"], "about": "Xfce's: small and quick" },
+    { "type": "files", "name": "Dolphin", "package": "dolphin", "source": "repos", "desktop": "org.kde.dolphin.desktop", "roles": ["files"], "picker": { "portal": "kde" }, "about": "KDE's: split view and many options" },
+    { "type": "files", "name": "Strata", "package": "strata-bin", "source": "aur", "desktop": "io.github.lgse.Strata.desktop", "roles": ["files"], "picker": { "portal": "strata", "args": "--portal" }, "about": "Keyboard first, with columns" },
+
+    { "type": "editor", "name": "GNOME Text Editor", "package": "gnome-text-editor", "source": "repos", "desktop": "org.gnome.TextEditor.desktop", "roles": ["editor"], "suggested": true, "about": "Simple, for notes and small files" },
+    { "type": "editor", "name": "Zed", "package": "zed", "source": "repos", "desktop": "dev.zed.Zed.desktop", "roles": ["editor"], "about": "A fast code editor" },
+    { "type": "editor", "name": "VS Code", "package": "code", "source": "repos", "desktop": "code-oss.desktop", "roles": ["editor"], "about": "The open source build of VS Code" },
+    { "type": "editor", "name": "Neovim", "package": "neovim", "source": "repos", "desktop": "org.neovim.nvim.desktop", "roles": ["editor"], "needs": ["xdg-terminal-exec"], "about": "In a terminal window, all keyboard" },
+
+    { "type": "image", "name": "Loupe", "package": "loupe", "source": "repos", "desktop": "org.gnome.Loupe.desktop", "roles": ["image"], "suggested": true, "about": "GNOME's image viewer" },
+    { "type": "pdf", "name": "Papers", "package": "papers", "source": "repos", "desktop": "org.gnome.Papers.desktop", "roles": ["pdf"], "suggested": true, "about": "GNOME's document viewer" },
+    { "type": "video", "name": "Showtime", "package": "showtime", "source": "repos", "desktop": "org.gnome.Showtime.desktop", "roles": ["video"], "suggested": true, "about": "GNOME's video player" },
+    { "type": "audio", "name": "Decibels", "package": "decibels", "source": "repos", "desktop": "org.gnome.Decibels.desktop", "roles": ["audio"], "suggested": true, "about": "GNOME's audio player" }
+  ]
+}

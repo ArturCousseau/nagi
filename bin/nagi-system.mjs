@@ -15,6 +15,7 @@ import fs from "node:fs"
 import path from "node:path"
 import vm from "node:vm"
 import { spawn, spawnSync } from "node:child_process"
+import { appList, dataDirs, desktopEntries } from "./nagi-apps-lib.mjs"
 
 const root = process.env.NAGI_PATH || path.resolve(import.meta.dirname, "..")
 
@@ -744,7 +745,8 @@ function locale(words) {
 // ── default apps ────────────────────────────────────────────────────────
 
 // each role's MIME types, the first is the one asked for and always set; the others are
-// set only when the app lists them. browser: xdg-settings; terminal: settings.json
+// set only when the app lists them, or is one of Nagi's list for that role (default/nagi/apps.json:
+// Zed lists only text/plain and opens them all, VS Code not even that). browser: xdg-settings; terminal: settings.json
 const ROLES = {
   browser: ["x-scheme-handler/http", "x-scheme-handler/https", "text/html"],
   files: ["inode/directory"],
@@ -760,47 +762,6 @@ const ROLES = {
 const ROLE_LABELS = { browser: "Web browser", files: "Files", editor: "Text editor", image: "Images", video: "Video",
   audio: "Music", pdf: "PDF", mail: "Mail", terminal: "Terminal" }
 
-// every application desktop entry, the first of each id (XDG_DATA_HOME, then XDG_DATA_DIRS)
-function desktopEntries() {
-  const home = process.env.HOME || ""
-  // NAGI_APP_DIRS (tests, nested --fake-system): only these data folders
-  const dirs = (process.env.NAGI_APP_DIRS ? process.env.NAGI_APP_DIRS.split(":")
-    : [process.env.XDG_DATA_HOME || path.join(home, ".local/share")]
-      .concat((process.env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":")))
-    .filter(Boolean).map(d => path.join(d, "applications"))
-  const seen = new Map()
-  const walk = (base, rel) => {
-    let names = []
-    try { names = fs.readdirSync(path.join(base, rel), { withFileTypes: true }) } catch (e) { return }
-    for (const e of names) {
-      const r = rel ? rel + "/" + e.name : e.name
-      if (e.isDirectory()) walk(base, r)
-      else if (e.name.endsWith(".desktop")) {
-        const id = r.replace(/\//g, "-")
-        if (!seen.has(id)) seen.set(id, parseDesktop(path.join(base, r), id))
-      }
-    }
-  }
-  for (const d of dirs) walk(d, "")
-  return [...seen.values()].filter(e => e && e.type === "Application" && !e.hidden)
-}
-
-function parseDesktop(file, id) {
-  let text
-  try { text = fs.readFileSync(file, "utf8") } catch (e) { return null }
-  const kv = {}
-  let inMain = false
-  for (const line of text.split("\n")) {
-    const t = line.trim()
-    if (t.startsWith("[")) { inMain = t === "[Desktop Entry]"; continue }
-    const m = inMain && /^([A-Za-z0-9-]+)\s*=\s*(.*)$/.exec(t)
-    if (m && !(m[1] in kv)) kv[m[1]] = m[2]
-  }
-  const list = s => (s || "").split(";").map(x => x.trim()).filter(Boolean)
-  return { id, name: kv.Name || id.replace(/\.desktop$/, ""), type: kv.Type, hidden: kv.Hidden === "true",
-    mime: list(kv.MimeType), categories: list(kv.Categories), exec: kv.Exec || "", icon: kv.Icon || "" }
-}
-
 function role(name) {
   if (!Object.prototype.hasOwnProperty.call(ROLES, name)) fail("no role '" + name + "' (" + Object.keys(ROLES).join(", ") + ")")
   return name
@@ -808,10 +769,12 @@ function role(name) {
 
 function handlers(r) {
   const entries = desktopEntries()
+  const known = appList(root).apps.filter(a => a.roles.indexOf(r) >= 0).map(a => a.desktop)
   const fits = r === "terminal" ? e => e.categories.indexOf("TerminalEmulator") >= 0
     : r === "browser" ? e => e.mime.indexOf("x-scheme-handler/http") >= 0 || e.mime.indexOf("x-scheme-handler/https") >= 0
     : e => e.mime.indexOf(ROLES[r][0]) >= 0
-  return entries.filter(fits).map(e => ({ value: e.id, label: e.name, mime: e.mime, exec: e.exec, icon: e.icon }))
+  return entries.filter(e => known.indexOf(e.id) >= 0 || fits(e))
+    .map(e => ({ value: e.id, label: e.name, mime: e.mime, exec: e.exec, icon: e.icon, known: known.indexOf(e.id) >= 0 }))
     .sort((a, b) => a.label.localeCompare(b.label) || a.value.localeCompare(b.value))
 }
 
@@ -824,6 +787,69 @@ function defaultOf(r) {
   if (r === "browser") return run("xdg-settings", ["get", "default-web-browser"]).out.trim()
   if (r === "terminal") return nagiSettings(["get", "settings.apps.terminal"]).out.trim()
   return run("xdg-mime", ["query", "default", ROLES[r][0]]).out.trim()
+}
+
+// The Open and Save dialogs of the apps that ask the portal follow the default file manager: its own
+// when it has one (apps.json `picker`), else GTK's. Only the FileChooser line of the portals' choice
+// changes. A choice Nagi doesn't know, or a link (a dotfiles repo's), is the user's: said, left alone.
+const PICKER = "org.freedesktop.impl.portal.FileChooser"
+
+function followPicker(app) {
+  const list = appList(root).apps.filter(a => a.picker)
+  const mine = (list.find(a => a.desktop === app.value) || {}).picker
+  const want = mine && pickerReady(mine, app) ? mine.portal : "gtk"
+  const dir = path.join(process.env.XDG_CONFIG_HOME || path.join(process.env.HOME || "", ".config"), "xdg-desktop-portal")
+  const there = f => fs.lstatSync(f, { throwIfNoEntry: false })
+  const own = ["hyprland-portals.conf", "portals.conf"].map(n => path.join(dir, n)).find(there)
+  const file = own || path.join(dir, "hyprland-portals.conf")
+  let text
+  try { text = fs.readFileSync(own || path.join(root, "default/xdg-desktop-portal/hyprland-portals.conf"), "utf8") } catch (e) {
+    return console.error("nagi: the Open and Save dialogs stay as they are: can't read " + file)
+  }
+  const lines = text.split("\n")
+  const start = lines.findIndex(l => l.trim() === "[preferred]")
+  const next = lines.findIndex((l, i) => i > start && /^\s*\[/.test(l))
+  const at = lines.findIndex((l, i) => i > start && (next < 0 || i < next) && l.split("=")[0].trim() === PICKER)
+  const now = at < 0 ? "" : lines[at].slice(lines[at].indexOf("=") + 1).split(";").map(x => x.trim()).filter(Boolean)[0] || ""
+  if (now === want || (!now && want === "gtk")) return
+  const line = PICKER + "=" + (want === "gtk" ? "gtk" : want + ";gtk")
+  if ((now && now !== "gtk" && !list.some(a => a.picker.portal === now)) || start < 0 || (own && there(own).isSymbolicLink()))
+    return console.error("nagi: the Open and Save dialogs stay as they are: " + file + " is yours. To change them: " + line)
+  if (at < 0) lines.splice(start + 1, 0, line)
+  else lines[at] = line
+  writeWhole(file, lines.join("\n"))
+  // the portal reads it when it starts. In nested, systemd is the real session's
+  if (process.env.NAGI_NESTED !== "1" && has("systemctl")) {
+    const r = run("systemctl", ["--user", "try-restart", "xdg-desktop-portal.service"])
+    if (r.code !== 0) console.error("nagi: log out and in to have the new Open and Save dialogs (" + reason(r) + ")")
+  }
+  print("nagi: Open and Save dialogs: " + (want === "gtk" ? "GTK's" : app.label + "'s"))
+}
+
+function writeWhole(file, text) {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const tmp = file + ".nagi-" + process.pid
+  fs.writeFileSync(tmp, text)
+  fs.renameSync(tmp, file)
+}
+
+// is the file manager's portal registered? One with `args` that isn't (Strata's package doesn't
+// do it) is, here, in the user's data folder: its .portal and the D-Bus service that starts it
+function pickerReady(picker, app) {
+  const rel = "xdg-desktop-portal/portals/" + picker.portal + ".portal"
+  if (dataDirs().some(d => fs.existsSync(path.join(d, rel)))) return true
+  if (!picker.args) return false
+  const word = (/^\s*(?:"([^"]+)"|(\S+))/.exec(app.exec) || []).slice(1).find(Boolean) || ""
+  const bin = word.startsWith("/") ? word
+    : String(process.env.PATH || "").split(":").filter(Boolean).map(d => path.join(d, word)).find(f => word && fs.existsSync(f))
+  // a D-Bus service file has no quoting
+  if (!bin || !fs.existsSync(bin) || /[\s"'\\]/.test(bin)) return false
+  const name = "org.freedesktop.impl.portal.desktop." + picker.portal
+  const data = dataDirs()[0]
+  writeWhole(path.join(data, "dbus-1/services", name + ".service"), "[D-BUS Service]\nName=" + name + "\nExec=" + bin + " " + picker.args + "\n")
+  writeWhole(path.join(data, rel), "[portal]\nDBusName=" + name + "\nInterfaces=" + PICKER + ";\n")
+  if (process.env.NAGI_NESTED !== "1" && has("systemctl")) run("systemctl", ["--user", "reload", "dbus.service"])
+  return true
 }
 
 function defaultApp(words) {
@@ -846,8 +872,9 @@ function defaultApp(words) {
       const out = nagiSettings(["set", "settings.apps.terminal", app.value])
       if (out.code !== 0) fail(reason(out).replace(/^nagi: /, ""))
     } else {
-      const mimes = ROLES[r].filter((m, i) => i === 0 || app.mime.indexOf(m) >= 0)
+      const mimes = ROLES[r].filter((m, i) => i === 0 || app.known || app.mime.indexOf(m) >= 0)
       must("xdg-mime", ["default", app.value].concat(mimes), "default " + r)
+      if (r === "files") followPicker(app)
     }
     return print("nagi: " + r + " " + app.value)
   }
@@ -858,15 +885,24 @@ function defaultApp(words) {
     const bin = app ? (app.exec.match(/^\s*("([^"]+)"|\S+)/) || [])[2] || (app.exec.match(/^\s*(\S+)/) || [])[1] : ""
     return print(bin || "")
   }
-  // the terminal in use while none is chosen: its desktop id (else its program's name), empty: none
-  if (verb === "automatic" && args.length === 1 && args[0] === "terminal") {
-    const bin = path.basename(run(path.join(root, "bin", "nagi"), ["_first-terminal"]).out.trim())
-    const own = bin === "xdg-terminal-exec" ? run(bin, ["--print-id"]).out.trim().split("\n")[0] : ""
-    const app = !own && handlers("terminal").find(h => path.basename(h.exec.split(/\s+/)[0] || "") === bin)
-    return print(own || (app ? app.value : bin))
+  // every role's app at once, as JSON; the terminal's is the one in use when none is chosen (nagi apps)
+  if (verb === "_all" && args.length === 0) {
+    const all = {}
+    for (const r of Object.keys(ROLES)) all[r] = defaultOf(r)
+    if (!handlers("terminal").some(h => h.value === all.terminal)) all.terminal = automaticTerminal()
+    return print(all)
   }
+  // the terminal in use while none is chosen: its desktop id (else its program's name), empty: none
+  if (verb === "automatic" && args.length === 1 && args[0] === "terminal") return print(automaticTerminal())
   if (verb && args.length === 0 && Object.prototype.hasOwnProperty.call(ROLES, verb)) return print(defaultOf(verb))
   fail("usage: nagi default-app roles | list <role> [--json] | <role> | set <role> <desktop-id> | automatic terminal")
+}
+
+function automaticTerminal() {
+  const bin = path.basename(run(path.join(root, "bin", "nagi"), ["_first-terminal"]).out.trim())
+  const own = bin === "xdg-terminal-exec" ? run(bin, ["--print-id"]).out.trim().split(/[\n:]/)[0] : ""
+  const app = !own && handlers("terminal").find(h => path.basename(h.exec.split(/\s+/)[0] || "") === bin)
+  return own || (app ? app.value : bin)
 }
 
 // ── main ────────────────────────────────────────────────────────────────
