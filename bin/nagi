@@ -355,6 +355,8 @@
 #   nagi install tui [command] [name]             a terminal program as an app of the launcher
 #   nagi install webapp [url] [name]              a web site as an app of the launcher
 #   nagi remove package|tui|webapp [name…]        the way back (what Nagi needs is refused)
+#   nagi remove app <desktop-id>                  an app of the launcher: its package, or the TUI or
+#                                                 web app it is; one made by hand is left there
 #   nagi update [system]                          the system update with a snapshot before
 #                                                 it (bin/nagi-update)
 #   nagi update aur [name…]                       only these AUR packages (no name: a list)
@@ -2225,7 +2227,7 @@ cmd_installer() {
     if [[ $a == --terminal ]]; then window=1; else words+=("$a"); fi
   done
   case "$verb ${words[0]:-}" in
-    "install package" | "install aur" | "remove package" | "update aur" | "update firmware")
+    "install package" | "install aur" | "remove package" | "remove app" | "update aur" | "update firmware")
       cmd=("$NAGI_PATH/bin/nagi-packages" "$verb" "${words[@]}") ;;
     "install tui" | "install webapp" | "remove tui" | "remove webapp")
       need node
@@ -2234,7 +2236,7 @@ cmd_installer() {
       ((${#words[@]} <= 1)) || die "usage: nagi update [system] [--terminal]"
       cmd=("$NAGI_PATH/bin/nagi-update") ;;
     "install "*) die "usage: nagi install package|aur [name…] | tui [command] [name] | webapp [url] [name] [--terminal]" ;;
-    "remove "*) die "usage: nagi remove package|tui|webapp [name…] [--terminal]" ;;
+    "remove "*) die "usage: nagi remove package|tui|webapp [name…] | app <desktop-id> [--terminal]" ;;
     *) die "usage: nagi update [system|aur [name…]|firmware|last] [--terminal]" ;;
   esac
   if ((window)); then run_floating "nagi $verb ${words[*]}" "$NAGI_PATH/bin/nagi" _hold "${cmd[@]}"

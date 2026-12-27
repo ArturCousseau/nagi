@@ -77,13 +77,119 @@ test("fzf gets the keys, the preview and the marks", t => {
   const s = setup(t)
   s.run(["install", "aur"], ["cancel"])
   const args = s.log().find(c => c.tool === "fzf" && c.args).args
-  for (const a of ["--multi", "--pointer=■", "--marker=● "]) assert.ok(args.includes(a), a)
-  assert.match(args.findLast(a => a.startsWith("--footer=")), /tab select.*alt-p preview.*alt-b PKGBUILD/)
+  for (const a of ["--multi", "--pointer=■ ", "--marker=✓ ", "--highlight-line", "--ansi"]) assert.ok(args.includes(a), a)
+  assert.match(args.findLast(a => a.startsWith("--footer=")), /tab select.*alt-i all details.*alt-b PKGBUILD.*alt-p preview/)
   assert.ok(args.includes("--bind=alt-p:toggle-preview"))
-  assert.match(args.find(a => a.startsWith("--color=")), /pointer:1,marker:-1/)
-  const p = spawnSync(join(repo, "bin/nagi-packages"), ["_preview", "aur", "zen-browser-bin"], { env: s.env, encoding: "utf8" })
-  assert.match(p.stdout, /^Version.*\n(.*\n)*Votes +: 512\nLast Modified/)
+  assert.match(args.find(a => a.startsWith("--color=")), /fg\+:-1:regular:strip:reverse,bg\+:-1,selected-fg:-1:bold.*pointer:1,marker:-1/)
+  assert.match(preview(s, ["all-aur", "zen-browser-bin"]).out, /^Version.*\n(.*\n)*Votes +: 512\n/)
   assert.match(spawnSync(join(repo, "bin/nagi-packages"), ["_preview", "pkgbuild", "zen-browser-bin"], { env: s.env, encoding: "utf8" }).stdout, /pkgname=zen-browser-bin/)
+})
+
+const preview = (s, args, width = 100) => {
+  const r = spawnSync(join(repo, "bin/nagi-packages"), ["_preview", ...args], { env: { ...s.env, FZF_PREVIEW_COLUMNS: String(width), LANGUAGE: "pt_BR" }, encoding: "utf8" })
+  return { ...r, raw: r.stdout, out: r.stdout.replace(/\x1b\[[0-9;]*m/g, "") }
+}
+
+test("the footer: how many are marked and which, +N when they do not fit, the keys in more lines when narrow", () => {
+  const footer = (columns, ...names) => spawnSync("bash", [join(repo, "bin/nagi-ui.sh"), "ui_footer", "install", "alt-p preview", ...names],
+    { env: { ...process.env, LC_ALL: "C.UTF-8", FZF_COLUMNS: String(columns), FZF_SELECT_COUNT: String(names[0] === "current" ? 0 : names.length) }, encoding: "utf8" }).stdout.replace(/\x1b\[[0-9;]*m/g, "")
+  // with nothing marked fzf gives the current one's name: no line for it
+  assert.equal(footer(98, "current"), "tab select · enter install · alt-p preview · esc cancel\n")
+  assert.equal(footer(98, "lazygit", "github-cli"), "✓ 2 selected: lazygit, github-cli\ntab select · enter install 2 · alt-p preview · esc cancel\n")
+  for (const width of [30, 34, 40, 50]) {
+    const lines = footer(width, "lazygit", "github-cli", "gitui", "git").trim().split("\n")
+    assert.ok(lines.every(l => l.length <= width), width + ": " + lines)
+    const shown = lines[0].replace(/^✓ 4 selected: /, "").replace(/ \+\d+$/, "").split(", ").length
+    assert.equal(shown + Number(lines[0].match(/ \+(\d+)$/)?.[1] || 0), 4)
+    assert.equal(lines.slice(1).join(" · "), "tab select · enter install 4 · alt-p preview · esc cancel")
+  }
+})
+
+test("what is installed already is dimmed, in the searches of what to install only", t => {
+  const s = setup(t)
+  const list = join(s.dir, "raw")
+  mkdirSync(join(s.dir, "bin"))
+  writeFileSync(join(s.dir, "bin/fzf"), `#!/bin/sh\ncat >"${list}"\nexit 130\n`, { mode: 0o755 })
+  const raw = (...args) => { s.run(args, [], { PATH: join(s.dir, "bin") + ":" + s.env.PATH }); return readFileSync(list, "utf8").split("\n") }
+  for (const [args, dim, plain] of [[["install", "package"], "fastfetch", "btop"], [["install", "aur"], "zen-browser-bin", "test-font-git"]]) {
+    const lines = raw(...args)
+    assert.match(lines.find(l => l.includes(dim)), /^\x1b\[2m.*installed *\x1b\[0m$/)
+    assert.doesNotMatch(lines.find(l => l.startsWith(plain)), /\x1b/)
+  }
+  assert.ok(!raw("remove", "package").join("").includes("\x1b"))
+})
+
+test("the preview of a repository's package: only the fields that help, and only those it has", t => {
+  const s = setup(t, (st, db) => Object.assign(db.sync.find(p => p.name === "helix"), { desc: "A post-modern editor", url: "https://helix-editor.com",
+    deps: ["glibc>=2.40", "libssh2.so=1-64", "sh", "libfoo.so", "glibc", "tree-sitter<1"], optional: ["marksman: for Markdown [installed]", "taplo"],
+    info: ["Download Size   : 2030.16 KiB", "Installed Size  : 9916.15 KiB"] }))
+  const p = preview(s, ["repo", "helix", "extra", "installed"])
+  assert.equal(p.out, ["helix  25.07-2  extra · installed", "A post-modern editor", "",
+    "Size      2.0 MiB download · 9.7 MiB installed",
+    "Needs     glibc  sh  tree-sitter",
+    "Optional  marksman  for Markdown", "          taplo",
+    "Website   https://helix-editor.com", ""].join("\n"))
+  assert.match(p.raw, /^\x1b\[1mhelix\x1b\[0m {2}25\.07-2 {2}\x1b\[2mextra · installed\x1b\[0m\n/)
+  // no dependencies, no address, no optional ones: no such rows
+  assert.deepEqual(preview(s, ["repo", "btop", "cachyos", ""]).out.split("\n").slice(2), ["", "Size      0.7 MiB download · 2.0 MiB installed", ""])
+  // every field, as pacman says it
+  assert.match(preview(s, ["all-repo", "helix", "extra"]).out, /^Repository +: extra\nName/)
+  assert.equal(preview(s, ["repo", "../x", "extra"]).status, 1)
+  assert.equal(preview(s, ["repo", "nope", "extra"]).out, "")
+})
+
+test("the preview: long texts and a narrow window stay aligned; escapes in a description do nothing", t => {
+  const many = Array.from({ length: 60 }, (_, i) => "library-" + i)
+  const s = setup(t, (st, db) => Object.assign(db.sync.find(p => p.name === "helix"), { desc: "word ".repeat(40) + "\x1b[31mred\x07", url: "https://example.com/" + "a".repeat(90), deps: many,
+    optional: many.map(n => n + ": to do something with a rather long explanation of what it is") }))
+  for (const width of [100, 60, 34, 10]) {
+    const { out, raw } = preview(s, ["repo", "helix", "extra", ""], width)
+    const lines = out.trimEnd().split("\n"), body = lines.slice(lines.indexOf("") + 1)
+    assert.ok(lines.every(l => l.length <= Math.max(width, 30) - 2), width + "\n" + out)
+    assert.ok(body.every(l => /^(Size {6}|Needs {5}|Optional {2}|Website {3}| {10})\S/.test(l)), out)
+    const needs = body.slice(body.findIndex(l => l.startsWith("Needs")), body.findIndex(l => l.startsWith("Optional")))
+    assert.equal(needs.length, 2)
+    assert.equal(needs.join(" ").match(/library-/g).length + Number(needs[1].match(/\+(\d+)$/)[1]), 60)
+    assert.ok(!raw.includes("\x1b[31m") && !raw.includes("\x07"))
+  }
+})
+
+test("the preview of an AUR package: trust first, and its warnings in red", t => {
+  const s = setup(t, (st, db) => { db.aur.find(p => p.name === "test-font-git").info = ["Maintainer                    : None", "Out-of-date                   : Yes [Sat 05 Dec 2026 09:11:30 AM -03]"] })
+  const zen = preview(s, ["aur", "zen-browser-bin", "installed"])
+  assert.equal(zen.out, ["zen-browser-bin  1.18-1  aur · installed", "A test package", "",
+    "Trust     512 votes · maintained by tester · updated 5 Dec 2026", "Needs     gtk3", ""].join("\n"))
+  assert.ok(!zen.raw.includes("\x1b[31m"))
+  const font = preview(s, ["aur", "test-font-git"])
+  assert.match(font.raw, /\x1b\[31mNo maintainer: nobody looks after it\x1b\[0m\n {10}\x1b\[31mFlagged as out of date on 5 Dec 2026\x1b\[0m/)
+  // paru's words
+  s.change((st, db) => { db.aur.find(p => p.name === "test-font-git").info = ["Out-of-date                   : ", "Out Of Date                   : No", "Last Modified                 : Sat, 5 Dec 2026 09:11:30 +0000"] })
+  assert.match(preview(s, ["aur", "test-font-git"]).out, /maintained by tester · updated 5 Dec 2026\n/)
+  // the row of an update
+  assert.match(preview(s, ["aur", "zen-browser-bin", "1.17-1 → 1.18-1"]).out, /^zen-browser-bin {2}1\.17-1 → 1\.18-1 {2}aur\n/)
+})
+
+test("the preview of an installed package: who uses it, since when", t => {
+  const s = setup(t)
+  assert.equal(preview(s, ["installed", "yyjson", ""]).out, ["yyjson  0.12-1  extra · installed 4 Dec 2026", "A test package", "", "Size      0.3 MiB", "Used by   fastfetch", ""].join("\n"))
+  assert.match(preview(s, ["installed", "zen-browser-bin", "aur"]).out, / {2}aur · installed 4 Dec 2026\n(.*\n)+Used by {3}nothing\n/)
+})
+
+test("alt-i and alt-b in any order: the label says the view that is open, and the same key goes back", t => {
+  const s = setup(t)
+  s.run(["install", "aur"], ["cancel"])
+  const args = s.log().find(c => c.tool === "fzf" && c.args).args
+  const does = key => args.find(a => a.startsWith("--bind=" + key + ":transform:")).split(":transform:")[1]
+  let label = args.find(a => a.startsWith("--preview-label=")).split("=")[1]
+  const press = key => {
+    const out = spawnSync("bash", ["-c", does(key)], { env: { ...s.env, FZF_PREVIEW_LABEL: label }, encoding: "utf8" }).stdout
+    label = out.match(/change-preview-label\((.*?)\)/)[1]
+    return [label.trim(), out.match(/_preview (\S+)/)[1]]
+  }
+  assert.equal(label, " Info ")
+  const info = ["Info", "aur"], all = ["All details", "all-aur"], build = ["PKGBUILD", "pkgbuild"]
+  for (const [key, view] of [["alt-i", all], ["alt-i", info], ["alt-b", build], ["alt-b", info], ["alt-i", all], ["alt-b", build], ["alt-i", all], ["alt-i", info]])
+    assert.deepEqual(press(key), view)
 })
 
 test("a name that does not exist, and a strange one: the others go in, exit 1", t => {

@@ -141,7 +141,7 @@ that is what the copy is for.
 
 ## Installers
 
-Task 48a. `nagi install package|aur|tui|webapp`, `nagi remove package|tui|webapp`, `nagi update
+Tasks 48a, 48b. `nagi install package|aur|tui|webapp`, `nagi remove package|tui|webapp|app`, `nagi update
 aur|firmware`, with `--terminal` from the Nagi menu. Shell, not an extra. **Claude never runs them for
 real**, as `nagi-update`: tests and nested on the shims.
 
@@ -156,8 +156,21 @@ real**, as `nagi-update`: tests and nested on the shims.
 900×600 (`default/hypr/windows.lua`). `nagi _hold` waits for a key at the end; 130 (cancelled) closes at
 once. By command: the current terminal, no wait.
 
-**The look.** `凪  Install › Package`; ANSI colors only. Red: the current item's `■`, the confirmation that
-removes (its default is "no") and a failure. The user's own `FZF_DEFAULT_OPTS` don't count.
+**The look.** `凪  Install › Package`; ANSI colors only. Red: the `■` of the current item or field, the confirmation that
+removes (its default is "no"), a failure and an AUR package's warnings. The user's own `FZF_DEFAULT_OPTS` don't count.
+
+**The lists** (`ui_fzf`, under `ui_pick` and `ui_choose`). The current item: `■` and a band, the terminal's text and
+background swapped (reverse): measured on Ghostty's themes, no pair of the 16 colors reads in dark and light ones alike. fzf
+draws the pointer and the marker outside the swap, so `■ ✓` stay on the normal background. Marked: `✓` and bold.
+Already installed: dimmed (SGR 2 in the row; `strip` takes it off on the band). `ui_footer` writes the marked ones,
+also those the search hides, "+N" for what does not fit, and the keys (`--keys=`); fzf runs it on `start,resize,multi`.
+
+**The preview** (`preview`, `details` in `nagi-packages`). One view at a time and the label says which: *Info* (name, version,
+origin, description, then only Size / Needs / Optional / Website, for the AUR Trust / Needs / Website, to remove Size / Used by),
+*All details* (alt-i, pacman's own output) and, for the AUR, *PKGBUILD* (alt-b); the same key goes back. No empty field; Needs and
+Used by take two lines, then "+N"; Optional the first five of more than six. `details` is one awk over the one call there was before:
+no other process, and what the row knows (repository, installed, `old → new`) comes as arguments. It wraps to
+`FZF_PREVIEW_COLUMNS` itself and drops control characters (an AUR description is anybody's text).
 
 **Installing.** One confirmation, Nagi's, with what comes (`pacman -S --print-format`: read only, no root).
 After it nothing is asked: `--noconfirm`, and for yay `--answerclean|diff|edit None`, for paru
@@ -171,6 +184,11 @@ Exit 1 when something failed.
 **Removing.** `-Rns`, all that leaves shown first. Refused, chosen or as a dependency: `packages.txt`,
 `packages-aur.txt` (so the default apps too), `base`, the kernel in use, the bootloader, the AUR helper.
 
+**`nagi remove app <desktop-id>`** (the launcher's Uninstall…): what the app is comes from the `.desktop` the launcher uses
+(`nagi app paths`: the user's folder first), never from a name. `X-Nagi-Shortcut` (`nagi-shortcuts.mjs _kind`) → `remove tui|webapp`;
+owned by a package (`pacman -Qqo <file>`) → `remove package`, same refusals and question; neither (by hand, Flatpak, AppImage, a user's
+file over a package's) → nothing deleted, the reason and the path, exit 1. A dock pin of a removed app is left as it is.
+
 **`nagi update aur`** refuses a package of the repositories: a partial update is not supported on Arch.
 
 **TUIs and web apps.** `$XDG_DATA_HOME/applications/nagi-tui-<slug>.desktop` and
@@ -182,6 +200,11 @@ default browser when it is a Chromium, else in Chromium. `StartupWMClass` is the
 address in the profile "Default", with the prefix of the browser in use when it was added: after changing to a browser with
 another prefix (Brave, Edge, Vivaldi), or with another profile, add it again for the dock's icon. The site's
 icon is its own apple-touch-icon; no favicon service.
+
+**A TUI's icon** is the one exception: a program has no site to ask, so after Command, Name and Window Nagi looks for
+`<program>.png` in Dashboard Icons (homarr-labs, on jsDelivr), 4 s at most. Only the program's name leaves the machine
+(lowercase, hyphens), never its folder, the arguments or the command; nothing for a shell, `env` or `sudo` (`iconUrl`). Found: Enter
+takes it. Not found, or no network: the steps to get one by hand. A web app without an icon gets the same steps, and no search.
 
 Tests: `tests/system/packages.test.mjs`, `shortcuts.test.mjs`. The fakes' packages: `PKGDB` in
 `fake-system.mjs`. `NAGI_FAKE_ANSWERS` (a JSON list) answers fzf and gum, one question too many fails; without

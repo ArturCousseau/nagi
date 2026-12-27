@@ -51,6 +51,7 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
   answers without a password only when its config allows the user).
 - Installers (48a; `system.md`, "Installers"): `nagi install package|aur [name…]`, `nagi install tui
   [command] [name]`, `nagi install webapp [url] [name]`, `nagi remove package|tui|webapp [name…]`,
+  `nagi remove app <desktop-id>` (what the app is, by its `.desktop`),
   `nagi update aur [name…]`, `nagi update firmware`; `nagi update system` is `nagi update`. All take
   `--terminal`. What the shortcuts they make run: `nagi launch webapp <url>`, `nagi launch tui
   <shortcut>`.

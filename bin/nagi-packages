@@ -4,8 +4,11 @@
 #
 #   nagi-packages install package|aur [name…]
 #   nagi-packages remove package [name…]
+#   nagi-packages remove app <desktop-id>              what the app is: a package, or a TUI or a
+#                                                      web app of Nagi's (nagi-shortcuts.mjs)
 #   nagi-packages update aur [name…] | update firmware
-#   nagi-packages _preview repo|aur|pkgbuild|installed <name> [repo]    what fzf shows
+#   nagi-packages _preview repo|aur|installed <name> [what the list says of it…]    what fzf shows
+#   nagi-packages _preview all-repo|all-aur|all-installed|pkgbuild <name> [repo]    alt-i, alt-b
 #   nagi-packages _in-repos <name>                    exit 0 when a repository has it
 #   nagi-packages _owner <file>                       the package that owns a file
 #
@@ -29,9 +32,10 @@ SYSROOT=${NAGI_SYSROOT:-}
 
 # the tools' output is read here: in English whatever the session's language is
 export LC_ALL=C.UTF-8
+unset LANGUAGE
 
 die() { echo "nagi: $*" >&2; exit 1; }
-usage() { die "usage: nagi install package|aur [name…] | nagi remove package [name…] | nagi update aur [name…] | nagi update firmware"; }
+usage() { die "usage: nagi install package|aur [name…] | nagi remove package [name…] | nagi remove app <desktop-id> | nagi update aur [name…] | nagi update firmware"; }
 
 WORK="" KEEPALIVE=""
 cleanup() {
@@ -247,6 +251,20 @@ finish() {
   return 1
 }
 
+# ------------------------------------------------------------------ the searches' preview
+
+# three views of a package, one at a time; the label says which: Info (what helps to decide), All
+# details (alt-i: every field of pacman or of the AUR) and, for the AUR, PKGBUILD (alt-b). The same key goes back
+ME=$(printf %q "$SELF")
+PREVIEW=(--preview-window='down,55%,wrap,border-top,noinfo' --preview-label=' Info ' --bind='alt-p:toggle-preview')
+KEYS='alt-i all details · alt-p preview'
+preview_as() { # preview_as <label> <_preview's arguments>: the command that prints fzf's actions
+  echo "echo 'show-preview+change-preview-label( $1 )+change-preview($ME _preview $2)'"
+}
+preview_keys() { # preview_keys <repo|aur|installed> <Info's arguments>: alt-i
+  echo "alt-i:transform:if [[ \$FZF_PREVIEW_LABEL == *All* ]]; then $(preview_as Info "$1 $2"); else $(preview_as "All details" "all-$1 {1} {2}"); fi"
+}
+
 # ------------------------------------------------------------------ install package
 
 # what `pacman -S` would bring for these names: "repo name version size" lines, without root and
@@ -281,10 +299,8 @@ install_repo() {
   if ((!$#)); then
     # < <(…), not a pipe: a choice made before the list ended is not a failure
     picked=$(ui_pick "$(ui_title Install Package)" install --nth=1 --tiebreak=begin,index \
-        --footer='tab select · enter install · alt-p preview · esc cancel' \
-        --preview="$(printf %q "$SELF") _preview repo {1} {2}" --preview-window='down,55%,wrap,border-top' \
-        --bind='alt-p:toggle-preview' \
-      < <(sync_list | awk '{ printf "%-36s %-20s %s\n", $2, $1, ($4 != "" ? "installed" : "") }')) || status=$?
+        "${PREVIEW[@]}" --keys="$KEYS" --bind="$(preview_keys repo '{1} {2} {3}')" --preview="$ME _preview repo {1} {2} {3}" \
+      < <(sync_list | awk '{ row = sprintf("%-36s %-20s %s", $2, $1, ($4 != "" ? "installed" : "")); print ($4 != "" ? "\033[2m" row "\033[0m" : row) }')) || status=$?
     answered "$status"
     mapfile -t NAMES < <(awk '{ print $1 }' <<<"$picked")
   fi
@@ -406,17 +422,10 @@ aur_run() {
   finish "$past" "$retry"
 }
 
-AUR_FOOTER='tab select · enter %s · alt-p preview · alt-b PKGBUILD · esc cancel'
-# alt-b goes to the PKGBUILD and back: the preview's label says which one is there
 aur_pick() { # aur_pick <title> <verb>
-  local me footer
-  me=$(printf %q "$SELF")
-  # shellcheck disable=SC2059
-  footer=$(printf "$AUR_FOOTER" "$2")
-  ui_pick "$1" "$2" --nth=1 --tiebreak=begin,index --footer="$footer" \
-    --preview="$me _preview aur {1}" --preview-window='down,55%,wrap,border-top' --preview-label=' Info ' \
-    --bind='alt-p:toggle-preview' \
-    --bind="alt-b:transform:if [[ \$FZF_PREVIEW_LABEL == *PKGBUILD* ]]; then echo 'change-preview-label( Info )+change-preview($me _preview aur {1})'; else echo 'change-preview-label( PKGBUILD )+change-preview($me _preview pkgbuild {1})'; fi"
+  ui_pick "$1" "$2" --nth=1 --tiebreak=begin,index "${PREVIEW[@]}" --keys="${KEYS/alt-p/alt-b PKGBUILD · alt-p}" \
+    --bind="$(preview_keys aur '{1} {2..}')" --preview="$ME _preview aur {1} {2..}" \
+    --bind="alt-b:transform:if [[ \$FZF_PREVIEW_LABEL == *PKGBUILD* ]]; then $(preview_as Info "aur {1} {2..}"); else $(preview_as PKGBUILD "pkgbuild {1}"); fi"
 }
 
 install_aur() {
@@ -434,7 +443,7 @@ install_aur() {
     fi
     pacman -Qmq >"$WORK/foreign" 2>/dev/null
     picked=$(aur_pick "$(ui_title Install "AUR Package")" install \
-      < <(awk 'FILENAME == ARGV[1] { have[$1] = 1; next } { printf "%-44s %s\n", $1, ($1 in have ? "installed" : "") }' "$WORK/foreign" "$WORK/names")) || status=$?
+      < <(awk 'FILENAME == ARGV[1] { have[$1] = 1; next } { if ($1 in have) printf "\033[2m%-44s installed\033[0m\n", $1; else print $1 }' "$WORK/foreign" "$WORK/names")) || status=$?
     answered "$status"
     mapfile -t NAMES < <(awk '{ print $1 }' <<<"$picked")
   fi
@@ -598,6 +607,9 @@ guarded() { # the protected names among "name version size" lines
   while read -r name rest; do [[ -z ${PROTECTED[$name]:-} ]] || echo "$name"; done <<<"$1"
 }
 
+# remove app: the app it began with
+FROM=""
+
 BLOCKED=()
 block() { # block <name> <the protected one that would leave>
   BLOCKED+=("$1")
@@ -619,14 +631,13 @@ show_blocked() {
 remove_repo() {
   local n status=0 picked lines hit
   ui_header Remove Package
+  [[ -z $FROM ]] || printf '%s\n\n' "$FROM"
   work_dir
   take_names "$@"
   if ((!$#)); then
     pacman -Qmq >"$WORK/foreign" 2>/dev/null
     picked=$(ui_pick "$(ui_title Remove Package)" remove --nth=1 --tiebreak=begin,index \
-        --footer='tab select · enter remove · alt-p preview · esc cancel' \
-        --preview="$(printf %q "$SELF") _preview installed {1}" --preview-window='down,55%,wrap,border-top' \
-        --bind='alt-p:toggle-preview' \
+        "${PREVIEW[@]}" --keys="$KEYS" --bind="$(preview_keys installed '{1} {3}')" --preview="$ME _preview installed {1} {3}" \
       < <(pacman -Qe </dev/null 2>/dev/null | awk 'FILENAME == ARGV[1] { aur[$1] = 1; next } { printf "%-36s %-28s %s\n", $1, $2, ($1 in aur ? "aur" : "") }' "$WORK/foreign" -)) || status=$?
     answered "$status"
     mapfile -t NAMES < <(awk '{ print $1 }' <<<"$picked")
@@ -709,6 +720,45 @@ remove_repo() {
   return "$status"
 }
 
+# ------------------------------------------------------------------ remove app
+
+# what an app of the launcher is, by its .desktop: a package's (pacman owns the file), a TUI or a
+# web app of Nagi's, or neither: then nothing is deleted. The file the launcher uses is the one looked
+# at, so a user's own that covers a package's is the user's; a package is never guessed by name
+remove_app() {
+  local id=$1 paths file name kind owner
+  command -v jq >/dev/null || die "needs jq"
+  # printed: with no control characters
+  name=${id//[[:cntrl:]]/?}
+  paths=$("$NAGI_PATH/bin/nagi" app paths --json) || exit 1
+  # the exact id first: "x.desktop" may be an id too
+  file=$(jq -r --arg id "$id" '.[$id] // .[$id | rtrimstr(".desktop")] // empty' <<<"$paths")
+  [[ -n $file ]] || die "no app called '$name' (nagi app paths lists them)"
+  kind=$("$NAGI_PATH/bin/nagi-shortcuts.mjs" _kind "$file") || kind=''
+  if [[ -n $kind ]]; then
+    exec "$NAGI_PATH/bin/nagi-shortcuts.mjs" remove "$kind" "$(basename "$file" .desktop)"
+  fi
+  owner=$(pacman -Qqo -- "$file" 2>/dev/null) || owner=''
+  if valid_name "$owner"; then
+    FROM="  “$(app_name "$file")” is from the package $owner"
+    remove_repo "$owner"
+    return
+  fi
+  ui_header Remove App
+  echo "“$(app_name "$file")” was not removed: no package has its file, and nagi install did not make it."
+  echo "It was made by hand, or by something else (Flatpak, an AppImage): remove it there."
+  echo
+  echo "  Its file: ${file//[[:cntrl:]]/?}"
+  return 1
+}
+
+app_name() { # an entry's Name, else its file's
+  local n
+  n=$(awk '/^\[/ { main = ($0 == "[Desktop Entry]") } main && /^Name[ \t]*=/ { sub(/^[^=]*=[ \t]*/, ""); print; exit }' "$1" 2>/dev/null | tr -d '[:cntrl:]')
+  [[ -n $n ]] || n=$(basename "$1" .desktop)
+  printf '%s' "$n"
+}
+
 # ------------------------------------------------------------------ update firmware
 
 update_firmware() {
@@ -755,27 +805,178 @@ update_firmware() {
 # ------------------------------------------------------------------ what fzf shows
 
 preview() {
-  local kind=$1 name=$2 repo=${3:-}
+  local kind=$1 name=$2 what=${3:-} more=${4:-}
   valid_name "$name" || return 1
   case $kind in
-    repo) pacman -Si -- "${repo:+$repo/}$name" ;;
-    installed) pacman -Qi -- "$name" ;;
-    aur | pkgbuild)
+    repo) pacman -Si -- "${what:+$what/}$name" | details repo "$what${more:+ · $more}" ;;
+    all-repo) pacman -Si -- "${what:+$what/}$name" ;;
+    installed) pacman -Qi -- "$name" | details installed "$what" ;;
+    all-installed) pacman -Qi -- "$name" ;;
+    aur | all-aur | pkgbuild)
       find_helper || return 1
       # a request each: not for every line the cursor goes through
       sleep 0.2
-      if [[ $kind == pkgbuild ]]; then
-        "$HELPER" -Gp "$name"
-        return
-      fi
-      # what helps to trust it comes first
-      "$HELPER" -Siia "$name" | awk '
-        /^$/ { next }
-        { if ($0 !~ /^ /) top = ($0 ~ /^(Description|Version|Votes|Popularity|Maintainer|Last Modified|Out-of-date|Out Of Date) *:/)
-          if (top) first = first $0 "\n"; else rest = rest $0 "\n" }
-        END { printf "%s\n%s", first, rest }' ;;
+      case $kind in
+        pkgbuild) "$HELPER" -Gp "$name" ;;
+        aur)
+          # an update's row says "old → new"
+          if [[ $what == *→* ]]; then "$HELPER" -Siia "$name" | details aur aur "$what"
+          else "$HELPER" -Siia "$name" | details aur "aur${what:+ · $what}"
+          fi ;;
+        # what helps to trust it comes first
+        all-aur)
+          "$HELPER" -Siia "$name" | awk '
+            /^$/ { next }
+            { if ($0 !~ /^ /) top = ($0 ~ /^(Description|Version|Votes|Popularity|Maintainer|Last Modified|Out-of-date|Out Of Date) *:/)
+              if (top) first = first $0 "\n"; else rest = rest $0 "\n" }
+            END { printf "%s\n%s", first, rest }' ;;
+      esac ;;
     *) return 1 ;;
   esac
+}
+
+# details repo|aur|installed <where it is from> [version]: a package's fields (pacman's or the
+# AUR helper's, stdin) → the ones that help to decide, in the preview's width
+details() {
+  awk -v kind="$1" -v origin="$2" -v version="${3:-}" -v width="${FZF_PREVIEW_COLUMNS:-80}" '
+    function clean(s) { gsub(/[[:cntrl:]]/, "", s); return s }
+    function dim(s) { return "\033[2m" s "\033[0m" }
+    # the lines of a text, broken at its spaces (a longer word: anywhere)
+    function wrap(s, w, indent,   n, i, words, line, out) {
+      n = split(s, words, / +/)
+      line = ""; out = ""
+      for (i = 1; i <= n; i++) {
+        if (line != "" && length(line) + 1 + length(words[i]) > w) { out = out line "\n" indent; line = "" }
+        line = line (line == "" ? "" : " ") words[i]
+        while (length(line) > w) { out = out substr(line, 1, w) "\n" indent; line = substr(line, w + 1) }
+      }
+      return out line
+    }
+    # what goes in two lines, then +N
+    function some(list, n,   i, line, lines, out, sep, room) {
+      lines = 1
+      for (i = 1; i <= n; i++) {
+        sep = line == "" ? "" : "  "
+        room = lines == 2 && i < n ? length("  +" (n - i)) : 0
+        if (line != "" && length(line sep list[i]) + room > value) {
+          if (lines == 2) return out line "  " dim("+" (n - i + 1))
+          out = out line "\n" pad; line = ""; sep = ""; lines++
+        }
+        line = line sep list[i]
+      }
+      return out line
+    }
+    # the names of a dependency list: no versions, no libraries, each once
+    function names(s, list,   n, i, words, seen, k) {
+      n = split(s, words, / +/)
+      for (i = 1; i <= n; i++) {
+        sub(/[<>=:].*/, "", words[i])
+        if (words[i] == "" || words[i] ~ /\.so(\.|$)/ || seen[words[i]]++) continue
+        list[++k] = words[i]
+      }
+      return k + 0
+    }
+    function field(label, text) { if (text != "") rows = rows dim(sprintf("%-10s", label)) text "\n" }
+    # "2030.16 KiB" → "2.0 MiB"
+    function size(s,   p, u, i) {
+      if (split(s, p, " ") != 2 || p[1] + 0 == 0) return ""
+      split("B KiB MiB GiB TiB", u, " ")
+      for (i = 1; i < 5 && u[i] != p[2]; i++);
+      for (; i < 5 && p[1] >= 1024; i++) p[1] /= 1024
+      return sprintf(i == 1 ? "%d %s" : "%.1f %s", p[1], u[i])
+    }
+    # the day of a date, however the tool writes it
+    function day(s,   n, i, p, d, m, y) {
+      n = split(s, p, /[ ,]+/)
+      for (i = 1; i <= n; i++) {
+        if (p[i] ~ /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*$/) m = substr(p[i], 1, 3)
+        else if (p[i] ~ /^[12][0-9][0-9][0-9]$/) y = p[i]
+        else if (d == "" && p[i] ~ /^[0-3]?[0-9]$/) d = p[i] + 0
+      }
+      return d != "" && m != "" && y != "" ? d " " m " " y : ""
+    }
+    # one package only: a second one starts with its first field again
+    /^$/ { if (f["Name"] != "") done = 1; next }
+    done { next }
+    /^[^ ]/ {
+      i = index($0, ":")
+      if (!i) next
+      key = clean(substr($0, 1, i - 1)); sub(/ +$/, "", key)
+      v = clean(substr($0, i + 1)); gsub(/^ +| +$/, "", v)
+      f[key] = v == "None" ? "" : v
+      next
+    }
+    { v = clean($0); gsub(/^ +| +$/, "", v); f[key] = f[key] (key == "Optional Deps" ? "\n" : "  ") v }
+    END {
+      if (f["Name"] == "") exit
+      if (width < 30) width = 30
+      width -= 2   # the scrollbar, and a column of air
+      value = width - 10
+      pad = sprintf("%10s", "")
+
+      if (version == "") version = f["Version"]
+      if (kind == "installed") {
+        if (origin == "" && f["Installed From"] != "local") origin = f["Installed From"]
+        when = day(f["Install Date"])
+        if (when != "") origin = origin (origin == "" ? "" : " · ") "installed " when
+      }
+      # name, version and origin side by side while they fit
+      line = "\033[1m" f["Name"] "\033[0m"; used = length(f["Name"])
+      if (used + 2 + length(version) > width) { line = line "\n" version; used = length(version) }
+      else { line = line "  " version; used += 2 + length(version) }
+      if (origin != "") line = line (used + 2 + length(origin) > width ? "\n" : "  ") dim(origin)
+      print line
+      if (f["Description"] != "") print wrap(f["Description"], width, "")
+
+      if (kind == "aur") {
+        trust = f["Votes"] == "" ? "" : f["Votes"] (f["Votes"] == 1 ? " vote" : " votes")
+        if (f["Maintainer"] != "") trust = trust (trust == "" ? "" : " · ") "maintained by " f["Maintainer"]
+        when = day(f["Last Modified"])
+        if (when != "") trust = trust (trust == "" ? "" : " · ") "updated " when
+        trust = wrap(trust, value, pad)
+        if ("Maintainer" in f && f["Maintainer"] == "") warn = "No maintainer: nobody looks after it"
+        old = ("Out-of-date" in f) ? f["Out-of-date"] : f["Out Of Date"]
+        if (old != "" && old != "No") {
+          when = day(old)
+          warn = warn (warn == "" ? "" : "\n") "Flagged as out of date" (when == "" ? "" : " on " when)
+        }
+        n = split(warn, lines, "\n")
+        for (i = 1; i <= n; i++) {
+          m = split(wrap(lines[i], value, ""), part, "\n")
+          for (j = 1; j <= m; j++) trust = trust (trust == "" ? "" : "\n" pad) "\033[31m" part[j] "\033[0m"
+        }
+        field("Trust", trust)
+      } else {
+        down = size(f["Download Size"]); disk = size(f["Installed Size"])
+        if (kind == "installed") field("Size", disk)
+        else field("Size", wrap((down == "" ? "" : down " download") (down != "" && disk != "" ? " · " : "") (disk == "" ? "" : disk " installed"), value, pad))
+      }
+      if (kind == "installed") {
+        n = names(f["Required By"], by)
+        field("Used by", n ? some(by, n) : "nothing")
+      } else {
+        n = names(f["Depends On"], needs)
+        field("Needs", some(needs, n))
+      }
+      if (kind == "repo" && f["Optional Deps"] != "") {
+        n = split(f["Optional Deps"], opt, "\n")
+        # a few: alt-i has them all
+        most = n > 6 ? 5 : n
+        for (i = 1; i <= most; i++) {
+          sub(/ *\[installed\]$/, "", opt[i])
+          at = index(opt[i], ": ")
+          what = at ? substr(opt[i], 1, at - 1) : opt[i]
+          sub(/[<>=:].*/, "", what)
+          text = text (i > 1 ? "\n" pad : "") wrap(what (at ? "\001" substr(opt[i], at + 2) : ""), value, pad)
+        }
+        # the gap after the name is two columns, and no place to break
+        gsub(/\001/, "  ", text)
+        if (n > most) text = text "\n" pad dim("+" (n - most))
+        field("Optional", text)
+      }
+      if (kind != "installed") field("Website", wrap(f["URL"], value, pad))
+      if (rows != "") printf "\n%s", rows
+    }'
 }
 
 # ------------------------------------------------------------------ run
@@ -791,12 +992,13 @@ case $verb in
 esac
 (($# >= 2)) || usage
 shift 2
-for word in "$@"; do [[ $word != -* && -n $word ]] || die "not a package name: '$word'"; done
+for word in "$@"; do [[ $word != -* && -n $word ]] || die "not a package's name or an app's id: '$word'"; done
 if [[ $verb != "update firmware" ]]; then ui_need gum || exit 1; fi
 case $verb in
   "install package") install_repo "$@" ;;
   "install aur") install_aur "$@" ;;
   "remove package") remove_repo "$@" ;;
+  "remove app") (($# == 1)) || usage; remove_app "$1" ;;
   "update aur") update_aur "$@" ;;
   "update firmware") (($# == 0)) || usage; update_firmware ;;
   *) usage ;;

@@ -7,6 +7,7 @@
 //   nagi-shortcuts.mjs remove tui|webapp [name…]
 //   nagi-shortcuts.mjs _browser <url>     the command that opens it as an app (JSON argv)
 //   nagi-shortcuts.mjs _tui <shortcut>    [the window's app id, the command] of a TUI (JSON)
+//   nagi-shortcuts.mjs _kind <file>       tui or webapp when that .desktop is Nagi's, else exit 1
 //
 // A shortcut is Nagi's when its file has the key X-Nagi-Shortcut: only those are listed,
 // replaced or deleted. Icons Nagi stored: $XDG_DATA_HOME/nagi/icons/<the file's name>.<ext>.
@@ -145,6 +146,7 @@ function ui(fn, args, input) {
 }
 
 const tty = process.stdout.isTTY && !process.env.NO_COLOR
+const dim = t => tty ? t.split("\n").map(l => l && "\x1b[2m" + l + "\x1b[0m").join("\n") : t
 const bold = t => tty ? "\x1b[1m" + t + "\x1b[0m" : t
 
 function header(verb, kind) { say(bold("凪  " + verb + " › " + KINDS[kind].title) + "\n") }
@@ -164,12 +166,12 @@ function ask(given, label, value, placeholder, check) {
 
 // ── the web ─────────────────────────────────────────────────────────────
 
-// → { data, url } (url: where it ended), or null
-function fetch(url, tmp) {
+// → { data, url } (url: where it ended), or null. connect, total: how long it may take, in seconds
+function fetch(url, tmp, [connect, total] = [5, 12]) {
   const file = path.join(tmp, "body")
   fs.rmSync(file, { force: true })
   const r = spawnSync("curl", ["-fsSL", "--proto", "=http,https", "--proto-redir", "=http,https", "--max-redirs", "8",
-    "--connect-timeout", "5", "--max-time", "12", "--max-filesize", "8388608", "-A", "Mozilla/5.0", "-o", file,
+    "--connect-timeout", String(connect), "--max-time", String(total), "--max-filesize", "8388608", "-A", "Mozilla/5.0", "-o", file,
     "-w", "%{url_effective}", "--", url], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
   if (r.signal === "SIGINT") throw new Stop(CANCELLED)
   if (r.status !== 0 || !stat(file)?.isFile()) return null
@@ -220,8 +222,8 @@ export function pictureType(data) {
   return ""
 }
 
-function picture(url, tmp) {
-  const got = fetch(url, tmp)
+function picture(url, tmp, times) {
+  const got = fetch(url, tmp, times)
   const type = got && pictureType(got.data)
   return type ? { data: got.data, type } : null
 }
@@ -232,7 +234,10 @@ function iconFrom(ref, fallback, tmp) {
   if (!text) return { name: fallback }
   if (/^https?:\/\//i.test(text)) {
     say("Getting the icon…")
-    return picture(webUrl(text), tmp) || die("No picture there: " + text)
+    const got = fetch(webUrl(text), tmp)
+    if (!got) die("Could not get " + text)
+    const type = pictureType(got.data)
+    return type ? { data: got.data, type } : die("That link is not a picture: " + text + "\nOn the site, copy the link of the PNG or SVG itself.")
   }
   if (/^(~?\/|\.{1,2}\/)/.test(text) || text.includes("/")) {
     const file = path.resolve(text.replace(/^~(?=\/)/, HOME))
@@ -246,6 +251,33 @@ function iconFrom(ref, fallback, tmp) {
   }
   if (!/^[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(text)) die("Not an icon's name: " + text)
   return { name: text }
+}
+
+// The one icon Nagi looks for in a service that is not the app's: a terminal program has no site
+// to ask. Dashboard Icons (homarr-labs), by the program's name alone: never its folder, the
+// arguments or the rest of the command
+const ICON_SITE = "https://dashboardicons.com"
+const NOT_AN_APP = /^((ba|z|fi|da|k|mk|c|tc|a|pw)?sh|nu|elvish|xonsh|env|sudo|doas|exec|command|nohup|time)$/
+
+export function iconUrl(prog) {
+  const base = path.basename(prog)
+  const name = base.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+  return !name || NOT_AN_APP.test(base) ? "" : "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/" + name + ".png"
+}
+
+// Icon, the last question of both: suggested (a picture found already) is what Enter takes
+function askIcon(kind, suggested, prog, tmp) {
+  const empty = { tui: "the terminal icon", webapp: "a globe" }[kind]
+  say("\n" + bold("Icon"))
+  if (suggested) {
+    say(`  Found “${path.basename(prog)}” in Dashboard Icons (${ICON_SITE}). Enter uses it.\n`)
+    say("  Or paste here the link of another PNG or SVG.")
+    say(dim(`  Also works: a file (~/icon.png) or an icon theme name (docker)\n  For ${empty}: ${KINDS[kind].icon}\n`))
+  } else {
+    say(`  1. Open ${ICON_SITE} and search for the app\n  2. Copy the link of the PNG or SVG\n  3. Paste it here\n`)
+    say(dim(`  Also works: a file (~/icon.png) or an icon theme name (docker)\n  Empty: ${empty}\n`))
+  }
+  return ask(undefined, "Link", "", suggested ? "Enter: the one found" : "", raw => suggested && !raw.trim() ? suggested : iconFrom(raw, KINDS[kind].icon, tmp))
 }
 
 // ── browsers ────────────────────────────────────────────────────────────
@@ -363,7 +395,9 @@ function installTui([givenCommand, givenName]) {
   if (windowed !== "float" && windowed !== "tile") throw new Stop(CANCELLED)
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nagi-icon-"))
   try {
-    const icon = ask(undefined, "Icon", "", "a name, a file or an address (empty: a terminal)", raw => iconFrom(raw, KINDS.tui.icon, tmp))
+    const url = prog && iconUrl(prog)
+    if (url) say("Looking for its icon…")
+    const icon = askIcon("tui", url && picture(url, tmp, [2, 4]), prog, tmp)
     // no part of an app id starts with a digit
     const appId = "org.nagi.tui." + windowed + "." + slug(name).replace(/^(?=\d)/, "_")
     store({ kind: "tui", id, file, name, icon, comment: "Terminal program", wmClass: appId,
@@ -388,7 +422,7 @@ function installWebapp([givenUrl, givenName]) {
     try { base = webUrl(page?.url || url) } catch (e) { /* where it ended is no address: the one asked for */ }
     const named = touchIcon(html, base)
     const icon = (named && picture(named, tmp)) || (page && picture(new URL("/apple-touch-icon.png", base).href, tmp))
-      || ask(undefined, "Icon", "", "the site has none: a name, a file or an address (empty: a globe)", raw => iconFrom(raw, KINDS.webapp.icon, tmp))
+      || askIcon("webapp", null, "", tmp)
     store({ kind: "webapp", id, file, name, icon, comment: "Web app: " + new URL(url).hostname, wmClass: webappClass(url, browser.id),
       exec: "nagi launch webapp " + execArg(url), extra: [["X-Nagi-Url", url]] })
   } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
@@ -405,12 +439,12 @@ function remove(kind, names) {
   if (names.length) {
     chosen = []
     for (const n of names) {
-      const hit = all.find(s => s.name === n || s.id === n) || all.find(s => s.name.toLowerCase() === n.toLowerCase())
+      const hit = all.find(s => s.id === n) || all.find(s => s.name === n) || all.find(s => s.name.toLowerCase() === n.toLowerCase())
       if (hit) { if (!chosen.includes(hit)) chosen.push(hit) } else missing.push(n)
     }
   } else {
     const lines = all.map((s, i) => [i, s.name.padEnd(32), s.command || s.url].join("\t").replace(/[\r\n]/g, " ")).join("\n")
-    const out = ui("pick", ["凪  Remove › " + title, "remove", "--delimiter=\t", "--with-nth=2..", "--nth=1..", "--tabstop=2"], lines + "\n")
+    const out = ui("pick", ["凪  Remove › " + title, "remove", "--name=2", "--delimiter=\t", "--with-nth=2..", "--nth=1..", "--tabstop=2"], lines + "\n")
     chosen = out.split("\n").map(l => all[parseInt(l, 10)]).filter(Boolean)
   }
   for (const n of missing) say(`No ${noun} of Nagi's is called “${n.replace(new RegExp(CONTROL, "g"), "?")}”.`)
@@ -453,6 +487,11 @@ function main([verb, kind, ...rest]) {
     const s = /^nagi-tui-[a-z0-9-]+$/.test(kind) && own(path.join(APPS, kind + ".desktop"), "tui")
     if (!s || !s.command || !/^org\.nagi\.tui\.(float|tile)\.[a-z0-9_-]+$/.test(s.wmClass)) die("no TUI of Nagi's called " + kind)
     return say(JSON.stringify([s.wmClass, s.command]))
+  }
+  if (verb === "_kind" && kind && !rest.length) {
+    const file = path.resolve(kind)
+    const mine = path.dirname(file) === path.resolve(APPS) && Object.keys(KINDS).find(k => own(file, k))
+    return mine ? say(mine) : die("not a shortcut of Nagi's")
   }
   if (verb === "_browser" && kind && !rest.length) {
     // Quickshell hands over the %% of an Exec key as it is; an address never has one before two digits

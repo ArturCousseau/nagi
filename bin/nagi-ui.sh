@@ -3,14 +3,15 @@
 # the one-line header, the search (fzf) and the questions (gum). Sourced by the bash ones; the
 # Node one runs it: nagi-ui.sh <function> <args…>. docs/agents/system.md, "Installers".
 #
-# Only the terminal's own ANSI colors. Red is the current item, the confirmation that removes
-# and a failure: nothing else.
+# Only the terminal's own ANSI colors. Red is the current item or field (■), the confirmation that
+# removes, a failure and what an AUR package warns of: nothing else.
 # (gum's own help line has a fixed gray: off)
 #
 # A question that is cancelled (Esc, Ctrl+C, a "No") ends with 130: `nagi _hold` closes the
 # window at once on it.
 
 UI_CANCELLED=130
+UI_SELF=$(readlink -f "${BASH_SOURCE[0]}")
 
 ui_style() { # ui_style <SGR> <text>: styled when stdout is a terminal
   if [[ -t 1 && -z ${NO_COLOR:-} ]]; then printf '\e[%sm%s\e[0m' "$1" "$2"; else printf '%s' "$2"; fi
@@ -48,23 +49,76 @@ ui_nested_guard() {
   done
 }
 
-# ui_pick <title> <what Enter does> [fzf options…]: the lines of stdin → the chosen ones
-ui_pick() {
-  local title=$1 verb=$2 status=0
-  shift 2
+# ui_fzf <fzf options…>: fzf with Nagi's look; the exit of a question.
+# The current item: a band to the end of the line, the terminal's text and background colors
+# swapped, so it reads in any palette, dark or light (no pair of the 16 colors does); the red ■
+# and the ✓ stay beside it, on the normal background. A marked one: ✓ and bold. What a list dims
+# itself (already installed) is not dimmed on the band: "strip", which must come after "regular".
+ui_fzf() {
+  local status=0
   ui_need fzf || return 1
   # the user's own fzf look and keys stay out: the keys in the footer are the ones that work
   env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND fzf \
-    --multi --reverse --no-separator --padding=0,1 --gutter=' ' --footer-border=none --info=inline-right --prompt='Search: ' \
-    --header="$title" --header-first --pointer='■' --marker='● ' \
-    --color='16,fg:-1,bg:-1,fg+:-1:bold,bg+:-1,gutter:-1,pointer:1,marker:-1,prompt:-1:dim,hl:-1:underline,hl+:-1:bold:underline,info:-1:dim,header:-1:bold,footer:-1:dim,spinner:-1:dim,border:-1:dim,preview-border:-1:dim,scrollbar:-1:dim' \
-    --with-shell='bash -c' \
-    --footer="tab select · enter $verb · esc cancel" "$@" || status=$?
+    --ansi --reverse --no-separator --padding=0,1 --gutter=' ' --footer-border=none --info=inline-right --prompt='Search: ' \
+    --header-first --highlight-line --pointer='■ ' --marker='✓ ' \
+    --color='16,fg:-1,bg:-1,fg+:-1:regular:strip:reverse,bg+:-1,selected-fg:-1:bold,selected-bg:-1,gutter:-1,pointer:1,marker:-1:bold,prompt:-1:dim,hl:-1:underline,hl+:-1:regular:strip:underline:reverse,selected-hl:-1:bold:underline,info:-1:dim,header:-1:bold,footer:-1,spinner:-1:dim,border:-1:dim,preview-border:-1:dim,preview-label:-1:bold,scrollbar:-1:dim' \
+    --with-shell='bash -c' "$@" || status=$?
   case $status in
     0) ;;
     1 | 130) return "$UI_CANCELLED" ;;
     *) return 1 ;;
   esac
+}
+
+# ui_pick <title> <what Enter does> [--keys=<more keys, "alt-p preview">] [--name=<field with the
+# name, 1>] [fzf options…]: the lines of stdin → the chosen ones
+ui_pick() {
+  local title=$1 verb=$2 keys='' name=1 a draw
+  local -a options=()
+  shift 2
+  for a in "$@"; do
+    case $a in
+      --keys=*) keys=${a#*=} ;;
+      --name=*) name=${a#*=} ;;
+      *) options+=("$a") ;;
+    esac
+  done
+  draw="bash $(printf '%q ' "$UI_SELF" ui_footer "$verb" "$keys")"
+  ui_fzf --multi --header="$title" --footer="$(ui_footer "$verb" "$keys")" \
+    --bind="start,resize,multi:transform-footer:$draw {+$name}" "${options[@]}"
+}
+
+# ui_footer <what Enter does> <more keys> [marked name…]: under the search, the marked ones (also
+# those the search hides; what does not fit is "+N"), then the keys, on more lines when narrow
+ui_footer() {
+  local verb=$1 keys=$2 width=${FZF_COLUMNS:-0} n=${FZF_SELECT_COUNT:-0} line='' more='' name key
+  shift 2
+  ((width > 0)) || width=1000
+  if ((n > 0)); then
+    line="✓ $n selected: $1"
+    shift
+    n=$#
+    for name in "$@"; do
+      more=''
+      ((n == 1)) || more=" +$((n - 1))"
+      ((${#line} + 2 + ${#name} + ${#more} <= width)) || break
+      line+=", $name"
+      n=$((n - 1))
+    done
+    ((n == 0)) || line+=" +$n"
+    printf '\e[1m%s\e[0m\n' "$line"
+    verb+=" $FZF_SELECT_COUNT"
+  fi
+  line=''
+  while IFS= read -r key; do
+    if [[ -n $line ]] && ((${#line} + 3 + ${#key} > width)); then
+      printf '\e[2m%s\e[0m\n' "$line"
+      line=$key
+    else
+      line+="${line:+ · }$key"
+    fi
+  done < <(printf '%s\n' "tab select" "enter $verb"; [[ -z $keys ]] || printf '%s\n' "${keys// · /$'\n'}"; echo "esc cancel")
+  printf '\e[2m%s\e[0m\n' "$line"
 }
 
 # ui_confirm [--danger] <question> <yes> [no]: 0 on a yes. --danger: a red question, and "no" is
@@ -84,17 +138,15 @@ ui_confirm() {
 # ui_input <label> [value] [placeholder]
 ui_input() {
   ui_need gum || return 1
-  gum input --no-show-help --prompt="$1  " --value="${2:-}" --placeholder="${3:-}" --width=0 --char-limit=0 \
+  gum input --no-show-help --prompt=$'\e[31m■\e[0m '"$1  " --value="${2:-}" --placeholder="${3:-}" --width=0 --char-limit=0 \
     --prompt.foreground= --cursor.foreground= --placeholder.foreground=8 || return "$UI_CANCELLED"
 }
 
-# ui_choose <label> <option…>
+# ui_choose <label> <option…>: one of a few, as in the searches
 ui_choose() {
   local label=$1
   shift
-  ui_need gum || return 1
-  gum choose --no-show-help --header="$label" --cursor='■ ' --cursor.foreground=1 --item.foreground= \
-    --selected.foreground= --header.foreground= -- "$@" || return "$UI_CANCELLED"
+  printf '%s\n' "$@" | ui_fzf --no-multi --no-input --no-info --height='~100%' --padding=0 --header="$label" --bind='j:down,k:up'
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

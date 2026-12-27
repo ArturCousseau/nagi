@@ -568,6 +568,7 @@ function dconf() {
 //   sync   the repositories, in pacman's order: { repo, name, version, size, deps, conflicts }
 //   aur    { name, version, votes, deps, make, conflicts, buildFails }
 //   installed   name → { version, size, deps, explicit, aur, provides }
+//   any of them: desc, url, optional (lines "name: what for"), info (more or other fields of -Si / -Qi, whole lines)
 //   owners file → package (else: the installed package named as the program)
 // Failures: a package's fails (what pacman says on stderr), st.offline, st.pkgLocked,
 // st.togetherFails (a transaction of several), st.syuConflict (-Syu with --noconfirm), st.sudoDenied
@@ -619,6 +620,9 @@ function packageDb() {
   const print = (p, size) => out(format.replace("%r", p.repo || "").replace("%n", p.name).replace("%v", p.version).replace("%s", String(size)))
   const printing = args.includes("--print-format") || args.includes("--print")
 
+  const joined = names => (names || []).join("  ") || "None"
+  const mib = bytes => (bytes / 1048576).toFixed(2) + " MiB"
+  const info = (p, fields, width) => [...fields.filter(([k]) => !(p.info || []).some(l => l.startsWith(k + " "))).map(([k, v]) => k.padEnd(width) + ": " + v), ...(p.info || []), ""].join("\n")
   if (letters === "-Q") {
     if (flags.includes("o")) {
       const own = (db.owners || {})[names[0]] || byName(path.basename(names[0]))
@@ -629,7 +633,10 @@ function packageDb() {
       for (const n of names) {
         const k = byName(n)
         if (!k) { console.error("error: package '" + n + "' was not found"); bad = 1; continue }
-        out(flags.includes("q") ? k : flags.includes("i") ? "Name            : " + k + "\nVersion         : " + inst[k].version : k + " " + inst[k].version)
+        const p = inst[k], by = Object.keys(inst).filter(x => (inst[x].deps || []).includes(k))
+        out(flags.includes("q") ? k : flags.includes("i") ? info(p, [["Installed From", p.aur ? "local" : "extra"], ["Name", k], ["Version", p.version], ["Description", p.desc || "A test package"], ["URL", p.url || "None"],
+          ["Depends On", joined(p.deps)], ["Optional Deps", (p.optional || []).join("\n                  ") || "None"], ["Required By", joined(by)], ["Installed Size", mib(p.size)], ["Install Date", "Fri Dec  4 23:41:51 2026"]], 16)
+          : k + " " + p.version)
       }
       process.exit(bad)
     }
@@ -675,10 +682,10 @@ function packageDb() {
       const p = aur ? db.aur.find(x => x.name === n) : find(n)
       if (!p) { console.error(aur ? " -> No AUR package found for " + n : "error: package '" + n + "' was not found"); bad = 1; continue }
       out(aur
-        ? ["Repository                    : aur", "Name                          : " + n, "Version                       : " + p.version, "Description                   : A test package",
-          "Depends On                    : " + (p.deps.join("  ") || "None"), "Make Deps                     : " + (p.make.join("  ") || "None"), "Maintainer                    : tester",
-          "Votes                         : " + p.votes, "Last Modified                 : Sat 05 Dec 2026", ""].join("\n")
-        : ["Repository      : " + p.repo, "Name            : " + n, "Version         : " + p.version, "Description     : A test package", "Installed Size  : " + (p.size * 3 / 1048576).toFixed(2) + " MiB", ""].join("\n"))
+        ? info(p, [["Repository", "aur"], ["Name", n], ["Version", p.version], ["Description", p.desc || "A test package"], ["URL", p.url || "None"], ["Depends On", joined(p.deps)], ["Make Deps", joined(p.make)],
+          ["Last Modified", "Sat 05 Dec 2026 09:11:30 AM -03"], ["Maintainer", "tester"], ["Votes", p.votes], ["Out-of-date", "No"]], 30)
+        : info(p, [["Repository", p.repo], ["Name", n], ["Version", p.version], ["Description", p.desc || "A test package"], ["URL", p.url || "None"], ["Depends On", joined(p.deps)],
+          ["Optional Deps", (p.optional || []).join("\n                  ") || "None"], ["Download Size", mib(p.size)], ["Installed Size", mib(p.size * 3)]], 16))
     }
     process.exit(bad)
   }
@@ -973,7 +980,7 @@ function udisksctl() {
 // fzf and gum (bin/nagi-ui.sh) with $NAGI_FAKE_ANSWERS, a JSON list: each question takes the
 // next one. None left: it fails with 99 and says so in the log, "unexpected question".
 // "cancel" (every one) = Esc. fzf: [the first word, or field, of the lines to choose]. gum confirm:
-// "yes" / "no"; input: the text (null: the value offered); choose: the option.
+// "yes" / "no"; input: the text (null: the value offered).
 // Without that variable the shims run the real ones.
 function answer() {
   const file = process.env.NAGI_FAKE_ANSWERS
@@ -989,9 +996,10 @@ function answer() {
 }
 
 function fzf() {
-  const lines = fs.readFileSync(0, "utf8").split("\n").filter(Boolean)
+  const text = fs.readFileSync(0, "utf8")
+  const lines = (args.includes("--ansi") ? text.replace(/\x1b\[[0-9;]*m/g, "") : text).split("\n").filter(Boolean)
   logEvent({ event: "offered", lines })
-  const a = answer()
+  const a = [answer()].flat()   // one word: ui_choose's
   const hit = a.map(n => lines.find(l => l.split(/\s+/)[0] === n || l.split("\t").some(f => f.trim() === n)))
   if (hit.includes(undefined)) die("fake fzf: not in the list: " + a, 98)
   out(hit.join("\n"))
@@ -1001,7 +1009,6 @@ function gum() {
   const a = answer()
   if (args[0] === "confirm") process.exit(a === "yes" ? 0 : 1)
   const offered = args.find(x => x.startsWith("--value="))
-  if (args[0] === "choose" && !args.includes(a)) die("fake gum: not an option: " + a, 98)
   out(a === null ? (offered || "--value=").slice(8) : a)
 }
 

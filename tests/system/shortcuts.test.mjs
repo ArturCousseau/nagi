@@ -6,11 +6,11 @@ import { assertFakes, fakeBin } from "../fake-guard.mjs"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, readdirSync, symlinkSync } from "node:fs"
+import { chmodSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, readdirSync, symlinkSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { slug, webUrl, entryValue, execArg, execWords, entryKeys, pageTitle, touchIcon, pictureType, webappClass, program } from "../../bin/nagi-shortcuts.mjs"
+import { slug, webUrl, entryValue, execArg, execWords, entryKeys, pageTitle, touchIcon, pictureType, webappClass, program, iconUrl } from "../../bin/nagi-shortcuts.mjs"
 
 const repo = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "")
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
@@ -181,6 +181,105 @@ test("TUI: a shortcut that floats, a command with quotes, and back", t => {
   assert.equal(s.run(["remove", "tui", "2 Monitors"], ["no"]).status, 130)
   assert.equal(s.run(["remove", "tui"], [["2 Monitors", "Tiled"], "yes"]).status, 0)
   assert.deepEqual(s.list(), [])
+})
+
+const ICONS = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/"
+test("TUI: only the program's name is looked for, never a shell's", () => {
+  assert.equal(iconUrl("btop"), ICONS + "btop.png")
+  assert.equal(iconUrl("/home/me/secret place/bin/Docker_TUI"), ICONS + "docker-tui.png")
+  assert.equal(iconUrl("../..%2f?x=1#y"), ICONS + "2f-x-1-y.png")
+  for (const none of ["", "bash", "/usr/bin/zsh", "fish", "sh", "env", "sudo", "___"]) assert.equal(iconUrl(none), "", none)
+})
+
+test("TUI: its icon in Dashboard Icons: found, not found, no network", t => {
+  const s = setup(t, { web: { [ICONS + "btop.png"]: { base64: PNG }, "https://x.test/page": { body: "<html>" }, "https://x.test/i.svg": { body: "<svg xmlns=''/>" } } })
+  writeFileSync(join(s.dir, "bin/lazygit"), "#!/bin/sh\n"); chmodSync(join(s.dir, "bin/lazygit"), 0o755)
+  const asked = () => s.calls().filter(c => c.tool === "curl").map(c => c.args)
+  const one = s.run(["install", "tui", "btop --token secret", "One"], ["Float", ""])
+  assert.equal(one.status, 0, one.all)
+  assert.match(one.stdout, /Found “btop” in Dashboard Icons \(https:\/\/dashboardicons\.com\)\. Enter uses it/)
+  assert.equal(s.entry("nagi-tui-one").Icon, join(s.data, "nagi/icons/nagi-tui-one.png"))
+  assert.deepEqual(asked().map(a => a.at(-1)), [ICONS + "btop.png"])
+  const args = asked()[0]
+  assert.ok(!args.join(" ").includes("secret") && Number(args[args.indexOf("--max-time") + 1]) <= 5, "a few seconds at most")
+  // found, but another one is wanted; a link that is no picture is asked again
+  const two = s.run(["install", "tui", "btop", "Two"], ["Float", "https://x.test/page", "https://x.test/i.svg"])
+  assert.equal(two.status, 0, two.all)
+  assert.match(two.stdout, /That link is not a picture: https:\/\/x\.test\/page/)
+  assert.match(s.entry("nagi-tui-two").Icon, /nagi-tui-two\.svg$/)
+  assert.equal(s.run(["install", "tui", "btop", "Three"], ["Float", "utilities-terminal"]).status, 0)
+  assert.equal(s.entry("nagi-tui-three").Icon, "utilities-terminal")
+  // none there (or no network: the fake says the same): the steps, and empty is the terminal
+  const four = s.run(["install", "tui", "lazygit", "Four"], ["Tile", ""])
+  assert.equal(four.status, 0, four.all)
+  assert.match(four.stdout, /Icon\n {2}1\. Open https:\/\/dashboardicons\.com and search for the app\n {2}2\. Copy the link of the PNG or SVG\n {2}3\. Paste it here\n\n.*\n {2}Empty: the terminal icon/)
+  assert.doesNotMatch(four.all, /nagi:|rror/)
+  assert.equal(s.entry("nagi-tui-four").Icon, "utilities-terminal")
+  // a page instead of a picture is not an icon
+  s.change(st => { st.web[ICONS + "lazygit.png"] = { body: "<html>" } })
+  assert.match(s.run(["install", "tui", "lazygit", "Five"], ["Tile", ""]).stdout, /1\. Open/)
+  const n = asked().length
+  assert.equal(s.run(["install", "tui", "bash -c 'curl secret'", "Six"], ["Tile", ""]).status, 0)
+  assert.equal(asked().length, n, "nothing for a shell")
+})
+
+test("web app without an icon: the same steps, and no search", t => {
+  const s = setup(t, { web: { "https://b.test/": { body: "<title>B</title>" } } })
+  const r = s.run(["install", "webapp", "https://b.test", "B"], [""])
+  assert.match(r.stdout, /1\. Open https:\/\/dashboardicons\.com[\s\S]*Empty: a globe/)
+  assert.ok(!s.calls().some(c => c.tool === "curl" && c.args.at(-1).includes("jsdelivr")))
+})
+
+test("remove app: a package, a refused one, a TUI, a web app, one made by hand, one that covers a package's", t => {
+  const s = setup(t, { web: { "https://a.test/": { body: "x" } } })
+  const sysApps = join(s.dir, "share/applications")
+  mkdirSync(sysApps, { recursive: true }); mkdirSync(s.apps, { recursive: true })
+  const extra = { XDG_DATA_DIRS: join(s.dir, "share") }
+  const app = (dir, id, name) => { writeFileSync(join(dir, id + ".desktop"), `[Desktop Action x]\nName=no\n[Desktop Entry]\nType=Application\nName=${name}\nExec=x\n`); return join(dir, id + ".desktop") }
+  const remove = (id, given) => s.run(["remove", "app", id], given, extra)
+  const removed = () => s.calls().filter(c => c.tool === "sudo" && c.args.includes("-Rns")).map(c => c.args.at(-1))
+  const owners = { [app(sysApps, "org.fast.Fetch", "Fast Fetch")]: "fastfetch", [app(sysApps, "Hypr Land", "Hyprland")]: "hyprland", [app(sysApps, "zen", "Zen")]: "zen-browser-bin" }
+  app(s.apps, "zen", "My Zen"); app(s.apps, "yay", "Yay"); app(sysApps, "manual", "Manual")
+  s.change(st => { st.pkgdb.owners = owners })
+
+  const pkg = remove("org.fast.Fetch", ["yes"])
+  assert.equal(pkg.status, 0, pkg.all)
+  assert.match(pkg.stdout, /“Fast Fetch” is from the package fastfetch\n[\s\S]*1 package\n {4}fastfetch/)
+  assert.deepEqual(removed(), ["fastfetch"])
+  assert.equal(remove("zen.desktop", []).status, 1)
+  const blocked = remove("Hypr Land", [])
+  assert.equal(blocked.status, 1)
+  assert.match(blocked.stdout, /hyprland: Nagi needs it/)
+  // the user's own files: the package under one, or with its name, is never touched
+  for (const [id, name, file] of [["zen", "My Zen", join(s.apps, "zen.desktop")], ["yay", "Yay", join(s.apps, "yay.desktop")], ["manual", "Manual", join(sysApps, "manual.desktop")]]) {
+    const r = remove(id, [])
+    assert.equal(r.status, 1, r.all)
+    assert.ok(r.stdout.includes(`“${name}” was not removed`) && r.stdout.includes("Its file: " + file), r.all)
+    assert.ok(existsSync(file))
+  }
+  assert.deepEqual(removed(), ["fastfetch"])
+
+  assert.equal(s.run(["install", "tui", "btop", "Mon"], ["Tile", ""]).status, 0)
+  assert.equal(s.run(["install", "webapp", "https://a.test", "A"], [""]).status, 0)
+  assert.equal(remove("nagi-tui-mon", ["no"]).status, 130)
+  assert.equal(remove("nagi-tui-mon", ["yes"]).status, 0)
+  assert.equal(remove("nagi-webapp-a", ["yes"]).status, 0)
+  assert.deepEqual(s.list(), ["yay.desktop", "zen.desktop"])
+  // a link with Nagi's key in it is not Nagi's
+  const target = join(s.dir, "target"); writeFileSync(target, "[Desktop Entry]\nName=L\nX-Nagi-Shortcut=tui\n")
+  symlinkSync(target, join(s.apps, "linked.desktop"))
+  assert.match(remove("linked", []).stdout, /“L” was not removed/)
+
+  for (const bad of ["", "-Rns", "../../etc/passwd", "nope", "a;touch x", "a\u001b[31m\nb", "*", "zen\" or true"]) {
+    const r = remove(bad, [])
+    assert.equal(r.status, 1, bad)
+    assert.ok(!r.all.includes("\u001b[31m"))
+  }
+  assert.equal(s.run(["remove", "app"], [], extra).status, 1)
+  assert.equal(s.run(["remove", "app", "zen", "yay"], [], extra).status, 1)
+  // an id that ends in .desktop is itself, not the one without it
+  app(s.apps, "x", "Plain"); app(s.apps, "x.desktop", "Odd")
+  assert.match(remove("x.desktop", []).stdout, /“Odd” was not removed/)
 })
 
 test("TUI: cancelled in each question writes nothing", t => {
