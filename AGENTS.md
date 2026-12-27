@@ -170,7 +170,7 @@ Never say a task is finished before:
 | `launcher-extensions.md` | the launcher (`shell/launcher`), its extensions (Apps, Downloads, Screenshots, Clipboard, Math, Emoji, the Nagi menu), Favorites, `nagi launcher`, `launcher.json`, `menu.json` |
 | `windows.md` | minimize / restore, thumbnails, scale changes |
 | `monitors.md` | `nagi monitor`, hyprmoncfg, display profiles |
-| `system.md` | `nagi wifi`, `bluetooth`, `audio`, `volume`, `power profile`, `battery`, `timezone`, `locale`, `default-app`, `snapshot`, `nagi-update`; the installers (`nagi install`, `remove`, `update aur\|firmware`); the fake system (`tests/fake-bin`) |
+| `system.md` | `nagi wifi`, `bluetooth`, `audio`, `volume`, `power profile`, `battery`, `timezone`, `locale`, `default-app`, `nagi apps`, `login-shell` (the terminals' shell, `default/zsh`), `snapshot`, `nagi-update`; the installers (`nagi install`, `remove`, `update aur\|firmware`); the fake system (`tests/fake-bin`) |
 | `extras.md` | nagi-shell × nagi-extras: classifying something, `extras/`, `nagi extras` |
 | `extra-applets.md` | the extra applets (Docker, Tailscale, GitHub, LocalSend, Agents, removable media) |
 | `capture.md` | screenshots and screen recording (`nagi capture`, `nagi record`) |

@@ -50,6 +50,8 @@ Does:
   `limine-snapper-sync` where its unit exists, and `install/greeter.sh` when the greeter's
   copy is missing or its files differ from the repo's (`greeter.md`).
 - `nagi apps setup` (`system.md`) when stdin and stdout are a terminal, else only its command. Cancelling it changes nothing.
+- Not yet here: `nagi login-shell setup` (`system.md`), for the new installer. Its packages (zsh, its prompt and plugins) are only for who chooses
+  it: never in `packages.txt`.
 - Ends with `nagi doctor`.
 
 Doesn't: enable a login manager (greetd is installed, from `packages.txt`; enabling it is

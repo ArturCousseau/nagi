@@ -137,7 +137,7 @@ There is no System page. Since 27e-a every page has rows; their commands are in 
 | General | Hotkeys: Launcher, Nagi menu, Settings (`keys` with `bind`: record, ↺), All shortcuts (link) · Language: Language (LANG) · Session: Lock screen after (link to Power, detail `nagi idle lock-after`) |
 | Appearance | Theme: the themes, Nagi's and the user's (`style: "themes"`, `theme.md`), Apply Nagi colors to apps, Icon theme, Folder color, Surface borders · Wallpaper: WallpaperView |
 | Date & time (`datetime`) | Time zone (optionsCommand, timedatectl), Clock, First day of week (`settings.clock.*`; Automatic first, the detail says what it is here: `nagi locale clock\|week-start`) |
-| Default apps | Apps: Web browser, Terminal (`settings.apps.terminal`), Files, Text editor, Images, Video, Music, PDF, Mail (optionsCommand + `nagi default-app`), all `style: "menu"` with the apps' icons; the first four's detail is the key in use (`nagi keys opens <id>…`). Setup: "Set up apps…" (`nagi apps setup --terminal`) |
+| Default apps | Apps: Web browser, Terminal (`settings.apps.terminal`), Files, Text editor, Images, Video, Music, PDF, Mail (optionsCommand + `nagi default-app`), all `style: "menu"` with the apps' icons; the first four's detail is the key in use (`nagi keys opens <id>…`). Setup: "Set up apps…" (`nagi apps setup --terminal`), Terminal shell (detail `nagi login-shell`; "Change shell…", `nagi login-shell setup --terminal`) |
 | Notifications (refresh 5) | General: Do not disturb · History: Send a test notification, Clear history (`count`: `nagi notify count`) |
 
 ### Rows

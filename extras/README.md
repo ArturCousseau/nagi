@@ -46,7 +46,7 @@ With no extra, the list is empty and nothing else changes.
 
 ## Now
 
-No extra exists yet. The first one is planned for Extras V1: a default zsh. (The installers,
-`nagi install | remove | update`, are part of the shell.) The extra applets (Docker,
+No extra exists yet. (The installers, `nagi install | remove | update`, and
+Nagi's zsh, `nagi login-shell`, are part of the shell.) The extra applets (Docker,
 Tailscale, GitHub, LocalSend, Agents, removable media) are still in `applets/`: see
 [`docs/agents/extras.md`](https://github.com/ArturCousseau/nagi/blob/main/docs/agents/extras.md).

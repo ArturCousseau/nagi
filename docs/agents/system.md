@@ -1,7 +1,7 @@
 **Read when** the task touches the system commands behind the settings pages (`nagi wifi`,
 `airplane`, `network`, `bluetooth`, `audio outputs|inputs|output|input|mute`, `volume`,
 `nagi snapshot`, `nagi-update` / `nagi update`, the installers (`nagi install`, `nagi remove`, `nagi update aur|firmware`),
-`power profile`, `battery`, `timezone`, `locale`, `default-app`), their tools (nmcli,
+`power profile`, `battery`, `timezone`, `locale`, `default-app`, `nagi apps`, `nagi login-shell`), their tools (nmcli,
 rfkill, bluetoothctl, pactl, wpctl, powerprofilesctl, upower, timedatectl, xdg-mime,
 xdg-settings), or the fake system the tests run them against (`tests/fake-bin`).
 
@@ -64,6 +64,7 @@ to it (`sys_js`). `nagi volume` and `nagi audio mute|volume|mic-mute` stay in ba
 | `nagi keyboard available [--json]` | `evdev.lst` | every layout and variant XKB has |
 | `nagi keyboard add\|remove <layout> [variant]`, `move <layout> [variant] up\|down` | hypr.json, `hyprctl reload`, `switchxkblayout` | both keys in one write; `remove` / `move` without a variant take the plain layout, else the only one of that code |
 | `nagi keyboard switch-key [none\|alt+alt\|super+space]`, `--list [--json]` | the same | the `grp:` option |
+| `nagi login-shell [setup]` | getent, chsh | the terminals' shell (below) |
 | `nagi default-app roles [--json]` | | browser, files, editor, image, video, audio, pdf, mail, terminal |
 | `nagi default-app list <role> [--json]` | desktop entries | the apps that can take the role (below); `value` = desktop id, `label` = Name, `icon` = Icon ("" when none) |
 | `nagi default-app <role>` | xdg-mime / xdg-settings / settings.json | the desktop id ("" when none) |
@@ -113,7 +114,10 @@ menu's Install, the end of `install.sh`; stage 4's installer uses the same.
 file dialogs' portal). A new app: check the package with `pacman -Si` / `yay -Si` and the id in its file list; tests need the fake to know it.
 
 - One step a type, on one screen ("The steps screen", below); what each type is for is `ABOUT` in `nagi-apps.mjs`. The cursor
-  starts on the app in use, else on the suggested one. An app in use that isn't in the list is the first row.
+  starts on the app in use, else on the suggested one.
+- **Apps that aren't in the list** (50b): after its own, every installed app that `nagi default-app list` offers for the type
+  (one rule, `handlersOf` in `nagi-apps-lib.mjs`), with the `Comment` of its entry. `listed: false` in `--json`, "not in Nagi's list"
+  in `--all`. `apps.json` stays what Nagi suggests and knows how to install.
 - One tag a row: `in use`, `installed`, `unavailable`, `suggested` (only when nothing is in use). `AUR` has a column of its own.
 - "None" installs and sets nothing. It is only there for a type with no app in use (it never took a default away: keeping the app
   in use is the same); for the browser only when one is installed.
@@ -125,13 +129,14 @@ file dialogs' portal). A new app: check the package with `pacman -Si` / `yay -Si
   each package to a file, for the last lines: ✓, or ✗ in red with the reason and what stayed. Exit 1. A wrong password: nothing changes at all.
 - Keeping everything writes nothing, the dock's mark included. It never removes an app.
 - The dock: `dock.md`. State: `~/.local/state/nagi/apps-setup.json`.
-- `list`: a line a type; `--all`: every app. In a pipe only ASCII, no color.
+- `list`: a line a type, two at most in a terminal, then "+N"; `--all`: every app. In a pipe only ASCII, no color.
 - `nagi _hold` sets `NAGI_HELD=1`: "Nothing to change" ended with a key already, so it exits 130 there and the window closes.
 
 ### The steps screen (50a2)
 
 `bin/nagi-steps.mjs`, Node with no dependency: a set of questions in the terminal on one screen, then a summary with two buttons.
-It knows nothing of what it asks: use it for any other setup (50b, stage 4's installer), and keep it so.
+It knows nothing of what it asks: use it for any other setup, and keep it so. What the setups do after it (installing, the lines of the
+result, Ctrl+C) is `bin/nagi-setup-lib.mjs`: `install(who, { repos, aur })`, `weigh`, `guard`, `rule`, `main`.
 
 ```js
 import { interactive, runSteps } from "./nagi-steps.mjs"
@@ -157,6 +162,34 @@ same lines for the result.
 - A Ghostty config with `ctrl+c=copy_to_clipboard` (no `performable:`) keeps Ctrl+C for itself: the program never gets it.
 - Tests: `tests/terminal.mjs` runs a program in a pty (`tests/in-pty.py`) and reads its screen; `tests/system/steps.test.mjs`,
   and `go` in `apps-world.mjs`.
+
+### `nagi login-shell` (50b)
+
+The shell of the terminals (`nagi shell` is the graphical one). `nagi login-shell`: one line, the one of now (from `getent`, not
+`$SHELL`, which is the last login's) and whose config Zsh has. `nagi login-shell setup [--terminal]`, `bin/nagi-login-shell.mjs`, one step:
+**Zsh** with Nagi's config, **Fish** or **Bash** as the system has them, nothing of Nagi's. Settings > Default apps, the 凪 menu's
+Install; stage 4's installer calls it.
+
+- The cursor starts on the one in use; another shell (Nu…) has a row of its own. Keeping what is in use does nothing.
+- A `~/.zshrc` that isn't Nagi's: "Keep mine" (the default: only the login shell, and `zsh` if missing) or "Use Nagi's". Empty or none: no question.
+- Packages, only for who chooses it (not in `packages.txt`): `NAGIS` in the file. `ttf-nerd-fonts-symbols-mono` is for Foot and
+  Alacritty: Ghostty and Kitty draw the icons by themselves.
+- **`~/.zshrc`** gets a comment and `LINE`, which finds `default/zsh/nagi.zsh` through the link `~/.local/bin/nagi`: a text login, SSH, a
+  moved folder; no Nagi, no error. An old one is copied to `~/.zshrc.backup-<date>-<time>` first. A link (dotfiles), a folder, or a
+  `$ZDOTDIR` inside a link is never written: the line is shown. One that has the line is never touched again.
+- **`chsh`** without root, and only for a shell that exists and is in `/etc/shells`; it asks for the password itself. A "no" or Ctrl+C: the old
+  one stays, exit 1. Refused as root. Without the shell's package nothing else is done; without a plugin's, the rest is.
+- It removes nothing. `nagi remove package` refuses the login shell's package.
+- In nested, refused with the real `HOME`: give it one.
+
+**`default/zsh/nagi.zsh`**: history, completion, Home / End / Delete / Ctrl+arrows, the prompt, suggestions, the colors last. No aliases,
+no framework, nothing else. Each package is loaded only when it is there. `default/zsh/prompt.zsh`, Powerlevel10k: MIT, from its
+`p10k-lean.zsh` (`THIRD_PARTY.md`). A `~/.p10k.zsh` wins; P10K's wizard never opens by itself, and `p10k configure`
+writes `~/.p10k.zsh` (so never set `POWERLEVEL9K_CONFIG_FILE` in `prompt.zsh`). `TERM=linux` or a locale without UTF-8: ASCII only.
+No instant prompt: it breaks what the person writes below that asks something.
+
+Tests: `tests/system/login-shell.test.mjs` (fakes; `NAGI_SYSROOT` holds `/etc/shells` and the shells), `zsh.test.mjs` (the system's
+zsh in a pty, temporary `HOME`; skipped where P10K or a plugin is missing). **Never run chsh for real.**
 
 ## Snapshots and update
 
@@ -216,7 +249,7 @@ real**, as `nagi-update`: tests and nested on the shims.
 |---|---|
 | `bin/nagi-packages` (bash) | packages and firmware: pacman, yay / paru, fwupdmgr |
 | `bin/nagi-shortcuts.mjs` (Node) | the `.desktop` of TUIs and web apps |
-| `bin/nagi-steps.mjs` (Node) | not theirs: the steps screen of `nagi apps setup` (above) |
+| `bin/nagi-steps.mjs` (Node) | not theirs: the steps screen of `nagi apps setup` and `nagi login-shell setup` (above) |
 | `bin/nagi-ui.sh` (bash) | the header, fzf and gum with Nagi's look; sourced, or run as `nagi-ui.sh ui_<function>` |
 
 **The window.** `run_floating` in `bin/nagi`: the user's terminal with the app id `org.nagi.terminal`
@@ -254,7 +287,7 @@ without `-u`; no snapshot (snap-pac makes them). `reason()` turns what the tool 
 Exit 1 when something failed.
 
 **Removing.** `-Rns`, all that leaves shown first. Refused, chosen or as a dependency: `packages.txt`,
-`packages-aur.txt` (Ghostty too), the last browser of `apps.json` installed (its reason said), `base`, the kernel in use, the bootloader, the AUR helper.
+`packages-aur.txt` (Ghostty too), the login shell's, the last browser of `apps.json` installed (its reason said), `base`, the kernel in use, the bootloader, the AUR helper.
 
 **`nagi remove app <desktop-id>`** (the launcher's Uninstall…): what the app is comes from the `.desktop` the launcher uses
 (`nagi app paths`: the user's folder first), never from a name. `X-Nagi-Shortcut` (`nagi-shortcuts.mjs _kind`) → `remove tui|webapp`;

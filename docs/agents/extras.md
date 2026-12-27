@@ -29,9 +29,12 @@ tests the lookup.
 
 ## Milestones
 
-Shell V1 (what exists + review → tag v1.0, public repo) → Extras V1 (a default zsh) → Shell
+Shell V1 (what exists + review → tag v1.0, public repo) → Extras V1 (the extra applets) → Shell
 V2 (new Settings and launcher) → later: Shell V3 (skills / agents, Raycast extensions),
 Extras V2 (a notes app and other apps).
+
+**Out of Extras V1 (50b):** the zsh, once planned as the first extra. The installer offers it, so it is shell: `nagi login-shell`,
+`default/zsh/` (`system.md`).
 
 **Out of Extras V1 (48a):** the installers of packages, TUIs and web apps. The Nagi menu opens
 them, so they are shell: `nagi install | remove | update` (`system.md`, "Installers").

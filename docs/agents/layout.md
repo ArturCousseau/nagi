@@ -84,11 +84,14 @@ install.sh               # the installer (install.md); packages.txt, packages-au
 install/                 # greeter.sh (root: the greeter under greetd), greeter-files.sh (what it copies), pam.sh (shared)
 default/greeter/         # system/: the greeter's Hyprland config and session scripts; demo/: fixture users
 dev/greetd/              # fake-greetd.mjs: greetd's IPC, no root (greeter.md)
+default/zsh/        # nagi.zsh and its prompt: what ~/.zshrc loads (nagi login-shell, system.md)
 default/gtk-3.0/, gtk-4.0/, qt6ct/  # the dark defaults install.sh copies (install.md)
 default/logind/          # 50-nagi.conf: the power button drop-in (install.sh, asked)
 default/xdg-desktop-portal/  # hyprland-portals.conf (install.sh)
 bin/nagi-source.sh       # clone or package? its commit (about, nagi-update, install/greeter.sh)
 bin/nagi-packages, bin/nagi-shortcuts.mjs, bin/nagi-ui.sh  # the installers: packages, TUIs and web apps, their look (system.md)
+bin/nagi-login-shell.mjs  # nagi login-shell (system.md)
+bin/nagi-setup-lib.mjs  # what the terminal setups share
 bin/nagi-steps.mjs  # the steps screen: questions in the terminal, on one screen (system.md)
 default/systemd/         # nagi-shell.service (user unit); bin/nagi-doctor: `nagi doctor`
 default/hypr/            # the Hyprland base config (hypr.md): hyprland.lua loads the rest; fallback.lua, user-template.lua

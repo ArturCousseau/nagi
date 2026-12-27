@@ -24,7 +24,7 @@ use or need Omarchy.
 ## Milestones
 
 - **Shell V1**: what exists today, reviewed. Tagged v1.0, when the repo goes public.
-- **Extras V1**: a default zsh.
+- **Extras V1**: the extra bar applets.
 - **Shell V2**: new Settings and launcher.
 - Later: **Shell V3** (skills and agents, Raycast extensions) and **Extras V2** (a notes app
   and other apps).
@@ -48,6 +48,7 @@ Work in progress, in daily use on one laptop.
    (`./install.sh --dry-run` shows what it would do).
 3. Answer its root steps at the end (each is shown first), choose your apps (browser, files, editor,
    viewers; `nagi apps setup` does it again later), and set up a login.
+   `nagi login-shell setup` chooses the terminal's shell: Zsh with Nagi's prompt, or Fish or Bash as they come.
 4. Reboot. `nagi doctor` tells what is still missing.
 
 ## Themes
