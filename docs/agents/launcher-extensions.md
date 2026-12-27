@@ -4,7 +4,7 @@
 # The launcher and its extensions (45a, Shell V2)
 
 A launcher of Nagi's own in Quickshell (MIT). oma-cast and Vicinae were read for behaviour
-only; no code of theirs is in it. Since 45d it is `HYPR + SPACE` and replaced the old Nagi menu;
+only; no code of theirs is in it. Since 45d it is `SUPER + SPACE` (HYPR until 49a) and replaced the old Nagi menu;
 Vicinae stays installed if you want it, but nothing starts or binds it (by hand: `vicinae server &`,
 then `vicinae toggle`).
 
@@ -258,12 +258,12 @@ it logs each drop).
 ## Shortcuts
 
 `launcher.json` (`default/nagi/launcher.json`, then `<config>/launcher.json`, same key wins,
-`""`/`null` removes): `{ "shortcuts": { "apps/apps": "HYPR + A" } }`, a command (`ext` or
+`""`/`null` removes): `{ "shortcuts": { "apps/apps": "SUPER + A" } }`, a command (`ext` or
 `ext/cmd`) → a Hyprland key combination (`HYPR` = `CTRL + ALT + SUPER`). Default: Applications
-`HYPR + A`, Downloads `HYPR + SHIFT + D`, Screenshots `HYPR + SHIFT + S`, Clipboard `HYPR + SHIFT + V`; Emoji and Math none; one Hyprland already
-binds is left out and `nagi doctor` says so. The root is not a command: `HYPR + SPACE` (`launcher toggle`), `HYPR + SHIFT + SPACE`
+`SUPER + A`, Downloads `SUPER + D`, Screenshots `SUPER + SHIFT + S`, Clipboard `SUPER + V` (on HYPR with `nagi keys scheme hyper`, hypr.md); Emoji and Math none; one Hyprland already
+binds is left out and `nagi doctor` says so. The root is not a command: `SUPER + SPACE` (`launcher toggle`), `SUPER + SHIFT + SPACE`
 (the Nagi menu, `launcher toggle nagi`) and `SUPER + CTRL + C` (its Capture list) are in `default/hypr/bindings.lua`.
-`HYPR + A` stays: it opens Applications alone.
+`SUPER + A` stays: it opens Applications alone.
 `aliases` and `extensions.<id>.preferences` live in the same file (Configure, above), as does
 `shortcutsOff` `{ "ext/cmd": true }` (46c): the key is kept, not bound (state `off`).
 `shortcuts on|off|reset <cmd>` and `shortcuts table --json` (what `nagi keys list` reads);
@@ -307,14 +307,14 @@ The search filters the rows by title ("Search options…"). The shell watches `l
 
 `shell/launcher/lib/files.mjs` is what they share (listing, mime type and its icon name in the
 icon theme, "3 h ago", the day label, the clipboard, the trash).
-- **Downloads** (`downloads/downloads`, HYPR+SHIFT+D): a list with the detail panel, a backend
+- **Downloads** (`downloads/downloads`, SUPER+D): a list with the detail panel, a backend
   search (every keystroke, over the whole folder), filters All / Images / Documents / Archives /
   Audio & Video. The folder: `NAGI_DOWNLOADS_DIR` (tests, nested), else the `folder` preference,
   else `xdg-user-dir DOWNLOAD`. Sections Today / This week / This month / Older, newest first;
   hidden files and `.part` / `.crdownload` are left out. Actions: Open File (↵), Show in Folder
   (ctrl ↵), Copy File (ctrl C: `text/uri-list` to wl-copy), Copy Path (ctrl shift C), Move to
   Trash (ctrl X). Drag: the file.
-- **Screenshots** (`screenshots/screenshots`, HYPR+SHIFT+S): a grid, no detail; pictures (png,
+- **Screenshots** (`screenshots/screenshots`, SUPER+SHIFT+S): a grid, no detail; pictures (png,
   jpg, webp) of the folder `nagi capture config get folder` says (`NAGI_CAPTURES_DIR` in tests).
   Recordings are not listed. Filter by name or date ("yesterday", "12-18"). Actions: Copy to
   Clipboard (↵, ctrl C), Open (ctrl O), Edit (ctrl E: `nagi capture edit`, the notification's
@@ -346,7 +346,7 @@ Clipboard's **Close after pasting**. Recent ones: `<state>/emoji/recent.json`. T
 
 ## The Nagi menu (45d, native, `backend.mjs`, Node)
 
-`nagi/nagi` ("Nagi Menu", `nagi launcher open nagi`, HYPR+SHIFT+SPACE): the menu's tree, `default/nagi/menu.json` with
+`nagi/nagi` ("Nagi Menu", `nagi launcher open nagi`, SUPER+SHIFT+SPACE): the menu's tree, `default/nagi/menu.json` with
 the user's `<config>/menu.json` merged over it by id (`hidden`, `after`, new nodes; `js/merge.js`, `js/tree.js` in the
 extension's folder, `shell/js/command.js` shared with Settings). A category opens a list (a `push` action), a command
 runs (`run`, the `nagi …` line as an argv, no shell; ctrl C copies it). A node's keys `hint` (dim text after a category's
@@ -360,7 +360,7 @@ Screenshots, Recordings Folder, Capture Settings: each one a command the capture
 open`), Install (Package, AUR Package, TUI, Web App), Remove (Package, TUI, Web App), Update (System, AUR Packages,
 Firmware), Toggles. Install, Remove and Update run `nagi install|remove|update … --terminal`: a floating terminal
 (48a; `system.md`, "Installers"). No Apps (the root searches apps), no Style / Configure (Settings), no System
-(power is HYPR+ESC). The same extension has **root commands** (not in the tree, searched by name): *Switch Theme*
+(power is SUPER+ESC). The same extension has **root commands** (not in the tree, searched by name): *Switch Theme*
 (`nagi theme list`, ↵ `nagi theme set`, the one in use has a ■), *Change Wallpaper* (Use Theme Default, then Nagi's
 pictures and the user's, `nagi theme wallpaper`), and the actions *Lock*, *Suspend*, *Restart*, *Shut Down*, *Log Out*
 (what the power menu runs, so the same confirmation dialogs; `ACTIONS` in `backend.mjs`) and *About Nagi*. The command's

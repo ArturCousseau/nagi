@@ -8,7 +8,7 @@ asks the user: Claude doesn't run it for real).
 
 **Rule: the defaults only point at what `packages.txt` installs**: the default dock pins no
 app that isn't in it (`tests/system/install.test.mjs`), and a bind needing an optional
-package falls back without it (`HYPR + SPACE` is the Nagi launcher; Vicinae is optional and has no bind).
+package falls back without it (`SUPER + SPACE` is the Nagi launcher; Vicinae is optional and has no bind).
 
 **Rule: a new dependency goes into `packages.txt` (or `packages-aur.txt`) with a comment
 saying who uses it.** `nagi doctor` reads the same lists; a new thing it must check (a

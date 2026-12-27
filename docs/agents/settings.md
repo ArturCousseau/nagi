@@ -235,7 +235,8 @@ rules in `js/xkb.js`; commands in `system.md`).
   `add` takes what is in the rules or is a section of `symbols/<layout>`.
 - **Switch key**: only the `grp:` part of `kb_options` changes, in its place. Words `none`,
   `alt+alt`, `super+space`; another `grp:` in use is offered too, by XKB's name.
-  `super+space` is offered only when `nagi keys who "SUPER + SPACE"` finds nothing.
+  `super+space` is offered only when `nagi keys who "SUPER + SPACE"` finds nothing: with the default keys the launcher
+  has it (49a). Already in use with the key taken: `nagi doctor` (`space-key`) warns.
 - **The layout in use stays in use**: a new keymap starts Hyprland on its first layout, so
   after the reload `hyprctl switchxkblayout all <n>` goes back to the pair that was active
   (removed: the first).

@@ -67,9 +67,9 @@ Started once, by `autostart.lua`:
 
 ## Keys
 
-**HYPR = `CTRL + ALT + SUPER`** (a Caps Lock remapped with keyd). In `bindings.lua` it is
-`local HYPR`. `HYPR + SPACE`: `nagi launcher toggle` (the launcher's root, 45d; Vicinae has no bind);
-`HYPR + SHIFT + SPACE`: the Nagi menu (`launcher toggle nagi`), `SUPER + CTRL + C` its Capture list; `SUPER + TAB`: overview; `ALT + TAB`: alt-tab.
+`SUPER + SPACE`: `nagi launcher toggle` (the launcher's root, 45d; Vicinae has no bind);
+`SUPER + SHIFT + SPACE`: the Nagi menu (`launcher toggle nagi`), `SUPER + CTRL + C` its Capture list; `SUPER + TAB`: overview; `ALT + TAB`: alt-tab.
+**HYPR = `CTRL + ALT + SUPER`** on one key (a remapped Caps Lock) is optional: no default uses it (49a, "Schemes" below).
 The launcher's keys go through the global `nagi_launcher("<ext[/cmd]>")` (47b2): an event on Hyprland's socket (`nagi-launcher,toggle,<key>`),
 no process. With no `nagi-*` layer (the shell is stopped) it runs the command and, if that fails, a Hyprland notification says so.
 
@@ -117,6 +117,29 @@ and arrows). SUPER + left button is a function (47b): over the launcher it drags
 - Conflicts look at all three sources; combinations are `shell/js/combo.js` (one rule: a letter,
   digit or common key needs HYPR, Ctrl, Alt or Super; F1–F24, Print, XF86 may stand alone).
 - The repo never writes `user.lua`.
+
+### Schemes (49a)
+
+Six keys have two sets: `super` (the defaults) and `hyper` (`HYPER` in `bin/nagi-keys.mjs`), for who has HYPR.
+
+| | `super` | `hyper` |
+|---|---|---|
+| Launcher (`launcher`) | `SUPER + SPACE` | `HYPR + SPACE` |
+| Nagi menu (`nagi-menu`) | `SUPER + SHIFT + SPACE` | `HYPR + SHIFT + SPACE` |
+| Applications (`apps/apps`) | `SUPER + A` | `HYPR + A` |
+| Clipboard (`clipboard/clipboard`) | `SUPER + V` | `HYPR + SHIFT + V` |
+| Downloads (`downloads/downloads`) | `SUPER + D` | `HYPR + SHIFT + D` |
+| Screenshots (`screenshots/screenshots`) | `SUPER + SHIFT + S` | `HYPR + SHIFT + S` |
+
+- `nagi keys scheme`: `super`, `hyper` or `custom` (then the six, one per line). No state of its own: it
+  is read from the keys. `nagi keys scheme hyper|super` writes the usual `keys.json` and `launcher.json`;
+  `super` only takes entries out. Twice changes nothing.
+- Only a key that is on the other scheme's moves. One changed, removed or turned off by hand, or set in
+  `user.lua`, stays and is listed. One whose new key is taken stays, is named on stderr, the others
+  move, exit 1. A broken `keys.json` or `launcher.json`: nothing is written.
+- Hyprland still on an older config (an update): it is reloaded first, else the old keys would look like `user.lua`'s.
+- Super + Space as the layout switch key (`grp:win_space_toggle`) with a bind on it: `nagi doctor` (`space-key`)
+  warns; the Input page doesn't offer it while the key is taken (`settings.md`).
 
 ## Workspace names (35a)
 

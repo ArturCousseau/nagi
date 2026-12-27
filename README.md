@@ -64,12 +64,23 @@ they say or do.
 - The login screen keeps a copy of the theme from when it was installed: after
   `nagi theme set`, run `nagi greeter install` again (`nagi doctor` says when they differ).
 
-## The HYPR key
+## The HYPR key (optional)
 
-Nagi's shortcuts use a modifier called **HYPR**: `CTRL + ALT + SUPER` held together (for
-example `HYPR + SPACE` opens the launcher). Nobody has that key, so the author remaps Caps
-Lock to it with [keyd](https://github.com/rvaiya/keyd), which Nagi does not install or
-configure. An example `/etc/keyd/default.conf` (not shipped, not tested here):
+The launcher opens with `SUPER + SPACE`, the Nagi menu with `SUPER + SHIFT + SPACE`;
+[docs/keys.md](docs/keys.md) has every key and Settings > Shortcuts changes them.
+
+If you have one key that holds `CTRL + ALT + SUPER` together (Nagi calls it **HYPR**), the
+launcher's six keys can live there and leave `SUPER` alone:
+
+```
+nagi keys scheme hyper    # HYPR + SPACE, HYPR + SHIFT + SPACE, HYPR + A, HYPR + SHIFT + V / D / S
+nagi keys scheme super    # back to the defaults
+nagi keys scheme          # which one is in use: super, hyper or custom
+```
+
+A key you changed or turned off yourself stays as it is. To make Caps Lock that key, with
+[keyd](https://github.com/rvaiya/keyd) (Nagi does not install or configure it), an example
+`/etc/keyd/default.conf` (not shipped, not tested here):
 
 ```
 [ids]
@@ -81,9 +92,9 @@ capslock = layer(hyper)
 [hyper:C-A-M]
 ```
 
-Or change the binds in `default/hypr/bindings.lua`. Your own keyboard layout and monitor
-layout go in `~/.config/hypr/user.lua` (start from `default/hypr/user-template.lua`); the
-defaults are `us` and Hyprland's automatic monitor placement.
+Your keyboard layouts are in Settings > Input and your monitors in Settings > Displays; the
+defaults are `us` and Hyprland's automatic placement. Anything the pages don't cover goes in
+`~/.config/hypr/user.lua` (start from `default/hypr/user-template.lua`).
 
 ## A note before you try it
 

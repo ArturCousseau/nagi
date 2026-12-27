@@ -13,12 +13,12 @@
 -- INPUT
 -- ════════════════════════════════════════════════════════════════════════
 
--- Brazilian ABNT2, with us(intl) on both Alt keys. Once you change an option on the
--- Settings > Input page, the page's value overrides the one here.
+-- Two layouts, switched with both Alt keys. Once you change an option on the Settings > Input
+-- page, the page's value overrides the one here.
 -- hl.config({
 --   input = {
---     kb_layout = "br,us",
---     kb_variant = "abnt2,intl",
+--     kb_layout = "us,de",
+--     kb_variant = "intl,",
 --     kb_options = "grp:alts_toggle",
 --   },
 -- })
@@ -28,11 +28,8 @@
 -- KEYBINDS
 -- ════════════════════════════════════════════════════════════════════════
 
--- HYPR = CTRL + ALT + SUPER (a remapped Caps Lock)
--- local HYPR = "CTRL + ALT + SUPER"
-
 -- A bind of your own (the description shows in `nagi keys`)
--- hl.bind(HYPR .. " + B", hl.dsp.exec_cmd("nagi launch browser"), { description = "Browser" })
+-- hl.bind("SUPER + B", hl.dsp.exec_cmd("nagi launch browser"), { description = "Browser" })
 
 -- Replace one of Nagi's: unbind it first
 -- hl.unbind("SUPER + M")

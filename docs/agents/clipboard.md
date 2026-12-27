@@ -29,7 +29,7 @@ Two native launcher extensions in the 45a format (`launcher-extensions.md`), no 
   History, or don't bind its clipboard command), or stop its server once the launcher replaces
   it. Nagi never touches Vicinae's data.
 
-## Clipboard History (`clipboard/clipboard`, HYPR+SHIFT+V)
+## Clipboard History (`clipboard/clipboard`, SUPER+V)
 
 List + detail panel, newest first, sections Today / Yesterday / This week / This month / Older (an
 entry with no date in the sidecar: Earlier). Filters All types / Text / Links / Images / Files; the

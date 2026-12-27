@@ -85,7 +85,8 @@ Full wording and reasons: `docs/agents/safety.md`.
   through `Theme`. No literals in QML. Missing theme value: `magenta` and a warning.
 - All text uses `components/Label.qml`, never a bare `Text`.
 - UI text in English; the bar's and greeter's date capitalized (`Sat 5 Dec  14:00`, `en_US`).
-- Keybinds: **HYPR** means it is `CTRL + ALT + SUPER` (a remapped Caps Lock).
+- Keybinds: the defaults use SUPER. **HYPR** (`CTRL + ALT + SUPER` on one key) is only the
+  optional scheme, `nagi keys scheme hyper`: no default may need it.
 - Stamp red (`color.active`) is the only "active" color; nothing else is red.
 - Kanji is decoration only. "Empty" style: no borders on panels.
 - Nagi themes the toolkits (GTK 3/4, Qt), nothing else: an individual app
