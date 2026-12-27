@@ -16,6 +16,7 @@ end
 -- session has a private bus and shares the real systemd: its bus only.
 local session_vars = "WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP "
   .. "XDG_SESSION_TYPE XDG_SESSION_DESKTOP NAGI_PATH NAGI_HYPR PATH XDG_DATA_DIRS XCURSOR_SIZE HYPRCURSOR_SIZE QT_QPA_PLATFORMTHEME"
+for _, name in ipairs(nagi_gpu_vars or {}) do session_vars = session_vars .. " " .. name end
 local export_env = "if [ \"$NAGI_NESTED\" = 1 ]; then dbus-update-activation-environment " .. session_vars .. "; "
   .. "else dbus-update-activation-environment --systemd " .. session_vars .. "; fi; "
 

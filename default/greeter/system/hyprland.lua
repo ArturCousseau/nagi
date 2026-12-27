@@ -28,6 +28,9 @@ hl.config({
 
 dofile(here .. "/machine.lua")
 
+-- an NVIDIA card's variables, as in the session (default/hypr/gpu.lua, beside this file)
+for _, var in ipairs(dofile(here .. "/gpu.lua")) do hl.env(var[1], var[2]) end
+
 hl.on("hyprland.start", function()
   hl.exec_cmd("'" .. (here .. "/bin/greeter-run"):gsub("'", "'\\''") .. "'")
 end)

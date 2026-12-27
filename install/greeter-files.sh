@@ -10,7 +10,7 @@ GREETER_SHELL_PARTS=(greeter.qml greeter Theme.qml components icons fonts js wal
 GREETER_WALLPAPERS=(default/wallpapers/greeter default/wallpapers/LICENSE)
 GREETER_BIN=(bin/nagi default/greeter/system/greeter-session default/greeter/system/greeter-run
   default/greeter/system/nagi-session)
-GREETER_HYPR=default/greeter/system/hyprland.lua
+GREETER_HYPR=(default/greeter/system/hyprland.lua default/hypr/gpu.lua)
 
 # greeter_primary <settings.json>: the main display it names (displays.primary, a
 # "desc:<make model serial>" or a port; task 41b), "" for none or no readable file. The
@@ -58,7 +58,7 @@ greeter_theme_id() {
 }
 
 # the copied files, as paths of the repo
-greeter_sources() { printf '%s\n' "${GREETER_SHELL_PARTS[@]/#/shell/}" themes branding "${GREETER_BIN[@]}" "$GREETER_HYPR" "${GREETER_WALLPAPERS[@]}"; }
+greeter_sources() { printf '%s\n' "${GREETER_SHELL_PARTS[@]/#/shell/}" themes branding "${GREETER_BIN[@]}" "${GREETER_HYPR[@]}" "${GREETER_WALLPAPERS[@]}"; }
 
 # greeter_hash <repo>: one hash of their names and contents
 greeter_hash() (
@@ -81,7 +81,7 @@ greeter_copy() {
     mkdir -p "$dir/$(dirname "$p")" && cp -r "$repo/$p" "$dir/$(dirname "$p")/" || return 1
   done
   for p in "${GREETER_BIN[@]}"; do cp "$repo/$p" "$dir/bin/" || return 1; done
-  cp "$repo/$GREETER_HYPR" "$dir/"
+  for p in "${GREETER_HYPR[@]}"; do cp "$repo/$p" "$dir/" || return 1; done
 }
 
 # greeter_modes <dir>: the `greeter` user reads everything, runs the scripts

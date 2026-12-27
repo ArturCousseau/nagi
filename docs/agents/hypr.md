@@ -38,7 +38,7 @@ that alone). `hyprland.lua` notes when it was read (`nagi_loaded`); `nagi doctor
 | File | What |
 |---|---|
 | `hyprland.lua` | entry point: finds the repo (global `nagi_path`), the load order |
-| `env.lua` | session variables: `NAGI_PATH`, `NAGI_HYPR=1`, `bin/` in `PATH`, `default/share` in `XDG_DATA_DIRS`, cursor, Wayland for Qt / GTK / SDL / Mozilla / Electron; XWayland unscaled |
+| `env.lua` | session variables: `NAGI_PATH`, `NAGI_HYPR=1`, `bin/` in `PATH`, `default/share` in `XDG_DATA_DIRS`, cursor, Wayland for Qt / GTK / SDL / Mozilla / Electron; XWayland unscaled; the graphics card's ("Graphics card", below) |
 | `monitors.lua` | any screen preferred / auto; then `hyprmoncfg-monitors.lua` if there |
 | `displays.lua` | where workspaces go (tasks 41b, 47c, `monitors.md`): keeps the main ones on the main display and the others with a monitor on theirs, else on the next monitor; keeps the focus through a monitor change; the first focus at login |
 | `input.lua` | neutral defaults (layout `us`) of the options the Input page shows; `misc.middle_click_paste = false` (35b: the middle button pastes nothing, selecting still fills the primary selection; Settings › Input turns it on; `nagi doctor` says so when it is on) |
@@ -49,6 +49,22 @@ that alone). `hyprland.lua` notes when it was read (`nagi_loaded`); `nagi doctor
 | `autostart.lua` | the session's environment, the polkit agent, the shell, the clipboard, a check that `hyprmoncfgd` runs ("Session", below). Lock before sleep: `bin/nagi-logind`, a child of the shell |
 | `fallback.lua` | emergency config for the TTY, depends on nothing else: terminal, close, leave, workspaces 1–4 |
 | `user-template.lua` | the commented model of `user.lua` |
+
+## Graphics card
+
+`gpu.lua` returns the variables an NVIDIA card needs, `env.lua` sets them (and `autostart.lua` hands them to D-Bus and systemd). Read from
+`/sys` each time the session opens, no process: a card can be swapped. Before `user.lua`, which wins. The greeter's Hyprland has
+its own copy (`greeter-files.sh`). No NVIDIA driver in use (AMD, Intel, nouveau, a virtual machine): no variable at all.
+
+| Variable | When | Why |
+|---|---|---|
+| `GSK_RENDERER=gl` | the nvidia driver is in use | GTK 4's Vulkan picks the NVIDIA card first: blank windows, and on a hybrid laptop a card that never sleeps |
+| `LIBVA_DRIVER_NAME=nvidia` | the screen is on the NVIDIA card | video decoding (`libva-nvidia-driver`) |
+| `__GLX_VENDOR_LIBRARY_NAME=nvidia` | the same | OpenGL of XWayland apps |
+
+"The screen is on it": no connected screen on any other card; no screen seen anywhere: the card the machine started with. `NVD_BACKEND` is
+left out: `direct` is its default. Hyprland's wiki names no variable any more (Dec 2026); these come from the drivers' own docs. More than
+one card: Hyprland chooses (`AQ_DRM_DEVICES` in `user.lua` changes it).
 
 ## Session
 

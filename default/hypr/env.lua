@@ -43,6 +43,15 @@ hl.env("SDL_VIDEODRIVER", "wayland,x11")
 hl.env("MOZ_ENABLE_WAYLAND", "1")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "wayland")
 
+-- GRAPHICS CARD
+-- ─────────────
+-- NVIDIA only (gpu.lua): nothing on any other machine. global: autostart.lua hands the names on
+nagi_gpu_vars = {}
+for _, var in ipairs(dofile(root .. "/default/hypr/gpu.lua")) do
+  hl.env(var[1], var[2])
+  table.insert(nagi_gpu_vars, var[1])
+end
+
 -- XWAYLAND
 -- ────────
 -- X11 apps unscaled (sharp, small) instead of scaled up (soft) on a scaled screen
