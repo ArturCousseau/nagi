@@ -166,7 +166,7 @@ Never say a task is finished before:
 | `dock.md` | the dock, `dock.json`, folders, trash |
 | `hypr.md` | the Hyprland base config (`default/hypr/`), keybinds, `nagi keys` |
 | `clipboard.md` | the clipboard history (cliphist, `nagi clipboard`, `nagi-clipboard.service`), Clipboard and Math in the launcher |
-| `launcher-extensions.md` | the launcher (`shell/launcher`), its extensions (Apps, Downloads, Screenshots, Clipboard, Math, Emoji, the Nagi menu), Favorites, `nagi launcher`, `launcher.json` shortcuts, `menu.json` |
+| `launcher-extensions.md` | the launcher (`shell/launcher`), its extensions (Apps, Downloads, Screenshots, Clipboard, Math, Emoji, the Nagi menu), Favorites, `nagi launcher`, `launcher.json`, `menu.json` |
 | `windows.md` | minimize / restore, thumbnails, scale changes |
 | `monitors.md` | `nagi monitor`, hyprmoncfg, display profiles |
 | `system.md` | `nagi wifi`, `bluetooth`, `audio`, `volume`, `power profile`, `battery`, `timezone`, `locale`, `default-app`, `snapshot`, `nagi-update`; the installers (`nagi install`, `remove`, `update aur\|firmware`); the fake system (`tests/fake-bin`) |

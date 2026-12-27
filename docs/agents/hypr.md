@@ -19,10 +19,9 @@ Order:
 1. `env`, `monitors`, `displays`, `input`, `look`, `animations`, `windows`, `bindings`, `autostart`
 2. `~/.config/hypr/user.lua` (personal), if there: what the Settings pages don't cover
    (binds, rules)
-3. `<config>/hypr/launcher.lua` (`nagi launcher shortcuts apply`, launcher-extensions.md), if there
-4. `<config>/hypr/settings.lua` (`nagi settings`), if there: **last, the pages always win**
+3. `<config>/hypr/settings.lua` (`nagi settings`), if there: **last, the pages always win**
 
-2, 3 and 4 run under `pcall`: an error prints a line, shows a Hyprland notification and stops
+2 and 3 run under `pcall`: an error prints a line, shows a Hyprland notification and stops
 only the rest of that file. `<config>` is `$NAGI_CONFIG_DIR`, else `~/.config/nagi`.
 `$NAGI_HYPR_USER_DIR` replaces `~/.config/hypr` (for `user.lua` and
 `hyprmoncfg-monitors.lua`): tests only.
@@ -68,10 +67,14 @@ Started once, by `autostart.lua`:
 ## Keys
 
 `SUPER + SPACE`: `nagi launcher toggle` (the launcher's root, 45d; Vicinae has no bind);
-`SUPER + SHIFT + SPACE`: the Nagi menu (`launcher toggle nagi`), `SUPER + CTRL + C` its Capture list; `SUPER + TAB`: overview; `ALT + TAB`: alt-tab.
-**HYPR = `CTRL + ALT + SUPER`** on one key (a remapped Caps Lock) is optional: no default uses it (49a, "Schemes" below).
+`SUPER + SHIFT + SPACE`: the Nagi menu (`launcher toggle nagi`), `SUPER + CTRL + C` its Capture list; `SUPER + A`, `V`, `D`,
+`SUPER + SHIFT + S`: the launcher's Applications, Clipboard, Downloads, Screenshots; `SUPER + TAB`: overview; `ALT + TAB`: alt-tab.
+**HYPR = `CTRL + ALT + SUPER`** on one key (a remapped Caps Lock) is optional: no default uses it (49a, "Schemes" below). Written and read everywhere ("HYPR + X"), but
+drawn as one key cap only while the hyper scheme is in use: one of its six is on its HYPR key (`usesHyper`); else the three keys (49b).
 The launcher's keys go through the global `nagi_launcher("<ext[/cmd]>")` (47b2): an event on Hyprland's socket (`nagi-launcher,toggle,<key>`),
 no process. With no `nagi-*` layer (the shell is stopped) it runs the command and, if that fails, a Hyprland notification says so.
+
+Three ids have no key by default (49b): `browser-alt`, `window.close-alt`, `window.pseudo`.
 
 `docs/keys.md` is generated from the defaults (`nagi keys --markdown --defaults`; a test
 compares them): regenerate it after changing a description or a bind. `nagi keys [--json|--markdown|--caps <description>]` reads `hyprctl binds -j`
@@ -101,21 +104,30 @@ rejects it (`HYPR_UNSET_WHEN_EMPTY`, `shell/settings/js/values.js`).
 Every bind of `bindings.lua` goes through `bind(id, keys, action, opts)`: the action is written
 there only. An id (`launcher`, `window.close`, `volume.up`) is stable: never rename one, a
 user's `keys.json` names it. `false` as id: read only (mouse, alt-tab, the grouped workspaces
-and arrows). SUPER + left button is a function (47b): over the launcher it drags the launcher
+and arrows). Keys `""`: no key until the user gives it one. SUPER + left button is a function (47b): over the launcher it drags the launcher
 (`launcher-extensions.md`), elsewhere it is `window.drag()`. A new editable bind: a new id, a description, under its `category`.
 
 - `<config>/keys.json`: `{ "<id>": { "keys": "SUPER + X" | "" (none), "on": false } }`. Only what
   differs from the default.
+- **One system (49b)**: the launcher's commands are binds like the others, id `ext/cmd`. Nagi's own are in
+  `bindings.lua`, section LAUNCHER, with the manifest's name (a test compares them; a new command: a line there).
+  One of another extension (the user's, an extra's) has no default and is only in `keys.json`; `keys.lua` then
+  has its `name` and `file` (the manifest) too, and `bindings.lua` binds it at its end while that file is
+  there: an extension removed leaves no dead bind after a reload, `nagi doctor` says so and `nagi keys reset <id>` takes it out.
 - `nagi keys set|on|off|reset|apply` writes `<config>/hypr/keys.lua` (`return { [id] = { keys, off } }`)
-  and reloads Hyprland (only with `NAGI_HYPR=1` or `NAGI_NESTED=1`), then applies the launcher's
-  shortcuts again if they changed. `bindings.lua` reads it **before** binding (no `unbind`), in
+  and reloads Hyprland (only with `NAGI_HYPR=1` or `NAGI_NESTED=1`). `reset --all`: the launcher's commands too. `bindings.lua` reads it **before** binding (no `unbind`), in
   an empty environment. A missing or broken file, a wrong entry or an unknown id: the default is
   bound, `nagi doctor` (`keys`) says so.
+- **A key the user chose wins over a default on it**, also a default that comes with an update, with only a reload:
+  `bindings.lua` leaves the default out (it is bound after all if the user's bind could not be), and `resolve()` in
+  `nagi-keys.mjs` mirrors it for the list and the doctor. Two of the user's on one key (only by hand): the second goes back to its default.
+- A bind of `user.lua` on a default's key: both fire. `nagi doctor` (`keys`) names both and `nagi keys off <id>`.
 - `nagi keys list [--json]`: Nagi's binds, the launcher's commands and `user.lua`'s binds, as
   they really are (`hyprctl binds -j`): a bind `user.lua` removed or replaced shows so, read only.
 - Defaults as data: `lua bin/nagi-binds.lua <repo>` runs `bindings.lua` with a stand-in `hl`.
+- `nagi keys caps`: the launcher commands' caps for its root, from the files alone (asked as soon as `keys.json` changes, before Hyprland reloads).
 - Conflicts look at all three sources; combinations are `shell/js/combo.js` (one rule: a letter,
-  digit or common key needs HYPR, Ctrl, Alt or Super; F1–F24, Print, XF86 may stand alone).
+  digit or common key needs Ctrl, Alt or Super; F1–F24, Print, XF86 may stand alone).
 - The repo never writes `user.lua`.
 
 ### Schemes (49a)
@@ -132,14 +144,23 @@ Six keys have two sets: `super` (the defaults) and `hyper` (`HYPER` in `bin/nagi
 | Screenshots (`screenshots/screenshots`) | `SUPER + SHIFT + S` | `HYPR + SHIFT + S` |
 
 - `nagi keys scheme`: `super`, `hyper` or `custom` (then the six, one per line). No state of its own: it
-  is read from the keys. `nagi keys scheme hyper|super` writes the usual `keys.json` and `launcher.json`;
+  is read from the keys. `nagi keys scheme hyper|super` writes the usual `keys.json`;
   `super` only takes entries out. Twice changes nothing.
 - Only a key that is on the other scheme's moves. One changed, removed or turned off by hand, or set in
   `user.lua`, stays and is listed. One whose new key is taken stays, is named on stderr, the others
-  move, exit 1. A broken `keys.json` or `launcher.json`: nothing is written.
+  move, exit 1. A broken `keys.json`: nothing is written.
 - Hyprland still on an older config (an update): it is reloaded first, else the old keys would look like `user.lua`'s.
 - Super + Space as the layout switch key (`grp:win_space_toggle`) with a bind on it: `nagi doctor` (`space-key`)
   warns; the Input page doesn't offer it while the key is taken (`settings.md`).
+
+### The older launcher.json (49b)
+
+Until 49b the launcher's keys were `shortcuts` / `shortcutsOff` in `launcher.json`, bound by a generated
+`<config>/hypr/launcher.lua`. `nagi keys migrate [--dry-run]` moves them to `keys.json`; `install.sh`, `nagi update` and the first
+`nagi keys` that writes run it, `nagi doctor` (`keys`) says it is pending. Order: a copy of the four files in
+`~/.local/state/nagi/keys-migration/<date>/`, `keys.json`, `keys.lua`, `launcher.json` without the two, `launcher.lua` removed, one
+reload: stopped anywhere, the next run finishes it. The two files disagreeing on a command, or one broken:
+nothing is touched, exit 1, and until it is fixed no launcher key can be written (`set ext/cmd`, `scheme`, `reset --all`).
 
 ## Workspace names (35a)
 

@@ -85,6 +85,6 @@ install|uninstall` only print the sudo command (`greeter.md`).
 
 `nagi keys [--json|--markdown [--defaults]|--caps <description>]` (the described binds) ·
 `list [--json]` (`{ id, name, category, origin: nagi|launcher|user, keys, caps, default,
-defaultCaps, enabled, changed, editable, reason, alias }`) · `set <id> <keys|none>` · `on|off <id>` ·
-`reset <id|--all>` (`--all`: Nagi's binds only) · `apply` · `check [--json]`. An id with `/` is a
-launcher command. A taken key is refused with who holds it; the old one stays. Details: hypr.md.
+defaultCaps, enabled, changed, editable, reason, alias }`) · `set <id> <keys|none> [--json]` · `on|off <id>` ·
+`reset <id|--all>` (`--all`: the launcher's commands too) · `scheme [super|hyper]` · `caps` · `apply` · `check [--json]` · `migrate [--dry-run]`.
+An id with `/` is a launcher command. A taken key is refused with who holds it; the old one stays. Details: hypr.md.

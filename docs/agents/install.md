@@ -29,7 +29,7 @@ Does:
 - `~/.config/hypr/hyprland.lua`: the one-line `dofile` of the base config. Someone else's
   is moved to `hyprland.lua.bak-<date>`; Nagi's stays (a moved clone: only that line changes).
 - `~/.config/hypr/user.lua` from the template, only when nothing is there (a symlink counts).
-- `<config>/hypr/launcher.lua` (`nagi launcher shortcuts apply`: the launcher's shortcuts as binds), only when it is not there; later changes are that command's, and `nagi doctor` warns when it falls behind (launcher-extensions.md).
+- `nagi keys migrate`: an older `launcher.json`'s shortcuts into `keys.json`, once (hypr.md); nothing on a new install.
 - `~/.config/xdg-desktop-portal/hyprland-portals.conf` from `default/xdg-desktop-portal/`,
   only when there is neither that file nor your `portals.conf` (it would hide it).
 - `~/.config/nagi/`, `nagi-shell.service` copied to `~/.config/systemd/user/` (one that is

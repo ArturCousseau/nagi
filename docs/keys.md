@@ -5,10 +5,12 @@ The binds of Nagi's base config (`default/hypr/bindings.lua`). Generated, don't 
 On a running system `nagi keys` lists yours, `~/.config/hypr/user.lua`'s included, and
 Settings > Shortcuts (or `nagi keys set`) changes them.
 
-The launcher's own keys (Applications `SUPER + A`, Clipboard `SUPER + V`, Downloads
-`SUPER + D`, Screenshots `SUPER + SHIFT + S`) come from `default/nagi/launcher.json`.
-`nagi keys scheme hyper` moves these four, the launcher and the Nagi menu to HYPR
-(`CTRL + ALT + SUPER` on one key). `~/.config/hypr/user.lua` loads after these; the Settings pages' file loads after it.
+The launcher's other commands (Emoji, Files, Math…), a second key to close a window
+(`window.close-alt`) or to open the browser (`browser-alt`) and pseudo-tile (`window.pseudo`)
+have no key until you give them one: `nagi keys list`, `nagi keys set <id> <keys>`.
+`nagi keys scheme hyper` moves the launcher, the Nagi menu, Applications, Clipboard, Downloads
+and Screenshots to HYPR (`CTRL + ALT + SUPER` on one key). A key you choose wins over a default
+on the same one. `~/.config/hypr/user.lua` loads after these; the Settings pages' file loads after it.
 
 "code:49": bound by the physical key (left of 1). "also locked": works on the lock screen too.
 
@@ -16,12 +18,15 @@ The launcher's own keys (Applications `SUPER + A`, Clipboard `SUPER + V`, Downlo
 |---|---|---|
 | `SUPER + RETURN` | Terminal |  |
 | `SUPER + SHIFT + RETURN` | Browser |  |
-| `SUPER + SHIFT + B` | Browser |  |
 | `SUPER + SHIFT + F` | File manager |  |
 | `SUPER + SHIFT + N` | Editor |  |
 | `SUPER + SPACE` | Launcher |  |
 | `SUPER + SHIFT + SPACE` | Nagi menu |  |
 | `SUPER + CTRL + C` | Capture menu |  |
+| `SUPER + A` | Applications |  |
+| `SUPER + V` | Clipboard History |  |
+| `SUPER + D` | Downloads |  |
+| `SUPER + SHIFT + S` | Screenshots |  |
 | `SUPER + ESCAPE` | Power menu |  |
 | `XF86PowerOff` | Power menu (power button) |  |
 | `SUPER + CTRL + L` | Lock the screen |  |
@@ -36,13 +41,11 @@ The launcher's own keys (Applications `SUPER + A`, Clipboard `SUPER + V`, Downlo
 | `PRINT` | Screenshot |  |
 | `ALT + PRINT` | Record the screen / stop recording |  |
 | `SUPER + W` | Close window |  |
-| `SUPER + Q` | Close window |  |
 | `SUPER + M` | Minimize window |  |
 | `SUPER + T` | Float / tile window |  |
 | `SUPER + F` | Full screen |  |
 | `SUPER + ALT + F` | Maximize |  |
 | `SUPER + J` | Turn the split |  |
-| `SUPER + P` | Pseudo-tile window |  |
 | `SUPER + LEFT` | Focus left |  |
 | `SUPER + SHIFT + LEFT` | Swap window left |  |
 | `SUPER + RIGHT` | Focus right |  |

@@ -159,7 +159,7 @@ finds it: it lands on the row that would show it (`Nav.shows`, `Nav.landing`).
 | `folder` | yes | as `text`; drawn as its path in the detail (`~` for the home folder) and "Change…", the system's folder picker (FolderControl). `values` gives the path as `detail`, and `absent: true` when the folder isn't there (`warning`: "not there yet, it is made when first used") |
 | `link` | no | `page` (a page id) or `command` |
 | `button` | no | `command`; optional `buttonLabel`, and `confirm: { title, button, detail?, destructive? }`: the window asks first. Anything destructive has one; `destructive: false` (47d; Restart the shell): it deletes nothing and doesn't end the session, so the dialog's button is the neutral main one. `count: { command, none, one, many }` (46d): `command` prints how many things it acts on; the detail says it (`{count}` in `many`), at 0 the row is dimmed and the button does nothing. `prompt: { placeholder, maxLength? }` (46e): a text box before the button; what is written is the command's `{value}` word, one argument; empty: the button is dimmed. `detached: true`: the command ends the shell, so the window doesn't wait for it |
-| `keys` | read only | `command` (`nagi keys --caps <description>`: the binds with that description as lists of caps, `[["HYPR","Space"]]`; HYPR is one key). None: "Not bound" With `bind: "<id>"` (46c): the control records that shortcut (`nagi keys`). |
+| `keys` | read only | `command` (`nagi keys --caps <description>`: the binds with that description as lists of caps, `[["Super","Space"]]`; `HYPR` is one key only in the hyper scheme, hypr.md). None: "Not bound" With `bind: "<id>"` (46c): the control records that shortcut (`nagi keys`). |
 | `info` | read only | `command` (its output) or `key` |
 
 - `search: false`: the row isn't a search result (one its view doesn't draw).
@@ -349,7 +349,7 @@ rules in `js/xkb.js`; commands in `system.md`).
   "Plain color" (`none`), the pictures, the referenced folders (`theme.md`). One stamp: on the choice in use.
 - **Shortcuts** (46c, `ShortcutsView`, `Shortcuts.qml`, `js/shortcuts.js`): search and category
   filter, a fixed head, then the rows of `nagi keys list --json` scrolled under it, "Reset to
-  defaults" last (`nagi keys reset --all`, after the dialog: Nagi's binds only). Alias on launcher
+  defaults" last (`nagi keys reset --all`, after the dialog: the launcher's commands too). Alias on launcher
   commands (`nagi launcher config alias`); the key (`HotkeyControl`: click / Enter records,
   Backspace removes, Esc cancels, ↺ when changed); the square turns it on or off (the key is
   kept). Read only, with the reason: `user.lua`'s binds, the mouse, alt-tab, the grouped

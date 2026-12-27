@@ -257,29 +257,15 @@ it logs each drop).
 
 ## Shortcuts
 
-`launcher.json` (`default/nagi/launcher.json`, then `<config>/launcher.json`, same key wins,
-`""`/`null` removes): `{ "shortcuts": { "apps/apps": "SUPER + A" } }`, a command (`ext` or
-`ext/cmd`) → a Hyprland key combination (`HYPR` = `CTRL + ALT + SUPER`). Default: Applications
-`SUPER + A`, Downloads `SUPER + D`, Screenshots `SUPER + SHIFT + S`, Clipboard `SUPER + V` (on HYPR with `nagi keys scheme hyper`, hypr.md); Emoji and Math none; one Hyprland already
-binds is left out and `nagi doctor` says so. The root is not a command: `SUPER + SPACE` (`launcher toggle`), `SUPER + SHIFT + SPACE`
-(the Nagi menu, `launcher toggle nagi`) and `SUPER + CTRL + C` (its Capture list) are in `default/hypr/bindings.lua`.
-`SUPER + A` stays: it opens Applications alone.
-`aliases` and `extensions.<id>.preferences` live in the same file (Configure, above), as does
-`shortcutsOff` `{ "ext/cmd": true }` (46c): the key is kept, not bound (state `off`).
-`shortcuts on|off|reset <cmd>` and `shortcuts table --json` (what `nagi keys list` reads);
-`apply --if-changed`. Combinations: `shell/js/combo.js`, as `nagi keys` (hypr.md): a bare
-letter or digit is refused. Settings > Shortcuts edits the same file.
+A command's key is a bind like any other (49b, hypr.md "The user's keys"): id `ext/cmd`, `nagi keys set|on|off|reset
+<ext/cmd>`, kept in `keys.json`, bound by `default/hypr/bindings.lua`. Defaults: Applications `SUPER + A`, Clipboard
+`SUPER + V`, Downloads `SUPER + D`, Screenshots `SUPER + SHIFT + S` (on HYPR with `nagi keys scheme hyper`); every other
+command, a user's extension's too, has none until it is given one. A new command of a native extension needs its line in
+`bindings.lua` (a test says so). The root is not a command: `launcher`, `nagi-menu`, `capture-menu` are its binds.
+The root shows a command's caps (`nagi keys caps`, read again when `keys.json` changes). `nagi launcher commands` (JSON): every
+command with its name, icon, alias and manifest, for `nagi keys`. The older `nagi launcher shortcuts …` only names the new command.
 
-`nagi launcher shortcuts apply` writes `<config>/hypr/launcher.lua` (loaded by
-`default/hypr/hyprland.lua` after `user.lua`, before `settings.lua`; never `~/dotfiles`):
-one `hl.bind(…, open("<cmd>"))` per shortcut (`nagi_launcher`, or `nagi launcher toggle` when it isn't there), description `Nagi launcher: <name>` (the mark of its own binds).
-Left out (a comment in the file, a warning): a key Hyprland binds already (`hyprctl binds`,
-the launcher's own binds aside), an unknown command, a bad key, a second name for the same
-command. It reloads Hyprland only under Nagi's config or nested. `shortcuts [list] [--json]`
-shows the states, `set <cmd> <keys|none>` (the Configure page's: judged first, then saved and
-applied; `--json`: `{ ok, caps, state, reason }`), `check` exits 1 on a problem or a file not written since; `nagi doctor`
-(`launcher-shortcuts`) warns. Tests: `NAGI_LAUNCHER_BINDS=<file>` instead of asking Hyprland.
-The root shows a command's caps (`nagi launcher caps`).
+`launcher.json` (`default/nagi/launcher.json`, then `<config>/launcher.json`): `aliases`, `extensions.<id>.preferences`, `recent`.
 
 ## Configure (45b)
 
@@ -290,18 +276,18 @@ items → "Configure…" (an action the launcher adds; not an extension's). A wh
   `default/hypr/bindings.lua`; `nagi launcher submap hold`, a process the launcher runs only while it records:
   it leaves the submap on a TERM, when the shell is gone, or after 60 s; the recorder itself is
   `shell/services/KeyRecorder`, shared with Settings), so a key Hyprland binds reaches the
-  launcher and the check below names it; the next key with HYPR / Ctrl / Alt / Super held is the
-  combination, Esc cancels, Backspace removes it; `nagi launcher shortcuts set <cmd> <keys>`
-  checks it first, as the shortcuts' doctor does, so a key Hyprland already binds, or another
+  launcher and the check below names it; the next key with Ctrl / Alt / Super held is the
+  combination, Esc cancels, Backspace removes it; `nagi keys set <ext/cmd> <keys> --json`
+  (`{ ok, keys, caps, reason }`) checks it first, so a key Hyprland already binds, or another
   command's, is refused on the spot with the reason in the row and the old key stays; else it is
-  saved in `launcher.json` and applied) and *Alias* (↵ edits it in the search field; saved now as
+  saved in `keys.json` and applied) and *Alias* (↵ edits it in the search field; saved now as
   `aliases["ext/cmd"]` in `launcher.json`, one per command, `[a-z0-9_-]{1,16}`; the search uses it
   from 45f).
 - The extension's **preferences**, a group named after it: text / number (↵ edits in the search
   field, ↵ saves, Esc cancels), select (↵ or ← → goes to the next option), toggle (↵ or a click).
   Written with `nagi launcher config pref <ext> <id> <json>` (checked against the type); the
   next run of the backend gets it in `preferences`.
-The search filters the rows by title ("Search options…"). The shell watches `launcher.json`.
+The search filters the rows by title ("Search options…"). The shell watches `launcher.json` and `keys.json`.
 
 ## Downloads and Screenshots (45b, native, `backend.mjs`, Node)
 
@@ -432,7 +418,7 @@ Pass `NAGI_STATE_DIR`, `XDG_*`, `HOME` and `NAGI_QALC_DATA` temporary in a test 
 `status [--json]` (tests: open, focused, dragging, level, kind, mode, query, filter, place, selected,
 items, titles, sections, actions, position, drag, pending, error, errorKind, detail, notice, undo, total,
 configure, panel, extensions, apps, caps, thumbnails, timing) · `folders [<path>…]` (what the shell watches) · `ext list [--json] | new <name> | secret set|clear|status <ext> <id>` ·
-`shortcuts [list|apply|check|set]` · `favorite add|remove|up|down <key> | list [--json]` · `recent list|remove|clear` · `config pref <ext> <id> <json> | alias <cmd|key> <alias|none>` · `submap hold [seconds]` (the key recorder's). IPC: `launcher`, `launcherStatus`, `launcherForget`. `nagi app index`: the
+`commands` (JSON) · `favorite add|remove|up|down <key> | list [--json]` · `recent list|remove|clear` · `config pref <ext> <id> <json> | alias <cmd|key> <alias|none>` · `submap hold [seconds]` (the key recorder's). IPC: `launcher`, `launcherStatus`, `launcherForget`. `nagi app index`: the
 desktop files and the ids whose entry says `Hidden=true` (Quickshell's DesktopEntry has no
 such property).
 

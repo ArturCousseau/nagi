@@ -78,7 +78,8 @@ nagi keys scheme super    # back to the defaults
 nagi keys scheme          # which one is in use: super, hyper or custom
 ```
 
-A key you changed or turned off yourself stays as it is. To make Caps Lock that key, with
+The shortcuts are drawn with one "HYPR" key only while that scheme is in use. A key you changed
+or turned off yourself stays as it is. To make Caps Lock that key, with
 [keyd](https://github.com/rvaiya/keyd) (Nagi does not install or configure it), an example
 `/etc/keyd/default.conf` (not shipped, not tested here):
 
