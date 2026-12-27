@@ -303,10 +303,10 @@ export function execWords(exec) {
   return out
 }
 
-// the default browser when it is a Chromium, else Chromium itself: { id, words } or null
+// the default browser when it is a Chromium, else Chromium itself, else Brave: { id, words } or null
 function webBrowser() {
   const own = spawnSync(path.join(ROOT, "bin/nagi"), ["default-app", "browser"], { encoding: "utf8" }).stdout.trim().replace(/\.desktop$/, "")
-  for (const id of [own, "chromium", "org.chromium.Chromium"]) {
+  for (const id of [own, "chromium", "org.chromium.Chromium", "brave-browser"]) {
     if (!id || !/^[A-Za-z0-9._ -]+$/.test(id)) continue
     const words = execWords(desktopEntry(id)?.Exec || "")
     // a web app of another browser (chrome-…-Default) is not a browser

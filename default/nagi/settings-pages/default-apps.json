@@ -131,6 +131,20 @@
           "style": "menu"
         }
       ]
+    },
+    {
+      "id": "setup",
+      "title": "Setup",
+      "rows": [
+        {
+          "id": "setup",
+          "type": "button",
+          "label": "Install and choose apps",
+          "detail": "A step for each type, in a terminal; nothing changes before you confirm",
+          "command": "nagi apps setup --terminal",
+          "buttonLabel": "Set up apps…"
+        }
+      ]
     }
   ]
 }

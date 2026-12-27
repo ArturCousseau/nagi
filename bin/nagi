@@ -269,7 +269,8 @@
 #   nagi locale clock|week-start [--json]         what "Automatic" is in Settings > Date & time
 #   nagi default-app roles | list <role> [--json] | <role> | set <role> <desktop-id>
 #                                                 default apps: browser, files, editor, image,
-#                                                 video, audio, pdf, mail, terminal
+#                                                 video, audio, pdf, mail, terminal (files: the Open
+#                                                 and Save dialogs follow it)
 #   nagi brightness <+N|-N|N>                     screen backlight in %, 0–100 (never below
 #                                                 settings.json brightness.minPercent, default 5)
 #   nagi osd <type> [value] [label]               show the OSD: volume|mic|brightness [0-100],
@@ -353,6 +354,10 @@
 #   nagi keys apply | check [--json]              write <config>/hypr/keys.lua / what doctor says
 #   nagi keys migrate [--dry-run]                 move an older launcher.json's shortcuts to
 #                                                 keys.json (install.sh and nagi update do it)
+#   nagi apps setup [--terminal]                  choose the terminal, browser, files, editor and
+#                                                 viewers: installs them and makes them the default,
+#                                                 after one question; again later to change one
+#   nagi apps list [--json]                       what it offers, what is installed, the defaults
 #   nagi install package|aur [name…]              packages, from the repositories or the AUR: with
 #                                                 no name, a search (tab: several); asks once
 #   nagi install tui [command] [name]             a terminal program as an app of the launcher
@@ -2239,6 +2244,24 @@ cmd_installer() {
   fi
 }
 
+# nagi apps: the default apps Nagi offers (bin/nagi-apps.mjs, default/nagi/apps.json)
+cmd_apps() {
+  local a window=0
+  local -a words=()
+  for a in "$@"; do
+    if [[ $a == --terminal ]]; then window=1; else words+=("$a"); fi
+  done
+  case "${words[*]}" in
+    setup) ;;
+    list | "list --json") window=0 ;;
+    *) die "usage: nagi apps setup [--terminal] | list [--json]" ;;
+  esac
+  need node
+  if ((window)); then run_floating "nagi apps setup" "$NAGI_PATH/bin/nagi" _hold "$NAGI_PATH/bin/nagi-apps.mjs" setup
+  else NAGI_PATH="$NAGI_PATH" exec "$NAGI_PATH/bin/nagi-apps.mjs" "${words[@]}"
+  fi
+}
+
 # nagi update last: what the settings' About page uses
 update_last() {
   local file=${NAGI_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nagi}/last-update.json when
@@ -3996,6 +4019,7 @@ main() {
     capture) shift; cmd_capture "$@" ;;
     record) shift; cmd_record "$@" ;;
     install | remove) cmd_installer "$@" ;;
+    apps) shift; cmd_apps "$@" ;;
     update)
       if [[ $# == 2 && $2 == last ]]; then update_last; else cmd_installer "$@"; fi ;;
     snapshot) shift; cmd_snapshot "$@" ;;

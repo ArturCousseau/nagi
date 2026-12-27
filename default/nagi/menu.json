@@ -12,12 +12,13 @@
     },
     { "id": "settings", "label": "Settings", "icon": "gear", "command": "nagi settings open", "keywords": ["preferences", "configure", "style", "appearance", "display", "dock", "bar"] },
     {
-      "id": "install", "label": "Install", "icon": "plus", "tint": "green", "hint": "packages, TUIs, web apps",
+      "id": "install", "label": "Install", "icon": "plus", "tint": "green", "hint": "packages, TUIs, web apps, default apps",
       "children": [
         { "id": "install.package", "label": "Package", "icon": "package", "command": "nagi install package --terminal", "keywords": ["pacman"] },
         { "id": "install.aur", "label": "AUR Package", "icon": "package", "command": "nagi install aur --terminal", "keywords": ["yay"] },
         { "id": "install.tui", "label": "TUI", "icon": "terminal", "tint": "cyan", "command": "nagi install tui --terminal", "keywords": ["terminal", "program"] },
-        { "id": "install.webapp", "label": "Web App", "icon": "globe", "tint": "orange", "command": "nagi install webapp --terminal", "keywords": ["site", "url"] }
+        { "id": "install.webapp", "label": "Web App", "icon": "globe", "tint": "orange", "command": "nagi install webapp --terminal", "keywords": ["site", "url"] },
+        { "id": "install.apps", "label": "Default Apps", "icon": "apps", "tint": "orange", "command": "nagi apps setup --terminal", "keywords": ["browser", "files", "editor", "setup"] }
       ]
     },
     {
