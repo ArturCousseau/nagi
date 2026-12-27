@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "js/clock.js" as Clock
 import "js/merge.js" as Merge
 import "wallpaper/js/source.js" as Wallpapers
 
@@ -89,10 +90,13 @@ Singleton {
     readonly property var labelOptions: ({ style: style, labels: labels })
   }
 
-  // the bar clock's format and the calendar's first day (settings.json clock.*)
+  // the bar clock's format and the calendar's first day (settings.json clock.*): the choice,
+  // or the system locale's ("auto", the default; js/clock.js)
   readonly property QtObject clock: QtObject {
-    readonly property bool hour12: root.get("clock", "format") === "12h"
-    readonly property bool mondayFirst: root.get("clock", "weekStart") === "monday"
+    readonly property string locale: Clock.localeName(Quickshell.env("LC_TIME"), Quickshell.env("LANG"))
+    readonly property bool hour12: Clock.hour12(root.get("clock", "format"), locale)
+    // 0 = Sunday, as Date.getDay()
+    readonly property int firstDay: Clock.firstDay(root.get("clock", "weekStart"), locale)
   }
 
   function configDir() {

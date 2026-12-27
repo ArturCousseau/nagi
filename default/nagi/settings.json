@@ -48,10 +48,13 @@
   },
   "displays": {
     "primary": "",
-    "primaryWorkspaces": [1, 2, 3, 4]
+    "primaryWorkspaces": [1, 2, 3, 4, 5]
   },
   "clock": {
-    "format": "24h",
-    "weekStart": "sunday"
+    "format": "auto",
+    "weekStart": "auto"
+  },
+  "update": {
+    "dotfiles": ""
   }
 }

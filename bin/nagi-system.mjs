@@ -13,6 +13,7 @@
 // NAGI_PATH: the repo (bin/nagi passes it).
 import fs from "node:fs"
 import path from "node:path"
+import vm from "node:vm"
 import { spawn, spawnSync } from "node:child_process"
 
 const root = process.env.NAGI_PATH || path.resolve(import.meta.dirname, "..")
@@ -715,15 +716,27 @@ function timezone(words) {
 const LOCALE_VARS = ["LANG", "LANGUAGE", "LC_CTYPE", "LC_NUMERIC", "LC_TIME", "LC_COLLATE", "LC_MONETARY", "LC_MESSAGES",
   "LC_PAPER", "LC_NAME", "LC_ADDRESS", "LC_TELEPHONE", "LC_MEASUREMENT", "LC_IDENTIFICATION", "LC_ALL"]
 
+// `nagi locale clock|week-start`: what "Automatic" is in Settings › Date & time (settings.json
+// clock.*), by the rules the shell uses
+function automaticClock(what, json) {
+  const ctx = vm.createContext({})
+  vm.runInContext(fs.readFileSync(path.join(root, "shell/js/clock.js"), "utf8"), ctx, { filename: "clock.js" })
+  const name = ctx.localeName(process.env.LC_TIME, process.env.LANG)
+  if (!json) return print(ctx.automaticText(what, name))
+  const { hour12, firstDay } = ctx.ofLocale(name)
+  print({ locale: name || null, value: what === "clock" ? (hour12 ? "12h" : "24h") : ctx.DAYS[firstDay].toLowerCase() })
+}
+
 function locale(words) {
   const [rest, json] = takeJson(words)
+  if (rest.length === 1 && (rest[0] === "clock" || rest[0] === "week-start")) return automaticClock(rest[0], json)
   const env = {}
   for (const k of LOCALE_VARS) if (process.env[k]) env[k] = process.env[k]
   if (rest.length === 1) {
-    if (LOCALE_VARS.indexOf(rest[0]) < 0) fail("usage: nagi locale [" + LOCALE_VARS.join("|") + "] [--json]")
+    if (LOCALE_VARS.indexOf(rest[0]) < 0) fail("usage: nagi locale [" + LOCALE_VARS.join("|") + "|clock|week-start] [--json]")
     return print(json ? { [rest[0]]: env[rest[0]] || null } : env[rest[0]] || "Not set")
   }
-  if (rest.length > 1) fail("usage: nagi locale [LANG|LC_…] [--json]")
+  if (rest.length > 1) fail("usage: nagi locale [LANG|LC_…|clock|week-start] [--json]")
   if (json) return print(env)
   for (const k of Object.keys(env)) print(k + "=" + env[k])
 }

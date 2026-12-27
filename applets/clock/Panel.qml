@@ -17,7 +17,7 @@ import qs.components
 //           month (4 to 6 rows); only the month's own days, the rest blank. Seven equal
 //           columns, numbers in font.display, centred. Today = the stamp (color.active
 //           filling the cell, number in activeFg). Scroll over the grid changes month.
-//           settings.json clock.weekStart: "sunday" (default) | "monday".
+//           settings.json clock.weekStart: "auto" (the locale's, default) | "sunday" | "monday".
 //   footer: "Today" on the left (back to the current month), "Date & time settings"
 //           on the right (`nagi settings open datetime`).
 // The day turning over with the panel open moves the stamp and the big date (and the
@@ -26,7 +26,7 @@ AppletPanel {
   id: root
 
   readonly property var locale: Qt.locale("en_US")
-  readonly property bool mondayFirst: Settings.clock.mondayFirst
+  readonly property int firstDay: Settings.clock.firstDay // 0 = Sunday
 
   // now: the system clock; `offsetMs` shifts it, for testing the day turning over
   // without touching the system date
@@ -74,7 +74,7 @@ AppletPanel {
   // to the one that holds the month's last day
   readonly property var days: {
     const first = new Date(viewYear, viewMonth, 1)
-    const lead = (first.getDay() - (mondayFirst ? 1 : 0) + 7) % 7
+    const lead = (first.getDay() - firstDay + 7) % 7
     const length = new Date(viewYear, viewMonth + 1, 0).getDate()
     const cells = Math.ceil((lead + length) / 7) * 7
     const list = []
@@ -86,9 +86,10 @@ AppletPanel {
     return list
   }
 
-  readonly property var initials: mondayFirst
-    ? ["M", "T", "W", "T", "F", "S", "S"]
-    : ["S", "M", "T", "W", "T", "F", "S"]
+  readonly property var initials: {
+    const days = ["S", "M", "T", "W", "T", "F", "S"]
+    return days.slice(firstDay).concat(days.slice(0, firstDay))
+  }
 
   title: "Calendar"
   kanji: "暦"

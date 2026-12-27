@@ -44,13 +44,13 @@ test("set by port or key, kept by description, shown by port; --clear takes it o
   const s = setup(t)
   let r = s.run(["--json"])
   assert.equal(r.status, 0, r.stderr)
-  assert.deepEqual(JSON.parse(r.stdout), { primary: null, workspaces: [1, 2, 3, 4] })
+  assert.deepEqual(JSON.parse(r.stdout), { primary: null, workspaces: [1, 2, 3, 4, 5] })
 
   r = s.run(["HDMI-A-1"])
   assert.equal(r.status, 0, r.stderr)
-  assert.match(r.stdout, /main display Made Up Wide \(HDMI-A-1\), workspaces 1, 2, 3, 4/)
+  assert.match(r.stdout, /main display Made Up Wide \(HDMI-A-1\), workspaces 1, 2, 3, 4, 5/)
   assert.deepEqual(s.settings(), { displays: { primary: "desc:Made Up Wide X0000" } })
-  assert.match(s.lua(), /hl\.workspace_rule\(\{ workspace = "4", monitor = "desc:Made Up Wide X0000", persistent = true \}\)/)
+  assert.match(s.lua(), /hl\.workspace_rule\(\{ workspace = "5", monitor = "desc:Made Up Wide X0000", persistent = true \}\)/)
   // no Nagi session here: no reload
   assert.ok(!existsSync(join(s.dir, "calls")))
 

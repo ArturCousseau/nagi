@@ -31,7 +31,7 @@ only converted, not edited; the Reserved Font Name is not used as a font name.
 ## Not bundled
 
 Installed from `packages.txt` / `packages-aur.txt`, each under its own license: Hyprland,
-Quickshell, hyprmoncfg (`hyprmoncfg-bin`), the Gruvbox-Plus and Papirus icon themes, adw-gtk3,
+Quickshell, hyprmoncfg (`hyprmoncfg-bin`), the Gruvbox-Plus icon theme (and Papirus, optional), adw-gtk3,
 and the rest of the list. Nothing of them is copied into this repo.
 
 ## Adapted code
@@ -104,6 +104,7 @@ The launcher's Emoji extension (45d) embeds names, groups, skin-tone variants an
 |---|---|---|---|
 | Emoji names, groups, sequences | [`emoji-test.txt`](https://www.unicode.org/Public/emoji/latest/emoji-test.txt) (Unicode Emoji Keyboard/Display Test Data, UTS #51), sha256 `8f3735cda1f92a779d78af67cf86066bb1f07143dc22f2ac29394d9bc57ab21a` | Emoji 18.0, file dated 2026-04-30 | Unicode License v3 (© 2026 Unicode, Inc.) |
 | Keywords (English annotations) | [unicode-org/cldr](https://github.com/unicode-org/cldr) tag `release-49`, `common/annotations/en.xml`, sha256 `14d0e9bb5003c085250df4ac7bd7ba1e26d92e74174d7a3a2f42dc16e07fb155` | CLDR 49 | Unicode License v3 (SPDX `Unicode-3.0`, © 1991–2026 Unicode, Inc.) |
+| Countries by hour cycle and first day of the week (`shell/js/clock.js`, 49c) | CLDR's `timeData` and `weekData`, read through Node's `Intl` | CLDR 48 | Unicode License v3 |
 
 The license text is in `shell/launcher/extensions/emoji/LICENSE-unicode.txt`. Downloaded on 2026-12-19.
 The data is reshaped (a compact JSON; skin-tone variants kept with their base emoji), the words are unchanged.

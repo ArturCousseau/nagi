@@ -14,7 +14,7 @@ for `bar.json` and `applets/` too, in the shell and in `bin/nagi`.
 
 | Key | Default | Use |
 |---|---|---|
-| `wallpaper` | `""` | the older place of the wallpaper: read only while `theme.json` has no `wallpaper` (`nagi theme wallpaper`, `theme.md`) |
+| `wallpaper` | `"nagi-horizon-ocean"` | a path, or the name of one of Nagi's; `""` is the theme's background color. In the user's file: the older place of the wallpaper, read only while `theme.json` has no `wallpaper` (`nagi theme wallpaper`, `theme.md`). The default is the last fallback, after the active theme's own |
 | `appearance.surfaceBorders` | `true` | the thin border on panels, the menu, the dock, dialogs, toasts and the OSD (`Settings.surfaceBorders`, token `border.surface`, `components/SurfaceBorder`); Settings > Appearance > Surface borders |
 | `osd.workspace` | `false` | Workspace OSD (44d): the focused workspace's label, name and window count, shown when it changes. Off = only `nagi osd workspace` shows it |
 | `osd.capsLock` | `false` | Caps Lock OSD. Off = no LED poll at all (`CapsLock` doesn't list or read the LEDs); `nagi osd caps` still works |
@@ -26,11 +26,12 @@ for `bar.json` and `applets/` too, in the shell and in `bin/nagi`.
 | `workspaces.shown` | `5` | the list's workspaces always there, 1–10 |
 | `workspaces.ids` | none (1–10) | the workspaces there are, when not 1–10 (whole ids 1–99). Set by `nagi workspace add` / `remove` |
 | `displays.primary` | `""` | the main display (task 41b, `monitors.md`): `"desc:<make model serial>"`, or a port for an output without a description. Set by `nagi display primary` / Settings › Displays › Main display, never by hand. Local only: it holds the serial, never in the repo, a test or a report |
-| `displays.primaryWorkspaces` | `[1, 2, 3, 4]` | the main workspaces (whole ids 1–99): on the main display. Personal ones (e.g. Q = 6, W = 7) go in the user's file |
+| `displays.primaryWorkspaces` | `[1, 2, 3, 4, 5]` | the main workspaces (whole ids 1–99): on the main display. Personal ones (e.g. Q = 6, W = 7) go in the user's file |
 | `displays.workspaceMonitors` | `{}` | each workspace's monitor (47c, `monitors.md`): `{ "<id>": "main" \| "second" \| { "monitor": "desc:…" or a port, "port", "model" } }`, over `primaryWorkspaces`. Set by `nagi workspace monitor` |
 | `workspaces.labels` | `{}` | `{ "<id>": "<text>" }`, ids 1–10, up to 32 characters. With `style` `"custom"` they are also written to `<config>/hypr/settings.lua` as workspace `default_name`s |
-| `clock.format` | `"24h"` | the bar clock: `"24h"` (`14:00`) or `"12h"` (`2:00 pm`). Read by `Settings.clock.hour12` (applets/clock) |
-| `clock.weekStart` | `"sunday"` | the calendar's first column: `"sunday"` or `"monday"` (`Settings.clock.mondayFirst`). Was the clock applet's `bar.json` setting until 27e-a |
+| `clock.format` | `"auto"` | the bar clock: `"24h"` (`14:00`), `"12h"` (`2:00 pm`) or `"auto"`: the system locale's (`LC_TIME`, else `LANG`), by its country (`shell/js/clock.js`); C, POSIX, none, or no country: 24h. Read by `Settings.clock.hour12` (applets/clock); the lock screen, the greeter and the notifications' times are always 24h |
+| `clock.weekStart` | `"auto"` | the calendar's first column: `"sunday"`, `"monday"` or `"auto"`, as above (Saturday and Friday too; no locale: Monday). `Settings.clock.firstDay`, 0 = Sunday. `nagi locale clock\|week-start [--json]` says what Automatic is |
+| `update.dotfiles` | `""` | a dotfiles repo of the user's (a path, `~` too): `nagi update` notes its commit and warns about uncommitted changes (`system.md`). `""`: none, nothing is looked at. `NAGI_DOTFILES` wins over it. Read by `bin/nagi-update`, not by the shell |
 | `apps.terminal` | (none) | a terminal's desktop id (`nagi default-app set terminal`); none: the first found (`system.md`) |
 | `thumbnails.maxLive` | `4` | live window captures (a copy on every frame) running at once, for every part of the shell (`ThumbnailGate`); one more is refused (the thumbnail stays still). The dock uses none (still frames only) |
 
@@ -125,7 +126,7 @@ There is no System page. Since 27e-a every page has rows; their commands are in 
 | Workspaces | On the bar: Labels, Layout, Always in the list (`when` layout = list) · Monitors (view `workspaceMonitors`, `WorkspaceMonitorsView`: a line per workspace with its monitor and ×, its label too in the custom style, then Add workspace; reads `nagi workspace monitor --json`; its rows `label1`–`label10` are `inView`, for search and `nagi settings`) |
 | Dock | Behaviour: Autohide, Magnification, Magnification size (`when` on), Monitor (`nagi dock monitors`) · Minimized windows · Pinned (view `pinned`; no rows) |
 | Capture | Screenshots: Folder, Also copy to clipboard, Freeze the screen · Recordings: Folder, Also copy to clipboard, Camera window, and `when` it is on Camera (optionsCommand), First corner, Size, Mirror (`settings.capture.*`, `capture.md`) |
-| Advanced (46e) | Shell: Restart the shell · Snapshots: Create snapshot (`prompt`), Btrfs Assistant (`optional`) · Logs: Shell log |
+| Advanced (46e) | Shell: Restart the shell · Snapshots: Create snapshot (`prompt`), Btrfs Assistant (`optional`) · Updates: Dotfiles folder (`settings.update.dotfiles`) · Logs: Shell log |
 | About | Version, Commit, License (view `about`) · System: Quickshell, Operating system, Kernel, Hyprland · Diagnostics (view `doctor`) · Updates: `nagi update last`, Update now · Links: Repository |
 | Network (view network, refresh 5) | (requires nmcli): Wi-Fi toggle, then the list (NetworkView) · Other: Wired, Airplane mode (rfkill). Header: `nagi wifi list` |
 | Bluetooth (view bluetooth, refresh 5) | (requires bluetoothctl): Bluetooth, Discoverable (detail from `nagi bluetooth visible-as`), then Connected / Paired / Available (BluetoothView). Header: `nagi bluetooth devices` |
@@ -135,7 +136,7 @@ There is no System page. Since 27e-a every page has rows; their commands are in 
 | Shortcuts (`view: "shortcuts"`) | the table of every shortcut (below) |
 | General | Hotkeys: Launcher, Nagi menu, Settings (`keys` with `bind`: record, ↺), All shortcuts (link) · Language: Language (LANG) · Session: Lock screen after (link to Power, detail `nagi idle lock-after`) |
 | Appearance | Theme: the themes, Nagi's and the user's (`style: "themes"`, `theme.md`), Apply Nagi colors to apps, Icon theme, Folder color, Surface borders · Wallpaper: WallpaperView |
-| Date & time (`datetime`) | Time zone (optionsCommand, timedatectl), Clock, First day of week (`settings.clock.*`) |
+| Date & time (`datetime`) | Time zone (optionsCommand, timedatectl), Clock, First day of week (`settings.clock.*`; Automatic first, the detail says what it is here: `nagi locale clock\|week-start`) |
 | Default apps | Apps: Web browser, Terminal (`settings.apps.terminal`), Files, Text editor, Images, Video, Music, PDF, Mail (optionsCommand + `nagi default-app`), all `style: "menu"` with the apps' icons; the first four's detail is the key in use (`nagi keys opens <id>…`) |
 | Notifications (refresh 5) | General: Do not disturb · History: Send a test notification, Clear history (`count`: `nagi notify count`) |
 

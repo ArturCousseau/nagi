@@ -13,8 +13,8 @@
 -- ╚══════════════════════════════════════════════════════════════════════╝
 
 -- nagi_display (settings.lua): { primary = "desc:<make model serial>" or a port (a headless
--- output has no description; "": no main display), workspaces = { 1, 2, 3, 4 } (the ones on
--- the main display), second = { 5, 6 } (the ones on the other monitor), monitors =
+-- output has no description; "": no main display), workspaces = { 1, 2, 3, 4, 5 } (the ones on
+-- the main display), second = { 6, 8 } (the ones on the other monitor), monitors =
 -- { [7] = "desc:…" } (the ones fixed to a monitor), removed = { 8 } (taken out by the user) }.
 -- Read at each event: settings.lua loads after this file.
 local function choice()

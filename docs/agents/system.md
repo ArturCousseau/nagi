@@ -111,7 +111,7 @@ never in part (no `IgnorePkg`); yay, paru without it.
 |---|---|---|
 | a. checks | `nagi doctor`; its `snapshots` check must be ok; `nmcli networking connectivity check` (`full` or `unknown`) | a doctor fail (free space is one), snapshots not whole, no network |
 | b. what comes | `checkupdates` and `yay -Qua` (nothing there: "AUR: none"); central packages marked `*`, release notes for Hyprland and Quickshell; asks, default no | nothing to update (exit 0), a no, a failed check |
-| c. config copy | `~/.config/nagi` and the real files (no links) of `~/.config/hypr`; `heads.txt`: the commits of the Nagi repo and `~/dotfiles`, with a warning when uncommitted | |
+| c. config copy | `~/.config/nagi` and the real files (no links) of `~/.config/hypr`; `heads.txt`: the commit of the Nagi repo, and of the user's dotfiles repo when `update.dotfiles` (`settings.md`) or `NAGI_DOTFILES` names one, with a warning when uncommitted (or when the folder isn't there) | |
 | d. snapshot | `nagi snapshot pre-update` | no snapshot, no update |
 | e. update | `yay -Syu` without questions (the options of "Installers"); a package conflict: said, and once more with the questions | it fails (a "no" to it too) |
 | f. greeter | only when the installed copy's hash differs: shows `sudo …/install/greeter.sh --from-update` (no snapshot of its own: "pre-update" is there), asks | the script fails |

@@ -30,7 +30,12 @@
           "type": "select",
           "label": "Clock",
           "key": "settings.clock.format",
+          "detailCommand": "nagi locale clock",
           "options": [
+            {
+              "value": "auto",
+              "label": "Automatic"
+            },
             {
               "value": "24h",
               "label": "24-hour"
@@ -46,7 +51,12 @@
           "type": "select",
           "label": "First day of week",
           "key": "settings.clock.weekStart",
+          "detailCommand": "nagi locale week-start",
           "options": [
+            {
+              "value": "auto",
+              "label": "Automatic"
+            },
             {
               "value": "monday",
               "label": "Monday"

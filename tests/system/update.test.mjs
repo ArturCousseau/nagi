@@ -72,6 +72,8 @@ test("happy path: checks, list, copy, snapshot, yay, smoke test, record", t => {
   writeFileSync(join(s.config, "nagi/launcher.json"), JSON.stringify({ shortcuts: { "emoji/emoji": "SUPER + E" }, aliases: { "apps/apps": "a" } }))
   const r = s.run(nagi, ["update"], "y\n")
   assert.equal(r.status, 0, r.stdout + r.stderr)
+  // ~/dotfiles is there, but nobody named it
+  assert.doesNotMatch(r.stdout + r.stderr, /dotfiles/)
   assert.match(r.stdout, /\* hyprland {2}0\.57\.2-1 → 0\.58\.0-1\n\s+https:\/\/github\.com\/hyprwm\/Hyprland\/releases\/tag\/v0\.58\.0/)
   assert.match(r.stdout, /\n {4}ripgrep/)
   assert.match(r.stdout, /\* vicinae-bin/)
@@ -90,7 +92,7 @@ test("happy path: checks, list, copy, snapshot, yay, smoke test, record", t => {
   assert.ok(!existsSync(join(at, "hypr/linked.lua")), "links are left to the repos")
   const heads = readFileSync(join(at, "heads.txt"), "utf8")
   assert.match(heads, /^nagi [0-9a-f]{40} (clean|dirty) /m)
-  assert.match(heads, /^dotfiles [0-9a-f]{40} clean /m)
+  assert.doesNotMatch(heads, /dotfiles/)
   const j = s.record()
   assert.equal(j.snapshot, 2)
   assert.deepEqual(j.packages.hyprland, { before: "0.57.2-1", after: "0.58.0-1" })
@@ -103,6 +105,28 @@ test("happy path: checks, list, copy, snapshot, yay, smoke test, record", t => {
   // the older launcher.json's shortcuts are moved on the way (49b)
   assert.deepEqual(JSON.parse(readFileSync(join(s.config, "nagi/keys.json"), "utf8")), { "emoji/emoji": { keys: "SUPER + E" } })
   assert.deepEqual(JSON.parse(readFileSync(join(s.config, "nagi/launcher.json"), "utf8")), { aliases: { "apps/apps": "a" } })
+})
+
+test("the user's dotfiles repo, when they name one (update.dotfiles)", t => {
+  const s = setup(t)
+  const name = dir => s.run(nagi, ["settings", "set", "settings.update.dotfiles", dir]).status
+  assert.equal(name("dotfiles"), 1, "a full path or ~/")
+  assert.equal(name("~/dotfiles"), 0)
+  writeFileSync(join(s.home, "dotfiles/new"), "")
+  const r = s.run(update, [], "y\n")
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(readFileSync(join(s.record().configCopy, "heads.txt"), "utf8"), new RegExp("^dotfiles [0-9a-f]{40} dirty " + s.home + "/dotfiles$", "m"))
+  assert.match(r.stderr, /warn: dotfiles has uncommitted changes/)
+  // a folder that isn't there: said, and the update goes on
+  s.edit(x => { x.updates = structuredClone(UPDATES) })
+  assert.equal(name(join(s.home, "nowhere")), 0)
+  const dry = extra => s.run(update, [], "y\n", { NAGI_DRY_RUN: "1", ...extra })
+  const gone = dry()
+  assert.equal(gone.status, 0, gone.stderr)
+  assert.match(gone.stderr, /warn: dotfiles: no folder .*\/nowhere/)
+  assert.match(gone.stdout, /would run: yay -Syu/)
+  // the variable wins
+  assert.match(dry({ NAGI_DOTFILES: join(s.home, "dotfiles") }).stderr, /warn: dotfiles has uncommitted changes/)
 })
 
 test("a no at the list changes nothing", t => {

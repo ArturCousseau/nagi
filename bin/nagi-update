@@ -24,7 +24,10 @@ SYSROOT=${NAGI_SYSROOT:-}
 CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
 CONFIG_DIR="${NAGI_CONFIG_DIR:-$CONFIG_HOME/nagi}"
 STATE_DIR="${NAGI_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nagi}"
-DOTFILES="${NAGI_DOTFILES:-$HOME/dotfiles}"   # optional: skipped when it is not there
+# a dotfiles repo to note beside Nagi's: only the one the user names (settings.json
+# update.dotfiles, or NAGI_DOTFILES over it); none: nothing is looked at
+DOTFILES="${NAGI_DOTFILES:-$(jq -r '.update.dotfiles? | strings' "$CONFIG_DIR/settings.json" 2>/dev/null || true)}"
+[[ $DOTFILES != "~" && $DOTFILES != "~/"* ]] || DOTFILES=$HOME${DOTFILES:1}
 KEEP_COPIES=6
 DRY=0
 [[ ${NAGI_DRY_RUN:-} != 1 ]] || DRY=1
@@ -198,6 +201,16 @@ repo_head() {
   fi
 }
 
+# the user's dotfiles repo, when they named one
+dotfiles_head() {
+  [[ -n $DOTFILES ]] || return 0
+  if [[ ! -d $DOTFILES ]]; then
+    warn "dotfiles: no folder $DOTFILES (Settings > Advanced > Dotfiles folder)"
+    return 0
+  fi
+  repo_head dotfiles "$DOTFILES"
+}
+
 prune_copies() {
   local -a all
   local i
@@ -220,7 +233,7 @@ save_config() {
   if ((DRY)); then
     say "would run: copy $CONFIG_DIR and the files of $CONFIG_HOME/hypr to $COPY"
     repo_head nagi "$NAGI_PATH" >/dev/null
-    [[ ! -d $DOTFILES ]] || repo_head dotfiles "$DOTFILES" >/dev/null
+    dotfiles_head >/dev/null
     return 0
   fi
   (umask 077 && mkdir -p "$COPY/nagi-config" "$COPY/hypr")
@@ -234,7 +247,7 @@ save_config() {
   fi
   {
     repo_head nagi "$NAGI_PATH"
-    [[ ! -d $DOTFILES ]] || repo_head dotfiles "$DOTFILES"
+    dotfiles_head
   } >"$COPY/heads.txt"
   prune_copies
   say "$COPY"

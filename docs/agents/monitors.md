@@ -133,7 +133,7 @@ workspace goes to **now** (`port` in `--json`, `Monitors.workspacePort`, the sam
 "second" or "Not connected" there (the user's decision). A pick is kept in
 `displays.workspaceMonitors` by make, model and serial (its description; a headless output: the
 port). The serial is never printed, nor in `--json`. Without a pick:
-`displays.primaryWorkspaces` (repo default 1–4) are "main", the rest "second" (the
+`displays.primaryWorkspaces` (repo default 1–5) are "main", the rest "second" (the
 first lit monitor that isn't the main one). The CLI also takes those two words, to go back to
 them; what a workspace would be anyway isn't written.
 
@@ -164,7 +164,7 @@ active } | null, workspaces }`, never the serial.
 
 It decides four things; the OSD, the launcher, dialogs and notifications keep the old rule.
 
-- **The main workspaces** (`displays.primaryWorkspaces`, repo default 1–4). `settings.lua`
+- **The main workspaces** (`displays.primaryWorkspaces`, repo default 1–5). `settings.lua`
   (`displayRules`) gets one persistent `hl.workspace_rule` per main workspace on the main
   display. Rules for the same workspace merge, the last one loaded winning field by field
   (checked on 0.57.2), and `settings.lua` loads last: over `hyprmoncfg-monitors.lua`'s plan and
