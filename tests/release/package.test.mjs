@@ -3,45 +3,26 @@
 // files, and with somebody else's repo above it. Nothing is installed, cloned from the network,
 // or started on a screen.
 import "../env-guard.mjs"
-import { assertFakes, assertSessionFakes, fakeBin, fakeSession } from "../fake-guard.mjs"
+import { fakeBin, fakeSession } from "../fake-guard.mjs"
+import { exe, world as newCachyOS } from "../install-world.mjs"
 import { test, before, after } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
-import { fileURLToPath } from "node:url"
+import { build, buildPackage, git, repo, version } from "./build.mjs"
 
-const repo = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "")
-const version = readFileSync(join(repo, "VERSION"), "utf8").trim()
 const OUT = ["tests", "dev", "docs/agents", "default/wallpapers/src", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", ".gitattributes", ".gitignore"]
 const out = f => OUT.some(o => f === o || f.startsWith(o + "/"))
 
 let top, clone, pkg, commit, built
-const git = (dir, ...args) => {
-  const r = spawnSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args],
-    { encoding: "utf8", maxBuffer: 1 << 26 })
-  assert.equal(r.status, 0, r.stderr)
-  return r.stdout.trim()
-}
-const build = dir => spawnSync(join(clone, "dev/bin/nagi-dev"), ["release", "build", dir],
-  { encoding: "utf8", env: { PATH: process.env.PATH, HOME: top, XDG_RUNTIME_DIR: top } })
 const walk = (d, base = "") => readdirSync(join(d, base), { withFileTypes: true })
   .flatMap(e => e.isDirectory() ? walk(d, join(base, e.name)) : [join(base, e.name)]).sort()
 
 before(() => {
   top = mkdtempSync(join(tmpdir(), "nagi-release-"))
-  // this checkout as it is, uncommitted changes too, as a clone with one commit
-  clone = join(top, "clone")
-  const files = git(repo, "ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")
-    .filter(f => f && lstatSync(join(repo, f), { throwIfNoEntry: false }))
-  for (const f of new Set(files)) cpSync(join(repo, f), join(clone, f), { verbatimSymlinks: true })
-  git(top, "init", "-q", "clone")
-  git(clone, "add", "-A")
-  git(clone, "commit", "-q", "-m", "all")
-  commit = git(clone, "rev-parse", "HEAD")
-  built = build(join(top, "out"))
-  assert.equal(built.status, 0, built.stderr)
+  ;({ clone, commit, built } = buildPackage(top))
   // unpacked inside a repo that isn't Nagi's
   const other = join(top, "other")
   mkdirSync(other)
@@ -59,11 +40,11 @@ test("the build: one folder, the sum, the same bytes again; a tree with changes 
   assert.deepEqual(readdirSync(join(top, "other")).filter(n => n !== ".git"), ["nagi-" + version])
   assert.match(built.stdout, new RegExp("files   " + walk(pkg).length + "$", "m"))
   assert.match(built.stdout, /size    \S+B \(\d+ bytes\)/)
-  assert.equal(build(join(top, "again")).status, 0)
+  assert.equal(build(top, join(top, "again")).status, 0)
   assert.ok(readFileSync(join(top, "again", name)).equals(readFileSync(join(top, "out", name))), "two builds differ")
   assert.equal(git(clone, "tag"), "")
   writeFileSync(join(clone, "left-behind"), "")
-  const r = build(join(top, "dirty"))
+  const r = build(top, join(top, "dirty"))
   rmSync(join(clone, "left-behind"))
   assert.equal(r.status, 1)
   assert.match(r.stderr, /left-behind[\s\S]*commit \(or remove\) these first/)
@@ -119,15 +100,10 @@ test("nothing in it points at what stayed out", () => {
 
 // ---- it runs
 function world(t) {
-  const dir = mkdtempSync(join(top, "run-"))
-  const home = join(dir, "home"), sys = join(dir, "sysroot"), fake = join(dir, "fake"), config = join(home, ".config")
-  for (const d of [home, sys, fake, join(dir, "run"), join(dir, "proc")]) mkdirSync(d, { recursive: true })
-  const env = { PATH: [fakeSession, fakeBin, join(home, ".local/bin"), process.env.PATH].join(":"), HOME: home, XDG_CONFIG_HOME: config,
-    XDG_STATE_HOME: join(home, ".local/state"), XDG_DATA_HOME: join(home, ".local/share"), XDG_CACHE_HOME: join(home, ".cache"), XDG_RUNTIME_DIR: join(dir, "run"),
-    NAGI_FAKE_SYSTEM: fake, NAGI_SYSROOT: sys, NAGI_PROC_DIR: join(dir, "proc"), NAGI_FAKE_ANSWERS: join(dir, "answers.json"),
-    WAYLAND_DISPLAY: "wayland-nagi-test", NAGI_UPDATE_SETTLE: "0", NAGI_SHELL_STOP_TIMEOUT: "1", LANG: "C.UTF-8" }
-  assertFakes(env)
-  assertSessionFakes(env)
+  const w = newCachyOS(t), answersFile = join(w.dir, "answers.json")
+  exe(join(w.sys, "usr/bin/tuigreet"), "exit 1")
+  const { dir, home, sys, config } = w, fake = w.env.NAGI_FAKE_SYSTEM
+  const env = { ...w.env, PATH: join(home, ".local/bin") + ":" + w.env.PATH, NAGI_FAKE_ANSWERS: answersFile, NAGI_UPDATE_SETTLE: "0", NAGI_SHELL_STOP_TIMEOUT: "1" }
   const run = (cmd, args = [], { input = "", answers = [], ...extra } = {}) => {
     writeFileSync(env.NAGI_FAKE_ANSWERS, JSON.stringify(answers))
     const r = spawnSync(cmd, args, { encoding: "utf8", input, env: { ...env, ...extra }, timeout: 60000 })
@@ -140,12 +116,13 @@ function world(t) {
 
 test("the commands of a package", t => {
   const s = world(t), nagi = join(pkg, "bin/nagi")
-  assert.match(s.ok(join(pkg, "install.sh"), ["--dry-run"]), /would run: 'sudo' 'pacman'/)
+  assert.match(s.ok(join(pkg, "install.sh"), ["--dry-run"]), /would run: 'sudo' 'pacman' '-Syu'/)
   assert.deepEqual(readdirSync(s.home), [], "--dry-run wrote something")
   for (const f of ["install.sh", "install/greeter.sh", "bin/nagi-update"]) s.ok(join(pkg, f), ["--help"])
   assert.match(s.ok(nagi, ["--help"]), /nagi dev setup \[folder\]/)
   // a whole installation (fake pacman, sudo and systemctl), then the doctor finds nothing missing of Nagi's
-  s.ok(join(pkg, "install.sh"))
+  s.ok(join(pkg, "install.sh"), ["--yes"])
+  s.ok("systemctl", ["enable", "--now", "NetworkManager.service"])
   const doctor = JSON.parse(s.run(nagi, ["doctor", "--json"]).stdout)
   assert.deepEqual(doctor.checks.filter(c => c.status === "fail").map(c => c.text), [])
   assert.ok(!doctor.checks.some(c => /packages-dev/.test(c.text)))
@@ -172,7 +149,8 @@ test("the login screen of a package starts, and its copy knows the commit", t =>
 
 test("nagi-update from a package: heads.txt has its commit", t => {
   const s = world(t)
-  s.ok(join(pkg, "install.sh"))
+  s.ok(join(pkg, "install.sh"), ["--yes"])
+  s.ok("systemctl", ["enable", "--now", "NetworkManager.service"])
   mkdirSync(join(s.sys, "etc/snapper/configs"), { recursive: true })
   writeFileSync(join(s.sys, "etc/snapper/configs/root"), "")
   s.ok("systemctl", ["enable", "--now", "limine-snapper-sync.service"])
@@ -240,7 +218,7 @@ test("nagi dev setup: a folder that exists, no git, no network", t => {
   }
   assert.deepEqual(readdirSync(join(s.home, "nagi")), ["mine"])
   // a PATH with everything but git
-  const bin = join(s.dir, "bin")
+  const bin = join(s.dir, "no-git")
   mkdirSync(bin)
   for (const n of readdirSync("/usr/bin")) if (!/^git/.test(n)) symlinkSync(join("/usr/bin", n), join(bin, n))
   let r = s.run(nagi, ["dev", "setup", join(s.home, "a")], { ...from, PATH: [fakeSession, fakeBin, bin].join(":") })

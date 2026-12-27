@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The fake system behind tests/fake-bin/ (docs/agents/system.md, "Fake system"): nmcli,
 // rfkill, bluetoothctl, wpctl, pactl, powerprofilesctl, upower, timedatectl, xdg-mime and
-// xdg-settings (and pacman, paru, yay, sudo, systemctl, gsettings,
+// xdg-settings (and pacman, paru, yay, chwd, loginctl, sudo, systemctl, gsettings,
 // dconf for install.sh; fzf, gum, fwupdmgr, curl for the installers), only as much of each as bin/nagi uses. Each call reads and writes one
 // state file and appends itself to a log; nothing here touches the real system.
 //   NAGI_FAKE_SYSTEM   the folder (default $XDG_RUNTIME_DIR/nagi-dev/fake-system):
@@ -17,7 +17,7 @@
 // its interactive mode: commands on stdin, each logged as { tool, args }; a device with a
 // passkey asks "Confirm passkey N (yes/no)".
 import fs from "node:fs"
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -771,6 +771,36 @@ function pacman() {
     if (!u.aur.length) process.exit(1)
     return out(u.aur.join("\n"))
   }
+  if (args[0] === "-Qq" && args.length === 1) return out([...p, ...Object.keys((st.pkgdb || {}).installed || {})].join("\n"))
+  // install.sh: the update with what is missing. st.slowMs: in small steps, ends well on Ctrl+C (INT)
+  if (is("-Syu") && args.includes("--") || args[0] === "-S" && args.includes("yay") && args.includes("--")) {
+    const names = args.slice(args.indexOf("--") + 1)
+    if (st.repoFails) die("error: failed retrieving file 'extra.db' from mirror.test : Could not resolve host: mirror.test\nerror: failed to synchronize all databases (failed to retrieve some files)", 1)
+    if (names.includes("yay") && st.noYay) die("error: target not found: yay", 1)
+    out(":: Synchronizing package databases...")
+    // known by its name to who stops it, as the real one (/proc/<pid>/comm)
+    process.title = "pacman"
+    const go = names.slice()
+    const next = () => {
+      const n = go.shift()
+      if (n === undefined) { save(); process.exit(0) }
+      out("installing " + n + "...")
+      if (p.indexOf(n) < 0) p.push(n)
+      if (n === "yay") yayComes()
+    }
+    if (!st.slowMs) while (true) next()
+    process.on("SIGINT", () => { save(); console.error("\nInterrupt signal received\n"); process.exit(130) })
+    return setInterval(next, st.slowMs)
+  }
+  // the AUR, one at a time (install.sh): st.aurOffline, st.aurFail (a name)
+  if (tool !== "pacman" && args[0] === "-S" && args.some(a => a.startsWith("aur/")) && args.includes("--sudoflags")) {
+    const n = args.at(-1).slice(4)
+    if (st.aurOffline) die("Post \"https://aur.archlinux.org/rpc\": dial tcp: lookup aur.archlinux.org: no such host", 1)
+    if (st.aurFail === n) die("==> ERROR: A failure occurred in build().\n -> error making: " + n, 1)
+    out("==> Making package: " + n)
+    p.push(n)
+    return save()
+  }
   if (is("-Syu")) {
     if (st.syuConflict && args.includes("--noconfirm")) die("error: unresolvable package conflicts detected\nerror: failed to prepare transaction (conflicting dependencies)", 1)
     if (st.syuFails) die("error: failed retrieving file 'core.db'", 1)
@@ -796,6 +826,27 @@ function pacman() {
   }
   if (/^-(Q[a-z]*|S[a-z]*|Rns|Gp)$/.test(args[0]) && !/y/.test(args[0])) return packageDb()
   die("fake " + tool + ": not faked: " + args.join(" "), 2)
+}
+
+// a test that starts without the AUR helper: its command comes with the package, in st.binDir
+function yayComes() {
+  if (st.binDir) fs.symlinkSync(fileURLToPath(new URL("fake-bin/yay", import.meta.url)), path.join(st.binDir, "yay"))
+}
+
+// chwd -a (install.sh): st.chwd "fails", "nothing" (it ends well and installs none), else NVIDIA's driver
+function chwd() {
+  if (args[0] !== "-a") die("fake chwd: not faked: " + args.join(" "), 2)
+  if (st.chwd === "fails") die("error: chwd: failed to install", 1)
+  if (st.chwd !== "nothing") { (st.packages || (st.packages = [])).push("nvidia-utils"); save() }
+}
+
+// the graphical sessions: st.sessions [{ id, type, class, desktop }]
+function loginctl() {
+  const list = st.sessions || [{ id: "1", type: "tty", class: "user", desktop: "" }]
+  if (args[0] === "list-sessions") return out(list.map(s => s.id + " 1000 me seat0 tty1").join("\n"))
+  const s = list.find(s => s.id === args[1])
+  if (args[0] !== "show-session" || !s) die("fake loginctl: not faked: " + args.join(" "), 2)
+  out("Type=" + s.type + "\nClass=" + s.class + "\nDesktop=" + s.desktop)
 }
 
 function checkupdates() {
@@ -873,12 +924,36 @@ function chsh() {
   out("Shell changed.")
 }
 
-// sudo runs only the fakes of pacman, systemctl and snapper; anything else is just logged
+// sudo runs only the fakes of pacman, chwd, systemctl and snapper; anything else is just logged.
+//   st.sudoAsks   it wants a password: -n fails until `sudo -v` (st.sudoDenied: that fails too); -k forgets it
+//   st.root       install, tee, cp and install/greeter.sh really run, under $NAGI_SYSROOT only;
+//                 st.rootFails: one of them ("install", "greeter.sh"…) fails
 function sudo() {
-  if (args.includes("-v") && st.sudoDenied) die("sudo: 3 incorrect password attempts")
-  if (args[0] !== "pacman" && args[0] !== "systemctl" && args[0] !== "snapper") return
-  const r = spawnSync(process.execPath, [process.argv[1], ...args], { stdio: "inherit", env: process.env })
-  process.exit(r.status === null ? 1 : r.status)
+  if (args.includes("-v") && args[0] !== "-n") {
+    if (st.sudoAsks) process.stdout.write("  Password for tester: ")
+    if (st.sudoDenied) die("sudo: 3 incorrect password attempts")
+    st.sudoOpen = true
+    return save()
+  }
+  if (args[0] === "-k") { delete st.sudoOpen; return save() }
+  if (args[0] === "-n") {
+    args.shift()
+    if (st.sudoAsks && !st.sudoOpen) die("sudo: a password is required")
+    if (args[0] === "true" || args[0] === "-v") return
+  }
+  const what = path.basename(args[0]), root = process.env.NAGI_SYSROOT
+  let command = null
+  if (["pacman", "chwd", "systemctl", "snapper"].includes(args[0])) command = [process.execPath, process.argv[1], ...args]
+  else if (st.root && ["install", "tee", "cp", "greeter.sh"].includes(what)) {
+    if (st.rootFails === what) die(what + ": cannot write: No space left on device")
+    if (!root || !/^\/(tmp|var\/tmp|dev\/shm)\//.test(root)) die("fake sudo: no temporary NAGI_SYSROOT")
+    command = what === "greeter.sh" ? args : args.map(a => /^\/(etc|usr\/local|var)\//.test(a) ? root + a : a)
+  }
+  if (!command) return
+  // it is root's process: a user's signal doesn't reach it, only the program under it (`sudo kill`)
+  process.on("SIGTERM", () => {})
+  const child = spawn(command[0], command.slice(1), { stdio: "inherit", env: what === "greeter.sh" ? { ...process.env, NAGI_ROOT: root } : process.env })
+  child.on("exit", status => process.exit(status === null ? 1 : status))
 }
 
 function systemctl() {
@@ -904,6 +979,10 @@ function systemctl() {
   if (verb === "show" && args.some(a => a.includes("NeedDaemonReload"))) return out(st.needDaemonReload ? "yes" : "no")
   if (verb === "show") return out(String(st.mainPid || 0))
   if (verb === "reload" || verb === "try-restart") return
+  if (verb === "get-default") return out(st.defaultTarget || "graphical.target")
+  if (verb === "set-default") { st.defaultTarget = units[0]; return save() }
+  if (verb === "reboot") { st.rebooted = true; return save() }
+  if (verb === "enable" && units.includes(st.enableFails)) die("Failed to enable unit: " + units[0])
   if (verb === "daemon-reload") { delete st.needDaemonReload; return save() }
   if (verb === "reset-failed" || verb === "import-environment") return
   if (verb === "enable") {
@@ -1075,6 +1154,8 @@ function fwupdmgr() {
 // state.web: address → { body, base64, to }: to = where it ends after redirects. Never the network
 function curl() {
   const url = args[args.length - 1]
+  // install.sh: is there a network?
+  if (args.includes("-fsSI")) process.exit(st.noNetwork ? 6 : 0)
   const page = (st.web || {})[url]
   if (!page) die("curl: (6) Could not resolve host", 6)
   fs.writeFileSync(args[args.indexOf("-o") + 1], page.base64 ? Buffer.from(page.base64, "base64") : page.body || "")
@@ -1084,6 +1165,6 @@ function curl() {
 // there to be found (the applets' `requires`); a call is only logged
 function present() {}
 
-const tools = { getent, chsh, fzf, gum, fwupdmgr, curl, docker, tailscale, ss, gh, lsblk, udisksctl, localsend: present, claude: present, ssh: present, checkupdates, snapper, df, pkexec, qs, quickshell: qs, hyprctl, uwsm, app2unit, pacman, paru: pacman, yay: pacman, gsettings, dconf, sudo, systemctl, nmcli, rfkill, bluetoothctl, wpctl, pactl, powerprofilesctl, upower, timedatectl, "xdg-mime": xdgMime, "xdg-settings": xdgSettings }
+const tools = { chwd, loginctl, getent, chsh, fzf, gum, fwupdmgr, curl, docker, tailscale, ss, gh, lsblk, udisksctl, localsend: present, claude: present, ssh: present, checkupdates, snapper, df, pkexec, qs, quickshell: qs, hyprctl, uwsm, app2unit, pacman, paru: pacman, yay: pacman, gsettings, dconf, sudo, systemctl, nmcli, rfkill, bluetoothctl, wpctl, pactl, powerprofilesctl, upower, timedatectl, "xdg-mime": xdgMime, "xdg-settings": xdgSettings }
 if (!tools[tool]) die("fake-system: unknown tool " + tool, 2)
 tools[tool]()

@@ -333,7 +333,7 @@ test("the hash: a copied file counts, anything else doesn't", t => {
   const hash = () => execFileSync("bash", ["-c", '. "$1/install/greeter-files.sh"; greeter_hash "$2"', "-", repo, dir], { encoding: "utf8" })
   for (const p of ["shell/greeter.qml", "shell/greeter/a", "shell/Theme.qml", "shell/components/a", "shell/icons/a", "shell/fonts/a",
     "shell/js/a", "themes/a", "branding/a", "bin/nagi", "default/greeter/system/greeter-session", "default/greeter/system/greeter-run",
-    "default/greeter/system/nagi-session", "default/greeter/system/hyprland.lua",
+    "default/greeter/system/nagi-session", "default/greeter/system/hyprland.lua", "default/hypr/gpu.lua",
     "shell/wallpaper/js/a", "default/wallpapers/greeter/a", "default/wallpapers/LICENSE"]) put(p, p)
   const first = hash()
   put("docs/x.md", "x")
@@ -379,6 +379,17 @@ test("every known monitor: the last installation, hyprmoncfg's profiles, the ses
   assert.deepEqual(s.read(share).split("\n").filter(l => l.startsWith("hl.monitor")).sort(),
     machine.split("\n").filter(l => l.startsWith("hl.monitor"))
       .map(l => l.includes("Panel") ? line("desc:Panel \\\"A\\\"", 2) : l).sort())
+})
+
+test("--from-install: no snapshot of its own, the system's keyboard", t => {
+  const s = setup(t)
+  writeFileSync(join(s.root, "etc/vconsole.conf"), "KEYMAP=us-acentos\n")
+  mkdirSync(join(s.root, "usr/share/systemd"), { recursive: true })
+  writeFileSync(join(s.root, "usr/share/systemd/kbd-model-map"), "us-acentos us pc105 intl terminate:ctrl_alt_bksp\n")
+  const r = s.go(["--from-install"], { PATH: [fakeBin, process.env.PATH].join(":"), HYPRLAND_INSTANCE_SIGNATURE: "", XDG_RUNTIME_DIR: join(s.dir, "none") })
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.ok(!existsSync(join(s.fake, "snapper.log")))
+  assert.match(s.read("usr/local/share/nagi-greeter/machine.lua"), /kb_layout = "us", kb_variant = "intl"/)
 })
 
 test("--from-update: no snapshot of its own; greetd enabled: only the next login", t => {

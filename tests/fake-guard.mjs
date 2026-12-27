@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url"
 
 export const fakeBin = fileURLToPath(new URL("fake-bin", import.meta.url))
 export const TOOLS = ["nmcli", "rfkill", "bluetoothctl", "wpctl", "pactl", "powerprofilesctl", "upower",
-  "timedatectl", "xdg-mime", "xdg-settings", "pacman", "paru", "yay", "sudo", "systemctl", "gsettings", "dconf",
+  "timedatectl", "xdg-mime", "xdg-settings", "pacman", "paru", "yay", "chwd", "sudo", "systemctl", "gsettings", "dconf",
   "snapper", "checkupdates", "df", "pkexec", "getent", "chsh",
   "fzf", "gum", "fwupdmgr", "curl",
   "docker", "tailscale", "ss", "gh", "lsblk", "udisksctl", "localsend", "claude", "ssh"]
@@ -19,7 +19,7 @@ export function assertFakes(env) {
 // The session's tools (nagi shell restart, nagi-update). A folder of their own: a nested
 // session with --fake-system puts fake-bin first and needs the real ones.
 export const fakeSession = fileURLToPath(new URL("fake-session", import.meta.url))
-export const SESSION_TOOLS = ["qs", "quickshell", "hyprctl", "uwsm", "app2unit"]
+export const SESSION_TOOLS = ["qs", "quickshell", "hyprctl", "uwsm", "app2unit", "loginctl"]
 
 export function assertSessionFakes(env) {
   const r = spawnSync("sh", ["-c", "for t in \"$@\"; do command -v \"$t\"; done", "sh", ...SESSION_TOOLS], { env, encoding: "utf8" })
