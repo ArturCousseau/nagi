@@ -35,8 +35,8 @@ them, so they are shell: `nagi install | remove | update` (`system.md`, "Install
 
 ## The extra applets (decision pending)
 
-Docker, Tailscale, GitHub, LocalSend, Agents and removable media (`applets/<id>/`,
-`bin/nagi-extra-applets.mjs`) stay in the shell for now: they are optional already (loaded
+Docker, Tailscale, GitHub, LocalSend, Agents and removable media are in `applets/<id>/`
+(and `bin/nagi-extra-applets.mjs`), not in `extras/`, until that is decided: they are optional already (loaded
 only when their tool exists, `requires`), but the shell names them in `bin/nagi` (`nagi
 docker|tailscale|github|localsend|agents|media`), `default/nagi/bar.json`, `nagi doctor`
 (orphan streams) and the fake system. Moving them needs an applet lookup in `extras/<id>/applets/`

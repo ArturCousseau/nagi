@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.components
 
-// The OSD in Akane's arrangement (layout.feedback "akane"), one grid (44d2, Artur's sketch):
+// The OSD in Akane's arrangement (layout.feedback "akane"), one grid (44d2, the approved sketch):
 //   margin     osd.padding, the same on the four sides of the card
 //   frame      a square at the left, the card's whole height inside the margin
 //              (osd.height − 2 × padding), a 1 px line (osd.markBorder): stamp red while the

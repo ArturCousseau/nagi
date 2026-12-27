@@ -88,7 +88,8 @@ Full wording and reasons: `docs/agents/safety.md`.
 - Keybinds: the defaults use SUPER. **HYPR** (`CTRL + ALT + SUPER` on one key) is only the
   optional scheme, `nagi keys scheme hyper`: no default may need it.
 - Stamp red (`color.active`) is the only "active" color; nothing else is red.
-- Kanji is decoration only. "Empty" style: no borders on panels.
+- Kanji is decoration only, with one exception: the workspace labels, kanji by default (一, 二…;
+  `workspaces.style`: `numbers` and `custom` are the others). "Empty" style: no borders on panels.
 - Nagi themes the toolkits (GTK 3/4, Qt), nothing else: an individual app
   (Ghostty, Vicinae or any other) keeps its own theme. Never add one to `nagi theme apps`.
 - Every UI action is a `nagi` command (`bin/nagi`); behaviour options go in

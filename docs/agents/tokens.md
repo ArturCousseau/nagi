@@ -331,7 +331,7 @@ only the arrangement above reads the ones marked "Akane".
 | `osd.width` / `height` / `padding` / `valueSize` | Akane 360 / 84 / 18 / 26 | the card; `padding` is the margin on all four sides (44d2); `valueSize` is only the capture countdown's in Akane |
 | `osd.frameIcon` / `labelSize` / `subSize` / `titleSize` / `rowGap` / `meterMin` | Akane 22 / 14 / 13 / 24 / 7 / 16 | the frame's icon, the label and number, a state's status, a state's title, the least gap between the top row's baseline and the meter, the meter's least height |
 
-**Akane OSD grid (44d2, Artur's sketch; `osd/OsdAkane`).** One margin `osd.padding` on the four
+**Akane OSD grid (44d2, the approved sketch; `osd/OsdAkane`).** One margin `osd.padding` on the four
 sides. The frame: a square at the left, the whole height inside the margin (`osd.height − 2 ×
 padding`: 84 − 36 = 48), 1 px (`osd.markBorder`), stamp red when on, `border` when muted/off.
 The column: one margin right of the frame, to the right margin (x 84 → 342), exactly as tall as
@@ -407,7 +407,7 @@ arrangement still Shizuka's (to be redone): the launcher (Nagi menu) and Setting
   new notification, critical, low battery, active window border. Nothing else is red.
 - **UI text is in English.** The date is capitalized: `Sat 5 Dec  14:00` on the bar, the
   greeter and the lock screen (force `en_US` locale).
-- **Kanji is decoration only**, never the only way to understand something. Panel titles
+- **Kanji is decoration only** (but the workspace labels, `workspaces.style`), never the only way to understand something. Panel titles
   carry a small superscript kanji (Audio 音, Battery 電). Workspace kanji 一 二 三 is a theme
   option (alternatives: numbers, app icon). The OSD uses icons.
 - **"Empty" style**: no borders on panels; space and background separate things. Open panel =

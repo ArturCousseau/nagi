@@ -19,7 +19,7 @@ use or need Omarchy.
 - **nagi-extras**: everything optional, in [`extras/`](extras/README.md). The shell works
   without any extra; an extra may use the shell's commands, never the reverse.
   The extra bar applets (Docker, Tailscale, GitHub, LocalSend, Agents, Removable media) are
-  in development and come switched off.
+  in development and come switched off; for now they are in `applets/`, with the shell's.
 
 ## Milestones
 
@@ -63,6 +63,17 @@ they say or do.
   changes; `default` goes back to the theme's.
 - The login screen keeps a copy of the theme from when it was installed: after
   `nagi theme set`, run `nagi greeter install` again (`nagi doctor` says when they differ).
+
+## Good to know
+
+- Pasting with the middle mouse button is off. Turn it on in Settings > Keyboard & input >
+  Middle-click paste.
+- On battery the computer suspends after 10 minutes without use; plugged in, never. Change
+  it in Settings > Power.
+- There are only dark themes.
+- The interface and its dates are in English. The clock's format and the week's first day
+  follow your system's locale (Settings > Date & time).
+- `Print` captures the screen.
 
 ## The HYPR key (optional)
 

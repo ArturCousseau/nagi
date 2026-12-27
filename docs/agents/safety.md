@@ -60,8 +60,8 @@ The `git push` rule is in `AGENTS.md` ("Git").
   moved my cursor and workspace for a few seconds: never again. Before and after a pointer
   test, read the outer `cursorpos` and `activeworkspace`: they must not change.
 - Claude Code permission rules (allow / ask / deny) for this repo live in
-  `.claude/settings.json` (versioned). Personal overrides go in `.claude/settings.local.json`
-  (gitignored). `/permissions` shows what is loaded. The rules are a net, not the rules
+  `.claude/settings.json`, personal overrides in `.claude/settings.local.json`; `.claude/` is
+  gitignored, neither is versioned. `/permissions` shows what is loaded. The rules are a net, not the rules
   above: these still hold when a command slips past them.
 
 ### Monitors (hard)
