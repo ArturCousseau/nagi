@@ -58,8 +58,11 @@ test("no real MAC address in a versioned file", () => {
   assert.deepEqual(bad, [])
 })
 
+// in Powerlevel10k's copyright notice, which its license wants whole (default/zsh/prompt.zsh, THIRD_PARTY.md)
+const LICENSE_MAIL = new Set(["bhilburn@gmail.com", "roman.perepelitsa@gmail.com"])
+
 test("no e-mail address in a versioned file", () => {
-  const bad = scan(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g, m => MAIL_OK.test(m[0]))
+  const bad = scan(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g, m => MAIL_OK.test(m[0]) || LICENSE_MAIL.has(m[0]))
   assert.deepEqual(bad, [])
 })
 
