@@ -13,7 +13,7 @@ import path from "node:path"
 import { execFile, spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { appList, desktopEntries } from "./nagi-apps-lib.mjs"
-import { BOLD, DIM, RED, answerColumn, clean, colored, interactive, pad, paint, partsColumn, runSteps, stepLines, width, wrap } from "./nagi-steps.mjs"
+import { BOLD, DIM, NOTHING, RED, answerColumn, clean, colored, interactive, pad, paint, partsColumn, runSteps, stepLines, width, wrap } from "./nagi-steps.mjs"
 
 const ROOT = process.env.NAGI_PATH || path.dirname(path.dirname(fs.realpathSync(fileURLToPath(import.meta.url))))
 const HOME = process.env.HOME || ""
@@ -116,13 +116,13 @@ function list(how) {
 function listAll(types) {
   const apps = types.flatMap(t => [...(t.unlisted ? [t.unlisted] : []), ...t.apps])
   const col = f => Math.max(...apps.map(a => width(clean(f(a))))) + 3
-  const origin = a => a.from ? a.from === "aur" ? "AUR" : "repositories" : ""
+  const origin = a => a.from === "aur" ? "AUR" : ""
   const [name, pack, from] = [col(a => a.name), col(a => a.package), col(origin)]
   types.forEach((t, i) => {
     if (i) say("")
-    show([["  "], [t.label, DIM]])
+    show([["  "], [t.label, BOLD]])
     for (const a of [...(t.unlisted ? [t.unlisted] : []), ...t.apps]) {
-      show([["    "], [pad(clean(a.name), name), a.unavailable ? DIM : BOLD], [pad(a.package || "", pack) + pad(origin(a), from)], [tag(t, a), DIM]])
+      show([["    "], [pad(clean(a.name), name), a.unavailable ? DIM : a.desktop === t.current?.desktop ? BOLD : ""], [pad(a.package || "", pack) + pad(origin(a), from)], [tag(t, a), DIM]])
     }
   })
 }
@@ -251,6 +251,8 @@ function install(todo) {
 
 function apply(world, said, answers) {
   const todo = plan(world, said)
+  // where the steps had it
+  say("")
   title(TITLE.join(" › "))
   say("")
   const got = install(todo)
@@ -278,10 +280,14 @@ function apply(world, said, answers) {
       else bad.push(label + ": " + got.why(name))
     }
     failed ||= bad.length > 0
-    return { mark: bad.length ? "✗" : "✓", style: bad.length ? RED : "", label: type.label, answer: answers[type.id], parts: [...good, ...bad], dim: !good.length && !bad.length }
+    return { mark: bad.length ? "✗" : said[type.id] === "none" ? NOTHING : "✓", style: bad.length ? RED : "", label: type.label, answer: answers[type.id], parts: [...good, ...bad], dim: !good.length && !bad.length }
   })
   const column = answerColumn(rows.map(r => r.label)), at = partsColumn(rows.filter(r => r.parts.length).map(r => r.answer), column, columns())
-  say("")
+  if (todo.repos.length || todo.aur.length) {
+    say("")
+    show([["  "], ["─".repeat(Math.max(1, columns() - 4)), DIM]])
+    say("")
+  }
   for (const r of rows) for (const l of stepLines(r, { column, at, columns: columns() })) show(l)
   const pins = done.some(d => DOCK_TYPES.includes(d.type.id)) ? dock(world, done, there) : null
   if (pins) notes.push("Dock: " + pins)

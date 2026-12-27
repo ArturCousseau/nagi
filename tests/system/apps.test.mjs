@@ -35,11 +35,11 @@ test("nothing installed: the suggested ones, one question, one transaction, the 
   assert.match(r.seen.at(-1), /\n {2}✓ Terminal {6}Ghostty {13}\+ install · new default\n {2}✓ Browser {7}Chromium {12}\+ install · new default\n/)
   assert.match(r.seen.at(-1), /\n {2}8 packages(, [\d.]+ MiB)? · 8 new defaults\n/)
   // the same lines at the end, under the title
-  assert.match(r.stdout, /^ {2}凪 {2}Setup › Default apps\n\n[\s\S]*\n {2}✓ Terminal {6}Ghostty {13}installed · new default\n[\s\S]*\n {2}✓ Video {9}Showtime {12}installed · new default\n/)
+  assert.match(r.stdout, /^\n {2}凪 {2}Setup › Default apps\n\n[\s\S]*\n {2}─+\n\n {2}✓ Terminal {6}Ghostty {13}installed · new default\n[\s\S]*\n {2}✓ Video {9}Showtime {12}installed · new default\n/)
   // the shipped dock has these three already: nothing written
   assert.ok(!existsSync(join(s.config, "nagi/dock.json")))
   // the position; no "None" for a browser when there is none, "None" for the others
-  assert.match(r.seen[1], /^ {2}凪 {2}Setup › Default apps +2 of 8\n/)
+  assert.match(r.seen[1], /^\n {2}凪 {2}Setup › Default apps +2 of 8\n/)
   assert.deepEqual(rows(r.seen[1]), ["Chromium", "Firefox", "Zen", "Brave"])
   assert.deepEqual(rows(r.seen[2]), ["Nautilus", "Thunar", "Dolphin", "Strata", "None"])
   assert.match(r.seen[2], / Strata +Keyboard first, with columns +AUR\n/)
@@ -94,6 +94,8 @@ test("cancelled in every screen and at the summary: 130, nothing done", async t 
     assert.equal(r.status, 130, n + r.all)
     assert.equal(r.stdout, "Cancelled.\n")
   }
+  // Esc on the first screen cancels as well, where the others go back
+  assert.equal((await go(s, ["back"])).status, 130)
   assert.deepEqual(s.calls().filter(changing), [])
   assert.deepEqual(files(s.home), before)
 })
@@ -104,6 +106,8 @@ test("one that fails stops nobody, and its type keeps the default it had", async
   const r = await go(s, [[G], "keep", "none", id("GNOME Text Editor"), "none", "none", id("Showtime"), id("Decibels"), "yes"])
   assert.equal(r.status, 1)
   assert.match(r.stdout, /\n {2}✓ Video +Showtime +installed · new default\n/)
+  assert.match(r.stdout, /\n {2}– Images +None\n/)
+  assert.match(r.seen.at(-1), /\n {2}– Images +None\n/)
   assert.match(r.stdout, /\n {2}✗ Text Editor {3}GNOME Text Editor {3}conflict: .*(· |\n +)Zed stays the default\n/)
   assert.match(r.stdout, /\n {2}Try again: nagi apps setup\n {2}Log: .*install\.log\n$/)
   assert.equal(s.read().mime.defaults["text/plain"], id("Zed"))
@@ -160,9 +164,9 @@ test("a default whose app is gone is none; the list says what is installed and t
   // in a pipe: only letters
   const text = s.run(["apps", "list"]).stdout, all = s.run(["apps", "list", "--all"]).stdout
   assert.match(text, /^ {2}Default apps\n\n {16}In use {14}Also installed\n {2}Terminal {6}Ghostty\n {2}Browser {7}none {16}Chromium\n/)
-  assert.match(all, /\n {2}PDF\n {4}Papers +papers +repositories +in use\n/)
+  assert.match(all, /\n {2}PDF\n {4}Papers +papers +in use\n/)
   assert.match(all, /\n {4}Strata +strata-bin +AUR\n/)
-  assert.match(all, /\n {4}Showtime +showtime +repositories +suggested\n/)
+  assert.match(all, /\n {4}Showtime +showtime +suggested\n/)
   assert.match(text + all, /^[\x20-\x7e\n]*$/)
   assert.deepEqual(s.calls().filter(changing), [])
   assert.equal(s.run(["apps", "x"]).status, 1)

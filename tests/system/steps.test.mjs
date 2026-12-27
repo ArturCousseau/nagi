@@ -59,12 +59,10 @@ test("the text's width, the keys", () => {
 
 test("forward, back and another answer; what was answered stays on top; only the lines that changed are drawn", async t => {
   const m = await demo(t), { screen } = m
-  assert.match(screen.text, /^ {2}凪 {2}Test › Steps +1 of 3\n\n {2}■ Shells {3}Several of them\n\n {4}› \[✓\] Bash +About bash +installed\n {6}\[ \] Zsh/)
-  // Esc does nothing in the first one, and the footer doesn't offer it
-  assert.match(screen.text, /\n {4}Color · Size\n {2}─+\n {2}↑↓ move · space mark · enter continue · ctrl\+c cancel\n$/)
-  const before = screen.text
-  await m.press("esc")
-  assert.equal(screen.text, before)
+  assert.match(screen.text, /^\n {2}凪 {2}Test › Steps +1 of 3\n\n {2}■ Shells {3}Several of them\n\n {4}› \[✓\] Bash +About bash +installed\n {6}\[ \] Zsh/)
+  // in the first one Esc cancels; the bottom is the window's
+  assert.match(screen.text, /\n {4}Color · Size\n {2}─+\n {2}↑↓ move · space mark · enter continue · esc cancel\n$/)
+  assert.match(screen.line(23), /esc cancel/)
   await m.keys("space")
   assert.match(screen.text, / {4}Bash: always there\n/)
   await m.keys("down", "space", "enter")
@@ -79,11 +77,12 @@ test("forward, back and another answer; what was answered stays on top; only the
   assert.deepEqual([...new Set(screen.writes)], [row, row + 1])
   await m.keys("enter")
   assert.match(screen.text, /2 of 3[\s\S]*› Blue[\s\S]*\n {4}Blue: no paint left\n/)
-  const foot = screen.lines.findIndex(l => /─/.test(l))
+  const foot = screen.lines.findLastIndex(l => /─/.test(l))
   await m.keys("up", "up", "enter")
   assert.match(screen.text, /3 of 3\n\n.*Shells.*\n {2}✓ Color {4}Red\n\n {2}■ Size[\s\S]*› S3/)
   // the bottom didn't move
-  assert.equal(screen.lines.findIndex(l => /─/.test(l)), foot)
+  assert.match(screen.line(22) + screen.line(23), /─.*esc back · ctrl\+c cancel/)
+  assert.equal(screen.lines.findLastIndex(l => /─/.test(l)), foot)
   // back: at the answer it had, and inside the first step
   await m.keys("esc")
   assert.match(screen.text, /2 of 3[\s\S]*› Red/)
@@ -95,11 +94,12 @@ test("forward, back and another answer; what was answered stays on top; only the
   assert.match(screen.text, /Shells {3}Bash\n/, "one left: no second question")
   await m.keys("enter", "enter")
   // the summary, before the size and after it: nothing moves
-  assert.match(screen.text, /Summary\n\n {2}✓ Shells {3}Bash\n {2}✓ Color {4}Red +\+ paint\n {2}✓ Size {5}S3\n[\s\S]*1 thing\n {2}Working out the size…\n\n {2}› Paint {6}Back\n\n {2}←→ move/)
+  assert.match(screen.text, /Summary\n\n {2}✓ Shells {3}Bash\n {2}✓ Color {4}Red +\+ paint\n {2}✓ Size {5}S3\n {2}─+\n {2}1 thing\n {2}Working out the size…\n\n {2}› Paint {6}Back\n+ {2}─+\n {2}←→ move/)
   const button = screen.band
   await m.sees("1 thing, 4 MiB")
   assert.equal(screen.band, button)
   assert.match(screen.text, /\n {2}a detail\n/)
+  assert.match(screen.line(22) + screen.line(23), /─.*esc back · ctrl\+c cancel/)
   await m.keys("right", "enter")
   assert.match(screen.text, /3 of 3/)
   assert.equal(screen.clears, clears, "never cleared")
@@ -111,7 +111,7 @@ test("forward, back and another answer; what was answered stays on top; only the
 test("nothing to change: said there, and a key ends it", async t => {
   const m = await demo(t)
   await m.keys("enter", "enter", "enter")
-  assert.match(m.screen.text, /Summary[\s\S]*Nothing to change\.\n\n {2}enter close · esc back\n/)
+  assert.match(m.screen.text, /Summary[\s\S]*Nothing to change\.\n+ {2}─+\n {2}enter close · esc back\n/)
   m.send("x")
   assert.equal((await m.over(0)).status, "nothing")
 })
@@ -154,6 +154,9 @@ test("cancelled in every step and at the summary, and by a signal: the terminal 
     m.send("\x03")
     assert.equal((await m.over(0)).status, "cancelled")
   }))
+  const esc = await demo(t)
+  esc.send("\x1b")
+  assert.equal((await esc.over(0)).status, "cancelled")
   await Promise.all([[15, 143], [1, 129]].map(async ([signal, status]) => {
     const m = await demo(t)
     await m.keys("enter")
@@ -174,6 +177,9 @@ test("low and narrow: the answers and the next ones give way before the options,
   const all = screen.text
   assert.match(all, /✓ Shells[\s\S]*✓ Color[\s\S]*S1[\s\S]*S6/)
   const resize = async (r, c) => { const n = screen.frames; await m.resize(r, c); await m.until(() => screen.frames > n, "the resize") }
+  await resize(16, 80)
+  assert.match(screen.line(0), /凪/, "the line over the title goes first")
+  assert.match(screen.text, /✓ Shells[\s\S]*✓ Color/)
   await resize(13, 80)
   assert.match(screen.text, /✓ 2 done {3}Bash · Green\n[\s\S]*S1[\s\S]*S6[\s\S]*ctrl\+c cancel\n$/)
   await resize(7, 80)

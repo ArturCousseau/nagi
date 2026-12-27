@@ -149,9 +149,10 @@ Every field is in the file's header: `many` (marks), `more` (a question that dep
 (with the reason), `last` ("None"). `options`, `answer` and `more` are called at each drawing: compute before, never run a command there. After it, `stepLines` prints the
 same lines for the result.
 
-- The bottom stays in place: the screen is as tall as the tallest step, not as the window. Too low: answers on one line, no next steps, no
-  blank lines, then the options scroll. Only changed lines are drawn (synchronized output); a resize draws all.
+- The next steps, the line and the keys are at the window's bottom, whatever its height. Too low: first the blank line over the title goes, then
+  answers on one line, no next steps, no other blank lines, then the options scroll. Only changed lines are drawn (synchronized output); a resize draws all.
 - Red: `■`, a refusal's reason, a failure. The band is reverse and nothing is dimmed on it. `NO_COLOR`: no styles; `›` marks the row.
+- Esc goes back; in the first step it cancels, as Ctrl+C does everywhere. At the end, "None" has "–" for a mark.
 - Esc alone waits 50 ms, to tell it from an arrow. The terminal is restored at the end, on Ctrl+C, TERM, HUP and errors.
 - A Ghostty config with `ctrl+c=copy_to_clipboard` (no `performable:`) keeps Ctrl+C for itself: the program never gets it.
 - Tests: `tests/terminal.mjs` runs a program in a pty (`tests/in-pty.py`) and reads its screen; `tests/system/steps.test.mjs`,

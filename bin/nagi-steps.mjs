@@ -23,7 +23,7 @@
 //     later     async signal => { total, detail }: what takes time to know; the screen doesn't wait
 //
 // `said` is every answer so far, by id. Only the terminal's own ANSI colors; none with NO_COLOR.
-// The terminal always comes back: at the end, on Ctrl+C, TERM, HUP or an error.
+// The terminal always comes back: at the end, on Ctrl+C (or Esc in the first step), TERM, HUP or an error.
 import { StringDecoder } from "node:string_decoder"
 
 // ── text ────────────────────────────────────────────────────────────────
@@ -80,6 +80,7 @@ export function paint(line, columns, color) {
 
 const EDGE = 2         // the margin, on both sides
 const LABEL = 4        // where a step's name starts
+export const NOTHING = "–"    // the mark of an answer that is "None", at the end
 const NAME = 14        // the least room for an option's name, with the space after it
 
 // where the answers start, for these labels
@@ -113,7 +114,6 @@ export class Steps {
     this.said = {}
     this.column = answerColumn(this.steps.map(s => s.label))
     this.title = "凪  " + spec.title.join(" › ")
-    this.tall = 0
     this.open(0)
   }
 
@@ -154,6 +154,7 @@ export class Steps {
   // → "done", "nothing" or "cancelled" when it ends
   press(key) {
     if (key === "ctrl+c") return "cancelled"
+    if (key === "esc" && this.first) return "cancelled"
     if (key === "esc") return void this.back()
     if (this.summary) return this.pressButton(key)
     this.note = ""
@@ -191,12 +192,13 @@ export class Steps {
     return step.options(this.said).filter(o => ids.includes(o.id)).map(o => clean(o.name)).join(", ")
   }
 
+  // the answer is the option set apart, "None"
+  none(step) { return step.options(this.said).some(o => o.last && o.id === this.said[step.id]) }
+
   // ── drawing ──
 
   // → `rows` lines at most, each a list of [text, style]
   frame(columns, rows) {
-    // another width breaks the lines elsewhere: as tall as it takes now
-    if (columns !== this.columns) this.tall = 0
     this.columns = columns
     this.right = Math.max(8, columns - EDGE)
     return (this.summary ? this.summaryFrame(rows) : this.stepFrame(rows)).slice(0, Math.max(1, rows))
@@ -210,7 +212,7 @@ export class Steps {
   keys(list) { return wrap(list, this.right - EDGE, " · ").map(l => [["  "], [l, DIM]]) }
 
   stepKeys(q, first) {
-    return this.keys(["↑↓ move", ...(q.many ? ["space mark", "enter continue"] : ["enter choose"]), ...(first ? [] : ["esc back"]), "ctrl+c cancel"])
+    return this.keys(["↑↓ move", ...(q.many ? ["space mark", "enter continue"] : ["enter choose"]), ...(first ? ["esc cancel"] : ["esc back", "ctrl+c cancel"])])
   }
 
   // the lines above the options: the step's name and what it is for; inside it, its answer and the question
@@ -221,36 +223,15 @@ export class Steps {
     return [[...mark, [cut(this.answer(step), this.right - this.column), BOLD]], ...text(inner.about).map(l => [[" ".repeat(this.column)], [l]])]
   }
 
-  // the rows a question takes with everything shown: the screen is as tall as the tallest, and the
-  // bottom stays in place from one step to the next
-  need(i, q, inner) {
-    const options = q.options(this.said)
-    return 2 + (i ? i + 1 : 0) + this.head(this.steps[i], inner).length + 1 + options.length + (options.some(o => o.last) ? 1 : 0)
-      + (options.some(o => o.blocked || o.locked) ? 2 : 0) + 3 + this.stepKeys(q, false).length
-  }
-
-  height(rows, mine) {
-    for (const [i, s] of this.steps.entries()) {
-      this.tall = Math.max(this.tall, this.need(i, s, null))
-      const more = i <= this.at && s.id in this.said ? s.more?.(this.said) : null
-      if (more) this.tall = Math.max(this.tall, this.need(i, more, more))
-    }
-    // the summary: a line for each, its rule, the total and its detail, the buttons, the keys
-    this.tall = Math.max(this.tall, mine, this.steps.length + 10)
-    return Math.min(rows, this.tall)
-  }
-
   // what was answered, in n lines: when they are fewer, the oldest share the first
   answered(n) {
     const steps = this.steps.slice(0, this.at), hidden = steps.length > n ? steps.splice(0, steps.length - n + 1) : []
     const place = { column: this.column, at: 0, columns: this.columns }
-    // "None" is no app: dimmed
-    const none = s => s.options(this.said).some(o => o.last && o.id === this.said[s.id])
     const line = (label, answer, dim) => {
       const l = stepLines({ label, answer: cut(answer, this.right - this.column) }, place)[0]
       return dim ? l.map(([t, style]) => [t, style === BOLD ? DIM : style]) : l
     }
-    return [...(hidden.length ? [line(hidden.length + " done", hidden.map(s => this.answer(s)).join(" · "))] : []), ...steps.map(s => line(clean(s.label), this.answer(s), none(s)))]
+    return [...(hidden.length ? [line(hidden.length + " done", hidden.map(s => this.answer(s)).join(" · "))] : []), ...steps.map(s => line(clean(s.label), this.answer(s), this.none(s)))]
   }
 
   stepFrame(rows) {
@@ -259,12 +240,15 @@ export class Steps {
     const note = this.note ? wrap(this.note, this.right - LABEL).map(l => [["    "], [l, RED]]) : []
     const waiting = this.steps.slice(this.at + 1).map(s => clean(s.label)).join(" · ")
     const n = this.options.length
-    const has = { header: 1, gapHeader: 1, done: this.at, gapDone: this.at ? 1 : 0, head: head.length, gapHead: 1, apart: this.options.some(o => o.last) ? 1 : 0,
+    const has = { air: 1, header: 1, gapHeader: 1, done: this.at, gapDone: this.at ? 1 : 0, head: head.length, gapHead: 1, apart: this.options.some(o => o.last) ? 1 : 0,
       gapNote: note.length ? 1 : 0, note: note.length, gapNext: 1, next: waiting ? 1 : 0, rule: 1, keys: keys.length }
     const used = () => Object.values(has).reduce((a, b) => a + b, 0)
-    const H = this.height(rows, used() + n)
-    // too low: the answers and the next ones give way first, then the air, then the options scroll
+    // the bottom is the window's: from one step to the next it stays in place
+    const H = rows
+    // too low: the line over the title goes first, then the answers and the next ones give way, then the
+    // other blank lines, then the options scroll
     const least = () => used() + n > H
+    if (least()) has.air = 0
     while (least() && has.done > 1) has.done--
     for (const k of ["gapNext", "apart", "next", "gapNote", "gapHead", "done", "gapDone", "gapHeader", "rule", "header"]) {
       if (least()) has[k] = 0
@@ -281,7 +265,7 @@ export class Steps {
     }
     const list = this.optionLines().slice(this.top, this.top + shown)
     if (has.apart && this.options.at(-1).last) list.splice(-1, 0, blank)
-    const top = [...(has.header ? [this.header(`${this.at + 1} of ${this.steps.length}`)] : []), ...(has.gapHeader ? [blank] : []), ...(has.done ? this.answered(has.done) : []),
+    const top = [...(has.air ? [blank] : []), ...(has.header ? [this.header(`${this.at + 1} of ${this.steps.length}`)] : []), ...(has.gapHeader ? [blank] : []), ...(has.done ? this.answered(has.done) : []),
       ...(has.gapDone ? [blank] : []), ...head.slice(0, has.head), ...(has.gapHead ? [blank] : []), ...list, ...(has.gapNote ? [blank] : []), ...note.slice(0, has.note)]
     const bottom = [...(has.next ? [[["    "], [cut(waiting, this.right - LABEL), DIM]]] : []), ...(has.rule ? [this.rule()] : []), ...keys.slice(0, has.keys)]
     return [...top, ...Array(Math.max(0, H - top.length - bottom.length)).fill(blank), ...bottom]
@@ -310,7 +294,7 @@ export class Steps {
     const s = this.summary, blank = []
     const answers = this.steps.map(x => this.answer(x)), changes = this.steps.map(x => s.changes?.[x.id] || [])
     const at = partsColumn(answers.filter((_, i) => changes[i].length), this.column, this.columns)
-    const lines = this.steps.flatMap((x, i) => stepLines({ label: clean(x.label), answer: answers[i], parts: changes[i], dim: !changes[i].length }, { column: this.column, at, columns: this.columns }))
+    const lines = this.steps.flatMap((x, i) => stepLines({ mark: this.none(x) ? NOTHING : "✓", label: clean(x.label), answer: answers[i], parts: changes[i], dim: !changes[i].length }, { column: this.column, at, columns: this.columns }))
     const text = (t, style) => t ? wrap(t, this.right - EDGE).map(l => [["  "], [l, style]]) : []
     const total = s.nothing ? text(s.nothing, BOLD) : text(s.total, BOLD)
     // its line is there from the start: nothing moves when the size comes
@@ -319,15 +303,17 @@ export class Steps {
     const buttons = s.nothing ? [] : [[["  "], button(s.yes, 0), ["  "], button("Back", 1)]]
     const keysFor = scrolls => this.keys(s.nothing ? ["enter close", "esc back"] : [...(scrolls ? ["↑↓ scroll"] : []), "←→ move", "enter choose", "esc back", "ctrl+c cancel"])
     let keys = keysFor(false)
-    const has = { header: 1, gapHeader: 1, gapRows: 1, rule: 1, total: total.length, detail: detail.length, gapButtons: buttons.length, buttons: buttons.length, gapKeys: 1, keys: keys.length }
+    // the rule and the keys at the bottom are where the steps have them
+    const has = { air: 1, header: 1, gapHeader: 1, line: 1, total: total.length, detail: detail.length, gapButtons: buttons.length, buttons: buttons.length, gapKeys: 1, rule: 1, keys: keys.length }
     const used = () => Object.values(has).reduce((a, b) => a + b, 0)
-    const H = this.height(rows, used() + lines.length)
-    for (const k of ["gapRows", "gapButtons", "gapKeys", "gapHeader", "detail", "header", "rule", "total"]) if (used() + Math.min(lines.length, 3) > H || (k.startsWith("gap") && used() + lines.length > H)) has[k] = 0
+    const H = rows, spare = ["air", "gapKeys", "gapButtons", "gapHeader"]
+    for (const k of [...spare, "line", "detail", "header", "rule", "total"]) if (used() + (spare.includes(k) ? lines.length : Math.min(lines.length, 3)) > H) has[k] = 0
     const shown = Math.max(0, Math.min(lines.length, H - used()))
     this.top = Math.min(this.top, lines.length - shown)
     if (shown < lines.length) keys = keysFor(true).slice(0, has.keys)
-    const top = [...(has.header ? [this.header("Summary")] : []), ...(has.gapHeader ? [blank] : []), ...lines.slice(this.top, this.top + shown)]
-    const bottom = [...(has.rule ? [this.rule()] : []), ...total.slice(0, has.total), ...detail.slice(0, has.detail), ...(has.gapButtons ? [blank] : []), ...buttons, ...(has.gapKeys ? [blank] : []), ...keys]
+    const top = [...(has.air ? [blank] : []), ...(has.header ? [this.header("Summary")] : []), ...(has.gapHeader ? [blank] : []), ...lines.slice(this.top, this.top + shown),
+      ...(has.line ? [this.rule()] : []), ...total.slice(0, has.total), ...detail.slice(0, has.detail), ...(has.gapButtons ? [blank] : []), ...buttons]
+    const bottom = [...(has.gapKeys ? [blank] : []), ...(has.rule ? [this.rule()] : []), ...keys]
     return [...top, ...Array(Math.max(0, H - top.length - bottom.length)).fill(blank), ...bottom]
   }
 }
