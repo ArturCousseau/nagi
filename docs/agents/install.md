@@ -1,11 +1,12 @@
-**Read when** the task touches `install.sh`, `nagi doctor`, `nagi shell`,
+**Read when** the task touches `boot.sh`, `install.sh`, `nagi doctor`, `nagi shell`,
 `default/systemd/`, `packages.txt` / `packages-aur.txt` / `packages-dev.txt`, the release package,
 `nagi dev setup`, or adds a dependency.
 
 # Installation
 
-For a freshly installed CachyOS, and safe to run again on the installed system (its sudo
-asks the user: Claude doesn't run it for real).
+From the TTY of a new CachyOS "No Desktop" to Nagi's login screen: `curl … boot.sh | bash`, one page,
+one question, the password once, a restart. Any x86_64 machine with CachyOS; plain Arch later. Claude runs
+neither `boot.sh` nor `install.sh` for real (only `--dry-run`): the tests have a pretend system.
 
 **Rule: the defaults only point at what `packages.txt` installs or `nagi apps setup` suggests**
 (`default/nagi/apps.json`; of the apps, only Ghostty is in `packages.txt`): the default dock pins no
@@ -17,46 +18,67 @@ saying who uses it.** `nagi doctor` reads the same lists; a new thing it must ch
 service, a file) goes into `bin/nagi-doctor`. What only `dev/` and `tests/` use goes into
 `packages-dev.txt`: nobody installs or checks it (`nagi dev setup` says what is missing).
 
-## `install.sh [--dry-run]`
+## `boot.sh`
 
-Refuses root; refuses an Omarchy system and a running Hyprland that isn't Nagi's
-(`--dry-run` only says so). Safe to run again.
+Only bash, curl, tar and gzip. All in functions, called by the last line: a script cut in the middle runs nothing.
 
-Does:
+- Checks: a normal user, CachyOS x86_64. A clone in use (`$NAGI_PATH`, the `dofile` of `hyprland.lua`, the
+  `~/.local/bin/nagi` link, or an `app` with a `.git`) is said and it stops: a clone is never touched.
+- Downloads GitHub's `.tar.gz` of `main` (`NAGI_REF`: another branch, tag or commit) beside its place, checks it
+  whole (`gzip -t`, tar, `install.sh`, `bin/nagi`, `VERSION`), then renames: `~/.local/share/nagi/app` →
+  `app.previous`, the new one → `app`. The rest of that folder (wallpapers, extras) is the person's.
+- `exec app/install.sh "$@" </dev/tty`: by `curl | bash` the input is the pipe. `… | bash -s -- --dry-run` passes arguments.
+- Tests only: `NAGI_BOOT_URL`, `NAGI_SYSROOT`.
 
-- `sudo pacman -S --needed` (`packages.txt`), `yay` or `paru -S --needed`
-  (`packages-aur.txt`; yay when both are there);
-  skipped when `pacman -T` says all are there.
-- `sudo systemctl enable --now` NetworkManager and bluetooth.
-- `~/.local/bin/nagi` → `bin/nagi`. The repo stays where it was cloned.
-- `~/.config/hypr/hyprland.lua`: the one-line `dofile` of the base config. Someone else's
-  is moved to `hyprland.lua.bak-<date>`; Nagi's stays (a moved clone: only that line changes).
-- `~/.config/hypr/user.lua` from the template, only when nothing is there (a symlink counts).
-- `nagi keys migrate`: an older `launcher.json`'s shortcuts into `keys.json`, once (hypr.md); nothing on a new install.
-- `~/.config/xdg-desktop-portal/hyprland-portals.conf` from `default/xdg-desktop-portal/`,
-  only when there is neither that file nor your `portals.conf` (it would hide it).
-- `~/.config/nagi/`, `nagi-shell.service` copied to `~/.config/systemd/user/` (one that is
-  there and differs: the diff, then replaced only on a yes, then `daemon-reload`); it,
-  `hyprmoncfgd.service`, `hyprpolkitagent.service` and `gnome-keyring-daemon.socket`
-  enabled (not started), the Nagi Settings desktop entry.
-- The dark look: `default/gtk-3.0/settings.ini`, `gtk-4.0/settings.ini` and
-  `qt6ct/qt6ct.conf` copied to `~/.config` only where there is no file; gsettings
-  `color-scheme`, `gtk-theme`, `icon-theme` set only while never set (`dconf read` empty).
-  Qt: qt6ct with Fusion and its `darker` palette: one small package, and the same file
-  names the icon theme the shell uses (Kvantum would add SVG themes and still need that).
-- Root steps, each shown first and run only on `y` (no input: printed only): the lock's
-  PAM service, `HandlePowerKey=ignore` (`default/logind/50-nagi.conf`), the two
-  `pam_gnome_keyring` lines appended to greetd's or login's PAM file (below),
-  `limine-snapper-sync` where its unit exists, and `install/greeter.sh` when the greeter's
-  copy is missing or its files differ from the repo's (`greeter.md`).
-- `nagi apps setup` (`system.md`) when stdin and stdout are a terminal, else only its command. Cancelling it changes nothing.
-- Not yet here: `nagi login-shell setup` (`system.md`), for the new installer. Its packages (zsh, its prompt and plugins) are only for who chooses
-  it: never in `packages.txt`.
-- Ends with `nagi doctor`.
+## `install.sh [--dry-run | --yes] [--no-snapshot]`
 
-Doesn't: enable a login manager (greetd is installed, from `packages.txt`; enabling it is
-your step), set up snapper, copy personal binds, install Vicinae
-(optional: `packages-aur.txt`), or touch git's credential helper.
+**The page** (nothing changed yet): System, Graphics, Network, Space, each `ok`, `note` (goes on) or `stop`; what it will
+do; Install / Details / Cancel. Details lists every package, system file and service. It draws with `install/screen.sh`: bash
+alone (no node, fzf or gum yet), 80x25, ASCII and `·`, the ANSI colors, red only for the active one and failures.
+Ctrl+C is read as a key, by taking the characters away from the terminal (`stty intr undef`): bash's `read` turns `isig` back on.
+
+- Stops: root, another distro, Omarchy, little space (`install/hardware.sh`, the doctor's limits), no network with something to
+  download, another desktop in use: a `display-manager.service` that isn't greetd's, or an open graphical session that isn't Nagi's.
+  Nagi installed already is none of these.
+- Notes: no Btrfs + Limine (no snapshots), a virtual machine, no driver for a card.
+
+**The steps**, in this order; each does only what is missing. No question after Install.
+
+| Step | What | Fails |
+|---|---|---|
+| Snapshot | snapper, "before Nagi", one for everything; a second try uses the first's | stops |
+| Packages | `pacman -Syu --needed` with `packages.txt` (never `-Sy` alone) | stops |
+| Graphics | `chwd -a`, only for a card with no driver | goes on |
+| AUR | `yay` from CachyOS's repositories when there is no helper, then `packages-aur.txt` one by one | goes on |
+| Your files | below | stops |
+| System files | `/etc/pam.d/nagi-lock`, `HandlePowerKey=ignore`, the keyring's two PAM lines | goes on |
+| Login screen | `install/greeter.sh --from-install`, then `greeter_check` on the copy | stops; a copy that fails its test isn't enabled |
+| Services | `enable`, never `--now`: NetworkManager, bluetooth, `limine-snapper-sync`; greetd only after its test; the user's | goes on |
+| Checks | `nagi doctor`, only what matters before the restart | goes on |
+
+- **A step is a process of its own** (`run_step`) with its output in `~/.local/state/nagi/install.log` (0600); it tells its result with
+  `note` and `flag`. **Never call `run_step`, or a step, with `||`, `&&` or `if`**: bash then ignores `set -e` inside it, and a pacman that
+  failed is "ok" (51a, caught by the tests). In a step, a pipe that may find nothing needs `|| true`; no `grep -q` after a long output.
+- Ctrl+C: pacman gets its own INT and is waited for, the others TERM. Running the command again goes on from there.
+- sudo: asked once (`sudo -v`), kept by a process that ends with the installer, `sudo -k` at the end. Everything else is `sudo -n`.
+- Your files: `~/.local/bin/nagi`; `hyprland.lua`, the one-line `dofile` (someone else's → `.bak-<date>`; Nagi's: only that line
+  changes); `user.lua` from the template, only when nothing is there; `nagi keys migrate`; `hyprland-portals.conf`, only without
+  yours; the user units (one that differs → `.bak-<date>` beside it) and the desktop entry; the dark look (`default/gtk-*`, `qt6ct`)
+  only where there is no file, gsettings only while never set. Qt: qt6ct with Fusion's `darker`: one small package, and the same file
+  names the icon theme the shell uses.
+- **The keyboard**, on the first installation only: `system_keyboard` reads what CachyOS's installer chose (`vconsole.conf`'s XKB
+  lines, X11's `00-keyboard.conf`, else the console's keymap through systemd's `kbd-model-map`) and `nagi keyboard init` writes it to `hypr.json`, unless a layout was
+  chosen there or in `user.lua`. The session, the lock and the greeter start with it.
+- The end: what was done, what failed with its command, Restart now / Later, and `nagi apps setup`, `nagi login-shell setup` for after the
+  login. Exit 0, 1 (a step that stops), 130 (cancelled).
+
+Doesn't: open the apps' or the shell's setup, set up snapper, start anything, touch the text login on Ctrl+Alt+F3 or git's credential helper.
+
+## The graphics card
+
+`install/hardware.sh`, from `/sys` (no lspci): vendor, name (`pci.ids`), kernel driver, whether a screen is connected. The installer
+and `nagi doctor` (`gpu`, `gpu:2`…) share it. **The driver is CachyOS's (`chwd`)**: Nagi writes no driver, mkinitcpio or modprobe rule;
+`nvidia-utils` turns modeset on by itself. The doctor fails only on NVIDIA without modeset. The variables: `hypr.md`, "Graphics card".
 
 ## Appending to a PAM service
 
@@ -88,10 +110,10 @@ user's systemd (`nagi-dev nested shell-restart`).
 
 Read only, bash only (it must run without node or jq). Packages, `nagi` in PATH, the
 `hyprland.lua` line, `user.lua` (syntax with `luac` if there), the user services (polkit
-agent and keyring socket too), the portals' choice, NetworkManager and bluetooth,
+agent and keyring socket too), the portals' choice, NetworkManager, bluetooth (ok with no adapter), where Nagi comes from (`source`: a clone, `app`, a package), the graphics cards,
 `/etc/pam.d/nagi-lock`, `pam_gnome_keyring` in greetd's or login's PAM, `HandlePowerKey`, snapshots
 (snapper, `limine-snapper-sync`, snapper's `root` config), free space in `/boot` (500 MiB)
-and `/` (10 GiB), both a fail under it (constants at the top of `bin/nagi-doctor`), the age
+and `/` (10 GiB), both a fail under it (`install/hardware.sh`), the age
 of the last `nagi-update` (warn over 35 days), and the greeter: greetd installed /
 enabled (only said), Quickshell built against another Qt (`quickshell
 --private-check-compat`: a warn; tests: only `$NAGI_SYSROOT/usr/bin/quickshell`), the hash of the copied files (in its `VERSION`) against the repo's,
@@ -125,11 +147,13 @@ is `git archive` of a commit without what only developing needs, which `.gitattr
 - `nagi dev setup [folder]` (default `~/nagi`): from a package to a full clone. One question, `git clone`,
   then what is left: the missing packages of `packages-dev.txt` and `./install.sh` of the clone. Installs
   nothing, never writes over a folder; in a clone it only says so. `NAGI_DEV_REPOSITORY` (tests): cloned
-  instead. How people get, install and update a release: not decided yet.
+  instead. How people get Nagi: `boot.sh`; updating Nagi itself: 51b.
 
 ## Testing
 
-`node --test tests/system/install.test.mjs`: temporary `HOME` and `XDG_*`, `NAGI_SYSROOT`
-(stands in for `/` where Omarchy and `/etc` files are read) and the fake `pacman`, `paru`,
-`sudo`, `systemctl` of `tests/fake-bin` (they log to `calls.log` and keep a fake state;
-`sudo` runs nothing real). **Claude never runs `install.sh` without `--dry-run` outside it.**
+`tests/install-world.mjs`: a pretend new CachyOS (HOME, `NAGI_SYSROOT` with its `/sys`, a PATH of fakes and of `/usr/bin` without what
+could change this machine). `tests/system/`: `install*.test.mjs` (what it writes, a step that fails, refusals, the keyboard, the
+screens in a pty of 80x25), `gpu`, `boot` (a server of this machine, the package `release build` makes), `doctor`. Each installation takes ~10 s
+(the fakes are node): run them at the same time (`suite(…, { concurrency })`, `s.start`), never in a row.
+
+Tried for real: AMD only. Not yet: NVIDIA, Intel, hybrid, installing over Wi-Fi.

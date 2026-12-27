@@ -35,16 +35,17 @@ real PAM.**
 
 ## Under greetd
 
-`sudo ./install/greeter.sh` (`nagi greeter install` prints it; `install.sh` offers it);
-`--uninstall` puts everything back. It enables and starts nothing; getty is untouched.
+`sudo ./install/greeter.sh` (`nagi greeter install` prints it; `install.sh` runs it);
+`--uninstall` puts everything back. It enables and starts nothing (`install.sh` enables greetd, and only after `greeter_check` passes on the copy); getty is untouched.
 
 - Snapshot (`snapper -c root`) first; without one nothing changes (`--from-update`,
-  `nagi-update` only: none, its "pre-update" is there). With greetd enabled
+  `nagi-update` only, and `--from-install`: none, theirs is there). With greetd enabled
   (`display-manager.service` → `greetd.service`) the end only says: next login.
 - The copy, root's, `/usr/local/share/nagi-greeter/`: `shell/` (only `greeter.qml`,
   `greeter/`, `Theme.qml`, `components/`, `icons/`, `fonts/`, `js/`), `themes/`, `branding/` (the emblem), `bin/`
   (`nagi`, `greeter-session`, `greeter-run`, `nagi-session`), `hyprland.lua`,
-  `machine.lua`, `display.json` (41b: `{ "primary": … }`, the main display of whoever ran
+  `gpu.lua` (`hypr.md`, "Graphics card"), `machine.lua` (the monitors, and the keyboard: the session's; with none open, the user's `hypr.json`, the last
+  installation's, the system's), `display.json` (41b: `{ "primary": … }`, the main display of whoever ran
   sudo, from their `settings.json`; `greeter_primary`), `appearance.json` (44f:
   `{ "appearance": { "theme": … } }`, their `appearance.theme` as written and nothing else, `{}`
   for none; `greeter_theme`), `default/wallpapers/greeter/` and its `LICENSE` (the Akane

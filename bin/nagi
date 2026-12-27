@@ -102,6 +102,8 @@
 #   nagi keyboard move <layout> [variant] up|down
 #   nagi keyboard switch-key [none|alt+alt|super+space]   the key that changes the layout
 #                                                 (--list [--json]: what can be chosen)
+#   nagi keyboard init <layouts> [variants] [options]   the keyboard of a new installation, only
+#                                                 while none was chosen (install.sh)
 #   nagi window list [--json] [--mru] [--workspace <ws>]
 #                                                 the windows (--mru: last focused first;
 #                                                 <ws>: an id, name:<name> or current; the
@@ -1606,11 +1608,11 @@ keyboard_state() {
 }
 
 cmd_keyboard() {
-  local usage="usage: nagi keyboard layout [next|prev|<n>] | layouts [--json] | list | available | add | remove | move | switch-key"
+  local usage="usage: nagi keyboard layout [next|prev|<n>] | layouts [--json] | list | available | add | remove | move | switch-key | init"
   local state
   case ${1:-} in
     # which layouts there are, in what order (hypr.json): with the settings' files
-    list | available | add | remove | move | switch-key)
+    list | available | add | remove | move | switch-key | init)
       command -v node >/dev/null || die "needs 'node' (not in PATH; package: nodejs)"
       if [[ $1 != list && $1 != available ]]; then settings_lock; fi
       env NAGI_PATH="$NAGI_PATH" NAGI_CONFIG_DIR="$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-settings.mjs" keyboard "$@" ;;

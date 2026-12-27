@@ -12,14 +12,15 @@ REPO=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 # shellcheck source=install/greeter-files.sh
 . "$REPO/install/greeter-files.sh"
 SYSROOT=${NAGI_SYSROOT:-}
+# shellcheck source=install/hardware.sh
+. "$REPO/install/hardware.sh"
+# shellcheck source=bin/nagi-source.sh
+. "$REPO/bin/nagi-source.sh"
 CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
 HYPR_MAIN=$CONFIG_HOME/hypr/hyprland.lua
 USER_LUA=$CONFIG_HOME/hypr/user.lua
 
-# Free space under these is a fail (nagi-update doesn't start). /boot holds the kernels,
-# and limine-snapper-sync keeps older ones there for the snapshots
-MIN_BOOT_MIB=500
-MIN_ROOT_MIB=10240
+# The free space needed: MIN_BOOT_MIB, MIN_ROOT_MIB (install/hardware.sh).
 # older than this, the last nagi-update is worth a warning
 MAX_UPDATE_DAYS=35
 
@@ -116,6 +117,39 @@ check_apps() {
   else
     check default-apps ok "every type has a default app"
   fi
+}
+
+# ------------------------------------------------------------------ where Nagi is, the graphics card
+
+# a clone, or a package: boot.sh's folder (~/.local/share/nagi/app) or one unpacked by hand
+check_source() {
+  local commit where=$REPO
+  [[ $where != "$HOME"/* ]] || where="~${where#"$HOME"}"
+  commit=$(nagi_commit "$REPO" --short)
+  if nagi_is_clone "$REPO"; then check source ok "Nagi is a clone: $where${commit:+ ($commit)}"
+  elif [[ -n $commit ]]; then check source ok "Nagi is a release: $where ($commit)"
+  else check source warn "Nagi's folder has no version in it: $where" "run boot.sh's command again (README.md), or clone the repository"
+  fi
+}
+
+# each card's driver, installed and in use (install/hardware.sh)
+check_gpu() {
+  local i name id=gpu state
+  gpu_scan
+  for i in "${!GPU_NAME[@]}"; do
+    name=${GPU_NAME[i]} state=$(gpu_state "$i")
+    case $state in
+      ok)
+        name+=": driver ${GPU_DRIVER[i]}"
+        [[ ${GPU_DRIVER[i]} != nvidia || $(nvidia_modeset) != on ]] || name+=", modeset on"
+        check "$id" ok "graphics: $name" ;;
+      off) check "$id" fail "graphics: $name: the driver runs without modeset, which Wayland needs" \
+        "remove nvidia_drm.modeset=0 from the boot options and /etc/modprobe.d, then restart" ;;
+      restart) check "$id" warn "graphics: $name: the driver is installed but not in use" "restart the computer" ;;
+      missing) check "$id" warn "graphics: $name: ${GPU_DRIVER[i]:-no driver} in use, not the one CachyOS has for it" "sudo chwd -a, then restart" ;;
+    esac
+    id=gpu:$((i + 2))
+  done
 }
 
 # ------------------------------------------------------------------ user files
@@ -414,6 +448,11 @@ check_polkit() {
 
 check_system_service() {
   local unit=$1 id="service:${1%.service}"
+  # bluetooth.service doesn't start where there is no adapter
+  if [[ $unit == bluetooth.service ]] && ! bluetooth_there; then
+    check "$id" ok "no Bluetooth adapter"
+    return
+  fi
   if systemctl is-active --quiet "$unit" 2>/dev/null; then
     check "$id" ok "$unit is running"
   else
@@ -508,12 +547,11 @@ check_snapshots() {
 # check_space <id> <path> <minimum MiB>
 check_space() {
   local id=$1 path=$2 min=$3 free
-  free=$(df -B1 --output=avail "$SYSROOT$path" 2>/dev/null | awk 'NR == 2 { print $1 }')
-  if [[ ! $free =~ ^[0-9]+$ ]]; then
+  free=$(free_mib "$path")
+  if [[ -z $free ]]; then
     check "$id" warn "could not read the free space of $path"
     return
   fi
-  free=$((free / 1048576))
   if ((free < min)); then
     check "$id" fail "$path: $free MiB free, under $min" "free some space in $path (old snapshots: nagi snapshot list; the package cache: paccache)"
   else
@@ -707,7 +745,9 @@ check_greeter() {
 check_packages packages.txt "sudo pacman"
 check_packages packages-aur.txt "$(command -v yay >/dev/null && echo yay || echo paru)"
 check_apps
+check_source
 check_command
+check_gpu
 check_hypr_main
 check_user_lua
 check_user_service nagi-shell.service

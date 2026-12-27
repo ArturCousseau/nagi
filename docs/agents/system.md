@@ -106,7 +106,7 @@ says the line to write. An app that opens GTK's dialog itself, without the porta
 
 `nagi apps setup [--terminal]` · `nagi apps list [--all|--json]`: `bin/nagi-apps.mjs`, with `nagi-steps.mjs` for the screen,
 `nagi-packages _plan / _install` for the packages and `nagi default-app set` for the defaults. Settings > Default apps, the 凪
-menu's Install, the end of `install.sh`; stage 4's installer uses the same.
+menu's Install. `install.sh` only names it at its end.
 
 **The list, `default/nagi/apps.json`.** `types`: the screens in order (`required`: terminal, browser). `apps`: `type`, `name`,
 `package`, `source` (`repos` | `aur`), `aur` (also there, for a system without CachyOS's repositories), `desktop`, `roles`, `about`

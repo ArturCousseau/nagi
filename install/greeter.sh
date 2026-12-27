@@ -4,7 +4,7 @@
 #   sudo ./install/greeter.sh               install, or bring the copy up to date
 #   sudo ./install/greeter.sh --uninstall   put everything back
 #
-# --from-update (nagi-update only): no snapshot of its own, "pre-update" is there.
+# --from-update (nagi-update) and --from-install (install.sh): no snapshot of its own, theirs is there.
 #
 # It takes a snapshot, copies the greeter to /usr/local/share/nagi-greeter (the `greeter`
 # user can't read your home), writes its Hyprland config with this session's keyboard
@@ -41,13 +41,15 @@ PAM_READ_DIR=$ROOT/etc/pam.d
 . "$REPO/install/pam.sh"
 # shellcheck source=install/greeter-files.sh
 . "$REPO/install/greeter-files.sh"
+# shellcheck source=install/hardware.sh
+. "$REPO/install/hardware.sh"
 # shellcheck source=bin/nagi-source.sh
 . "$REPO/bin/nagi-source.sh"
 
-uninstall=0 from_update=0
+uninstall=0 snapshot=1
 case "$#:${1:-}" in
   0:) ;;
-  1:--from-update) from_update=1 ;;
+  1:--from-update | 1:--from-install) snapshot=0 ;;
   1:--uninstall) uninstall=1 ;;
   1:-h | 1:--help) sed -n '2,/^$/p' "$0" | sed '/^$/d; s/^# \{0,1\}//'; exit 0 ;;
   *) echo "usage: sudo ./install/greeter.sh [--uninstall]" >&2; exit 2 ;;
@@ -175,9 +177,6 @@ keyboard_lua() {
     "$(lua_string "$1")" "$(lua_string "${2:-}")" "$(lua_string "${3:-}")" "$(lua_string "${4:-}")"
 }
 
-# one value of /etc/vconsole.conf
-vconsole() { sed -n "s/^$1=//p" "$ROOT/etc/vconsole.conf" 2>/dev/null | tail -n1 | tr -d "\"'"; }
-
 # MONITORS
 # ────────
 # Every monitor known, not only those connected now (a closed lid, a screen left at the
@@ -221,6 +220,9 @@ user_settings() {
   echo "${NAGI_CONFIG_DIR:-${config:-$home/.config}/nagi}/settings.json"
 }
 
+# an input.<name> of the same person's settings (hypr.json, Settings > Input)
+chosen_input() { jq -r --arg k "$1" '.input[$k]? | strings' "$(dirname "$(user_settings)")/hypr.json" 2>/dev/null || true; }
+
 # the profiles of whoever ran sudo, read only
 profiles_dir() {
   local home=$HOME config=${XDG_CONFIG_HOME:-}
@@ -253,8 +255,8 @@ monitors_lua() {
   done
 }
 
-# machine.lua: the keyboard of the running session; without one (a TTY) the last
-# installation's, else the console's layout. The monitors: all that are known (above)
+# machine.lua: the keyboard of the running session; without one (a TTY) the one chosen in the
+# settings, else the last installation's, else the system's (localectl). The monitors: all that are known (above)
 machine_lua() {
   local bg layout monitors
   bg=$(background) || die "no color.bg in the theme"
@@ -265,15 +267,18 @@ machine_lua() {
     add_monitors < <(jq -r '.[] | [(if (.description // "") != "" then "desc:" + .description else .name end), .scale, .transform] | @tsv' <<<"$monitors")
     echo "-- written by install/greeter.sh from the session that ran it"
     keyboard_lua "$layout" "$(option kb_variant)" "$(option kb_options)" "$(option kb_model)"
+  elif layout=$(chosen_input kb_layout) && [[ -n $layout ]]; then
+    echo "-- written by install/greeter.sh without a session: the keyboard of the settings"
+    keyboard_lua "$layout" "$(chosen_input kb_variant)" "$(chosen_input kb_options)" "$(chosen_input kb_model)"
   elif [[ -f $SHARE/machine.lua ]] && grep -q 'kb_layout' "$SHARE/machine.lua"; then
     warn "no running Hyprland to read: the keyboard of the last installation stays"
     echo "-- written by install/greeter.sh without a session"
     grep 'kb_layout' "$SHARE/machine.lua"
   else
-    layout=$(vconsole XKBLAYOUT)
-    warn "no running Hyprland to read: keyboard \"${layout:-us}\" from /etc/vconsole.conf; run this again from Nagi"
-    echo "-- written by install/greeter.sh without a session: the console's keyboard"
-    keyboard_lua "${layout:-us}" "$(vconsole XKBVARIANT)" "$(vconsole XKBOPTIONS)" "$(vconsole XKBMODEL)"
+    system_keyboard
+    say "keyboard: $KB_LAYOUT${KB_VARIANT:+ $KB_VARIANT}, the system's (localectl)" >&2
+    echo "-- written by install/greeter.sh without a session: the system's keyboard"
+    keyboard_lua "$KB_LAYOUT" "$KB_VARIANT" "$KB_OPTIONS" "$KB_MODEL"
   fi
   monitors_lua
   printf 'hl.config({ misc = { background_color = "%s" } })\n' "$bg"
@@ -282,8 +287,8 @@ machine_lua() {
 # ------------------------------------------------------------------ install
 
 step "snapshot"
-if ((from_update)); then
-  say "called by nagi-update: its \"pre-update\" snapshot is the one"
+if ((!snapshot)); then
+  say "made by what called this (${1#--from-})"
 elif [[ -z $ROOT || -n ${NAGI_SNAPPER:-} ]]; then
   act "${NAGI_SNAPPER:-snapper}" -c root create -d "nagi greeter install" \
     || die "no snapshot (snapper -c root): nothing was changed"

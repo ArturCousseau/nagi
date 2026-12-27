@@ -80,13 +80,15 @@ default/share/           # applications/nagi-settings.desktop: Nagi's own deskto
 dev/                     # dev tooling: bin/nagi-dev (nested, check, release build), bin/nagi-power-sample (battery power),
                          #   nested/ (drop-target/: a drop target), pam/, logind/, release/files.txt (what a package holds)
 COMMIT  .gitattributes   # the release package: its commit, and what stays out of it (install.md)
+boot.sh                  # curl … | bash: downloads Nagi to ~/.local/share/nagi/app and runs install.sh (install.md)
 install.sh               # the installer (install.md); packages.txt, packages-aur.txt, packages-dev.txt (development only)
-install/                 # greeter.sh (root: the greeter under greetd), greeter-files.sh (what it copies), pam.sh (shared)
+install/                 # greeter.sh (root: the greeter under greetd), greeter-files.sh (what it copies), pam.sh (shared),
+                         #   hardware.sh (graphics cards, keyboard, space: the doctor's too), screen.sh (the installer's screens)
 default/greeter/         # system/: the greeter's Hyprland config and session scripts; demo/: fixture users
 dev/greetd/              # fake-greetd.mjs: greetd's IPC, no root (greeter.md)
 default/zsh/        # nagi.zsh and its prompt: what ~/.zshrc loads (nagi login-shell, system.md)
 default/gtk-3.0/, gtk-4.0/, qt6ct/  # the dark defaults install.sh copies (install.md)
-default/logind/          # 50-nagi.conf: the power button drop-in (install.sh, asked)
+default/logind/          # 50-nagi.conf: the power button drop-in (install.sh)
 default/xdg-desktop-portal/  # hyprland-portals.conf (install.sh)
 bin/nagi-source.sh       # clone or package? its commit (about, nagi-update, install/greeter.sh)
 bin/nagi-packages, bin/nagi-shortcuts.mjs, bin/nagi-ui.sh  # the installers: packages, TUIs and web apps, their look (system.md)
