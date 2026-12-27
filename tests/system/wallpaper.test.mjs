@@ -1,4 +1,4 @@
-// `nagi theme wallpaper` (and its older name `nagi wallpaper`) on temporary folders, and the
+// `nagi theme wallpaper` on temporary folders, and the
 // setting as a URL
 import "../env-guard.mjs"
 import { test } from "node:test"
@@ -18,11 +18,10 @@ function setup(t) {
   const env = { PATH: process.env.PATH, HOME: dir, NAGI_CONFIG_DIR: join(dir, "config"), XDG_DATA_HOME: join(dir, "data"),
     XDG_CACHE_HOME: join(dir, "cache"), XDG_RUNTIME_DIR: dir }
   const nagi = (...args) => spawnSync(join(repo, "bin/nagi"), args, { encoding: "utf8", env, cwd: dir })
-  const run = (...args) => nagi("wallpaper", ...args)
   const theme = (...args) => nagi("theme", "wallpaper", ...args)
   const json = f => JSON.parse(readFileSync(join(dir, f), "utf8"))
   const list = () => JSON.parse(theme("--list", "--json").stdout)
-  return { dir, env, run, theme, json, list }
+  return { dir, env, theme, json, list }
 }
 
 const standard = join(repo, "default/wallpapers/nagi-horizon-ocean/1920x1080.png")
@@ -47,11 +46,11 @@ test("the default without theme.json; a choice, the plain color too, is kept", t
   assert.equal(s.list().length, 14)
 })
 
-test("set writes a full path into theme.json; clear empties it", t => {
+test("set writes a full path into theme.json; none empties it", t => {
   const s = setup(t)
   writeFileSync(join(s.dir, "a picture.PNG"), "")
-  assert.equal(s.run().stdout, standard + "\n")
-  const r = s.run("set", "a picture.PNG")
+  assert.equal(s.theme().stdout, standard + "\n")
+  const r = s.theme("a picture.PNG")
   assert.equal(r.status, 0, r.stderr)
   assert.deepEqual(s.json("config/theme.json"), { wallpaper: join(s.dir, "a picture.PNG") })
   assert.equal(s.theme().stdout, join(s.dir, "a picture.PNG") + "\n")
@@ -59,7 +58,7 @@ test("set writes a full path into theme.json; clear empties it", t => {
   symlinkSync("a picture.PNG", join(s.dir, "current.jpg"))
   assert.equal(s.theme("~/current.jpg").status, 0)
   assert.equal(s.json("config/theme.json").wallpaper, join(s.dir, "current.jpg"))
-  assert.equal(s.run("clear").status, 0)
+  assert.equal(s.theme("none").status, 0)
   assert.equal(s.json("config/theme.json").wallpaper, "")
   assert.equal(s.theme().stdout, "\n")
 })
@@ -79,8 +78,6 @@ test("refused: no file, not an image, bad arguments", t => {
   writeFileSync(join(s.dir, "notes.txt"), "")
   assert.match(s.theme("nothing.png").stderr, /no such file/)
   assert.match(s.theme("notes.txt").stderr, /not a png, jpg or webp/)
-  assert.match(s.run("set").stderr, /usage/)
-  assert.match(s.run("next").stderr, /usage/)
   assert.match(s.theme("--next").stderr, /usage/)
   assert.ok(!existsSync(join(s.dir, "config/theme.json")))
 })
@@ -134,7 +131,7 @@ test("add and remove a file and a folder: only the paths are kept, no file is to
   const tree = () => readdirSync(s.dir, { recursive: true }).filter(f => !f.startsWith("config")).sort()
   const before = tree()
 
-  ok(s.run("set", file))
+  ok(s.theme(file))
   ok(s.theme("--add", "anywhere/one file.png"))
   ok(s.theme("--add", "~/album/"))
   ok(s.theme("--add", "~/album"))

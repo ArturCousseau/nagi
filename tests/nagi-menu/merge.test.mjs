@@ -74,11 +74,32 @@ test("extensions get a category at the end unless the tree names them; the user 
 test("the user's file over the shipped tree", () => {
   const r = M.mergeTree(items(), [
     { id: "capture.bar", hidden: true }, { id: "update", after: "capture" },
-    { id: "toggle.nightlight", label: "Night" }
+    { id: "toggle.magnify", label: "Zoom" }
   ])
   const { byId, t } = tree([], r)
   assert.equal(byId["capture.bar"], undefined)
   assert.equal(t.root.children[1].id, "update")
-  assert.equal(byId["toggle.nightlight"].label, "Night")
-  assert.equal(byId["toggle.nightlight"].command, "nagi toggle nightlight")
+  assert.equal(byId["toggle.magnify"].label, "Zoom")
+  assert.equal(byId["toggle.magnify"].command, "nagi dock magnify toggle")
+})
+
+test("a user's file that names an item Nagi took out: a warning at most, the rest as it was", () => {
+  const shipped = tree().t.root.children.map(c => c.id)
+  const gone = user => {
+    const w = []
+    const { t, byId, warnings } = tree([], M.mergeTree(items(), user, m => w.push(m)))
+    return { t, byId, warnings: w.concat(warnings) }
+  }
+  // changed, hidden, or a place to go after
+  const label = gone([{ id: "toggle.nightlight", label: "Night" }])
+  assert.equal(label.byId["toggle.nightlight"], undefined)
+  assert.equal(label.warnings.length, 1)
+  assert.match(label.warnings[0], /toggle\.nightlight/)
+  assert.deepEqual(gone([{ id: "toggle.nightlight", hidden: true }]).warnings, [])
+  const after = gone([{ id: "toggle.dnd", after: "toggle.nightlight" }])
+  assert.equal(after.byId["toggle.dnd"].parent, "toggle")
+  assert.equal(after.warnings.length, 1)
+  for (const r of [label, after]) assert.deepEqual(plain(r.t.root.children.map(c => c.id)), plain(shipped))
+  // a copy of the whole item stays the user's: its command says it is gone (tests/system/cli)
+  assert.equal(gone([{ id: "toggle", children: [{ id: "toggle.nightlight", label: "Nightlight", command: "nagi toggle nightlight" }] }]).byId["toggle.nightlight"].parent, "toggle")
 })

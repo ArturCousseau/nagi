@@ -37,9 +37,8 @@
       ]
     },
     {
-      "id": "toggle", "label": "Toggles", "icon": "swap", "tint": "yellow", "hint": "stay awake, mic, night light",
+      "id": "toggle", "label": "Toggles", "icon": "swap", "tint": "yellow", "hint": "stay awake, mic, dock",
       "children": [
-        { "id": "toggle.nightlight", "label": "Nightlight", "icon": "moon", "tint": "cyan", "section": "Display", "command": "nagi toggle nightlight" },
         { "id": "toggle.magnify", "label": "Dock magnification", "icon": "magnify", "tint": "blue", "section": "Display", "command": "nagi dock magnify toggle" },
         { "id": "toggle.dnd", "label": "Do not disturb", "icon": "bell-off", "tint": "yellow", "section": "Session", "command": "nagi notify dnd toggle" },
         { "id": "toggle.stay-awake", "label": "Stay awake", "icon": "eye", "tint": "green", "section": "Session", "command": "nagi idle inhibit toggle", "keywords": ["idle", "inhibit"] },

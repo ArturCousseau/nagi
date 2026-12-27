@@ -12,7 +12,7 @@ test("the shipped tree builds without warnings, with its categories", () => {
   assert.deepEqual(plain(t.root.children.map(c => c.label)),
     ["Capture", "Settings", "Install", "Remove", "Update", "Toggles"])
   assert.equal(t.byId.capture.children.length, 5)
-  assert.equal(t.byId.toggle.children.length, 6)
+  assert.equal(t.byId.toggle.children.length, 5)
   assert.equal(t.byId.settings.kind, "action")
   assert.equal(t.byId.settings.command, "nagi settings open")
   assert.equal(t.byId.style, undefined)

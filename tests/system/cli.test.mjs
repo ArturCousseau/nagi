@@ -307,6 +307,16 @@ test("default apps: roles, lists, get and set by xdg-mime / xdg-settings / setti
   assert.ok(!existsSync(join(dir, "xdg", "mimeapps.list")))
 })
 
+test("commands that are gone, or never were, say so", t => {
+  const { run } = setup(t)
+  for (const args of [["toggle", "nightlight"], ["style", "theme"], ["style", "font"], ["wallpaper"], ["wallpaper", "set", "/x.png"], ["nope"]]) {
+    const r = run(args)
+    assert.equal(r.status, 1, args.join(" "))
+    assert.equal(r.stderr, "nagi: no command '" + args[0] + "' (nagi help lists them)\n")
+    assert.equal(r.stdout, "")
+  }
+})
+
 test("nagi settings values of the seven pages, against the fake system", t => {
   const { ok, calls } = setup(t)
   const v = id => JSON.parse(ok(["settings", "values", id]))
@@ -323,7 +333,7 @@ test("nagi settings values of the seven pages, against the fake system", t => {
   assert.deepEqual([power.acDim.value, power.acLock.value, power.batterySuspend.value], ["240", "300", "600"])
   assert.equal(power.acDim.options, undefined, "the default is one of the options")
   const lang = v("language")
-  assert.deepEqual([lang.language.value, lang.timezone.value, lang.clock.value, lang.weekStart.value], ["en_US.UTF-8", "Europe/Lisbon", "24h", "sunday"])
+  assert.deepEqual([lang.language.value, lang.timezone.value, lang.clock.value, lang.weekStart.value], ["en_US.UTF-8", "Europe/Lisbon", "auto", "auto"])
   const apps = v("default-apps")
   assert.deepEqual(Object.keys(apps).sort(), ["audio", "browser", "editor", "files", "image", "mail", "pdf", "terminal", "video"])
   assert.equal(apps.editor.value, "test-editor.desktop")

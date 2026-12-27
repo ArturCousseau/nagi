@@ -266,6 +266,7 @@
 #   nagi theme wallpaper --list [--json] | thumbs the pictures offered and where each comes
 #                                                 from (nagi, custom, reference); thumbnails
 #   nagi locale [LANG|LC_…] [--json]              the locale variables (read only)
+#   nagi locale clock|week-start [--json]         what "Automatic" is in Settings > Date & time
 #   nagi default-app roles | list <role> [--json] | <role> | set <role> <desktop-id>
 #                                                 default apps: browser, files, editor, image,
 #                                                 video, audio, pdf, mail, terminal
@@ -349,9 +350,6 @@
 #   nagi keys apply | check [--json]              write <config>/hypr/keys.lua / what doctor says
 #   nagi keys migrate [--dry-run]                 move an older launcher.json's shortcuts to
 #                                                 keys.json (install.sh and nagi update do it)
-#   nagi toggle nightlight                        not implemented yet
-#   nagi wallpaper [set <file>|clear]             the older name of `nagi theme wallpaper`
-#   nagi style theme|font                         not implemented yet
 #   nagi install package|aur [name…]              packages, from the repositories or the AUR: with
 #                                                 no name, a search (tab: several); asks once
 #   nagi install tui [command] [name]             a terminal program as an app of the launcher
@@ -901,15 +899,6 @@ nagi_version() {
   local v
   v=$(head -1 "$NAGI_PATH/VERSION" 2>/dev/null || true)
   echo "${v:-unknown}"
-}
-
-not_implemented() { echo "nagi: not implemented yet: $*"; }
-
-# commands the menu already names, to be built later: <command> <what>, only logged
-cmd_planned() {
-  local cmd=$1 what=${2:-} known=$3
-  [[ -n $what && " $known " == *" $what "* && $# == 3 ]] || die "usage: nagi $cmd ${known// /|}"
-  not_implemented "$cmd $what"
 }
 
 # what logout runs: uwsm when it manages the session, else logind
@@ -3830,16 +3819,6 @@ theme_js() {
   exec env NAGI_PATH="$NAGI_PATH" NAGI_CONFIG_DIR="$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-theme.mjs" "$@"
 }
 
-# the older name of `nagi theme wallpaper`
-cmd_wallpaper() {
-  case "$#:${1:-}" in
-    0:) theme_js wallpaper ;;
-    2:set) theme_js wallpaper "$2" ;;
-    1:clear) theme_js wallpaper none ;;
-    *) die "usage: nagi wallpaper [set <file>|clear]" ;;
-  esac
-}
-
 # ── nagi-extras (extras/README.md, docs/agents/extras.md) ──
 # The shell knows no extra by name: it only looks in these folders. A later folder wins
 # for the same id; a built-in command always wins over an extra's.
@@ -3952,7 +3931,6 @@ main() {
     shell) shift; cmd_shell "$@" ;;
     doctor) shift; exec "$NAGI_PATH/bin/nagi-doctor" "$@" ;;
     about) cmd_about "${2:-}" ;;
-    wallpaper) shift; cmd_wallpaper "$@" ;;
     settings) shift; cmd_settings "$@" ;;
     launch) shift; cmd_launch "$@" ;;
     media) shift; cmd_media_any "$@" ;;
@@ -3966,8 +3944,6 @@ main() {
     overview) shift; cmd_overview "$@" ;;
     capture) shift; cmd_capture "$@" ;;
     record) shift; cmd_record "$@" ;;
-    toggle) shift; cmd_planned toggle "${1:-}" "nightlight" "${@:2}" ;;
-    style) shift; cmd_planned style "${1:-}" "theme font" "${@:2}" ;;
     install | remove) cmd_installer "$@" ;;
     update)
       if [[ $# == 2 && $2 == last ]]; then update_last; else cmd_installer "$@"; fi ;;
@@ -4013,6 +3989,7 @@ main() {
         shift
         NAGI_PATH="$NAGI_PATH" exec "$x" "$@"
       fi
+      [[ -z ${1:-} ]] || die "no command '$1' (nagi help lists them)"
       usage; exit 1 ;;
   esac
 }

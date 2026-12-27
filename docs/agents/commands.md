@@ -68,8 +68,7 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
   `nagi about [version|commit|license|quickshell|os|kernel|hyprland|repository]` (`repository` opens it in the browser).
 - The menu is the launcher's `nagi` extension: `nagi launcher open nagi` (`nagi menu [open|close|toggle]
   [capture|toggle]` is a short way in; `launcher-extensions.md`). `nagi trash put <path>`, `nagi open --editor|--folder <path>`,
-  `nagi app path <id>|paths`. `nagi toggle nightlight`
-  and `nagi style theme|font` only print "not implemented yet: …".
+  `nagi app path <id>|paths`.
   Screenshots and recording: `nagi capture …`, `nagi record …` (`capture.md`).
 - While the nested Hyprland runs there are **two** Nagi shells with the same path: `qs … -p`
   (log, ipc, kill) picks one without looking at the display. Use `bin/nagi` (it picks the

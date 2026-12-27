@@ -26,7 +26,7 @@ test("commands and menu items have the color of their settings page", () => {
   }
   walk(read("default/nagi/menu.json").items, "neutral")
   for (const [id, p] of [["capture.screenshots", "capture"], ["capture.settings", "capture"], ["settings", "general"], 
-    ["toggle.nightlight", "displays"], ["toggle.magnify", "dock"], ["toggle.dnd", "notifications"],
+    ["toggle.magnify", "dock"], ["toggle.dnd", "notifications"],
     ["toggle.stay-awake", "power"], ["toggle.mute", "sound"]])
     assert.equal(tints[id], page(p), id)
   for (const t of Object.values(tints)) assert.ok(NAMES.includes(t), t)
