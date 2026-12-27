@@ -90,11 +90,12 @@ Singleton {
     readonly property var labelOptions: ({ style: style, labels: labels })
   }
 
-  // the bar clock's format and the calendar's first day (settings.json clock.*): the choice,
+  // the clocks' format (bar, lock, notifications) and the calendar's first day (settings.json clock.*): the choice,
   // or the system locale's ("auto", the default; js/clock.js)
   readonly property QtObject clock: QtObject {
     readonly property string locale: Clock.localeName(Quickshell.env("LC_TIME"), Quickshell.env("LANG"))
     readonly property bool hour12: Clock.hour12(root.get("clock", "format"), locale)
+    readonly property string timeFormat: Clock.timeFormat(hour12)
     // 0 = Sunday, as Date.getDay()
     readonly property int firstDay: Clock.firstDay(root.get("clock", "weekStart"), locale)
   }

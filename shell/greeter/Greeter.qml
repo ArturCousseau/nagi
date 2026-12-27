@@ -6,6 +6,7 @@ import qs
 import qs.components
 import "js/auth.js" as Auth
 import "js/data.js" as Data
+import "../js/clock.js" as Clock
 import "../js/monitors.js" as Monitors
 
 // The greeter's state: who, which session, and the conversation (js/auth.js) with a
@@ -85,6 +86,21 @@ Singleton {
       try { p = String(JSON.parse(text()).primary || "") } catch (e) {}
       root.primary = p
     }
+  }
+
+  // the clock's format: the user's choice (settings.json clock.format), which install/greeter.sh
+  // copies to appearance.json, with the theme; none, or "auto": the system's locale
+  readonly property string clockChoice: {
+    try { return String(JSON.parse(appearanceFile.text()).clock.format || "") } catch (e) { return "" }
+  }
+  readonly property string timeFormat: Clock.timeFormat(Clock.hour12(clockChoice,
+    Clock.localeName(Quickshell.env("LC_TIME"), Quickshell.env("LANG"))))
+
+  FileView {
+    id: appearanceFile
+    path: root._path("NAGI_GREETER_APPEARANCE", Quickshell.shellDir + "/../appearance.json", "")
+    blockLoading: true
+    printErrors: false
   }
 
   function _place(text) {
@@ -236,6 +252,7 @@ Singleton {
   Component.onCompleted: {
     console.info("greeter: " + (demo ? "demo" : "greetd"))
     console.info("greeter: theme " + Theme.name)
+    console.info("greeter: clock " + new Date(2026, 0, 5, 16, 45).toLocaleString(Qt.locale("en_US"), timeFormat))
     // NAGI_GREETER_CONFIRM=reboot|poweroff, demo only: the confirmation open at start
     // (greeter_check, install/greeter-files.sh: the whole screen must load)
     const ask = Quickshell.env("NAGI_GREETER_CONFIRM")

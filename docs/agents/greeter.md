@@ -167,7 +167,11 @@ inside nested. Greetd itself gives the greeter `GREETD_SOCK`.
   instead (none: Shizuka). The old id `nagi-dark` is Shizuka; a theme the copy doesn't carry:
   a warning ("appearance.json asks for theme …") and Shizuka. The log says
   `greeter: theme <id>`.
-- `nagi greeter demo` writes your `appearance.theme` to a file of its own and passes it (what a
+- **The clock** (49d) goes the same way: `clock.format` `12h` or `24h` beside the theme in `appearance.json`
+  (`greeter_clock`); Automatic isn't written, and `Greeter.timeFormat` then follows the greeter's own
+  `LC_TIME` / `LANG` by the shell's rule (`js/clock.js`). The log says `greeter: clock <4:45 in the afternoon>`;
+  the doctor's `greeter-clock` warns when only that differs.
+- `nagi greeter demo` writes your `appearance.theme` (and `clock.format`) to a file of its own and passes it (what a
   reinstall would show); `nested greeter` the nested config's. `NAGI_GREETER_APPEARANCE=<file>`
   given: that file.
 - `install/greeter.sh` prints `theme: <id>`; the greeter's Hyprland background

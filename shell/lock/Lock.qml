@@ -83,7 +83,7 @@ Singleton {
       const until = root.demo !== "" ? (f && f.unlockTime > 0 ? Date.now() / 1000 + f.unlockTime : 0)
                                      : root.lockedUntil
       if (!(until > 0)) return "Too many attempts. Try again later."
-      return "Too many attempts. Try again at " + Qt.formatTime(new Date(until * 1000), "HH:mm") + "."
+      return "Too many attempts. Try again at " + new Date(until * 1000).toLocaleString(Qt.locale("en_US"), Settings.clock.timeFormat) + "."
     }
     return ""
   }

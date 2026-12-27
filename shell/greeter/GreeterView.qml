@@ -81,7 +81,7 @@ FocusScope {
     font.weight: Theme.font.displayWeight
     font.pixelSize: Theme.greeter.timeSize
     color: Theme.color.fgMuted
-    text: clock.date.toLocaleString(root.locale, "HH:mm")
+    text: clock.date.toLocaleString(root.locale, Greeter.timeFormat)
   }
 
   Label {
@@ -106,7 +106,7 @@ FocusScope {
       id: bigTime
       y: root.px(Theme.greeter.headerBaseline - baselineOffset)
       pixelSize: Theme.greeter.timeSize
-      text: clock.date.toLocaleString(root.locale, "HH:mm")
+      text: clock.date.toLocaleString(root.locale, Greeter.timeFormat)
     }
 
     Label {

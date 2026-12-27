@@ -127,6 +127,14 @@ test("the copy starts in the theme of its appearance.json: Akane, Shizuka, the o
   assert.equal(themed(t, null).theme, "nagi-shizuka")
 })
 
+// 49d: the clock follows the copied clock.format; none: the locale (greeter_check's is C: 24-hour)
+test("the greeter's clock: 12h and 24h from appearance.json, else the locale's", { skip: !quickshell && "no quickshell" }, t => {
+  const clock = a => (/greeter: clock (.+)/.exec(themed(t, a).text) || [])[1]
+  assert.equal(clock({ clock: { format: "12h" } }), "4:45 pm")
+  assert.equal(clock({ clock: { format: "24h" } }), "16:45")
+  assert.equal(clock({}), "16:45")
+})
+
 test("a theme the copy doesn't carry: the greeter falls back to Shizuka, with a warning", { skip: !quickshell && "no quickshell" }, t => {
   const r = themed(t, { appearance: { theme: "nagi-akane" } }, { dropAkane: true })
   assert.equal(r.theme, "nagi-shizuka")

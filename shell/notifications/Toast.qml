@@ -54,7 +54,7 @@ Item {
     const s = Math.max(0, (root.now - t) / 1000)
     if (s < 60) return "now"
     if (s < 3600) return Math.floor(s / 60) + " min"
-    return Qt.formatTime(new Date(t), "HH:mm")
+    return new Date(t).toLocaleString(Qt.locale("en_US"), Settings.clock.timeFormat)
   }
 
   NumberAnimation {

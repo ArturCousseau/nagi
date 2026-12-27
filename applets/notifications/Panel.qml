@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import qs
 import qs.components
 import qs.services
 
@@ -10,7 +11,7 @@ import qs.services
 //   list:   sections by day, newest first: "today", "yesterday", then the topbar's date
 //           ("Sat 28 Nov"), a divider between them. Each item: app icon in a square
 //           (AppIcon: the bell when there is none) · app name (applet.metaSize) ··· time
-//           (HH:MM, font.display); title (applet.itemSize, medium; stamp red when critical);
+//           (settings.json clock.format, font.display); title (applet.itemSize, medium; stamp red when critical);
 //           body (applet.secondarySize), at most notification.listBodyLines lines, elided.
 //           Hover = surfaceAlt, × instead of the time. Click = the default action (if any)
 //           and remove; × = remove. Past notification.listMaxHeight the list scrolls.
@@ -208,7 +209,7 @@ AppletPanel {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !hover.hovered
-                    text: Qt.formatTime(new Date(item.entry.time), "HH:mm")
+                    text: new Date(item.entry.time).toLocaleString(root.locale, Settings.clock.timeFormat)
                     font.family: root.theme.font.display
                     font.weight: root.theme.font.displayWeight
                     font.pixelSize: root.theme.applet.metaSize

@@ -3,7 +3,7 @@ import "../env-guard.mjs"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, rmSync, readFileSync } from "node:fs"
+import { mkdtempSync, readdirSync, writeFileSync, rmSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -71,4 +71,29 @@ test("Settings: Automatic by default, a choice, and back; the detail says what A
   assert.equal(run({ LANG: "C.UTF-8" }, "locale", "week-start"), "Automatic is Monday (no system locale)")
   assert.deepEqual(JSON.parse(run({}, "locale", "clock", "--json")), { locale: null, value: "24h" })
   assert.deepEqual(JSON.parse(run(us, "locale", "week-start", "--json")), { locale: "en_US", value: "sunday" })
+})
+
+test("every clock of Nagi writes the time through clock.format", () => {
+  assert.deepEqual([C.timeFormat(true), C.timeFormat(false)], ["h:mm ap", "HH:mm"])
+  const at = (h, m) => new Date(2026, 0, 5, h, m)
+  assert.deepEqual([[0, 5], [9, 0], [12, 0], [16, 45]].map(([h, m]) => [C.timeText(at(h, m), true), C.timeText(at(h, m), false)]),
+    [["12:05 am", "00:05"], ["9:00 am", "09:00"], ["12:00 pm", "12:00"], ["4:45 pm", "16:45"]])
+  // no format of its own in the QML: bar, lock, toasts, notifications panel, greeter
+  const qml = d => readdirSync(join(repo, d), { recursive: true }).filter(f => f.endsWith(".qml")).map(f => join(repo, d, f))
+  const own = [...qml("shell"), ...qml("applets")].filter(f => /["\s](HH|h):mm( ap)?"/.test(readFileSync(f, "utf8")))
+  assert.deepEqual(own, [])
+})
+
+test("the launcher's dates follow it too", t => {
+  const dir = mkdtempSync(join(tmpdir(), "nagi-clock-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const label = (settings, locale) => {
+    writeFileSync(join(dir, "settings.json"), JSON.stringify(settings))
+    return spawnSync(process.execPath, ["--input-type=module", "-e",
+      `import { dayLabel } from ${JSON.stringify(join(repo, "shell/launcher/lib/files.mjs"))}; const d = +new Date(2026, 0, 5, 16, 45); console.log(dayLabel(d, d))`],
+    { encoding: "utf8", env: { PATH: process.env.PATH, HOME: dir, NAGI_CONFIG_DIR: dir, LANG: locale } }).stdout.trim()
+  }
+  assert.equal(label({ clock: { format: "12h" } }, "pt_BR.UTF-8"), "Today 4:45 pm")
+  assert.equal(label({ clock: { format: "24h" } }, "en_US.UTF-8"), "Today 16:45")
+  assert.equal(label({}, "en_US.UTF-8"), "Today 4:45 pm")
 })

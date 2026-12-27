@@ -10,6 +10,7 @@ import { homedir } from "node:os"
 import * as paths from "./paths.mjs"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
+import vm from "node:vm"
 
 const HOME = process.env.HOME || homedir()
 export const REPO = join(dirname(fileURLToPath(import.meta.url)), "../../..")
@@ -211,12 +212,20 @@ export function sizeText(bytes) {
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-const pad = n => String(n).padStart(2, "0")
 const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 
+// the time as the bar writes it: settings.json clock.format, or the locale's (js/clock.js)
+let clock = null
 export function hhmm(ms) {
-  const d = new Date(ms)
-  return pad(d.getHours()) + ":" + pad(d.getMinutes())
+  if (!clock) {
+    const C = vm.createContext({})
+    vm.runInContext(readFileSync(new URL("../../js/clock.js", import.meta.url), "utf8"), C, { filename: "js/clock.js" })
+    let format
+    try { format = JSON.parse(readFileSync(join(process.env.NAGI_CONFIG_DIR || join(process.env.XDG_CONFIG_HOME || join(HOME, ".config"), "nagi"), "settings.json"), "utf8")).clock.format } catch { /* none: Automatic */ }
+    const hour12 = C.hour12(format, C.localeName(process.env.LC_TIME, process.env.LANG))
+    clock = date => C.timeText(date, hour12)
+  }
+  return clock(new Date(ms))
 }
 
 // 3 min ago · 2 h ago · yesterday · 4 days ago · 12 Nov · 12 Nov 2025

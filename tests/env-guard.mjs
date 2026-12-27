@@ -6,3 +6,7 @@ delete process.env.NAGI_PATH
 // then refuses a state, cache or trash folder that resolves inside the REAL home. A test that
 // forgets to redirect one (a Math test once wrote to ~/.local/state/nagi/math) fails instead.
 process.env.NAGI_TEST_GUARD = "1"
+// The clock's format follows the locale (settings.json clock.*, "auto"): one for every machine
+delete process.env.LC_ALL
+delete process.env.LC_TIME
+process.env.LANG = "C.UTF-8"

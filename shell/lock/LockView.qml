@@ -79,7 +79,7 @@ Item {
       bottomColor: Theme.color.valueBigBottom
       fadeStart: Theme.lock.timeStop
       letterSpacing: Theme.lock.timeSpacing
-      text: root.shownDate.toLocaleString(root.locale, "HH:mm")
+      text: root.shownDate.toLocaleString(root.locale, Settings.clock.timeFormat)
     }
 
     Label {
@@ -89,7 +89,7 @@ Item {
       font.weight: Theme.font.displayWeight
       font.pixelSize: Theme.lock.timeSize
       color: Theme.color.fg
-      text: root.shownDate.toLocaleString(root.locale, "HH:mm")
+      text: root.shownDate.toLocaleString(root.locale, Settings.clock.timeFormat)
     }
 
     Label {

@@ -39,6 +39,17 @@ function hour12(format, locale) {
   return format === "12h" ? true : format === "24h" ? false : ofLocale(locale).hour12
 }
 
+// the time as every clock of Nagi writes it (Qt's format; the lock, the greeter, the toasts)
+function timeFormat(hour12) {
+  return hour12 ? "h:mm ap" : "HH:mm"
+}
+
+// the same without Qt (the launcher's backends): "16:45", "4:45 pm"
+function timeText(date, hour12) {
+  const h = date.getHours(), m = (date.getMinutes() < 10 ? "0" : "") + date.getMinutes()
+  return hour12 ? (h % 12 || 12) + ":" + m + (h < 12 ? " am" : " pm") : (h < 10 ? "0" : "") + h + ":" + m
+}
+
 // clock.weekStart, as Date.getDay's number; anything but the two choices is "auto"
 function firstDay(weekStart, locale) {
   return weekStart === "sunday" ? 0 : weekStart === "monday" ? 1 : ofLocale(locale).firstDay

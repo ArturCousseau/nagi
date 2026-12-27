@@ -24,7 +24,7 @@ AppletWidget {
     font.weight: root.theme.font.displayWeight
     font.pixelSize: root.theme.size.text
     color: root.theme.color.fg
-    text: root.shownDate.toLocaleString(root.locale, Settings.clock.hour12 ? "ddd d MMM  h:mm ap" : "ddd d MMM  HH:mm")
+    text: root.shownDate.toLocaleString(root.locale, "ddd d MMM  " + Settings.clock.timeFormat)
   }
 
   SystemClock {

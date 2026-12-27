@@ -29,6 +29,13 @@ greeter_theme() {
   jq -r 'if (.appearance.theme | type) == "string" then .appearance.theme else "" end' "$1" 2>/dev/null || echo ""
 }
 
+# greeter_clock <settings.json>: the clock's format it names (clock.format: 12h or 24h), "" for
+# Automatic, which the greeter takes from the system's locale. Copied beside the theme
+greeter_clock() {
+  [[ -r $1 ]] || { echo ""; return 0; }
+  jq -r '.clock.format? | if . == "12h" or . == "24h" then . else "" end' "$1" 2>/dev/null || echo ""
+}
+
 # greeter_theme_id <id> [<config dir> <repo>]: the theme the greeter shows for it (Theme.qml's
 # renames and default). It never reads the home folder, so for a theme of the user's (47c,
 # <config dir>/themes) it is that one's base (shell/js/themes.js's rule: a theme of Nagi's,
