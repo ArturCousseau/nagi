@@ -10,6 +10,7 @@ LICENSE
 README.md
 THIRD_PARTY.md
 VERSION
+boot.sh
 install.sh
 packages.txt
 packages-aur.txt
@@ -48,7 +49,9 @@ bin/nagi-ui.sh
 bin/nagi-update
 install/greeter-files.sh
 install/greeter.sh
+install/hardware.sh
 install/pam.sh
+install/screen.sh
 
 # documentation of whoever uses Nagi
 docs/keys.md

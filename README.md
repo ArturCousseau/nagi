@@ -42,14 +42,26 @@ Work in progress, in daily use on one laptop.
 
 ## Installation
 
-1. Install CachyOS, choosing **Btrfs + Limine** (for snapshots), and update it
-   (`sudo pacman -Syu`).
-2. Clone this repository where you want it to stay, then run `./install.sh` from a TTY
-   (`./install.sh --dry-run` shows what it would do).
-3. Answer its root steps at the end (each is shown first), choose your apps (browser, files, editor,
-   viewers; `nagi apps setup` does it again later), and set up a login.
-   `nagi login-shell setup` chooses the terminal's shell: Zsh with Nagi's prompt, or Fish or Bash as they come.
-4. Reboot. `nagi doctor` tells what is still missing.
+1. Install CachyOS (x86_64): in its installer choose **No Desktop** and, for snapshots, **Btrfs + Limine**.
+2. Restart, log in on the text screen, and connect: a cable just works; for Wi-Fi run `nmtui`.
+3. Run
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/ArturCousseau/nagi/main/boot.sh | bash
+   ```
+
+   It shows what it found and what it will do before it changes anything. After **Install** it asks for your
+   password once, makes a snapshot, and installs everything. If it stops, run the same command again: it goes on from there.
+4. Restart: Nagi's login screen is there. Then, in a terminal (`SUPER + Return`), `nagi apps setup` chooses your apps
+   (browser, files, editor, viewers) and `nagi login-shell setup` the terminal's shell: Zsh with Nagi's prompt, or Fish or Bash as they come.
+
+`nagi doctor` tells what is missing. The whole output of the installation is in `~/.local/state/nagi/install.log`.
+
+Nagi goes to `~/.local/share/nagi/app`. To work on it, clone this repository where you want it to stay and run `./install.sh` there
+(`--dry-run` only shows what it would do).
+
+**Tested on real hardware:** AMD graphics. NVIDIA is prepared (CachyOS's own driver, the variables it needs) but not tried yet;
+Intel, laptops with two graphics cards and installing over Wi-Fi are not tested either. Tell how it went in an issue.
 
 ## Themes
 
