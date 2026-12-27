@@ -41,10 +41,10 @@ function list(binds) {
     .map(entry)
 }
 
-// the key caps of every bind with this description (outside a submap), as bound
-function capsOf(entries, description) {
+// the key caps of every bind with this description (outside a submap), as bound. hyper: combo.js
+function capsOf(entries, description, hyper) {
   return entries.filter(e => e.description === description && e.submap === "")
-    .map(e => caps(BIND_MODS.reduce((mask, m) => e.mods.indexOf(m[1]) >= 0 ? mask | m[0] : mask, 0), e.key))
+    .map(e => caps(BIND_MODS.reduce((mask, m) => e.mods.indexOf(m[1]) >= 0 ? mask | m[0] : mask, 0), e.key, hyper))
 }
 
 // combos bound more than once (same keys, submap and press / release) with different

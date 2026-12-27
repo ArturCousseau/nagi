@@ -3,7 +3,7 @@ import qs
 import qs.components
 
 // A shortcut's key: its caps, "Record hotkey" or "Recording…", and ↺ when it isn't the
-// default any more. A click or Enter records (the next key with HYPR / Ctrl / Alt / Super
+// default any more. A click or Enter records (the next key with Ctrl / Alt / Super
 // held; F1–F24, Print and XF86 alone), Backspace removes, Esc cancels. Read only: the caps.
 // General's rows load it (`row.bind`) with its own Tab stop; the Shortcuts table gives
 // `bindId`, keeps the keyboard itself (`tab: false`) and draws its cursor (`ring`).

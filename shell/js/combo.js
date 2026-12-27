@@ -1,11 +1,11 @@
-// Key combinations, one rule for the whole of Nagi: the launcher's shortcuts, `nagi keys`
-// and the key recorder. Read "HYPR + A", show it as key caps, find who holds it, and turn a
-// Qt key event into a combination. Plain JS, no Qt globals, no imports
-// (tests/shell/combo.test.mjs). Node loads it with vm (bin/nagi-keys.mjs, nagi-launcher.mjs).
+// Key combinations, one rule for the whole of Nagi: `nagi keys` and the key recorder. Read
+// "HYPR + A", show it as key caps, find who holds it, and turn a Qt key event into a
+// combination. Plain JS, no Qt globals, no imports (tests/shell/combo.test.mjs). Node loads
+// it with vm (bin/nagi-keys.mjs).
 
 // Hyprland's modifier bits (hyprctl binds' modmask)
 var MODS = { SHIFT: 1, CAPS: 2, CTRL: 4, CONTROL: 4, ALT: 8, MOD2: 16, MOD3: 32, SUPER: 64, WIN: 64, LOGO: 64, MOD4: 64, MOD5: 128 }
-var HYPR = 4 | 8 | 64   // CTRL + ALT + SUPER (a remapped Caps Lock)
+var HYPR = 4 | 8 | 64   // CTRL + ALT + SUPER (a remapped Caps Lock): always read, drawn only when told to
 
 // the order a combination is written in
 var WRITTEN = [["CTRL", 4], ["ALT", 8], ["SUPER", 64], ["SHIFT", 1], ["CAPS", 2], ["MOD2", 16], ["MOD3", 32], ["MOD5", 128]]
@@ -46,13 +46,13 @@ function read(spec) {
   return c ? { mods: c.mods, key: c.key.toUpperCase(), combo: written(c.mods, c.key) } : null
 }
 
-// "" when the combination may be a shortcut: a letter, digit or common key needs HYPR,
+// "" when the combination may be a shortcut: a letter, digit or common key needs
 // Ctrl, Alt or Super (Shift alone is typing); F1–F24, Print and XF86 keys may stand alone
 function problem(c) {
   if (!c) return "not a key combination"
   if ((c.mods & (4 | 8 | 64 | 128)) !== 0) return ""
   if (/^(F([1-9]|1[0-9]|2[0-4])|PRINT|XF86.+)$/.test(c.key)) return ""
-  return "needs HYPR, Ctrl, Alt or Super"
+  return "needs Ctrl, Alt or Super"
 }
 
 // the key left of 1: alt-tab binds it by code, a US layout calls it grave
@@ -75,17 +75,18 @@ var CAP_MODS = [[64, "Super"], [1, "Shift"], [4, "Ctrl"], [8, "Alt"]]
 var CAP_NAMES = { ESCAPE: "Esc", RETURN: "↵", SPACE: "Space", TAB: "Tab", COMMA: ",", PERIOD: ".", SLASH: "/",
   SEMICOLON: ";", MINUS: "-", EQUAL: "=" }
 
-// one combination as key caps: ["HYPR", "Space"]. CTRL + ALT + SUPER together are one key
-function caps(mods, key) {
-  const hypr = (mods & HYPR) === HYPR
+// one combination as key caps: ["Super", "Space"]. hyper (who uses the HYPR scheme): CTRL + ALT
+// + SUPER together are one key, "HYPR"
+function caps(mods, key, hyper) {
+  const hypr = hyper === true && (mods & HYPR) === HYPR
   const held = (hypr ? ["HYPR"] : []).concat(CAP_MODS.filter(m => (mods & m[0]) !== 0 && !(hypr && (m[0] & HYPR))).map(m => m[1]))
   const k = String(key)
   return held.concat([CAP_NAMES[k.toUpperCase()] || (k.length === 1 ? k.toUpperCase() : k)])
 }
 
-function capsFor(spec) {
+function capsFor(spec, hyper) {
   const c = _split(spec)
-  return c ? caps(c.mods, c.key) : []
+  return c ? caps(c.mods, c.key, hyper) : []
 }
 
 // ------------------------------------------------------------------ the recorder (Qt keys)
@@ -124,21 +125,18 @@ function isModifier(code) {
           0x01000028, 0x01000029, 0x0100002a, 0x0100003a, 0x01001103].indexOf(code) >= 0
 }
 
-// the keys held + the key → { combo: "HYPR + SHIFT + D" } or { error }
+// the keys held + the key → { combo: "CTRL + ALT + SUPER + SHIFT + D" } or { error }
 function recorded(ctrl, alt, meta, shift, code) {
   const name = keyName(code)
   if (name === "") return { error: "That key can't be a hotkey" }
   const parts = []
-  if (ctrl && alt && meta) parts.push("HYPR")
-  else {
-    if (ctrl) parts.push("CTRL")
-    if (alt) parts.push("ALT")
-    if (meta) parts.push("SUPER")
-  }
+  if (ctrl) parts.push("CTRL")
+  if (alt) parts.push("ALT")
+  if (meta) parts.push("SUPER")
   if (shift) parts.push("SHIFT")
   parts.push(name)
   const combo = parts.join(" + ")
-  if (problem(parse(combo)) !== "") return { error: "Hold HYPR, Ctrl, Alt or Super too" }
+  if (problem(parse(combo)) !== "") return { error: "Hold Ctrl, Alt or Super too" }
   return { combo: combo }
 }
 

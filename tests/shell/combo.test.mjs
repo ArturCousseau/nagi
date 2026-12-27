@@ -14,15 +14,17 @@ test("read and write: HYPR, the order, names; a bad one is null", () => {
   assert.equal(C.read("ALT + code:49").key, "CODE:49")
 })
 
-test("caps: HYPR is one key", () => {
-  assert.deepEqual(plain(C.capsFor("HYPR + SHIFT + SPACE")), ["HYPR", "Shift", "Space"])
+test("caps: CTRL + ALT + SUPER is one key, HYPR, only for the hyper scheme", () => {
+  assert.deepEqual(plain(C.capsFor("HYPR + SHIFT + SPACE", true)), ["HYPR", "Shift", "Space"])
+  assert.deepEqual(plain(C.capsFor("HYPR + SHIFT + SPACE")), ["Super", "Shift", "Ctrl", "Alt", "Space"])
+  assert.deepEqual(plain(C.capsFor("SUPER + A", true)), ["Super", "A"])
   assert.deepEqual(plain(C.capsFor("SUPER + CTRL + C")), ["Super", "Ctrl", "C"])
   assert.deepEqual(plain(C.capsFor("XF86AudioMute")), ["XF86AudioMute"])
 })
 
 test("without a modifier: F1–F24, Print and XF86 only; Shift alone is typing", () => {
   for (const ok of ["F1", "F24", "PRINT", "XF86AudioPlay", "SHIFT + F5", "SUPER + A"]) assert.equal(C.problem(C.parse(ok)), "", ok)
-  for (const no of ["A", "1", "SPACE", "comma", "SHIFT + A", "RETURN"]) assert.match(C.problem(C.parse(no)), /needs HYPR/, no)
+  for (const no of ["A", "1", "SPACE", "comma", "SHIFT + A", "RETURN"]) assert.match(C.problem(C.parse(no)), /needs Ctrl, Alt or Super/, no)
 })
 
 test("conflicts: by modifiers and key, whatever the case; code:49 is the key left of 1", () => {
@@ -33,12 +35,12 @@ test("conflicts: by modifiers and key, whatever the case; code:49 is the key lef
 })
 
 test("the recorder: keys held, Esc, Backspace, modifiers alone", () => {
-  assert.equal(C.record(true, true, true, true, 0x44).combo, "HYPR + SHIFT + D")
+  assert.equal(C.record(true, true, true, true, 0x44).combo, "CTRL + ALT + SUPER + SHIFT + D")
   assert.equal(C.record(false, false, false, false, 0x01000009).combo, "PRINT")
   assert.equal(C.record(false, false, false, false, 0x01000072).combo, "XF86AudioRaiseVolume")
   assert.equal(C.record(false, false, false, false, 0x01000034).combo, "F5")
-  assert.match(C.record(false, false, false, false, 0x44).error, /Hold HYPR/)
-  assert.match(C.record(false, false, false, true, 0x44).error, /Hold HYPR/)
+  assert.match(C.record(false, false, false, false, 0x44).error, /^Hold Ctrl, Alt or Super too$/)
+  assert.match(C.record(false, false, false, true, 0x44).error, /^Hold Ctrl, Alt or Super too$/)
   assert.equal(C.record(false, false, false, false, 0x01000000).cancel, true)
   assert.equal(C.record(false, false, false, false, 0x01000003).remove, true)
   assert.equal(C.record(false, false, true, false, 0x01000022).wait, true)

@@ -11,9 +11,8 @@ function rows(ext, cmd, prefs, alias, caps, state, query) {
   const st = state || {}
   const list = []
   list.push({ id: "hotkey", kind: "hotkey", group: "Command", title: "Hotkey",
-    description: st.recording ? "Press the new keys · Esc cancels"
-      : st.message ? st.message : "Press Enter to record a new one",
-    warn: !st.recording && !!st.message && st.warn === true,
+    description: st.message ? st.message : st.recording ? "Press the new keys · Esc cancels" : "Press Enter to record a new one",
+    warn: !!st.message && st.warn === true,
     value: "", keys: st.recording ? [] : caps || [], hint: st.recording ? "Recording…" : (caps || []).length ? "" : "None" })
   list.push({ id: "alias", kind: "alias", group: "Command", title: "Alias", description: "",
     value: alias || "", keys: [], hint: alias ? "" : "None" })
