@@ -5,6 +5,8 @@
 //   const r = await runSteps({ title: ["Setup", "Default apps"], steps, summary })
 //   r.status: "done" (confirmed) | "nothing" (there was nothing to change) | "cancelled";  r.answers: { id: … }
 //
+// The place ("2 of 8") is on the right of the title; with a single step there is none.
+//
 //   step      { id, label, about, many, options, start, answer, more }
 //     about     one line: what it is for
 //     many      several can be marked: the answer is a list
@@ -265,7 +267,7 @@ export class Steps {
     }
     const list = this.optionLines().slice(this.top, this.top + shown)
     if (has.apart && this.options.at(-1).last) list.splice(-1, 0, blank)
-    const top = [...(has.air ? [blank] : []), ...(has.header ? [this.header(`${this.at + 1} of ${this.steps.length}`)] : []), ...(has.gapHeader ? [blank] : []), ...(has.done ? this.answered(has.done) : []),
+    const top = [...(has.air ? [blank] : []), ...(has.header ? [this.header(this.steps.length > 1 ? `${this.at + 1} of ${this.steps.length}` : "")] : []), ...(has.gapHeader ? [blank] : []), ...(has.done ? this.answered(has.done) : []),
       ...(has.gapDone ? [blank] : []), ...head.slice(0, has.head), ...(has.gapHead ? [blank] : []), ...list, ...(has.gapNote ? [blank] : []), ...note.slice(0, has.note)]
     const bottom = [...(has.next ? [[["    "], [cut(waiting, this.right - LABEL), DIM]]] : []), ...(has.rule ? [this.rule()] : []), ...keys.slice(0, has.keys)]
     return [...top, ...Array(Math.max(0, H - top.length - bottom.length)).fill(blank), ...bottom]

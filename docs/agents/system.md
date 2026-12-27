@@ -150,7 +150,7 @@ const { status, answers } = await runSteps({
 })                                          // status: done | nothing | cancelled; answers: { shell: "zsh" }
 ```
 
-Every field is in the file's header: `many` (marks), `more` (a question that depends on the answer, inside the same step), `locked`, `blocked`
+The place in the title ("2 of 8") only with more than one step. Every field is in the file's header: `many` (marks), `more` (a question that depends on the answer, inside the same step), `locked`, `blocked`
 (with the reason), `last` ("None"). `options`, `answer` and `more` are called at each drawing: compute before, never run a command there. After it, `stepLines` prints the
 same lines for the result.
 

@@ -22,7 +22,7 @@ const steps = [
     options: () => [o("red"), o("green", { tag: "in use" }), o("blue", { blocked: "no paint left" }), o("none", { last: true })] },
   { id: "size", label: "Size", about: "How big", start: () => "s3", options: () => Array.from({ length: 6 }, (_, i) => o("s" + (i + 1))) },
 ]
-const r = await runSteps({ title: ["Test", "Steps"], steps, summary: said => {
+const r = await runSteps({ title: ["Test", "Steps"], steps: process.env.ONE ? steps.slice(1, 2) : steps, summary: said => {
   if (process.env.FAIL) throw new Error("it broke")
   const n = said.color !== "green"
   return { changes: n ? { color: ["+ paint"] } : {}, total: "1 thing", yes: "Paint", nothing: n ? "" : "Nothing to change.",
@@ -196,6 +196,18 @@ test("low and narrow: the answers and the next ones give way before the options,
   await m.keys("home", "down", "down")
   await resize(24, 80)
   assert.equal(screen.text, all)
+})
+
+test("a single step has no place to tell; the summary keeps its name", async t => {
+  const m = await demo(t, { env: { ONE: "1" } }), { screen } = m
+  assert.match(screen.text, /^\n {2}凪 {2}Test › Steps *\n\n {2}■ Color {3}Just one\n/)
+  assert.doesNotMatch(screen.text, /\d of \d/)
+  await m.keys("up", "enter")
+  assert.match(screen.text, /Test › Steps +Summary\n/)
+  await m.keys("esc")
+  assert.doesNotMatch(screen.text, /\d of \d/)
+  m.send("\x03")
+  assert.equal((await m.over(0)).status, "cancelled")
 })
 
 test("without a terminal it doesn't open", () => {
