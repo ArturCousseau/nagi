@@ -998,7 +998,7 @@ function udisksctl() {
 // fzf and gum (bin/nagi-ui.sh) with $NAGI_FAKE_ANSWERS, a JSON list: each question takes the
 // next one. None left: it fails with 99 and says so in the log, "unexpected question".
 // "cancel" (every one) = Esc. fzf: [the first word, or field, of the lines to choose]. gum confirm:
-// "yes" / "no"; "back" is Esc where a screen takes it (--expect). input: the text (null: the value offered).
+// "yes" / "no"; input: the text (null: the value offered).
 // Without that variable the shims run the real ones.
 function answer() {
   const file = process.env.NAGI_FAKE_ANSWERS
@@ -1018,11 +1018,9 @@ function fzf() {
   const lines = (args.includes("--ansi") ? text.replace(/\x1b\[[0-9;]*m/g, "") : text).split("\n").filter(Boolean)
   logEvent({ event: "offered", lines })
   const a = [answer()].flat()   // one word: ui_choose's
-  const expect = args.includes("--expect=esc")
-  if (expect && a[0] === "back") return out("esc\n" + lines[0])
   const hit = a.map(n => lines.find(l => l.split(/\s+/)[0] === n || l.split("\t").some(f => f.trim() === n)))
   if (hit.includes(undefined)) die("fake fzf: not in the list: " + a, 98)
-  out((expect ? "\n" : "") + hit.join("\n"))
+  out(hit.join("\n"))
 }
 
 function gum() {

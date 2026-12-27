@@ -71,22 +71,16 @@ ui_fzf() {
 }
 
 # ui_pick <title> <what Enter does> [--keys=<more keys, "alt-p preview">] [--name=<field with the
-# name, 1>] [--one] [--esc=<what Esc does, cancel>] [fzf options…]: the lines of stdin → the chosen ones.
-# --one: only one. --few=<text>: a short list, the text where the search would be.
+# name, 1>] [fzf options…]: the lines of stdin → the chosen ones.
 # The window, on a screen of its own: the title, fzf (search, list, preview), then at the bottom,
 # always there, a line, the marked ones and the keys. The title and the bottom are drawn here
 # (ui_frame): fzf would put them in the list, indented, and above the preview
 ui_pick() {
   local title=$1 verb=$2 keys='' name=1 a draw rows=24 columns=80 bottom status=0 screen=0
   local -a options=()
-  # ui_footer reads them, also from inside fzf
-  local -x UI_ONE='' UI_ESC=cancel
   shift 2
   for a in "$@"; do
     case $a in
-      --one) UI_ONE=1 options+=(--no-multi) ;;
-      --few=*) options+=(--disabled --no-info --prompt="${a#*=}" --bind=j:down,k:up,change:clear-query) ;;
-      --esc=*) UI_ESC=${a#*=} ;;
       --keys=*) keys=${a#*=} ;;
       --name=*) name=${a#*=} ;;
       *) options+=("$a") ;;
@@ -162,25 +156,21 @@ ui_footer() {
     else
       line+="${line:+ · }$key"
     fi
-  done < <([[ -n ${UI_ONE:-} ]] || echo "tab select"; echo "enter $verb"; [[ -z $keys ]] || printf '%s\n' "${keys// · /$'\n'}"; echo "esc ${UI_ESC:-cancel}")
+  done < <(printf '%s\n' "tab select" "enter $verb"; [[ -z $keys ]] || printf '%s\n' "${keys// · /$'\n'}"; echo "esc cancel")
   printf '\e[2m%s\e[0m\n' "$line"
 }
 
-# ui_confirm [--danger|--back] <question> <yes> [no]: 0 on a yes. --back: "no" is a step back (status
-# 2), Esc still cancels. --danger: a red question, and "no" is chosen (the button stays neutral: gum has one color for both, and a red "Cancel" misleads)
+# ui_confirm [--danger] <question> <yes> [no]: 0 on a yes. --danger: a red question, and "no" is
+# chosen (the button stays neutral: gum has one color for both, and a red "Cancel" misleads)
 ui_confirm() {
-  local danger=0 back=0 status=0
-  case $1 in
-    --danger) danger=1; shift ;;
-    --back) back=1; shift ;;
-  esac
+  local danger=0 status=0
+  if [[ $1 == --danger ]]; then danger=1; shift; fi
   ui_need gum || return 1
   local -a look=(--prompt.foreground= --selected.foreground=0 --selected.background=7
     --unselected.foreground= --unselected.background= --default=true)
   ((!danger)) || look=(--prompt.foreground=1 --selected.foreground=0 --selected.background=7
     --unselected.foreground= --unselected.background= --default=false)
   gum confirm --no-show-help "${look[@]}" --affirmative="$2" --negative="${3:-Cancel}" -- "$1" || status=$?
-  ((!back || status != 1)) || return 2
   ((status == 0)) || return "$UI_CANCELLED"
 }
 
