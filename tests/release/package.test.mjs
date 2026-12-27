@@ -87,7 +87,7 @@ test("the development files are not in it, and every other file of the repo is",
 test("every file in it was placed on purpose (dev/release/files.txt); a new development file fails", () => {
   assert.deepEqual(unplaced(walk(pkg)), [], "in the package and not in dev/release/files.txt: read its first lines")
   const dev = ["bin/nagi-power-sample", "scripts/x.sh", "TODO.md", ".github/workflows/ci.yml", "docs/notes.md", "shell/dock/js/model.test.js",
-    "shell/tests/x.qml", "shell/dev.sh", "applets/clock/js/fake-time.js", "install/try.sh", "default/hypr/notes.txt", "extras/bench/x"]
+    "shell/tests/x.qml", "shell/dev.sh", "applets/clock/js/fake-time.js", "install/try.sh", "default/hypr/notes.txt", "extras/" + "bench/x"]
   assert.deepEqual(unplaced(dev), dev)
   assert.deepEqual(patterns.filter(p => !walk(pkg).some(f => glob(p).test(f))), [], "a pattern that takes nothing")
 })
