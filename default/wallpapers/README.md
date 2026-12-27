@@ -8,7 +8,8 @@ shown while the user has chosen none; `default/nagi/settings.json` has the last 
 - `src/<name>.mjs`: art drawn by code, for what SVG can't keep the same in every renderer (the
   grain of `nagi-sun-akane`, Nagi Akane's own). `draw(width, height)` gives the pixels; fixed seed.
 - `<name>/<width>x<height>.png`: 1920x1080, 2560x1440, 3440x1440. Generated, never edited by hand:
-  `dev/bin/nagi-dev wallpapers` (needs `rsvg-convert`; a few minutes, the `quiet` ones are slow).
+  `dev/bin/nagi-dev wallpapers` (needs `rsvg-convert`, from the package `librsvg`: only for this, so
+  not in `packages.txt`; a few minutes, the `quiet` ones are slow).
 
 - `lock/<name>/<width>x<height>.png`: another picture of the same art (44d: Akane's lock screen, the
   sun bigger and lower, as the canvas has it). The same script writes it (`variants` in

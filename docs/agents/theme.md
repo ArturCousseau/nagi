@@ -117,7 +117,7 @@ in the code. `nagi theme apps` generates and applies; `--reset` takes out; `stat
 `bin/nagi-theme-wallpaper.mjs`; the shell draws it (`shell/wallpaper/`). State: `theme.json` `wallpaper` (`""`:
 the plain color; no key: the active theme's own, `themes/<id>/theme.json` `wallpaper` (`nagi theme wallpaper default` goes back to it), else `nagi-horizon-ocean` of `default/nagi/settings.json`), watched by `Settings.qml`, so it applies at once and at login, and `wallpaperRefs`
 (`[{ "path", "folder" }]`). `settings.json` `wallpaper` is read only while `theme.json` has none, and dropped on
-the first set. `nagi wallpaper set|clear` is the older name.
+the first set.
 
 **Rule (40b2): never a wallpaper folder in the home or in Pictures.** Nagi makes none, looks in none by itself,
 and never copies, moves or deletes a picture.
@@ -130,7 +130,8 @@ and never copies, moves or deletes a picture.
 
 - **Per screen:** the setting is one path; for one of Nagi's, `source.js` `sized()` draws the size of the screen's
   ratio (the smallest that covers it, else the largest). The user's own pictures are one file for every screen.
-- **Art:** `default/wallpapers/src/*.svg`; `dev/bin/nagi-dev wallpapers` renders the PNGs (versioned). Wider: the
+- **Art:** `default/wallpapers/src/*.svg`; `dev/bin/nagi-dev wallpapers` renders the PNGs (versioned; needs `rsvg-convert`, package
+  `librsvg`: only for development, not in `packages.txt`). Wider: the
   full-width pieces span it, the rest keeps its size at the same fraction of the width (anchors in
   `dev/wallpapers.mjs`). License: `branding/LICENSE`.
 - The one in use is listed wherever it is. `--list [--json]`: `origin`, `folder`, `missing`, `removable`.

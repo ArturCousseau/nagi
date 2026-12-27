@@ -87,8 +87,10 @@ test("first run, then a second one that changes nothing", t => {
     assert.equal(readFileSync(join(s.config, f), "utf8"), readFileSync(join(repo, "default", f), "utf8"))
   assert.ok(c.includes("gsettings set org.gnome.desktop.interface color-scheme prefer-dark"))
   assert.ok(c.includes("gsettings set org.gnome.desktop.interface icon-theme Gruvbox-Plus-Dark"))
-  for (const p of ["qt6ct", "papirus-icon-theme", "adw-gtk-theme", "inotify-tools"])
+  for (const p of ["qt6ct", "noto-fonts-emoji", "adw-gtk-theme", "inotify-tools"])
     assert.ok(pac.split(" ").includes(p), p)
+  // optional, or only for development
+  for (const p of ["papirus-icon-theme", "librsvg"]) assert.ok(!pac.split(" ").includes(p), p)
   assert.match(first.stdout, /skipped: run it by hand/)
   assert.match(first.stdout, /sudo '.*\/install\/greeter\.sh'/)
 

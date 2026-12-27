@@ -231,7 +231,10 @@ function status(json) {
 function setIcons(asked, color, json) {
   refuseRealInNested()
   const name = asked === OVERLAY ? baseTheme() : asked
-  if (!themes().some(t => t.value === name)) fail("no icon theme '" + name + "' (nagi theme icons list)")
+  if (!themes().some(t => t.value === name))
+    fail(/^Papirus(-Dark|-Light)?$/.test(name)
+      ? "the icon theme '" + name + "' is not installed: sudo pacman -S --needed papirus-icon-theme"
+      : "no icon theme '" + name + "' (nagi theme icons list)")
   const state = readState()
   const keep = color === null ? state.folderColor || "" : color === "default" ? "" : color
   if (color !== null && color !== "default") {

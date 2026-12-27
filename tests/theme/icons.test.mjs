@@ -95,6 +95,17 @@ test("an unknown theme is refused and changes nothing", t => {
   assert.match(read("xdg/qt6ct/qt6ct.conf"), /icon_theme=Papirus-Dark/)
 })
 
+test("Papirus is optional: not installed, it isn't offered and the refusal says how to get it", t => {
+  const { sh, read, icons } = setup(t)
+  sh("Gruvbox-Plus-Dark")
+  rmSync(join(icons, "Papirus-Dark"), { recursive: true })
+  assert.deepEqual(JSON.parse(sh("list", "--json").stdout).map(x => x.value), ["Gruvbox-Plus-Dark"])
+  const r = sh("Papirus-Dark")
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /'Papirus-Dark' is not installed: sudo pacman -S --needed papirus-icon-theme/)
+  assert.equal(JSON.parse(read("config/theme.json")).iconTheme, "Gruvbox-Plus-Dark")
+})
+
 test("status says when the places differ", t => {
   const { sh, dir } = setup(t)
   sh("Gruvbox-Plus-Dark")
