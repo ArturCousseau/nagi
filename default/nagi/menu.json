@@ -12,30 +12,28 @@
     },
     { "id": "settings", "label": "Settings", "icon": "gear", "command": "nagi settings open", "keywords": ["preferences", "configure", "style", "appearance", "display", "dock", "bar"] },
     {
-      "id": "install", "label": "Install", "icon": "plus", "tint": "green", "hint": "packages, web apps",
+      "id": "install", "label": "Install", "icon": "plus", "tint": "green", "hint": "packages, TUIs, web apps",
       "children": [
-        { "id": "install.package", "label": "Package", "icon": "package", "command": "nagi install package", "keywords": ["pacman"] },
-        { "id": "install.aur", "label": "AUR package", "icon": "package", "command": "nagi install aur", "keywords": ["paru"] },
-        { "id": "install.webapp", "label": "Web app", "icon": "globe", "tint": "orange", "command": "nagi install webapp" },
-        { "id": "install.theme", "label": "Theme", "icon": "pencil", "tint": "orange", "command": "nagi install theme" },
-        { "id": "install.applet", "label": "Applet", "icon": "window", "tint": "cyan", "command": "nagi install applet" }
+        { "id": "install.package", "label": "Package", "icon": "package", "command": "nagi install package --terminal", "keywords": ["pacman"] },
+        { "id": "install.aur", "label": "AUR Package", "icon": "package", "command": "nagi install aur --terminal", "keywords": ["yay"] },
+        { "id": "install.tui", "label": "TUI", "icon": "terminal", "tint": "cyan", "command": "nagi install tui --terminal", "keywords": ["terminal", "program"] },
+        { "id": "install.webapp", "label": "Web App", "icon": "globe", "tint": "orange", "command": "nagi install webapp --terminal", "keywords": ["site", "url"] }
       ]
     },
     {
-      "id": "remove", "label": "Remove", "icon": "minus", "hint": "packages, web apps",
+      "id": "remove", "label": "Remove", "icon": "minus", "hint": "packages, TUIs, web apps",
       "children": [
-        { "id": "remove.package", "label": "Package", "icon": "package", "command": "nagi remove package", "keywords": ["uninstall"] },
-        { "id": "remove.webapp", "label": "Web app", "icon": "globe", "tint": "orange", "command": "nagi remove webapp", "keywords": ["uninstall"] },
-        { "id": "remove.theme", "label": "Theme", "icon": "pencil", "tint": "orange", "command": "nagi remove theme", "keywords": ["uninstall"] },
-        { "id": "remove.applet", "label": "Applet", "icon": "window", "tint": "cyan", "command": "nagi remove applet", "keywords": ["uninstall"] }
+        { "id": "remove.package", "label": "Package", "icon": "package", "command": "nagi remove package --terminal", "keywords": ["uninstall", "aur"] },
+        { "id": "remove.tui", "label": "TUI", "icon": "terminal", "tint": "cyan", "command": "nagi remove tui --terminal", "keywords": ["uninstall", "terminal", "program"] },
+        { "id": "remove.webapp", "label": "Web App", "icon": "globe", "tint": "orange", "command": "nagi remove webapp --terminal", "keywords": ["uninstall", "site"] }
       ]
     },
     {
-      "id": "update", "label": "Update", "icon": "refresh", "tint": "blue", "hint": "system, firmware",
+      "id": "update", "label": "Update", "icon": "refresh", "tint": "blue", "hint": "system, AUR, firmware",
       "children": [
-        { "id": "update.system", "label": "System", "icon": "package", "command": "nagi update system", "keywords": ["upgrade", "packages"] },
-        { "id": "update.nagi", "label": "Nagi", "icon": "refresh", "command": "nagi update nagi" },
-        { "id": "update.firmware", "label": "Firmware", "icon": "monitor", "command": "nagi update firmware" }
+        { "id": "update.system", "label": "System", "icon": "package", "command": "nagi update system --terminal", "keywords": ["upgrade", "packages"] },
+        { "id": "update.aur", "label": "AUR Packages", "icon": "package", "command": "nagi update aur --terminal", "keywords": ["upgrade", "yay"] },
+        { "id": "update.firmware", "label": "Firmware", "icon": "monitor", "command": "nagi update firmware --terminal", "keywords": ["fwupd", "bios"] }
       ]
     },
     {

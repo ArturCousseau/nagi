@@ -1,0 +1,802 @@
+#!/usr/bin/env bash
+# nagi install package|aur, nagi remove package, nagi update aur|firmware: packages in the
+# terminal, searched with fzf and asked about once. docs/agents/system.md, "Installers".
+#
+#   nagi-packages install package|aur [name…]
+#   nagi-packages remove package [name…]
+#   nagi-packages update aur [name…] | update firmware
+#   nagi-packages _preview repo|aur|pkgbuild|installed <name> [repo]    what fzf shows
+#   nagi-packages _in-repos <name>                    exit 0 when a repository has it
+#   nagi-packages _owner <file>                       the package that owns a file
+#
+# Exit: 0 all done, 1 something failed or was refused, 130 cancelled.
+# After the one confirmation nothing is asked: pacman and the AUR helper take the default
+# answer of each question (--noconfirm), which is not always "yes": a conflict fails, it is
+# never forced. Never `-Sy` without `-u`. No snapshot here: snap-pac makes them.
+#
+# Log: $NAGI_STATE_DIR/install.log. NAGI_SUDO_KEEPALIVE (tests): seconds between two renewals
+# of sudo's ticket (50). NAGI_SYSROOT (tests) stands in for / where modules are read.
+
+set -uo pipefail
+
+NAGI_PATH="${NAGI_PATH:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+SELF="$NAGI_PATH/bin/nagi-packages"
+STATE_DIR="${NAGI_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nagi}"
+LOG="$STATE_DIR/install.log"
+SYSROOT=${NAGI_SYSROOT:-}
+# shellcheck source=bin/nagi-ui.sh
+. "$NAGI_PATH/bin/nagi-ui.sh"
+
+# the tools' output is read here: in English whatever the session's language is
+export LC_ALL=C.UTF-8
+
+die() { echo "nagi: $*" >&2; exit 1; }
+usage() { die "usage: nagi install package|aur [name…] | nagi remove package [name…] | nagi update aur [name…] | nagi update firmware"; }
+
+WORK="" KEEPALIVE=""
+cleanup() {
+  [[ -z $KEEPALIVE ]] || kill "$KEEPALIVE" 2>/dev/null
+  [[ -z $WORK ]] || rm -rf -- "$WORK"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+
+cancelled() { echo "Cancelled."; exit "$UI_CANCELLED"; }
+
+# a question's status: 130 → cancelled, anything else but 0 → the tool failed (it said why)
+answered() {
+  case $1 in
+    0) ;;
+    "$UI_CANCELLED") cancelled ;;
+    *) exit 1 ;;
+  esac
+}
+
+# ------------------------------------------------------------------ names and lists
+
+valid_name() { [[ $1 =~ ^[A-Za-z0-9@_+][A-Za-z0-9@._+-]*$ ]]; }
+
+# OK / FAILED (with WHY) of this run, in order
+OK=() FAILED=()
+declare -A WHY=()
+fail() { FAILED+=("$1"); WHY[$1]=$2; }
+
+# the names given, without repeats; a bad one goes to the failures. Sets NAMES
+take_names() {
+  local n
+  local -A seen=()
+  NAMES=()
+  for n in "$@"; do
+    [[ -z ${seen[x$n]:-} ]] || continue
+    seen[x$n]=1
+    if valid_name "$n"; then NAMES+=("$n"); else fail "$n" "not a package name"; fi
+  done
+}
+
+# "repo name version [installed]", a name once: the first repository is the one pacman takes
+sync_list() { pacman -Sl 2>/dev/null | awk '!seen[$2]++'; }
+
+# REPO_OF[name] of every package in the repositories
+declare -A REPO_OF=()
+read_repos() {
+  local repo name rest
+  while read -r repo name rest; do REPO_OF[$name]=$repo; done < <(sync_list)
+  ((${#REPO_OF[@]})) || die "pacman has no package lists (nagi update gets them)"
+}
+
+HELPER=""
+find_helper() {
+  local h
+  for h in yay paru; do
+    if command -v "$h" >/dev/null; then HELPER=$h; return 0; fi
+  done
+  return 1
+}
+
+need_helper() {
+  find_helper && return 0
+  echo "The AUR needs a helper, and neither yay nor paru is installed. To get yay:"
+  if sync_list | awk '$2 == "yay" { found = 1 } END { exit !found }'; then
+    echo "  nagi install package yay"
+  else
+    echo "  sudo pacman -S --needed git base-devel"
+    echo "  git clone https://aur.archlinux.org/yay-bin.git && cd yay-bin && makepkg -si"
+  fi
+  exit 1
+}
+
+# the options that make the helper take the default of its own questions too
+helper_quiet() {
+  case $HELPER in
+    yay)
+      printf '%s\n' --noconfirm --answerclean None --answerdiff None --answeredit None
+      # the user's own config may answer "yes" to conflicts: not here
+      ! grep -Eqs '"useask"[[:space:]]*:[[:space:]]*true' "${XDG_CONFIG_HOME:-$HOME/.config}/yay/config.json" || echo --useask=false ;;
+    paru) printf '%s\n' --noconfirm --skipreview --nouseask ;;
+  esac
+}
+
+human() { numfmt --to=iec-i --suffix=B --format='%.1f' "${1:-0}" 2>/dev/null || echo "$1 B"; }
+
+# "3 packages"
+count() { if (($1 == 1)); then echo "1 $2"; else echo "$1 $2s"; fi; }
+
+# names in columns' width, indented
+listed() { printf '%s\n' "$*" | fold -s -w 76 | sed 's/^/    /; s/ *$//'; }
+
+# ------------------------------------------------------------------ running, and why it failed
+
+work_dir() {
+  [[ -z $WORK ]] || return 0
+  WORK=$(mktemp -d) || die "no temporary folder"
+  ERRORS=$WORK/errors
+}
+
+start_log() {
+  mkdir -p "$STATE_DIR"
+  [[ ! -L $LOG ]] || die "$LOG is a link: not written"
+  # the last runs, not the history of the machine
+  if [[ -f $LOG ]] && (($(stat -c %s "$LOG") > 1048576)); then
+    tail -c 262144 "$LOG" >"$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+  fi
+  printf '\n════ %s  %s\n' "$(date '+%F %T')" "$*" >>"$LOG"
+}
+
+to_log() { sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/.*\r\(.\)/\1/' "$ERRORS" >>"$LOG"; }
+
+# run <cmd…>: pacman keeps the terminal (its progress bars); what it says on stderr is also in
+# $ERRORS and in the log. tee -i: Ctrl+C ends the command, not the pipe under it
+run() {
+  local status
+  printf '\n$ %s\n' "$*" >>"$LOG"
+  { "$@" 2>&1 1>&3 3>&- | tee -i "$ERRORS" >&2; status=${PIPESTATUS[0]}; } 3>&1
+  to_log
+  return "$status"
+}
+
+# the same for a build: everything it prints (a compiler's error may be on stdout)
+run_all() {
+  local status
+  printf '\n$ %s\n' "$*" >>"$LOG"
+  "$@" 2>&1 | tee -i "$ERRORS"
+  status=${PIPESTATUS[0]}
+  to_log
+  return "$status"
+}
+
+# why the last run failed, in a few words, from what it said
+reason() {
+  local said line
+  said=$(cat "$ERRORS")
+  has() { grep -Eqi "$1" <<<"$said"; }
+  if has 'unable to lock database|database is locked|could not lock|/db\.lck'; then
+    echo "pacman is busy: another install or update is running"
+  elif has 'are in conflict|conflicting (files|dependencies)|package conflicts|exists in filesystem|conflicts? .*(noconfirm|resolve)'; then
+    line=$(grep -Eio -m1 '[^ :]+ and [^ ]+ are in conflict|[^ ]+ exists in filesystem.*' <<<"$said")
+    echo "conflict: ${line:-it cannot live with something installed}"
+  elif has 'returned error: 404|invalid or corrupted package|signature from .* is (unknown|invalid|marginal)|could not satisfy dependencies'; then
+    echo "the package list is out of date: run nagi update, then try again"
+  elif has 'could not resolve host|name resolution|no such host|failed to connect|couldn.t connect|network is unreachable|connection (timed out|refused|reset)|operation too slow|dial tcp|error sending request'; then
+    echo "no network"
+  elif has 'failed retrieving file|failed to retrieve some files'; then
+    echo "the package list is out of date: run nagi update, then try again"
+  elif has 'target not found|no aur package found|could not find all required packages|unable to satisfy dependency'; then
+    line=$(grep -Eio -m1 "(target not found|no aur package found for|unable to satisfy dependency):? .*" <<<"$said")
+    echo "${line:-not found}"
+  elif has 'validity check|could not download sources|failure while downloading|unknown public key|one or more pgp'; then
+    echo "its sources could not be downloaded or checked"
+  elif has 'a failure occurred in|error making|failed to build|could not resolve all dependencies|==> error'; then
+    line=$(grep -Eio -m1 'a failure occurred in [a-z]+' <<<"$said")
+    echo "it did not build${line:+ (${line,,}())}"
+  else
+    line=$(grep -Ei -m1 'error' <<<"$said")
+    echo "${line:-it failed without saying why}"
+  fi | tr -d '\000-\010\013-\037' | cut -c1-160
+}
+
+# the password once, kept valid until this script ends, however it ends
+start_sudo() {
+  sudo -v || die "sudo said no: nothing was changed"
+  local parent=$$
+  (
+    # its own nap is ended with it; the parent gone (even killed): it ends by itself
+    trap 'kill "$nap" 2>/dev/null; exit' TERM
+    trap '' INT
+    while kill -0 "$parent" 2>/dev/null; do
+      sleep "${NAGI_SUDO_KEEPALIVE:-50}" &
+      nap=$!
+      wait "$nap"
+      sudo -n -v || exit
+    done
+  ) </dev/null >/dev/null 2>&1 &
+  KEEPALIVE=$!
+}
+
+failures() {
+  local n
+  for n in "${FAILED[@]}"; do printf '    %s: %s\n' "${n//[[:cntrl:]]/?}" "${WHY[$n]}"; done
+}
+
+# before the question: what will not even be tried
+show_skipped() {
+  ((${#FAILED[@]})) || return 0
+  echo "  Skipped"
+  failures
+}
+
+# finish <past> <command to try again>: what was done, what was not and why
+finish() {
+  local n
+  local -a again=()
+  echo
+  if ((${#OK[@]})); then
+    ui_bold "$1 (${#OK[@]})"
+    echo
+    listed "${OK[@]}"
+  fi
+  ((${#FAILED[@]})) || return 0
+  ui_red "Failed (${#FAILED[@]})"
+  echo
+  failures
+  for n in "${FAILED[@]}"; do ! valid_name "$n" || again+=("$n"); done
+  ((!${#again[@]})) || echo "  Try again: $2 ${again[*]}"
+  [[ ! -f $LOG ]] || echo "  Log: ${LOG/#"$HOME"/\~}"
+  return 1
+}
+
+# ------------------------------------------------------------------ install package
+
+# what `pacman -S` would bring for these names: "repo name version size" lines, without root and
+# without touching anything. A name that cannot be worked out: "! name"
+plan_repo() {
+  local n out
+  if out=$(pacman -S --needed --noconfirm --print-format 'nagi %r %n %v %s' -- "$@" 2>/dev/null); then
+    sed -n 's/^nagi //p' <<<"$out"
+    return
+  fi
+  for n in "$@"; do
+    out=$(pacman -S --needed --noconfirm --print-format 'nagi %r %n %v %s' -- "$n" 2>&1) || echo "! $n"
+    sed -n 's/^nagi //p' <<<"$out"
+  done | awk '$1 == "!" || !seen[$2]++'
+}
+
+installed_size() { # of these packages, in bytes, from the package lists
+  pacman -Si -- "$@" 2>/dev/null | awk '
+    /^Name / { name = $3 }
+    /^Installed Size/ && !seen[name]++ {
+      split("B KiB MiB GiB TiB", u); f = 1
+      for (i = 1; i <= 5; i++) { if ($5 == u[i]) break; f *= 1024 }
+      total += $4 * f
+    }
+    END { printf "%.0f\n", total }'
+}
+
+install_repo() {
+  local n repo name version size status=0 picked
+  ui_header Install Package
+  take_names "$@"
+  if ((!$#)); then
+    # < <(…), not a pipe: a choice made before the list ended is not a failure
+    picked=$(ui_pick "$(ui_title Install Package)" install --nth=1 --tiebreak=begin,index \
+        --footer='tab select · enter install · alt-p preview · esc cancel' \
+        --preview="$(printf %q "$SELF") _preview repo {1} {2}" --preview-window='down,55%,wrap,border-top' \
+        --bind='alt-p:toggle-preview' \
+      < <(sync_list | awk '{ printf "%-36s %-20s %s\n", $2, $1, ($4 != "" ? "installed" : "") }')) || status=$?
+    answered "$status"
+    mapfile -t NAMES < <(awk '{ print $1 }' <<<"$picked")
+  fi
+  read_repos
+  local -a targets=() main=() deps=() have=()
+  for n in "${NAMES[@]}"; do
+    if [[ -n ${REPO_OF[$n]:-} ]]; then targets+=("$n")
+    else fail "$n" "not in the repositories (in the AUR? nagi install aur $n)"
+    fi
+  done
+  if ((!${#targets[@]})); then
+    finish Installed "nagi install package"
+    return
+  fi
+
+  local -A chosen=() coming=() unclear=()
+  local download=0
+  for n in "${targets[@]}"; do chosen[$n]=1; done
+  while read -r repo name version size; do
+    if [[ $repo == '!' ]]; then unclear[$name]=1; continue; fi
+    coming[$name]=1
+    download=$((download + size))
+    if [[ -n ${chosen[$name]:-} ]]; then main+=("$name $version"); else deps+=("$name"); fi
+  done < <(plan_repo "${targets[@]}")
+  local -a todo=()
+  for n in "${targets[@]}"; do
+    if [[ -n ${coming[$n]:-} || -n ${unclear[$n]:-} ]]; then todo+=("$n"); else have+=("$n"); fi
+  done
+  if ((${#have[@]})); then
+    echo "  Already installed"
+    listed "${have[@]}"
+  fi
+  if ((!${#todo[@]})); then
+    echo "Nothing to install."
+    ((!${#FAILED[@]})) || finish Installed "nagi install package"
+    return
+  fi
+
+  if ((${#main[@]})); then
+    echo "  $(count ${#main[@]} package)"
+    printf '    %s\n' "${main[@]}"
+  fi
+  if ((${#deps[@]})); then
+    echo "  $(if ((${#deps[@]} == 1)); then echo "1 dependency"; else echo "${#deps[@]} dependencies"; fi)"
+    listed "${deps[@]}"
+  fi
+  if ((${#coming[@]})); then
+    echo "  Download $(human "$download") · on disk $(human "$(installed_size "${!coming[@]}")")"
+  fi
+  if ((${#unclear[@]})); then
+    echo "  pacman sees a problem with these (they may fail):"
+    listed "${!unclear[@]}"
+  fi
+  show_skipped
+  echo
+  ui_confirm "Install $(count ${#todo[@]} package)?" Install || { answered $?; }
+
+  work_dir
+  start_log "nagi install package ${todo[*]}"
+  start_sudo
+  if run sudo pacman -S --needed --noconfirm -- "${todo[@]}"; then
+    OK=("${todo[@]}")
+  elif ((${#todo[@]} == 1)); then
+    fail "${todo[0]}" "$(repo_reason "${todo[0]}")"
+  else
+    printf '\nTogether they failed: one at a time now.\n'
+    for n in "${todo[@]}"; do
+      echo
+      if run sudo pacman -S --needed --noconfirm -- "$n"; then OK+=("$n"); else fail "$n" "$(repo_reason "$n")"; fi
+    done
+  fi
+  finish Installed "nagi install package"
+}
+
+# pacman names the two packages of a conflict on stdout, which stays the terminal's: asked again
+# (nothing is installed by --print)
+repo_reason() {
+  local why
+  why=$(reason)
+  if [[ $why == conflict:* ]] && ! grep -Eqi 'are in conflict|exists in filesystem' "$ERRORS"; then
+    pacman -S --noconfirm --print -- "$1" 2>&1 | grep -Ei 'are in conflict' >"$ERRORS"
+    [[ ! -s $ERRORS ]] || why=$(reason)
+  fi
+  echo "$why"
+}
+
+# ------------------------------------------------------------------ install aur, update aur
+
+# "name|version|votes|dependencies…" for each of these names the AUR has
+aur_info() {
+  "$HELPER" -Siia "$@" 2>"$WORK/info-errors" | awk '
+    function flush() { if (name != "") print name "|" version "|" votes "|" deps; name = version = votes = deps = "" }
+    /^[A-Za-z]/ { i = index($0, ":"); key = substr($0, 1, i - 1); sub(/ +$/, "", key); value = substr($0, i + 1); sub(/^ +/, "", value) }
+    /^ / { value = $0; sub(/^ +/, "", value) }
+    /^$/ { next }
+    /^Name / { flush(); name = value }
+    key == "Version" && /^V/ { version = value }
+    key == "Votes" && /^V/ { votes = value }
+    (key == "Depends On" || key == "Make Deps" || key == "Check Deps") && value != "None" { deps = deps " " value }
+    END { flush() }'
+}
+
+# aur_run <Installed|Updated> <command to try again> <name…>: each one by itself
+aur_run() {
+  local past=$1 retry=$2 n
+  shift 2
+  local -a quiet
+  mapfile -t quiet < <(helper_quiet)
+  start_log "$retry $*"
+  start_sudo
+  for n in "$@"; do
+    printf '\n%s\n' "$(ui_bold "── $n")"
+    if run_all "$HELPER" -S "${quiet[@]}" "aur/$n"; then
+      if pacman -Qq -- "$n" >/dev/null 2>&1; then OK+=("$n"); else fail "$n" "$HELPER ended without installing it"; fi
+    else
+      fail "$n" "$(reason)"
+    fi
+  done
+  finish "$past" "$retry"
+}
+
+AUR_FOOTER='tab select · enter %s · alt-p preview · alt-b PKGBUILD · esc cancel'
+# alt-b goes to the PKGBUILD and back: the preview's label says which one is there
+aur_pick() { # aur_pick <title> <verb>
+  local me footer
+  me=$(printf %q "$SELF")
+  # shellcheck disable=SC2059
+  footer=$(printf "$AUR_FOOTER" "$2")
+  ui_pick "$1" "$2" --nth=1 --tiebreak=begin,index --footer="$footer" \
+    --preview="$me _preview aur {1}" --preview-window='down,55%,wrap,border-top' --preview-label=' Info ' \
+    --bind='alt-p:toggle-preview' \
+    --bind="alt-b:transform:if [[ \$FZF_PREVIEW_LABEL == *PKGBUILD* ]]; then echo 'change-preview-label( Info )+change-preview($me _preview aur {1})'; else echo 'change-preview-label( PKGBUILD )+change-preview($me _preview pkgbuild {1})'; fi"
+}
+
+install_aur() {
+  local n status=0 picked name version votes deps d
+  ui_header Install "AUR Package"
+  ((EUID != 0)) || die "run it as yourself: packages are not built as root"
+  need_helper
+  work_dir
+  take_names "$@"
+  if ((!$#)); then
+    "$HELPER" -Slqa >"$WORK/names" 2>"$ERRORS"
+    if [[ ! -s $WORK/names ]]; then
+      echo "The AUR's list did not come: $(reason)"
+      return 1
+    fi
+    pacman -Qmq >"$WORK/foreign" 2>/dev/null
+    picked=$(aur_pick "$(ui_title Install "AUR Package")" install \
+      < <(awk 'FILENAME == ARGV[1] { have[$1] = 1; next } { printf "%-44s %s\n", $1, ($1 in have ? "installed" : "") }' "$WORK/foreign" "$WORK/names")) || status=$?
+    answered "$status"
+    mapfile -t NAMES < <(awk '{ print $1 }' <<<"$picked")
+  fi
+  if ((!${#NAMES[@]})); then
+    finish Installed "nagi install aur"
+    return
+  fi
+
+  local -A found=()
+  local -a targets=() all_deps=()
+  while IFS='|' read -r name version votes deps; do
+    found[$name]="$version${votes:+ · $votes votes}"
+    for d in $deps; do all_deps+=("$d"); done
+  done < <(aur_info "${NAMES[@]}")
+  if ((!${#found[@]})); then
+    cp "$WORK/info-errors" "$ERRORS"
+    if [[ $(reason) == "no network" ]]; then
+      for n in "${NAMES[@]}"; do fail "$n" "no network"; done
+      finish Installed "nagi install aur"
+      return
+    fi
+  fi
+  for n in "${NAMES[@]}"; do
+    if [[ -n ${found[$n]:-} ]]; then targets+=("$n")
+    elif sync_list | awk -v n="$n" '$2 == n { f = 1 } END { exit !f }'; then fail "$n" "not in the AUR, it is in the repositories: nagi install package $n"
+    else fail "$n" "not in the AUR"
+    fi
+  done
+  if ((!${#targets[@]})); then
+    finish Installed "nagi install aur"
+    return
+  fi
+
+  echo "  $(count ${#targets[@]} "AUR package"), built here"
+  for n in "${targets[@]}"; do echo "    $n ${found[$n]}"; done
+  local -a missing=()
+  if ((${#all_deps[@]})); then mapfile -t missing < <(pacman -T -- "${all_deps[@]}" 2>/dev/null | sort -u); fi
+  if ((${#missing[@]})); then
+    echo "  Dependencies not installed yet, to use or to build it (and what they need)"
+    listed "${missing[@]}"
+  fi
+  echo "  The size is only known once it is built. AUR packages are made by users, not by Arch."
+  show_skipped
+  echo
+  ui_confirm "Install $(count ${#targets[@]} "AUR package")?" Install || { answered $?; }
+  aur_run Installed "nagi install aur" "${targets[@]}"
+}
+
+update_aur() {
+  local n line name old arrow new rest status=0 picked
+  ui_header Update "AUR Packages"
+  ((EUID != 0)) || die "run it as yourself: packages are not built as root"
+  need_helper
+  work_dir
+  take_names "$@"
+  local -A foreign=() native=() newer=()
+  while read -r n; do foreign[$n]=1; done < <(pacman -Qmq 2>/dev/null)
+  while read -r n; do native[$n]=1; done < <(pacman -Qnq 2>/dev/null)
+  # a package of the repositories alone would leave the system half updated: said before asking the AUR
+  local -a asked=() targets=()
+  for n in "${NAMES[@]}"; do
+    if [[ -n ${native[$n]:-} ]]; then fail "$n" "from the repositories: Arch does not support updating a part of the system. Run nagi update"
+    elif [[ -z ${foreign[$n]:-} ]]; then fail "$n" "not installed: nagi install aur $n"
+    else asked+=("$n")
+    fi
+  done
+  if (($#)) && ((!${#asked[@]})); then
+    finish Updated "nagi update aur"
+    return
+  fi
+  local list
+  list=$("$HELPER" -Qua --color never 2>"$ERRORS") || true
+  # both helpers exit 1 with nothing to say, too
+  if [[ -z $list ]] && grep -qiE 'error|failed|could not|timeout' "$ERRORS"; then
+    echo "The AUR could not be checked: $(reason)"
+    return 1
+  fi
+  while read -r name old arrow new rest; do
+    [[ $arrow == "->" ]] && valid_name "$name" && newer[$name]="$old → $new"
+  done <<<"$list"
+  if (($#)); then
+    for n in "${asked[@]}"; do
+      if [[ -n ${newer[$n]:-} ]]; then targets+=("$n"); else echo "  $n has no new version."; fi
+    done
+  elif ((${#newer[@]})); then
+    picked=$(aur_pick "$(ui_title Update "AUR Packages")" update \
+      < <(for n in "${!newer[@]}"; do printf '%-36s %s\n' "$n" "${newer[$n]}"; done | sort)) || status=$?
+    answered "$status"
+    mapfile -t targets < <(awk '{ print $1 }' <<<"$picked")
+  fi
+  if ((!${#targets[@]})); then
+    ((${#newer[@]})) || echo "Every AUR package is up to date."
+    ((!${#FAILED[@]})) || finish Updated "nagi update aur"
+    return
+  fi
+  echo "  $(count ${#targets[@]} "AUR package"), built here"
+  for n in "${targets[@]}"; do echo "    $n  ${newer[$n]}"; done
+  show_skipped
+  echo
+  ui_confirm "Update $(count ${#targets[@]} "AUR package")?" Update || { answered $?; }
+  aur_run Updated "nagi update aur" "${targets[@]}"
+}
+
+# ------------------------------------------------------------------ remove package
+
+# PROTECTED[name]: what Nagi or the machine cannot lose, and why. By the installed name:
+# `pacman -Q hyprland` answers hyprland-git when that is what provides it
+declare -A PROTECTED=()
+protect() { # protect <why> <name…>
+  local why=$1 n
+  shift
+  (($#)) || return 0
+  while read -r n; do
+    [[ -n ${PROTECTED[$n]:-} ]] || PROTECTED[$n]=$why
+  done < <(pacman -Qq -- "$@" 2>/dev/null)
+}
+
+read_protected() {
+  local f bin
+  local -a names
+  protect "it is the base system" base
+  mapfile -t names < <(cat "$SYSROOT/usr/lib/modules/$(uname -r)/pkgbase" 2>/dev/null)
+  if ((${#names[@]})); then
+    protect "it is the kernel in use" "${names[@]}"
+  else
+    # updated since the boot: the running one's folder is gone, so none of them is touched
+    mapfile -t names < <(cat "$SYSROOT"/usr/lib/modules/*/pkgbase 2>/dev/null)
+    protect "it may be the kernel in use" "${names[@]}"
+  fi
+  protect "it starts the machine (bootloader)" limine limine-mkinitcpio-hook limine-dracut-support \
+    limine-entry-tool limine-snapper-sync grub refind syslinux systemd
+  if find_helper; then
+    bin=$(command -v "$HELPER")
+    mapfile -t names < <(pacman -Qqo -- "$bin" 2>/dev/null)
+    protect "it is the AUR helper" "${names[@]:-$HELPER}"
+  fi
+  for f in packages.txt packages-aur.txt; do
+    mapfile -t names < <(sed 's/#.*//' "$NAGI_PATH/$f" | awk 'NF { print $1 }')
+    protect "Nagi needs it" "${names[@]}"
+  done
+}
+
+# removal <name…>: "name version size" of all that leaves; else the reason in $ERRORS, status 1
+removal() {
+  local out
+  if ! out=$(pacman -Rns --noconfirm --print-format 'nagi %n %v %s' -- "$@" 2>&1); then
+    printf '%s\n' "$out" >"$ERRORS"
+    return 1
+  fi
+  sed -n 's/^nagi //p' <<<"$out"
+}
+
+removal_reason() {
+  local by
+  by=$(grep -Eo 'required by [^ ]+' "$ERRORS" | awk '{ print $3 }' | sort -u | paste -sd' ')
+  if [[ -n $by ]]; then echo "needed by ${by// /, }"; else reason; fi
+}
+
+guarded() { # the protected names among "name version size" lines
+  local name rest
+  while read -r name rest; do [[ -z ${PROTECTED[$name]:-} ]] || echo "$name"; done <<<"$1"
+}
+
+BLOCKED=()
+block() { # block <name> <the protected one that would leave>
+  BLOCKED+=("$1")
+  if [[ $1 == "$2" ]]; then WHY[$1]=${PROTECTED[$2]}
+  else WHY[$1]="$2 would leave with it, and ${PROTECTED[$2]}"
+  fi
+}
+
+show_blocked() {
+  local n
+  ((${#BLOCKED[@]})) || return 0
+  ui_bold "Not removed (${#BLOCKED[@]})"
+  echo
+  for n in "${BLOCKED[@]}"; do printf '    %s: %s\n' "$n" "${WHY[$n]}"; done
+  echo "  To remove it anyway, on your own: sudo pacman -Rns ${BLOCKED[*]}"
+  echo "  If Nagi needs it, nagi doctor will report it as missing from then on."
+}
+
+remove_repo() {
+  local n status=0 picked lines hit
+  ui_header Remove Package
+  work_dir
+  take_names "$@"
+  if ((!$#)); then
+    pacman -Qmq >"$WORK/foreign" 2>/dev/null
+    picked=$(ui_pick "$(ui_title Remove Package)" remove --nth=1 --tiebreak=begin,index \
+        --footer='tab select · enter remove · alt-p preview · esc cancel' \
+        --preview="$(printf %q "$SELF") _preview installed {1}" --preview-window='down,55%,wrap,border-top' \
+        --bind='alt-p:toggle-preview' \
+      < <(pacman -Qe 2>/dev/null | awk 'FILENAME == ARGV[1] { aur[$1] = 1; next } { printf "%-36s %-28s %s\n", $1, $2, ($1 in aur ? "aur" : "") }' "$WORK/foreign" -)) || status=$?
+    answered "$status"
+    mapfile -t NAMES < <(awk '{ print $1 }' <<<"$picked")
+  fi
+  read_protected
+  local -a left=() go=() again=()
+  for n in "${NAMES[@]}"; do
+    # the exact name: a provided one is another package
+    if [[ $(pacman -Qq -- "$n" 2>/dev/null) != "$n" ]]; then fail "$n" "not installed"
+    elif [[ -n ${PROTECTED[$n]:-} ]]; then block "$n" "$n"
+    else left+=("$n")
+    fi
+  done
+
+  # all of them at once; if that breaks something or takes a protected one, as many as can go:
+  # one that is needed by another of the list goes in after it, so until a round adds none
+  if ((${#left[@]})); then
+    if lines=$(removal "${left[@]}") && [[ -z $(guarded "$lines") ]]; then
+      go=("${left[@]}")
+    else
+      local added=1
+      while ((added && ${#left[@]})); do
+        added=0
+        again=()
+        for n in "${left[@]}"; do
+          if lines=$(removal "${go[@]}" "$n") && [[ -z $(guarded "$lines") ]]; then go+=("$n"); added=1
+          else again+=("$n")
+          fi
+        done
+        left=("${again[@]}")
+      done
+      for n in "${left[@]}"; do
+        if lines=$(removal "${go[@]}" "$n"); then
+          hit=$(guarded "$lines" | head -1)
+          block "$n" "$hit"
+        else
+          fail "$n" "$(removal_reason)"
+        fi
+      done
+    fi
+  fi
+
+  if ((!${#go[@]})); then
+    show_blocked
+    ((!${#FAILED[@]})) || finish Removed "nagi remove package"
+    return 1
+  fi
+  lines=$(removal "${go[@]}") || die "$(removal_reason)"
+  local -A chosen=()
+  local -a main=() with=()
+  local name version size freed=0
+  for n in "${go[@]}"; do chosen[$n]=1; done
+  while read -r name version size; do
+    freed=$((freed + size))
+    if [[ -n ${chosen[$name]:-} ]]; then main+=("$name $version"); else with+=("$name"); fi
+  done <<<"$lines"
+  echo "  $(count ${#main[@]} package)"
+  printf '    %s\n' "${main[@]}"
+  if ((${#with[@]})); then
+    echo "  ${#with[@]} more that nothing else needs"
+    listed "${with[@]}"
+  fi
+  echo "  Frees $(human "$freed"). Their system config files go too."
+  echo
+  if ((${#BLOCKED[@]})); then show_blocked; echo; fi
+  if ((${#FAILED[@]})); then show_skipped; echo; fi
+  ui_confirm --danger "Remove $(count $((${#main[@]} + ${#with[@]})) package)?" Remove || { answered $?; }
+
+  start_log "nagi remove package ${go[*]}"
+  start_sudo
+  if run sudo pacman -Rns --noconfirm -- "${go[@]}"; then
+    OK=("${go[@]}")
+  else
+    local why
+    why=$(removal_reason)
+    for n in "${go[@]}"; do fail "$n" "$why"; done
+  fi
+  finish Removed "nagi remove package" || status=1
+  ((!${#BLOCKED[@]})) || status=1
+  return "$status"
+}
+
+# ------------------------------------------------------------------ update firmware
+
+update_firmware() {
+  local status=0 json
+  ui_header Update Firmware
+  if ! command -v fwupdmgr >/dev/null; then
+    echo "Firmware updates need fwupd, which is not installed."
+    echo
+    "$SELF" install package fwupd || exit $?
+    command -v fwupdmgr >/dev/null || die "fwupdmgr is still not there"
+    echo
+  fi
+  # 2: the list is recent already
+  fwupdmgr refresh || status=$?
+  ((status == 0 || status == 2)) || echo "The firmware list could not be refreshed: this is what was known before."
+  status=0
+  fwupdmgr get-updates --no-unreported-check --no-metadata-check --no-remote-check || status=$?
+  # 2: nothing to do, 3: no device it can update
+  if ((status == 2 || status == 3)); then
+    echo "No firmware to update."
+    return 0
+  fi
+  ((status == 0)) || die "fwupdmgr could not list the updates"
+  json=$(fwupdmgr get-updates --json 2>/dev/null) || json='{}'
+  echo
+  ui_confirm "Update the firmware listed above?" Update || { answered $?; }
+  status=0
+  fwupdmgr update --assume-yes --no-reboot-check --no-unreported-check || status=$?
+  if ((status == 2)); then
+    echo "No firmware to update."
+    return 0
+  fi
+  ((status == 0)) || die "fwupdmgr: the update failed"
+  echo
+  ui_bold "Firmware updated."
+  echo
+  if jq -e '[.Devices[]?.Flags[]?] | any(. == "needs-shutdown")' >/dev/null 2>&1 <<<"$json"; then
+    echo "Turn the machine off and on again to finish it."
+  elif jq -e '[.Devices[]?.Flags[]?] | any(. == "needs-reboot")' >/dev/null 2>&1 <<<"$json"; then
+    echo "Restart the machine to finish it."
+  fi
+}
+
+# ------------------------------------------------------------------ what fzf shows
+
+preview() {
+  local kind=$1 name=$2 repo=${3:-}
+  valid_name "$name" || return 1
+  case $kind in
+    repo) pacman -Si -- "${repo:+$repo/}$name" ;;
+    installed) pacman -Qi -- "$name" ;;
+    aur | pkgbuild)
+      find_helper || return 1
+      # a request each: not for every line the cursor goes through
+      sleep 0.2
+      if [[ $kind == pkgbuild ]]; then
+        "$HELPER" -Gp "$name"
+        return
+      fi
+      # what helps to trust it comes first
+      "$HELPER" -Siia "$name" | awk '
+        /^$/ { next }
+        { if ($0 !~ /^ /) top = ($0 ~ /^(Description|Version|Votes|Popularity|Maintainer|Last Modified|Out-of-date|Out Of Date) *:/)
+          if (top) first = first $0 "\n"; else rest = rest $0 "\n" }
+        END { printf "%s\n%s", first, rest }' ;;
+    *) return 1 ;;
+  esac
+}
+
+# ------------------------------------------------------------------ run
+
+(($#)) || usage
+ui_nested_guard || exit 1
+command -v pacman >/dev/null || die "needs pacman"
+verb="$1 ${2:-}"
+case $verb in
+  "_in-repos "*) sync_list | awk -v n="${2:-}" '$2 == n { f = 1 } END { exit !f }'; exit ;;
+  "_owner "*) pacman -Qqo -- "${2:-}" 2>/dev/null; exit ;;
+  "_preview "*) shift; preview "$@"; exit ;;
+esac
+(($# >= 2)) || usage
+shift 2
+for word in "$@"; do [[ $word != -* && -n $word ]] || die "not a package name: '$word'"; done
+if [[ $verb != "update firmware" ]]; then ui_need gum || exit 1; fi
+case $verb in
+  "install package") install_repo "$@" ;;
+  "install aur") install_aur "$@" ;;
+  "remove package") remove_repo "$@" ;;
+  "update aur") update_aur "$@" ;;
+  "update firmware") (($# == 0)) || usage; update_firmware ;;
+  *) usage ;;
+esac

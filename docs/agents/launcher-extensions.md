@@ -356,7 +356,9 @@ Toggles applet's right click). `nagi menu [open|close|toggle] [capture|toggle]` 
 
 **The tree since 45d2** (nothing the rest of Nagi already offers is repeated): Capture (Open Capture Bar, Record…,
 Screenshots, Recordings Folder, Capture Settings: each one a command the capture already has), Settings (`nagi settings
-open`), Install, Remove, Update, Toggles. No Apps (the root searches apps), no Style / Configure (Settings), no System
+open`), Install (Package, AUR Package, TUI, Web App), Remove (Package, TUI, Web App), Update (System, AUR Packages,
+Firmware), Toggles. Install, Remove and Update run `nagi install|remove|update … --terminal`: a floating terminal
+(48a; `system.md`, "Installers"). No Apps (the root searches apps), no Style / Configure (Settings), no System
 (power is HYPR+ESC). The same extension has **root commands** (not in the tree, searched by name): *Switch Theme*
 (`nagi theme list`, ↵ `nagi theme set`, the one in use has a ■), *Change Wallpaper* (Use Theme Default, then Nagi's
 pictures and the user's, `nagi theme wallpaper`), and the actions *Lock*, *Suspend*, *Restart*, *Shut Down*, *Log Out*

@@ -8,6 +8,7 @@ export const fakeBin = fileURLToPath(new URL("fake-bin", import.meta.url))
 export const TOOLS = ["nmcli", "rfkill", "bluetoothctl", "wpctl", "pactl", "powerprofilesctl", "upower",
   "timedatectl", "xdg-mime", "xdg-settings", "pacman", "paru", "yay", "sudo", "systemctl", "gsettings", "dconf",
   "snapper", "checkupdates", "df", "pkexec",
+  "fzf", "gum", "fwupdmgr", "curl",
   "docker", "tailscale", "ss", "gh", "lsblk", "udisksctl", "localsend", "claude", "ssh"]
 
 export function assertFakes(env) {

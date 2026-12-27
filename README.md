@@ -24,8 +24,7 @@ use or need Omarchy.
 ## Milestones
 
 - **Shell V1**: what exists today, reviewed. Tagged v1.0, when the repo goes public.
-- **Extras V1**: `nagi pkg install|remove|update`, a package installer TUI, web apps, a
-  default zsh.
+- **Extras V1**: a default zsh.
 - **Shell V2**: new Settings and launcher.
 - Later: **Shell V3** (skills and agents, Raycast extensions) and **Extras V2** (a notes app
   and other apps).

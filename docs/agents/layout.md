@@ -81,6 +81,7 @@ dev/greetd/              # fake-greetd.mjs: greetd's IPC, no root (greeter.md)
 default/gtk-3.0/, gtk-4.0/, qt6ct/  # the dark defaults install.sh copies (install.md)
 default/logind/          # 50-nagi.conf: the power button drop-in (install.sh, asked)
 default/xdg-desktop-portal/  # hyprland-portals.conf (install.sh)
+bin/nagi-packages, bin/nagi-shortcuts.mjs, bin/nagi-ui.sh  # the installers: packages, TUIs and web apps, their look (system.md)
 default/systemd/         # nagi-shell.service (user unit); bin/nagi-doctor: `nagi doctor`
 default/hypr/            # the Hyprland base config (hypr.md): hyprland.lua loads the rest; fallback.lua, user-template.lua
 docs/                    # agents/ (per-area instructions), keys.md

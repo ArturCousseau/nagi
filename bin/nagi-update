@@ -17,6 +17,8 @@ set -euo pipefail
 NAGI_PATH="${NAGI_PATH:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
 # shellcheck source=install/greeter-files.sh
 . "$NAGI_PATH/install/greeter-files.sh"
+# shellcheck source=bin/nagi-ui.sh
+. "$NAGI_PATH/bin/nagi-ui.sh"
 NAGI="$NAGI_PATH/bin/nagi"
 SYSROOT=${NAGI_SYSROOT:-}
 CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
@@ -70,6 +72,9 @@ on_exit() {
       way_back
     } >&2
   fi
+  # stopped with Ctrl+C after the snapshot: not a plain "cancelled" (130), whose window closes
+  # at once, with the way back in it
+  if ((status == 130 && !DONE)) && [[ -n $SNAPSHOT ]]; then status=1; fi
   exit "$status"
 }
 trap on_exit EXIT
@@ -235,6 +240,34 @@ save_config() {
   say "$COPY"
 }
 
+# ------------------------------------------------------------------ e. the update
+
+# without questions: each one takes its default, the same as `nagi install` (docs/agents/system.md).
+# What the helper says on stderr is read for a conflict, so in English
+upgrade() {
+  local errors status=0
+  local -a quiet=(--noconfirm --answerclean None --answerdiff None --answeredit None)
+  [[ $HELPER == yay ]] || quiet=(--noconfirm --skipreview)
+  if ((DRY)); then
+    run "$HELPER" -Syu "${quiet[@]}"
+    return
+  fi
+  errors=$(mktemp)
+  { LC_ALL=C.UTF-8 "$HELPER" -Syu "${quiet[@]}" 2>&1 1>&3 3>&- | tee -i "$errors" >&2 || status=$?; } 3>&1
+  # packages that cannot be together: which one goes is yours to say (a file in the way is not
+  # a question, asking again would not help)
+  if ((status)) && grep -vi 'conflicting files' "$errors" | grep -qi 'conflict'; then
+    rm -f "$errors"
+    say ""
+    say "A package conflict stopped the update. Running it again with its questions, so you can answer."
+    say ""
+    "$HELPER" -Syu
+    return
+  fi
+  rm -f "$errors"
+  return "$status"
+}
+
 # ------------------------------------------------------------------ f. the greeter
 
 greeter_step() {
@@ -348,6 +381,7 @@ case "$#:${1:-}" in
   1:--help | 1:-h) sed -n '2,/^$/p' "$0" | sed '/^$/d; s/^# \{0,1\}//'; DONE=1; exit 0 ;;
   *) die "usage: nagi-update (or: nagi update)" ;;
 esac
+ui_nested_guard || exit 1
 ((EUID != 0)) || die "run it as yourself: it asks for sudo when it needs it"
 HELPER=""
 for h in yay paru; do
@@ -360,6 +394,7 @@ done
 for tool in jq git checkupdates nmcli; do
   command -v "$tool" >/dev/null || die "needs '$tool' (not in PATH)"
 done
+ui_header Update System
 ((!DRY)) || say "NAGI_DRY_RUN=1: nothing will be changed"
 
 prechecks
@@ -384,7 +419,7 @@ fi
 
 STEP="$HELPER -Syu"
 head_ "$STEP"
-if ! run "$HELPER" -Syu; then
+if ! upgrade; then
   mirrors_hint
   exit 1
 fi

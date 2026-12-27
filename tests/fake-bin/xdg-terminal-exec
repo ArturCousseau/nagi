@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Fake for the tests and `nested start --fake-system`: the terminal it says is a fake app's; to open
-# one it runs the real program.
+# one it runs foot, else the real program. PATH stays as it is: what runs inside must find the
+# fakes too (a pacman of the system behind a test window: never).
 if [[ ${1:-} == --print-id ]]; then echo test-terminal.desktop; exit; fi
 here=$(cd "$(dirname "$0")" && pwd)
-PATH=$(tr ':' '\n' <<<"$PATH" | grep -vxF "$here" | paste -sd:) exec xdg-terminal-exec "$@"
+id=()
+if [[ ${1:-} == --app-id=* ]]; then id=("$1"); shift; fi
+if command -v foot >/dev/null; then exec foot "${id[@]}" "$@"; fi
+exec "$(PATH=$(tr ':' '\n' <<<"$PATH" | grep -vxF "$here" | paste -sd:) command -v xdg-terminal-exec)" "${id[@]}" "$@"

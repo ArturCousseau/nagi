@@ -46,9 +46,14 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
   settings on that page (Advanced); `nagi shell log [--terminal]`: follows the log, here or in a new terminal.
 - Snapshots and the system update (`system.md`): `nagi snapshot [--json] <description>`,
   `nagi snapshot list [--json]`, `nagi update` = `nagi-update`. `--terminal` (`nagi snapshot --terminal
-  <description>`, `nagi update --terminal`): the same in a new terminal, which waits for Enter at the
-  end. `nagi snapshot last` / `nagi update last`: one line about the last one, or why not (exit 1; snapper
+  <description>`, `nagi update --terminal`): the same in a floating terminal (app id `org.nagi.terminal`),
+  which waits for a key at the end and closes at once when it was cancelled (exit 130). `nagi snapshot last` / `nagi update last`: one line about the last one, or why not (exit 1; snapper
   answers without a password only when its config allows the user).
+- Installers (48a; `system.md`, "Installers"): `nagi install package|aur [name…]`, `nagi install tui
+  [command] [name]`, `nagi install webapp [url] [name]`, `nagi remove package|tui|webapp [name…]`,
+  `nagi update aur [name…]`, `nagi update firmware`; `nagi update system` is `nagi update`. All take
+  `--terminal`. What the shortcuts they make run: `nagi launch webapp <url>`, `nagi launch tui
+  <app-id> <command>`.
 - Which layouts there are (46d): `nagi keyboard list|available|add|remove|move|switch-key`
   (`system.md`). `nagi notify count`: how many the history holds. `nagi keys who <keys>`: what uses a
   combination (nothing: free); `nagi keys opens <id>…`: "Opens with Super + Return".
@@ -62,9 +67,8 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
   `nagi about [version|commit|license|quickshell|os|kernel|hyprland|repository]` (`repository` opens it in the browser).
 - The menu is the launcher's `nagi` extension: `nagi launcher open nagi` (`nagi menu [open|close|toggle]
   [capture|toggle]` is a short way in; `launcher-extensions.md`). `nagi trash put <path>`, `nagi open --editor|--folder <path>`,
-  `nagi app path <id>|paths`. `nagi toggle|
-  style|install|remove …` and `nagi update system|nagi|firmware` only print "not
-  implemented yet: …" (the menu names them).
+  `nagi app path <id>|paths`. `nagi toggle nightlight`
+  and `nagi style theme|font` only print "not implemented yet: …".
   Screenshots and recording: `nagi capture …`, `nagi record …` (`capture.md`).
 - While the nested Hyprland runs there are **two** Nagi shells with the same path: `qs … -p`
   (log, ipc, kill) picks one without looking at the display. Use `bin/nagi` (it picks the

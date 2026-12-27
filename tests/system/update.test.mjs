@@ -120,6 +120,28 @@ test("nothing to update: no question, no snapshot", t => {
   assert.ok(!s.calls().some(c => created(c) || upgraded(c)))
 })
 
+test("the update asks nothing: yay takes its defaults", t => {
+  const s = setup(t)
+  const r = s.run(nagi, ["update", "system"], "y\n")
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /^凪 {2}Update › System\n/)
+  assert.deepEqual(s.calls().filter(upgraded), ["yay -Syu --noconfirm --answerclean None --answerdiff None --answeredit None"])
+})
+
+test("a package conflict: said, and once more with the questions; no network: once, and it ends", t => {
+  const s = setup(t)
+  s.edit(x => { x.syuConflict = true })
+  const r = s.run(update, [], "y\n")
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /A package conflict stopped the update/)
+  assert.deepEqual(s.calls().filter(upgraded), ["yay -Syu --noconfirm --answerclean None --answerdiff None --answeredit None", "yay -Syu"])
+  s.edit(x => { x.updates = structuredClone(UPDATES); x.syuConflict = false; x.syuFails = true })
+  const net = s.run(update, [], "y\n")
+  assert.equal(net.status, 1)
+  assert.doesNotMatch(net.stdout, /conflict/)
+  assert.equal(s.calls().filter(upgraded).length, 3)
+})
+
 test("yay fails after the snapshot: the way back, with its number and the copy", t => {
   const s = setup(t)
   s.edit(x => { x.syuFails = true })

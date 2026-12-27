@@ -1,0 +1,207 @@
+// nagi install | remove tui|webapp and nagi launch webapp|tui (bin/nagi-shortcuts.mjs), on the
+// fake system: made-up sites (the fake curl never uses the network), a temporary XDG_DATA_HOME,
+// and nothing opened (NAGI_DRY_RUN).
+import "../env-guard.mjs"
+import { assertFakes, fakeBin } from "../fake-guard.mjs"
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, readdirSync, symlinkSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { fileURLToPath } from "node:url"
+import { slug, webUrl, entryValue, execArg, execWords, entryKeys, pageTitle, touchIcon, pictureType, webappClass, program } from "../../bin/nagi-shortcuts.mjs"
+
+const repo = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "")
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+
+function setup(t, { browser = "chromium", web = {}, pkg = () => {} } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "nagi-short-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const home = join(dir, "home"), fake = join(dir, "fake"), data = join(dir, "data"), sys = join(dir, "system"), bin = join(dir, "bin")
+  for (const d of [home, fake, bin, join(dir, "run"), join(sys, "applications")]) mkdirSync(d, { recursive: true })
+  for (const [id, exec] of [["chromium", "/usr/bin/chromium %U"], ["brave-browser", "brave %U"], ["firefox", "/usr/lib/firefox/firefox %u"]])
+    if (browser !== "none" || id === "firefox")
+      writeFileSync(join(sys, "applications", id + ".desktop"), `[Desktop Entry]\nType=Application\nName=${id}\nExec=${exec}\nMimeType=x-scheme-handler/http;x-scheme-handler/https;\n`)
+  writeFileSync(join(bin, "btop"), "#!/bin/sh\n", { mode: 0o755 })
+  const answers = join(dir, "answers.json")
+  const env = { PATH: [fakeBin, bin, process.env.PATH].join(":"), HOME: home, XDG_CONFIG_HOME: join(home, ".config"), XDG_DATA_HOME: data,
+    NAGI_APP_DIRS: sys, XDG_RUNTIME_DIR: join(dir, "run"), NAGI_CONFIG_DIR: join(home, ".config/nagi"), NAGI_STATE_DIR: join(dir, "state"),
+    NAGI_FAKE_SYSTEM: fake, NAGI_SYSROOT: join(dir, "root"), NAGI_FAKE_ANSWERS: answers, LANG: "C.UTF-8" }
+  assertFakes(env)
+  spawnSync("sudo", ["pacman", "-S", "--noconfirm", "--", "yazi"], { env })
+  const file = join(fake, "state.json")
+  const read = () => JSON.parse(readFileSync(file, "utf8"))
+  const change = f => { const s = read(); f(s); writeFileSync(file, JSON.stringify(s)) }
+  change(s => { s.web = web; pkg(s.pkgdb); s.defaults = { ...(s.defaults || {}) } })
+  rmSync(join(fake, "calls.log"))
+  const run = (args, given = [], extra) => {
+    writeFileSync(answers, JSON.stringify(given))
+    const r = spawnSync(join(repo, "bin/nagi"), args, { env: { ...env, ...extra }, encoding: "utf8", input: "", timeout: 30000 })
+    return { ...r, all: r.stdout + r.stderr, left: JSON.parse(readFileSync(answers, "utf8")) }
+  }
+  if (browser !== "none") spawnSync("xdg-settings", ["set", "default-web-browser", browser + ".desktop"], { env })
+  const apps = join(data, "applications")
+  const list = () => existsSync(apps) ? readdirSync(apps).sort() : []
+  const entry = id => entryKeys(readFileSync(join(apps, id + ".desktop"), "utf8"))
+  const calls = () => readFileSync(join(fake, "calls.log"), "utf8").trim().split("\n").map(l => JSON.parse(l))
+  return { dir, home, data, apps, env, run, read, change, list, entry, calls }
+}
+
+test("values: escapes, names, addresses", () => {
+  assert.equal(entryValue("a\\b\nExec=x\t"), "a\\\\b\\nExec=x\\t")
+  assert.equal(execArg("a \"b\" $HOME `x` \\ 100%"), "\"a \\\"b\\\" \\$HOME \\`x\\` \\\\ 100%%\"")
+  assert.deepEqual(execWords("env A=1 /usr/bin/x \"a \\\"b\\\" 5%%\" %U"), ["env", "A=1", "/usr/bin/x", "a \"b\" 5%"])
+  assert.equal(slug("Açaí & Cia. / 2"), "acai-cia-2")
+  assert.equal(slug("../../etc/passwd"), "etc-passwd")
+  assert.match(slug("微博"), /^app-[0-9a-f]{10}$/)
+  assert.equal(webUrl("example.com"), "https://example.com/")
+  assert.equal(webUrl("localhost:3000/x"), "https://localhost:3000/x")
+  assert.equal(webUrl("HTTP://Example.com/a b\"c"), "http://example.com/a%20b%22c")
+  for (const bad of ["javascript:alert(1)", "file:///etc/passwd", "data:text/html,x", "", "https://", "https://a\nExec=x", "https://me:pw@x.y", "ftp://x.y"])
+    assert.throws(() => webUrl(bad), undefined, bad)
+  assert.equal(webappClass("https://example.com/", "chromium"), "chrome-example.com__-Default")
+  assert.equal(webappClass("https://web.example.com:8443/a/b?q=1#z", "brave-browser"), "brave-web.example.com__a_b-Default")
+  assert.equal(program("LANG=C ~/bin/x --y"), join(process.env.HOME, "bin/x"))
+  assert.equal(program("$(reboot)"), "")
+})
+
+test("a page's title and icon", () => {
+  assert.equal(pageTitle("<TITLE lang=en>\n Mail &amp; Co\u202e &#8211; <!-- --> </TITLE>"), "Mail & Co – <!-- -->")
+  const html = `<link rel="icon" href="/f.ico"><link rel='apple-touch-icon' sizes='60x60' href='/s.png'><link href=big.png sizes=180x180 rel="apple-touch-icon-precomposed">`
+  assert.equal(touchIcon(html, "https://x.y/app/"), "https://x.y/app/big.png")
+  assert.equal(touchIcon(`<link rel="apple-touch-icon" href="file:///etc/passwd">`, "https://x.y/"), "")
+  assert.equal(pictureType(Buffer.from(PNG, "base64")), "png")
+  assert.equal(pictureType(Buffer.from("<html>")), "")
+  assert.equal(pictureType(Buffer.from("<?xml version='1.0'?>\n<svg xmlns=''/>")), "svg")
+})
+
+test("web app: the title as the name, the site's icon, the window's class", t => {
+  const s = setup(t, { web: {
+    "https://chat.example.com/": { body: "<title>Chat</title><link rel=apple-touch-icon href=/i.png>", to: "https://chat.example.com/login" },
+    "https://chat.example.com/i.png": { base64: PNG } } })
+  const r = s.run(["install", "webapp"], ["chat.example.com", null])
+  assert.equal(r.status, 0, r.all)
+  assert.deepEqual(r.left, [])
+  assert.deepEqual(s.list(), ["nagi-webapp-chat.desktop"])
+  const e = s.entry("nagi-webapp-chat")
+  assert.equal(e.Name, "Chat")
+  assert.equal(e.Exec, "nagi launch webapp \"https://chat.example.com/\"")
+  assert.equal(e.StartupWMClass, "chrome-chat.example.com__-Default")
+  assert.equal(e["X-Nagi-Shortcut"], "webapp")
+  assert.equal(e.Icon, join(s.data, "nagi/icons/nagi-webapp-chat.png"))
+  assert.ok(existsSync(e.Icon))
+  // the same name again: asked, and only then replaced
+  assert.equal(s.run(["install", "webapp", "https://chat.example.com/?b=2", "chat"], ["cancel"]).status, 130)
+  assert.equal(s.entry("nagi-webapp-chat").Exec, "nagi launch webapp \"https://chat.example.com/\"")
+  assert.equal(s.run(["install", "webapp", "https://chat.example.com", "chat"], ["yes"]).status, 0)
+  // removed with its icon, and only that
+  writeFileSync(join(s.apps, "other.desktop"), "[Desktop Entry]\nName=chat\nExec=x\n")
+  const gone = s.run(["remove", "webapp"], [["chat"], "yes"])
+  assert.equal(gone.status, 0, gone.all)
+  assert.deepEqual(s.list(), ["other.desktop"])
+  assert.deepEqual(readdirSync(join(s.data, "nagi/icons")), [])
+  // no favicon service, nothing but the site itself
+  for (const c of s.calls().filter(c => c.tool === "curl")) assert.match(c.args.at(-1), /^https:\/\/chat\.example\.com\//)
+})
+
+test("web app: no icon named: /apple-touch-icon.png, then a question", t => {
+  const s = setup(t, { web: { "https://a.test/": { body: "x" }, "https://a.test/apple-touch-icon.png": { base64: PNG }, "https://b.test/": { body: "<title>B</title>" } } })
+  assert.equal(s.run(["install", "webapp", "a.test", "A"]).status, 0)
+  assert.match(s.entry("nagi-webapp-a").Icon, /nagi-webapp-a\.png$/)
+  // a bad answer is asked again; empty takes the globe
+  const r = s.run(["install", "webapp", "https://b.test", "B"], ["/nope.png", ""])
+  assert.equal(r.status, 0, r.all)
+  assert.match(r.stdout, /Could not read \/nope\.png/)
+  assert.equal(s.entry("nagi-webapp-b").Icon, "web-browser")
+})
+
+test("bad addresses and names never reach a file", t => {
+  const s = setup(t)
+  for (const [url, name] of [["javascript:alert(1)", "x"], ["file:///etc/passwd", "x"], ["https://a.test", "a\nExec=evil"], ["https://a.test/\nExec=evil", "x"], ["https://a.test", " "]])
+    assert.equal(s.run(["install", "webapp", url, name]).status, 1, url + name)
+  assert.deepEqual(s.list(), [])
+  // odd but allowed: one line each, quoted
+  const r = s.run(["install", "webapp", "https://a.test/$(x)`y`?q=\"%20;z", "../../A\\B %U; rm"], ["globe"])
+  assert.equal(r.status, 0, r.all)
+  assert.deepEqual(s.list(), ["nagi-webapp-a-b-u-rm.desktop"])
+  const e = s.entry("nagi-webapp-a-b-u-rm")
+  assert.equal(e.Name, "../../A\\B %U; rm")
+  assert.deepEqual(execWords(e.Exec), ["nagi", "launch", "webapp", webUrl("https://a.test/$(x)`y`?q=\"%20;z")])
+  const text = readFileSync(join(s.apps, "nagi-webapp-a-b-u-rm.desktop"), "utf8")
+  assert.equal(text.match(/^Exec=/gm).length, 1)
+})
+
+test("a link or somebody else's file in the way is left alone", t => {
+  const s = setup(t)
+  mkdirSync(s.apps, { recursive: true })
+  const target = join(s.dir, "target")
+  writeFileSync(target, "[Desktop Entry]\nX-Nagi-Shortcut=webapp\n")
+  symlinkSync(target, join(s.apps, "nagi-webapp-a.desktop"))
+  writeFileSync(join(s.apps, "nagi-webapp-b.desktop"), "[Desktop Entry]\nName=b\n[Other]\nX-Nagi-Shortcut=webapp\n")
+  assert.match(s.run(["install", "webapp", "https://a.test", "a"]).stderr, /is a link/)
+  assert.match(s.run(["install", "webapp", "https://b.test", "b"]).stderr, /not Nagi's/)
+  assert.match(s.run(["remove", "webapp"]).stdout, /No web app was added/)
+  assert.equal(s.run(["remove", "webapp", "b"], ["yes"]).status, 1)
+  assert.equal(readFileSync(target, "utf8"), "[Desktop Entry]\nX-Nagi-Shortcut=webapp\n")
+  assert.equal(s.list().length, 2)
+})
+
+test("launch webapp: the default browser when it is a Chromium, else Chromium, else why not", t => {
+  const dry = { NAGI_DRY_RUN: "1" }
+  const url = "https://a.test/x?b=1&c=$d"
+  const s = setup(t, { browser: "brave-browser" })
+  assert.equal(s.run(["launch", "webapp", url], [], dry).stdout, `would run: brave --app=${url}\n`)
+  assert.equal(setup(t, { browser: "firefox" }).run(["launch", "webapp", url], [], dry).stdout, `would run: /usr/bin/chromium --app=${url}\n`)
+  assert.equal(s.run(["launch", "webapp", "file:///etc/passwd"], [], dry).status, 1)
+  const none = setup(t, { browser: "none" })
+  for (const args of [["launch", "webapp", url], ["install", "webapp", url]])
+    assert.match(none.run(args, [], dry).stderr, /need Chromium or a browser based on it/)
+})
+
+test("TUI: a shortcut that floats, a command with quotes, and back", t => {
+  const s = setup(t)
+  const command = "btop --filter \"a b\" $HOME 50%"
+  const r = s.run(["install", "tui"], [command, "2 Monitors", "Float", ""])
+  assert.equal(r.status, 0, r.all)
+  const e = s.entry("nagi-tui-2-monitors")
+  assert.equal(e.StartupWMClass, "org.nagi.tui.float._2-monitors")
+  assert.deepEqual(execWords(e.Exec), ["nagi", "launch", "tui", "org.nagi.tui.float._2-monitors", command])
+  assert.equal(e.Icon, "utilities-terminal")
+  assert.equal(s.run(execWords(e.Exec).slice(1), [], { NAGI_DRY_RUN: "1" }).status, 0)
+  assert.equal(s.run(["install", "tui", "btop", "Tiled"], ["Tile", "btop"]).status, 0)
+  assert.match(s.entry("nagi-tui-tiled").Exec, /org\.nagi\.tui\.tile\.tiled "btop"/)
+  // both kinds have lists of their own
+  assert.match(s.run(["remove", "webapp"]).stdout, /No web app/)
+  assert.equal(s.run(["remove", "tui", "2 Monitors"], ["no"]).status, 130)
+  assert.equal(s.run(["remove", "tui"], [["2 Monitors", "Tiled"], "yes"]).status, 0)
+  assert.deepEqual(s.list(), [])
+})
+
+test("TUI: cancelled in each question writes nothing", t => {
+  const s = setup(t)
+  for (const given of [["cancel"], ["btop", "cancel"], ["btop", "B", "cancel"], ["btop", "B", "Tile", "cancel"]]) {
+    const r = s.run(["install", "tui"], given)
+    assert.equal(r.status, 130, r.all)
+  }
+  assert.deepEqual(s.list(), [])
+})
+
+test("TUI: a program that is not there is installed first, or refused; removing offers to remove it", t => {
+  const s = setup(t, { pkg: db => { db.sync = db.sync.filter(p => p.name !== "btop" || p.repo === "extra"); db.sync.find(p => p.name === "btop").name = "nagi-fake-tui" } })
+  assert.match(s.run(["install", "tui", "nagi-nowhere", "x"]).stderr, /not installed, and the repositories have no package/)
+  assert.equal(s.run(["install", "tui", "nagi-fake-tui", "x"], ["no"]).status, 130)
+  const r = s.run(["install", "tui", "nagi-fake-tui", "x"], ["yes"])
+  assert.match(r.stdout, /1 package\n {4}nagi-fake-tui/)
+  // the fake installs no file: said, and no shortcut to nothing
+  assert.match(r.stderr, /has no program with that name/)
+  assert.deepEqual(s.list(), [])
+  // btop is a program of this test's PATH; the fake says which package owns it
+  s.change(st => { st.pkgdb.owners = { [join(s.dir, "bin/btop")]: "fastfetch" } })
+  for (const n of ["one", "two"]) assert.equal(s.run(["install", "tui", "btop", n], ["Tile", ""]).status, 0)
+  assert.equal(s.run(["remove", "tui", "one"], ["yes"]).status, 0, "another shortcut still uses it: no second question")
+  const last = s.run(["remove", "tui", "two"], ["yes", "yes"])
+  assert.equal(last.status, 0, last.all)
+  assert.deepEqual(last.left, [])
+  assert.ok(!Object.hasOwn(s.read().pkgdb.installed, "fastfetch"))
+})

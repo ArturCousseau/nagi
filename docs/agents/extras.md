@@ -26,10 +26,12 @@ tests the lookup.
 
 ## Milestones
 
-Shell V1 (what exists + review → tag v1.0, public repo) → Extras V1 (`nagi pkg
-install|remove|update`, `nagi-install-tui`, `nagi-install-web-app`, a default zsh) → Shell
+Shell V1 (what exists + review → tag v1.0, public repo) → Extras V1 (a default zsh) → Shell
 V2 (new Settings and launcher) → later: Shell V3 (skills / agents, Raycast extensions),
 Extras V2 (a notes app and other apps).
+
+**Out of Extras V1 (48a):** the installers of packages, TUIs and web apps. The Nagi menu opens
+them, so they are shell: `nagi install | remove | update` (`system.md`, "Installers").
 
 ## The extra applets (decision pending)
 
@@ -39,4 +41,4 @@ only when their tool exists, `requires`), but the shell names them in `bin/nagi`
 docker|tailscale|github|localsend|agents|media`), `default/nagi/bar.json`, `nagi doctor`
 (orphan streams) and the fake system. Moving them needs an applet lookup in `extras/<id>/applets/`
 (BarConfig, LockView, `nagi applet`) and their commands as `extras/<id>/bin/nagi-*`. Proposed
-for Extras V1, together with `nagi pkg`.
+for Extras V1.

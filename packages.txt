@@ -24,6 +24,9 @@ wl-clip-persist           # the clipboard outlives the app that copied (autostar
 
 # what bin/nagi and the shell run
 bash                      # bin/nagi, applet backends
+fzf                       # the search of nagi install / remove / update aur
+gum                       # their questions (nagi install, remove, update aur|firmware)
+curl                      # nagi install webapp: the site's title and icon
 nodejs                    # nagi settings / monitor / keys / capture / record / system commands
 jq                        # bin/nagi, applet and menu backends
 lua                       # nagi keys: reads default/hypr/bindings.lua (Hyprland links it already)
@@ -79,6 +82,7 @@ inotify-tools             # inotifywait: without it limine-snapper-sync exits at
 # snapshots and updates (nagi snapshot, nagi-update)
 snapper                   # the root snapshots
 pacman-contrib            # checkupdates
+# fwupd                   # optional: nagi update firmware (it offers to install it)
 
 # apps the defaults point at
 ghostty                   # terminal (pinned in the default dock)

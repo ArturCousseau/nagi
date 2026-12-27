@@ -45,7 +45,7 @@ that alone). `hyprland.lua` notes when it was read (`nagi_loaded`); `nagi doctor
 | `input.lua` | neutral defaults (layout `us`) of the options the Input page shows; `misc.middle_click_paste = false` (35b: the middle button pastes nothing, selecting still fills the primary selection; Settings › Input turns it on; `nagi doctor` says so when it is on) |
 | `look.lua` | gaps, native borders (active = theme `color.active`, read from the active theme's `theme.json`, `appearance.theme` of settings.json; `nagi theme set` reloads; missing: magenta), layout, `decoration`, `misc`, `ecosystem` |
 | `animations.lua` | animations, `nagi-*` and `selection` layers without them, the minimize fade rule (`windows.md`); nested's default mode loads it too |
-| `windows.lua` | window rules (the settings window floats); nested's default mode loads it too |
+| `windows.lua` | window rules (the settings window, the installers' terminal and the floating TUIs float); nested's default mode loads it too |
 | `bindings.lua` | every bind, each with a `description`; each action Nagi has is a `nagi` command |
 | `autostart.lua` | the session's environment, the polkit agent, the shell, the clipboard, a check that `hyprmoncfgd` runs ("Session", below). Lock before sleep: `bin/nagi-logind`, a child of the shell |
 | `fallback.lua` | emergency config for the TTY, depends on nothing else: terminal, close, leave, workspaces 1–4 |

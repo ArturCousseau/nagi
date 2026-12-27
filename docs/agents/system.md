@@ -1,6 +1,6 @@
 **Read when** the task touches the system commands behind the settings pages (`nagi wifi`,
 `airplane`, `network`, `bluetooth`, `audio outputs|inputs|output|input|mute`, `volume`,
-`nagi snapshot`, `nagi-update` / `nagi update`,
+`nagi snapshot`, `nagi-update` / `nagi update`, the installers (`nagi install`, `nagi remove`, `nagi update aur|firmware`),
 `power profile`, `battery`, `timezone`, `locale`, `default-app`), their tools (nmcli,
 rfkill, bluetoothctl, pactl, wpctl, powerprofilesctl, upower, timedatectl, xdg-mime,
 xdg-settings), or the fake system the tests run them against (`tests/fake-bin`).
@@ -113,7 +113,7 @@ never in part (no `IgnorePkg`); yay, paru without it.
 | b. what comes | `checkupdates` and `yay -Qua` (nothing there: "AUR: none"); central packages marked `*`, release notes for Hyprland and Quickshell; asks, default no | nothing to update (exit 0), a no, a failed check |
 | c. config copy | `~/.config/nagi` and the real files (no links) of `~/.config/hypr`; `heads.txt`: the commits of the Nagi repo and `~/dotfiles`, with a warning when uncommitted | |
 | d. snapshot | `nagi snapshot pre-update` | no snapshot, no update |
-| e. update | `yay -Syu`, with its own questions | it fails (a "no" to it too) |
+| e. update | `yay -Syu` without questions (the options of "Installers"); a package conflict: said, and once more with the questions | it fails (a "no" to it too) |
 | f. greeter | only when the installed copy's hash differs: shows `sudo …/install/greeter.sh --from-update` (no snapshot of its own: "pre-update" is there), asks | the script fails |
 | g. smoke test | an installed `nagi-shell.service` that differs from the repo's: the diff, copied + `daemon-reload` only on a yes; offers `nagi shell restart` when quickshell or qt6-base changed or the unit was copied; `nagi doctor`, `hyprctl version`, `nagi shell status`; recommends a reboot when the kernel, Mesa, Hyprland or Aquamarine changed. Never restarts Hyprland or the machine | |
 | h. record | `last-update.json` | |
@@ -139,12 +139,59 @@ rollback`**: the root mounts `subvol=/@` by name and `limine-snapper-sync` resto
 `replace`; rollback needs an openSUSE layout. `/home` (the config) is not in the snapshot:
 that is what the copy is for.
 
+## Installers
+
+Task 48a. `nagi install package|aur|tui|webapp`, `nagi remove package|tui|webapp`, `nagi update
+aur|firmware`, with `--terminal` from the Nagi menu. Shell, not an extra. **Claude never runs them for
+real**, as `nagi-update`: tests and nested on the shims.
+
+| File | What |
+|---|---|
+| `bin/nagi-packages` (bash) | packages and firmware: pacman, yay / paru, fwupdmgr |
+| `bin/nagi-shortcuts.mjs` (Node) | the `.desktop` of TUIs and web apps |
+| `bin/nagi-ui.sh` (bash) | the header, fzf and gum with Nagi's look; sourced, or run as `nagi-ui.sh ui_<function>` |
+
+**The window.** `run_floating` in `bin/nagi`: the user's terminal with the app id `org.nagi.terminal`
+(`terminal_id_args`: how each known terminal takes it; an unknown one opens tiled), floating, centred,
+900×600 (`default/hypr/windows.lua`). `nagi _hold` waits for a key at the end; 130 (cancelled) closes at
+once. By command: the current terminal, no wait.
+
+**The look.** `凪  Install › Package`; ANSI colors only. Red: the current item's `■`, the confirmation that
+removes (its default is "no") and a failure. The user's own `FZF_DEFAULT_OPTS` don't count.
+
+**Installing.** One confirmation, Nagi's, with what comes (`pacman -S --print-format`: read only, no root).
+After it nothing is asked: `--noconfirm`, and for yay `--answerclean|diff|edit None`, for paru
+`--skipreview`. The default isn't always "yes": a conflict fails and is reported, never forced (a
+`useask` in the user's yay config is turned off). Repositories: one transaction, and one by one when it
+fails. AUR: always one by one, `aur/<name>`. sudo's ticket is renewed until the script ends. Never `-Sy`
+without `-u`; no snapshot (snap-pac makes them). `reason()` turns what the tool said into a few words
+(always in English: `LC_ALL=C.UTF-8`). The log: `$NAGI_STATE_DIR/install.log` (pacman's stderr; a build whole).
+Exit 1 when something failed.
+
+**Removing.** `-Rns`, all that leaves shown first. Refused, chosen or as a dependency: `packages.txt`,
+`packages-aur.txt` (so the default apps too), `base`, the kernel in use, the bootloader, the AUR helper.
+
+**`nagi update aur`** refuses a package of the repositories: a partial update is not supported on Arch.
+
+**TUIs and web apps.** `$XDG_DATA_HOME/applications/nagi-tui-<slug>.desktop` and
+`nagi-webapp-<slug>.desktop`, with `X-Nagi-Shortcut=tui|webapp`: only a regular file with that key is listed,
+replaced or deleted. Icons: `$XDG_DATA_HOME/nagi/icons/`. A TUI runs `nagi launch tui
+org.nagi.tui.float|tile.<slug> "<command>"` (`bash -c`); a web app `nagi launch webapp "<url>"`: `--app=` in the
+default browser when it is a Chromium, else in Chromium. `StartupWMClass` is the app id Chromium gives that
+address in the profile "Default", with the prefix of the browser in use when it was added: after changing to a browser with
+another prefix (Brave, Edge, Vivaldi), or with another profile, add it again for the dock's icon. The site's
+icon is its own apple-touch-icon; no favicon service.
+
+Tests: `tests/system/packages.test.mjs`, `shortcuts.test.mjs`. The fakes' packages: `PKGDB` in
+`fake-system.mjs`. `NAGI_FAKE_ANSWERS` (a JSON list) answers fzf and gum, one question too many fails; without
+it the two shims run the real ones, for nested.
+
 ## Fake system (tests and nested)
 
 **No test changes the real Wi-Fi, Bluetooth, audio, power profile, time zone, mimeapps or
 Hyprland** (`safety.md`). `tests/fake-bin/` has one shim per tool above (nmcli, rfkill,
 bluetoothctl, wpctl, pactl, powerprofilesctl, upower, timedatectl, xdg-mime, xdg-settings, and pacman, paru, yay, sudo, systemctl, gsettings, dconf for `install.md`,
-snapper, checkupdates, df, pkexec for the update);
+snapper, checkupdates, df, pkexec for the update, and fzf, gum, fwupdmgr, curl for the installers);
 each runs `tests/fake-system.mjs`, which answers as much as `bin/nagi` asks from a state
 file and appends `{ tool, args }` to a log (stdin, where a password goes, is never logged).
 

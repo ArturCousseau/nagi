@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# fake fzf (tests/fake-system.mjs) when a test gives the answers ($NAGI_FAKE_ANSWERS); by hand in
+# nested, the real one: it only draws a list or a question
+here=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+[[ -z ${NAGI_FAKE_ANSWERS:-} ]] || exec node "$here/../fake-system.mjs" fzf "$@"
+# PATH stays: what it runs (a preview) must find the fakes too
+real=$(PATH=$(tr ':' '\n' <<<"$PATH" | grep -vxF "$here" | paste -sd:) command -v fzf) || { echo "fzf: not installed" >&2; exit 127; }
+exec "$real" "$@"

@@ -2,7 +2,7 @@
 // The fake system behind tests/fake-bin/ (docs/agents/system.md, "Fake system"): nmcli,
 // rfkill, bluetoothctl, wpctl, pactl, powerprofilesctl, upower, timedatectl, xdg-mime and
 // xdg-settings (and pacman, paru, yay, sudo, systemctl, gsettings,
-// dconf for install.sh), only as much of each as bin/nagi uses. Each call reads and writes one
+// dconf for install.sh; fzf, gum, fwupdmgr, curl for the installers), only as much of each as bin/nagi uses. Each call reads and writes one
 // state file and appends itself to a log; nothing here touches the real system.
 //   NAGI_FAKE_SYSTEM   the folder (default $XDG_RUNTIME_DIR/nagi-dev/fake-system):
 //                      state.json (made from the seed below when missing), calls.log
@@ -563,6 +563,167 @@ function dconf() {
 
 // -Q, -Qua, -Syu (nagi-update): state.versions (name → version), state.updates.repo / .aur
 // ("name old -> new" lines), state.syuFails, state.aurFails
+//
+// The installers (nagi install / remove / update aur) read st.pkgdb (PKGDB below when missing):
+//   sync   the repositories, in pacman's order: { repo, name, version, size, deps, conflicts }
+//   aur    { name, version, votes, deps, make, conflicts, buildFails }
+//   installed   name → { version, size, deps, explicit, aur, provides }
+//   owners file → package (else: the installed package named as the program)
+// Failures: a package's fails (what pacman says on stderr), st.offline, st.pkgLocked,
+// st.togetherFails (a transaction of several), st.syuConflict (-Syu with --noconfirm), st.sudoDenied
+const PKGDB = {
+  sync: [
+    { repo: "cachyos", name: "btop", version: "1.4.5-1.1", size: 700000, deps: [] },
+    { repo: "cachyos", name: "lazygit", version: "0.55.1-1", size: 6100000, deps: ["git"] },
+    { repo: "core", name: "git", version: "2.52.0-1", size: 7000000, deps: ["perl-error"] },
+    { repo: "extra", name: "btop", version: "1.4.5-1", size: 700000, deps: [] },
+    { repo: "extra", name: "perl-error", version: "0.17030-1", size: 20000, deps: [] },
+    { repo: "extra", name: "fastfetch", version: "2.56.0-1", size: 1500000, deps: [] },
+    { repo: "extra", name: "helix", version: "25.07-2", size: 19000000, deps: [] },
+    { repo: "extra", name: "vlc", version: "3.0.21-30", size: 15000000, deps: ["vlc-libs"] },
+    { repo: "extra", name: "vlc-libs", version: "3.0.21-30", size: 12000000, deps: [] },
+    { repo: "extra", name: "yazi", version: "25.12-1", size: 8000000, deps: [] },
+  ],
+  aur: [
+    { name: "nagi-test-tool", version: "1.2.0-1", votes: 41, deps: ["git"], make: ["go"] },
+    { name: "zen-browser-bin", version: "1.18-1", votes: 512, deps: ["gtk3"], make: [] },
+    { name: "test-font-git", version: "r12.abc-1", votes: 3, deps: [], make: [] },
+  ],
+  installed: {
+    base: { version: "3-2", size: 0, deps: ["filesystem"], explicit: true },
+    filesystem: { version: "2025.10-1", size: 40000, deps: [] },
+    hyprland: { version: "0.57.2-1", size: 9000000, deps: [], explicit: true },
+    "linux-test": { version: "7.3-1", size: 150000000, deps: [], explicit: true },
+    limine: { version: "10-1", size: 3000000, deps: [], explicit: true },
+    yay: { version: "12.5-1", size: 9000000, deps: [], explicit: true },
+    fastfetch: { version: "2.56.0-1", size: 1500000, deps: ["yyjson"], explicit: true },
+    yyjson: { version: "0.12-1", size: 300000, deps: [] },
+    "zen-browser-bin": { version: "1.17-1", size: 260000000, deps: [], explicit: true, aur: true },
+    "nagi-test-tool": { version: "1.1.0-1", size: 9000000, deps: [], explicit: true, aur: true },
+  },
+}
+
+function packageDb() {
+  const db = st.pkgdb || (st.pkgdb = structuredClone(PKGDB))
+  const inst = db.installed
+  const letters = args[0].slice(0, 2)
+  const flags = args[0].slice(2) + args.filter(a => /^-[a-z]+$/.test(a)).join("")
+  const dashes = args.indexOf("--")
+  const aur = tool !== "pacman"
+  const names = (dashes >= 0 ? args.slice(dashes + 1) : args.slice(1).filter((a, i, all) => a[0] !== "-" && !/^--(answer|print-format|color)/.test(all[i - 1] || "")))
+  const err = (text, code = 1) => { save(); console.error(text); process.exit(code) }
+  const find = n => db.sync.find(p => p.name === n && (!p.repoOnly))
+  const has = n => inst[n] || Object.values(inst).some(p => (p.provides || []).includes(n)) || (st.packages || []).includes(n)
+  const byName = n => inst[n] ? n : Object.keys(inst).find(k => (inst[k].provides || []).includes(n))
+  const format = args[args.indexOf("--print-format") + 1]
+  const print = (p, size) => out(format.replace("%r", p.repo || "").replace("%n", p.name).replace("%v", p.version).replace("%s", String(size)))
+  const printing = args.includes("--print-format") || args.includes("--print")
+
+  if (letters === "-Q") {
+    if (flags.includes("o")) {
+      const own = (db.owners || {})[names[0]] || byName(path.basename(names[0]))
+      return own ? out(own) : err("error: No package owns " + names[0])
+    }
+    if (names.length) {
+      let bad = 0
+      for (const n of names) {
+        const k = byName(n)
+        if (!k) { console.error("error: package '" + n + "' was not found"); bad = 1; continue }
+        out(flags.includes("q") ? k : flags.includes("i") ? "Name            : " + k + "\nVersion         : " + inst[k].version : k + " " + inst[k].version)
+      }
+      process.exit(bad)
+    }
+    const list = Object.keys(inst).sort().filter(n => (!flags.includes("m") || inst[n].aur) && (!flags.includes("n") || !inst[n].aur) && (!flags.includes("e") || inst[n].explicit))
+    return out(list.map(n => flags.includes("q") ? n : n + " " + inst[n].version).join("\n"))
+  }
+
+  if (letters === "-R") {
+    const go = new Set()
+    for (const n of names) if (!inst[n]) err("error: target not found: " + n); else go.add(n)
+    for (let more = true; more;) {
+      more = false
+      for (const n of [...go]) for (const d of inst[n].deps || []) {
+        if (go.has(d) || !inst[d] || inst[d].explicit) continue
+        if (Object.keys(inst).some(k => !go.has(k) && (inst[k].deps || []).includes(d))) continue
+        go.add(d); more = true
+      }
+    }
+    for (const n of go) for (const k of Object.keys(inst)) if (!go.has(k) && (inst[k].deps || []).includes(n)) {
+      out(":: removing " + n + " breaks dependency '" + n + "' required by " + k)
+      err("error: failed to prepare transaction (could not satisfy dependencies)")
+    }
+    if (printing) return [...go].forEach(n => print({ name: n, version: inst[n].version }, inst[n].size))
+    if (st.pkgLocked) err("error: failed to init transaction (unable to lock database)")
+    if (!args.includes("--noconfirm")) logEvent({ event: "asked" })
+    for (const n of go) delete inst[n]
+    return save()
+  }
+
+  if (letters === "-G") return out("# Maintainer: test\npkgname=" + names[0] + "\nbuild() { make; }")
+  if (letters === "-S" && flags.includes("l")) {
+    if (aur && flags.includes("a")) {
+      if (st.offline) err("Get \"https://aur.archlinux.org/packages.gz\": dial tcp: lookup aur.archlinux.org: no such host")
+      return out(db.aur.map(p => p.name).join("\n"))
+    }
+    return out(db.sync.map(p => [p.repo, p.name, p.version, inst[p.name] ? "[installed]" : ""].join(" ").trim()).join("\n"))
+  }
+  if (letters === "-S" && flags.includes("i")) {
+    let bad = 0
+    if (aur && st.offline) err("Post \"https://aur.archlinux.org/rpc\": dial tcp: lookup aur.archlinux.org: no such host")
+    for (const full of names) {
+      const n = full.split("/").pop()
+      const p = aur ? db.aur.find(x => x.name === n) : find(n)
+      if (!p) { console.error(aur ? " -> No AUR package found for " + n : "error: package '" + n + "' was not found"); bad = 1; continue }
+      out(aur
+        ? ["Repository                    : aur", "Name                          : " + n, "Version                       : " + p.version, "Description                   : A test package",
+          "Depends On                    : " + (p.deps.join("  ") || "None"), "Make Deps                     : " + (p.make.join("  ") || "None"), "Maintainer                    : tester",
+          "Votes                         : " + p.votes, "Last Modified                 : Sat 05 Dec 2026", ""].join("\n")
+        : ["Repository      : " + p.repo, "Name            : " + n, "Version         : " + p.version, "Description     : A test package", "Installed Size  : " + (p.size * 3 / 1048576).toFixed(2) + " MiB", ""].join("\n"))
+    }
+    process.exit(bad)
+  }
+
+  // -S: what comes, then what goes wrong, then the fake state
+  if (!printing && !args.includes("--noconfirm")) logEvent({ event: "asked" })
+  const coming = []
+  const add = (n, asDep) => {
+    if (coming.some(p => p.name === n)) return
+    const p = find(n)
+    if (!p) err("error: target not found: " + n)
+    if (inst[n] && (asDep || (args.includes("--needed") && inst[n].version === p.version))) return
+    for (const d of p.deps || []) if (!has(d)) add(d, true)
+    coming.push({ ...p, asDep })
+  }
+  const conflict = p => (p.conflicts || []).find(c => inst[c] || coming.some(x => x.name === c && x.name !== p.name))
+  if (aur && names[0]?.startsWith("aur/")) {
+    for (const full of names) {
+      const n = full.slice(4), p = db.aur.find(x => x.name === n)
+      if (st.offline) err("Post \"https://aur.archlinux.org/rpc\": dial tcp: lookup aur.archlinux.org: no such host")
+      if (!p) err(" -> No AUR package found for " + n)
+      if (conflict(p)) err(":: " + n + " and " + conflict(p) + " are in conflict\n -> package conflicts can not be resolved with noconfirm, aborting")
+      out("==> Making package: " + n)
+      if (p.fails) err(p.fails)
+      if (p.buildFails) { out("main.c:3:1: error: test"); err("==> ERROR: A failure occurred in build().\n    Aborting...\n -> error making: " + n + "-exit status 4") }
+      inst[n] = { version: p.version, size: 1000000, deps: p.deps, explicit: true, aur: true }
+      if (st.updates) st.updates.aur = st.updates.aur.filter(l => !l.startsWith(n + " "))
+    }
+    return save()
+  }
+  for (const n of names) add(n)
+  for (const p of coming) if (conflict(p)) {
+    out(":: " + p.name + "-" + p.version + " and " + conflict(p) + " are in conflict. Remove " + conflict(p) + "? [y/N]")
+    err("error: unresolvable package conflicts detected\nerror: failed to prepare transaction (conflicting dependencies)")
+  }
+  if (printing) return coming.forEach(p => print(p, p.size))
+  if (st.pkgLocked) err("error: failed to synchronize all databases (unable to lock database)")
+  if (st.offline) err("error: failed retrieving file '" + names[0] + ".pkg.tar.zst' from mirror.test : Could not resolve host: mirror.test\nwarning: failed to retrieve some files\nerror: failed to commit transaction (failed to retrieve some files)")
+  if (names.length > 1 && st.togetherFails) err(st.togetherFails)
+  for (const p of coming) if (p.fails) err(p.fails)
+  if (st.installMs) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, st.installMs)
+  for (const p of coming) inst[p.name] = { version: p.version, size: p.size * 3, deps: p.deps || [], explicit: !p.asDep }
+  save()
+}
+
 function pacman() {
   const p = st.packages || (st.packages = [])
   const u = st.updates || (st.updates = { repo: [], aur: [] })
@@ -574,6 +735,7 @@ function pacman() {
     return out(u.aur.join("\n"))
   }
   if (is("-Syu")) {
+    if (st.syuConflict && args.includes("--noconfirm")) die("error: unresolvable package conflicts detected\nerror: failed to prepare transaction (conflicting dependencies)", 1)
     if (st.syuFails) die("error: failed retrieving file 'core.db'", 1)
     for (const line of [...u.repo, ...u.aur]) {
       const [name, , , to] = line.split(" ")
@@ -583,14 +745,19 @@ function pacman() {
     return save()
   }
   if (args[0] === "-T") {
-    const missing = args.slice(1).filter(n => p.indexOf(n) < 0)
+    const inst = (st.pkgdb || {}).installed || {}
+    const missing = args.slice(1).filter(n => n !== "--" && p.indexOf(n) < 0 && !inst[n])
     if (missing.length) { out(missing.join("\n")); process.exit(127) }
     return
   }
   if (args[0] === "-S") {
-    for (const n of args.slice(1)) if (n[0] !== "-" && p.indexOf(n) < 0) p.push(n)
-    return save()
+    // install.sh (and what it installs by hand); the installers always say --noconfirm
+    if (!args.includes("--noconfirm") && !args.includes("--print")) {
+      for (const n of args.slice(1)) if (n[0] !== "-" && p.indexOf(n) < 0) p.push(n)
+      return save()
+    }
   }
+  if (/^-(Q[a-z]*|S[a-z]*|Rns|Gp)$/.test(args[0]) && !/y/.test(args[0])) return packageDb()
   die("fake " + tool + ": not faked: " + args.join(" "), 2)
 }
 
@@ -655,6 +822,7 @@ function app2unit() {}
 
 // sudo runs only the fakes of pacman, systemctl and snapper; anything else is just logged
 function sudo() {
+  if (args.includes("-v") && st.sudoDenied) die("sudo: 3 incorrect password attempts")
   if (args[0] !== "pacman" && args[0] !== "systemctl" && args[0] !== "snapper") return
   const r = spawnSync(process.execPath, [process.argv[1], ...args], { stdio: "inherit", env: process.env })
   process.exit(r.status === null ? 1 : r.status)
@@ -802,9 +970,66 @@ function udisksctl() {
   save()
 }
 
+// fzf and gum (bin/nagi-ui.sh) with $NAGI_FAKE_ANSWERS, a JSON list: each question takes the
+// next one. None left: it fails with 99 and says so in the log, "unexpected question".
+// "cancel" (every one) = Esc. fzf: [the first word, or field, of the lines to choose]. gum confirm:
+// "yes" / "no"; input: the text (null: the value offered); choose: the option.
+// Without that variable the shims run the real ones.
+function answer() {
+  const file = process.env.NAGI_FAKE_ANSWERS
+  const list = JSON.parse(fs.readFileSync(file, "utf8"))
+  if (!list.length) {
+    logEvent({ event: "unexpected question" })
+    die("unexpected question: " + tool + " " + args.join(" "), 99)
+  }
+  const a = list.shift()
+  fs.writeFileSync(file, JSON.stringify(list))
+  if (a === "cancel") process.exit(130)
+  return a
+}
+
+function fzf() {
+  const lines = fs.readFileSync(0, "utf8").split("\n").filter(Boolean)
+  logEvent({ event: "offered", lines })
+  const a = answer()
+  const hit = a.map(n => lines.find(l => l.split(/\s+/)[0] === n || l.split("\t").some(f => f.trim() === n)))
+  if (hit.includes(undefined)) die("fake fzf: not in the list: " + a, 98)
+  out(hit.join("\n"))
+}
+
+function gum() {
+  const a = answer()
+  if (args[0] === "confirm") process.exit(a === "yes" ? 0 : 1)
+  const offered = args.find(x => x.startsWith("--value="))
+  if (args[0] === "choose" && !args.includes(a)) die("fake gum: not an option: " + a, 98)
+  out(a === null ? (offered || "--value=").slice(8) : a)
+}
+
+// state.firmware: { refresh, list, json, update } — exit codes, and the device list's JSON
+function fwupdmgr() {
+  const f = st.firmware || {}
+  if (is("refresh")) process.exit(f.refresh || 0)
+  if (is("get-updates")) {
+    if (args.includes("--json")) return out(JSON.stringify(f.json || { Devices: [] }))
+    if (f.list) process.exit(f.list)
+    return out("Test Device\n  New version: 1.2")
+  }
+  if (is("update")) process.exit(f.update || 0)
+  die("fake fwupdmgr: not faked: " + args.join(" "), 2)
+}
+
+// state.web: address → { body, base64, to }: to = where it ends after redirects. Never the network
+function curl() {
+  const url = args[args.length - 1]
+  const page = (st.web || {})[url]
+  if (!page) die("curl: (6) Could not resolve host", 6)
+  fs.writeFileSync(args[args.indexOf("-o") + 1], page.base64 ? Buffer.from(page.base64, "base64") : page.body || "")
+  process.stdout.write(page.to || url)
+}
+
 // there to be found (the applets' `requires`); a call is only logged
 function present() {}
 
-const tools = { docker, tailscale, ss, gh, lsblk, udisksctl, localsend: present, claude: present, ssh: present, checkupdates, snapper, df, pkexec, qs, quickshell: qs, hyprctl, uwsm, app2unit, pacman, paru: pacman, yay: pacman, gsettings, dconf, sudo, systemctl, nmcli, rfkill, bluetoothctl, wpctl, pactl, powerprofilesctl, upower, timedatectl, "xdg-mime": xdgMime, "xdg-settings": xdgSettings }
+const tools = { fzf, gum, fwupdmgr, curl, docker, tailscale, ss, gh, lsblk, udisksctl, localsend: present, claude: present, ssh: present, checkupdates, snapper, df, pkexec, qs, quickshell: qs, hyprctl, uwsm, app2unit, pacman, paru: pacman, yay: pacman, gsettings, dconf, sudo, systemctl, nmcli, rfkill, bluetoothctl, wpctl, pactl, powerprofilesctl, upower, timedatectl, "xdg-mime": xdgMime, "xdg-settings": xdgSettings }
 if (!tools[tool]) die("fake-system: unknown tool " + tool, 2)
 tools[tool]()

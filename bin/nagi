@@ -144,7 +144,6 @@
 #                                                 shell runs the entry (DesktopEntry.execute)
 #   nagi app path <desktop-id>                    its .desktop file
 #   nagi app paths [--json]                       every desktop id and its file
-#   nagi pkg remove <desktop-id>                  not implemented yet
 #   nagi dock list [--json]                       the dock's apps: pinned, then open (windows,
 #                                                 mark, badge), then minimized windows
 #   nagi dock monitors [--json]                   where the dock can live (dock.json monitor)
@@ -351,13 +350,19 @@
 #   nagi toggle nightlight                        not implemented yet
 #   nagi wallpaper [set <file>|clear]             the older name of `nagi theme wallpaper`
 #   nagi style theme|font                         not implemented yet
-#   nagi install package|aur|webapp|theme|applet  not implemented yet
-#   nagi remove package|webapp|theme|applet       not implemented yet
-#   nagi update                                   the system update with a snapshot before
+#   nagi install package|aur [name…]              packages, from the repositories or the AUR: with
+#                                                 no name, a search (tab: several); asks once
+#   nagi install tui [command] [name]             a terminal program as an app of the launcher
+#   nagi install webapp [url] [name]              a web site as an app of the launcher
+#   nagi remove package|tui|webapp [name…]        the way back (what Nagi needs is refused)
+#   nagi update [system]                          the system update with a snapshot before
 #                                                 it (bin/nagi-update)
-#   nagi update --terminal                        the same in a new terminal
+#   nagi update aur [name…]                       only these AUR packages (no name: a list)
+#   nagi update firmware                          the firmware, with fwupd
+#   nagi install|remove|update … --terminal       the same in a floating window (the menu's way)
 #   nagi update last                              when the last one was, and its snapshot
-#   nagi update system|nagi|firmware              not implemented yet
+#   nagi launch webapp <url>                      a web site in a window of its own (Chromium)
+#   nagi launch tui <app-id> <command>            a terminal with that app id (org.nagi.tui.…)
 #   nagi snapshot [--json] <description>          a snapper snapshot of root, "nagi: …"
 #                                                 (asks for sudo); prints its number
 #   nagi snapshot --terminal <description>        the same in a new terminal
@@ -1030,7 +1035,7 @@ cmd_snapshot() {
   local json=0 a n desc usage_line='usage: nagi snapshot [--json|--terminal] <description> | nagi snapshot list [--json] | nagi snapshot last'
   if [[ ${1:-} == --terminal ]]; then
     [[ $# == 2 && -n $2 && $2 != -* && $2 != list && $2 != last ]] || die "$usage_line"
-    run_in_terminal "a snapshot" "$NAGI_PATH/bin/nagi" _hold "$NAGI_PATH/bin/nagi" snapshot "$2"
+    run_floating "a snapshot" "$NAGI_PATH/bin/nagi" _hold "$NAGI_PATH/bin/nagi" snapshot "$2"
     return
   fi
   if [[ $# == 1 && $1 == last ]]; then
@@ -2150,29 +2155,94 @@ first_terminal() {
   return 1
 }
 
+# the terminal xdg-terminal-exec would open, when it is one known here: opened directly, since its
+# desktop entry may not say how it takes an app id (foot's doesn't)
+known_terminal() {
+  local t
+  t=$(xdg-terminal-exec --print-id 2>/dev/null) || return 1
+  case ${t%%.desktop*} in
+    com.mitchellh.ghostty) t=ghostty ;;
+    Alacritty | org.alacritty.Alacritty) t=alacritty ;;
+    kitty | foot | footclient) t=${t%%.desktop*} ;;
+    *) return 1 ;;
+  esac
+  ! command -v "$t" >/dev/null || echo "$t"
+}
+
+# how this terminal takes the app id of its window (default/hypr/windows.lua floats Nagi's);
+# one not known here gets nothing: its window opens tiled
+terminal_id_args() {
+  case ${1##*/} in
+    xdg-terminal-exec) ! grep -qe '--app-id=' "$(command -v "$1")" 2>/dev/null || echo "--app-id=$2" ;;
+    ghostty) echo "--class=$2" ;;
+    alacritty | kitty) printf '%s\n' --class "$2" ;;
+    foot | footclient) echo "--app-id=$2" ;;
+  esac
+}
+
 # run_in_terminal <label> <command…>: in settings.json apps.terminal, xdg-terminal-exec,
-# $TERMINAL or the first found
+# $TERMINAL or the first found. TERMINAL_APP_ID: the window's app id
 run_in_terminal() {
   local label=$1 t own
+  local -a id=()
   shift
   own=$(sys_js default-app _terminal-command 2>/dev/null || true)
   t=$(first_terminal "$own") || die "no terminal found"
-  if [[ ${t##*/} == xdg-terminal-exec ]]; then launch_detached "$label" "$t" "$@"
-  else launch_detached "$label" "$t" -e "$@"
+  if [[ -n ${TERMINAL_APP_ID:-} ]]; then
+    if [[ ${t##*/} == xdg-terminal-exec ]]; then own=$(known_terminal || true); t=${own:-$t}; fi
+    mapfile -t id < <(terminal_id_args "$t" "$TERMINAL_APP_ID")
+  fi
+  if [[ ${t##*/} == xdg-terminal-exec ]]; then launch_detached "$label" "$t" "${id[@]}" "$@"
+  else launch_detached "$label" "$t" "${id[@]}" -e "$@"
   fi
 }
 
-# in a terminal window: the command, then the window waits for Enter
+# the floating window of the installers, the update and the snapshot
+run_floating() { TERMINAL_APP_ID=org.nagi.terminal run_in_terminal "$@"; }
+
+# in a terminal window: the command, then the window waits for a key. Cancelled (130): it
+# closes at once
 hold() {
   local status=0
+  trap : INT
   "$@" || status=$?
+  ((status != 130)) || return 130
   echo
-  ((status == 0)) && echo "Done." || echo "It ended with an error ($status)."
-  read -rp "Press Enter to close. " _ || true
+  # keys typed while it ran don't count
+  while read -rsn1 -t 0.01 _; do :; done
+  printf 'Press any key to close.'
+  read -rsn1 _ || true
   return "$status"
 }
 
-# nagi update --terminal | last: what the settings' About page uses
+# install, remove, update aur|firmware: bin/nagi-packages and bin/nagi-shortcuts.mjs
+# (docs/agents/system.md, "Installers"). --terminal anywhere: in the floating window
+cmd_installer() {
+  local verb=$1 a window=0
+  local -a words=() cmd
+  shift
+  for a in "$@"; do
+    if [[ $a == --terminal ]]; then window=1; else words+=("$a"); fi
+  done
+  case "$verb ${words[0]:-}" in
+    "install package" | "install aur" | "remove package" | "update aur" | "update firmware")
+      cmd=("$NAGI_PATH/bin/nagi-packages" "$verb" "${words[@]}") ;;
+    "install tui" | "install webapp" | "remove tui" | "remove webapp")
+      need node
+      cmd=("$NAGI_PATH/bin/nagi-shortcuts.mjs" "$verb" "${words[@]}") ;;
+    "update " | "update system")
+      ((${#words[@]} <= 1)) || die "usage: nagi update [system] [--terminal]"
+      cmd=("$NAGI_PATH/bin/nagi-update") ;;
+    "install "*) die "usage: nagi install package|aur [name…] | tui [command] [name] | webapp [url] [name] [--terminal]" ;;
+    "remove "*) die "usage: nagi remove package|tui|webapp [name…] [--terminal]" ;;
+    *) die "usage: nagi update [system|aur [name…]|firmware|last] [--terminal]" ;;
+  esac
+  if ((window)); then run_floating "nagi $verb ${words[*]}" "$NAGI_PATH/bin/nagi" _hold "${cmd[@]}"
+  else NAGI_PATH="$NAGI_PATH" exec "${cmd[@]}"
+  fi
+}
+
+# nagi update last: what the settings' About page uses
 update_last() {
   local file=${NAGI_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nagi}/last-update.json when
   need jq
@@ -3624,10 +3694,31 @@ launch_apps() {
   cmd_launcher toggle
 }
 
+# what the shortcuts of `nagi install webapp|tui` run
+launch_webapp() {
+  local out
+  local -a cmd
+  [[ $# == 1 && -n $1 ]] || die "usage: nagi launch webapp <url>"
+  need node
+  need jq
+  out=$(NAGI_PATH="$NAGI_PATH" "$NAGI_PATH/bin/nagi-shortcuts.mjs" _browser "$1" 2>&1) || launch_die "${out#nagi: }"
+  mapfile -t cmd < <(jq -r '.[]' <<<"$out")
+  launch_detached "$1" "${cmd[@]}"
+}
+
+launch_tui() {
+  [[ $# == 2 && $1 =~ ^org\.nagi\.tui\.(float|tile)\.[a-z0-9_-]+$ && -n $2 ]] || die "usage: nagi launch tui org.nagi.tui.float|tile.<name> <command>"
+  TERMINAL_APP_ID=$1 run_in_terminal "$2" bash -c "$2"
+}
+
 # the default app of a role (settings, Default apps); no terminal chosen: the first found
 cmd_launch() {
   local what=${1:-} id t
-  [[ $# -eq 1 && $what =~ ^(terminal|browser|files|editor|apps)$ ]] || die "usage: nagi launch terminal|browser|files|editor|apps"
+  case $what in
+    webapp) shift; launch_webapp "$@"; return ;;
+    tui) shift; launch_tui "$@"; return ;;
+  esac
+  [[ $# -eq 1 && $what =~ ^(terminal|browser|files|editor|apps)$ ]] || die "usage: nagi launch terminal|browser|files|editor|apps | webapp <url> | tui <app-id> <command>"
   if [[ $what == apps ]]; then
     launch_apps
     return
@@ -3867,16 +3958,9 @@ main() {
     record) shift; cmd_record "$@" ;;
     toggle) shift; cmd_planned toggle "${1:-}" "nightlight" "${@:2}" ;;
     style) shift; cmd_planned style "${1:-}" "theme font" "${@:2}" ;;
-    install) shift; cmd_planned install "${1:-}" "package aur webapp theme applet" "${@:2}" ;;
-    remove) shift; cmd_planned remove "${1:-}" "package webapp theme applet" "${@:2}" ;;
+    install | remove) cmd_installer "$@" ;;
     update)
-      shift
-      (($#)) || exec "$NAGI_PATH/bin/nagi-update"
-      case $1 in
-        --terminal) run_in_terminal "nagi-update" "$NAGI_PATH/bin/nagi" _hold "$NAGI_PATH/bin/nagi-update"; return ;;
-        last) update_last; return ;;
-      esac
-      cmd_planned update "${1:-}" "system nagi firmware" "${@:2}" ;;
+      if [[ $# == 2 && $2 == last ]]; then update_last; else cmd_installer "$@"; fi ;;
     snapshot) shift; cmd_snapshot "$@" ;;
     _hold) shift; hold "$@" ;;
     _first-terminal) first_terminal ;;
@@ -3890,9 +3974,6 @@ main() {
     dock) shift; cmd_dock "$@" ;;
     open) cmd_open "${2:-}" "${3:-}" ;;
     trash) cmd_trash "${2:-}" "${3:-}" ;;
-    pkg)
-      [[ ${2:-} == remove && -n ${3:-} ]] || die "usage: nagi pkg remove <desktop-id>"
-      not_implemented "pkg remove $3" ;;
     monitor) shift; cmd_monitor "$@" ;;
     display)
       shift

@@ -803,7 +803,7 @@ nested_pointer() {
 
 # layers that never take the keyboard by themselves: they may be over a test terminal
 KEYS_PASSIVE_LAYERS='["nagi-bar","nagi-dock","nagi-wallpaper","nagi-notifications","nagi-osd","nagi-identify","nagi-idle-dim"]'
-KEYS_TERMINALS='["foot","com.mitchellh.ghostty"]'
+KEYS_TERMINALS='["foot","com.mitchellh.ghostty","org.nagi.terminal"]'
 
 # nested_keys_verdict <target> <text|enter|key> <activewindow json> <layers json>
 #                     <lock status json> <the focused window's WAYLAND_DISPLAY> <nested display>
