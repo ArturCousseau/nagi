@@ -17,7 +17,7 @@ Downloaded on 2026-11-29 (JetBrains Mono: 2026-12-03). The files are unmodified.
 ## Brand lettering (`branding/wordmark.svg`)
 
 The wordmark's "nagi" is the outline of **Titan One** (`TitanOne-Regular.ttf`) converted to paths by
-`dev/branding/build.mjs`; no font file is kept in the repo and none is loaded at runtime.
+[`dev/branding/build.mjs`](https://github.com/ArturCousseau/nagi/blob/main/dev/branding/build.mjs); no font file is kept in the repo and none is loaded at runtime.
 
 | Font | Source | Version | License |
 |---|---|---|---|
@@ -86,8 +86,8 @@ monitor settings and the bar applets share nothing with those projects beyond th
 
 [Omarchy](https://omarchy.org) (MIT, © David Heinemeier Hansson) and omarchy-hyprmoncfg
 (MIT, © 2026 Carmine Paolino) were read to learn; none of their code or scripts is in this repo.
-The app-id spellings in `tests/dock/badges.test.mjs` and some default dock timings
-(`docs/agents/tokens.md`) are values observed in omadock: facts, not expression.
+The app-id spellings in [`tests/dock/badges.test.mjs`](https://github.com/ArturCousseau/nagi/blob/main/tests/dock/badges.test.mjs) and some default dock timings
+([`docs/agents/tokens.md`](https://github.com/ArturCousseau/nagi/blob/main/docs/agents/tokens.md)) are values observed in omadock: facts, not expression.
 
 ## Icons (`shell/icons/icons.json`)
 
@@ -98,7 +98,7 @@ They are under the repo's license.
 ## Emoji data (`shell/launcher/extensions/emoji/data.json`)
 
 The launcher's Emoji extension (45d) embeds names, groups, skin-tone variants and keywords built by
-`dev/emoji/build.mjs` from two Unicode files (not kept in the repo; the generator takes them as arguments).
+[`dev/emoji/build.mjs`](https://github.com/ArturCousseau/nagi/blob/main/dev/emoji/build.mjs) from two Unicode files (not kept in the repo; the generator takes them as arguments).
 
 | Data | Source | Version | License |
 |---|---|---|---|

@@ -65,7 +65,9 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
   `nagi media play-pause|next|previous`, `nagi record toggle`, `nagi keys [--json|--markdown|--caps <description>]`.
 - `nagi settings open [page]|close|status [--json]|pages|values|get|set|reset` (`settings.md`;
   `open`, `close`, `status` go to the shell over IPC: `settings`, `settingsStatus`).
-  `nagi about [version|commit|license|quickshell|os|kernel|hyprland|repository]` (`repository` opens it in the browser).
+  `nagi about [version|commit|license|quickshell|os|kernel|hyprland|repository]` (`repository` opens it in the browser;
+  `commit`: git's in a clone, the `COMMIT` file's in a release package).
+- `nagi dev setup [folder]`: from a release to a full clone, for changing Nagi (`install.md`, "The release package").
 - The menu is the launcher's `nagi` extension: `nagi launcher open nagi` (`nagi menu [open|close|toggle]
   [capture|toggle]` is a short way in; `launcher-extensions.md`). `nagi trash put <path>`, `nagi open --editor|--folder <path>`,
   `nagi app path <id>|paths`.

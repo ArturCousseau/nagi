@@ -158,7 +158,7 @@ function extList(json) {
 }
 
 const SKELETON = `#!/usr/bin/env bash
-# A Nagi launcher extension's backend. Contract: docs/agents/launcher-extensions.md
+# A Nagi launcher extension's backend. Contract: https://github.com/ArturCousseau/nagi/blob/main/docs/agents/launcher-extensions.md
 # $1: {"command": "…", "context": "root" | "command" | "action", "query": "…",
 #      "filter": "…", "limit": 200, "preferences": {…}, "action"?: "…", "item"?: "…"}
 # stdout: {"items": [...]} (a list or grid), {"detail": {...}} (a detail command) or

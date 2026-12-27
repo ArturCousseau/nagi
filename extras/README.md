@@ -14,7 +14,7 @@ Nagi has two parts in this one repo:
 its files and its theme. The shell never imports, sources or calls something inside
 `extras/`, and never names an extra. It only looks in this folder.
 
-`tests/extras/boundary.test.mjs` fails when a file outside `extras/` (docs and Markdown
+[`tests/extras/boundary.test.mjs`](https://github.com/ArturCousseau/nagi/blob/main/tests/extras/boundary.test.mjs) fails when a file outside `extras/` (docs and Markdown
 aside) has a path into an extra (`extras/<id>/…`) or calls an extra's command.
 
 ## An extra
@@ -49,4 +49,4 @@ With no extra, the list is empty and nothing else changes.
 No extra exists yet. The first one is planned for Extras V1: a default zsh. (The installers,
 `nagi install | remove | update`, are part of the shell.) The extra applets (Docker,
 Tailscale, GitHub, LocalSend, Agents, removable media) are still in `applets/`: see
-`docs/agents/extras.md`.
+[`docs/agents/extras.md`](https://github.com/ArturCousseau/nagi/blob/main/docs/agents/extras.md).

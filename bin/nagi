@@ -331,6 +331,9 @@
 #   nagi shell run                                run the shell here (what the service runs)
 #   nagi doctor [--json]                          check the installation: ok / warn / fail and
 #                                                 how to fix (read only; exit 1 on a fail)
+#   nagi dev setup [folder]                       for changing Nagi itself: clone the full repository
+#                                                 (default ~/nagi; asks first) and say what is missing.
+#                                                 Installs nothing; the session stays as it is
 #   nagi extras list [--json]                     the optional extras found (repo extras/, then
 #                                                 ~/.local/share/nagi/extras) and their commands
 #   nagi <command> …                              not one of the above: an extra's command
@@ -817,9 +820,10 @@ shell_reopen_settings() {
 
 shell_restart() {
   if [[ ${NAGI_NESTED:-} == 1 ]]; then
-    local dev=$NAGI_PATH/dev/bin/nagi-dev
-    [[ -x $dev ]] || die "shell restart: nested session: dev/bin/nagi-dev nested shell-restart"
-    if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then echo "nagi: would run: nagi-dev nested shell-restart"; return 0; fi
+    # the tool that started the nested session says how (NAGI_NESTED_TOOL, a program)
+    local dev=${NAGI_NESTED_TOOL:-}
+    [[ -x $dev ]] || die "shell restart: this is a nested session, restarted by the tool that started it"
+    if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then echo "nagi: would run: ${dev##*/} nested shell-restart"; return 0; fi
     "$dev" nested shell-restart ${NAGI_CONFIG_DIR:+"NAGI_CONFIG_DIR=$NAGI_CONFIG_DIR"} ${NAGI_STATE_DIR:+"NAGI_STATE_DIR=$NAGI_STATE_DIR"}
     return
   fi
@@ -886,7 +890,7 @@ cmd_shell() {
       fi ;;
     stop)
       shell_has_unit \
-        || die "shell stop: no $SHELL_UNIT here, the shell runs outside systemd (nested: dev/bin/nagi-dev nested stop)"
+        || die "shell stop: no $SHELL_UNIT here, the shell runs outside systemd"
       systemctl --user stop "$SHELL_UNIT" || die "shell stop: systemctl failed (journalctl --user -u $SHELL_UNIT)"
       echo "nagi: shell: stop done" ;;
     *) die "$usage_line" ;;
@@ -1102,7 +1106,7 @@ TEXT
   if [[ -z $appearance ]]; then
     appearance=${XDG_RUNTIME_DIR:-/tmp}/nagi-greeter-demo/appearance.json
     mkdir -p "${appearance%/*}"
-    jq '{ appearance: { theme: (.appearance.theme // "nagi-shizuka") } }' "$CONFIG_DIR/settings.json" >"$appearance" 2>/dev/null \
+    jq '{ appearance: { theme: (.appearance.theme // "nagi-shizuka") }, clock: { format: (.clock.format // "auto") } }' "$CONFIG_DIR/settings.json" >"$appearance" 2>/dev/null \
       || echo '{}' >"$appearance"
   fi
   echo "  Theme: $(jq -r '.appearance.theme // "nagi-shizuka"' "$appearance" 2>/dev/null)"
@@ -3879,6 +3883,50 @@ cmd_extras() {
 
 REPOSITORY=https://github.com/ArturCousseau/nagi
 
+# nagi dev setup [folder]: from a release package to a full clone, for changing Nagi. It only
+# clones (after one question) and tells the rest. NAGI_DEV_REPOSITORY (tests): cloned instead
+cmd_dev() {
+  local usage_line="usage: nagi dev setup [folder]" dir from=${NAGI_DEV_REPOSITORY:-$REPOSITORY} status=0 p
+  local -a missing=()
+  [[ ${1:-} == setup && $# -le 2 && ${2:-} != -* && ( $# == 1 || -n $2 ) ]] || die "$usage_line"
+  . "$NAGI_PATH/bin/nagi-source.sh"
+  . "$NAGI_PATH/bin/nagi-ui.sh"
+  if nagi_full_clone "$NAGI_PATH"; then
+    echo "This Nagi is already a full clone: $NAGI_PATH"
+    return 0
+  fi
+  dir=$(realpath -ms -- "${2:-$HOME/nagi}")
+  [[ ! -e $dir && ! -L $dir ]] || die "dev setup: $dir is already there, and stays as it is. Another folder: nagi dev setup <folder>"
+  command -v git >/dev/null || die "dev setup: needs git: sudo pacman -S --needed git"
+  echo "Nagi's full repository, with its tests and development tools:"
+  echo "  from  $from"
+  echo "  to    $dir"
+  echo "Nothing is installed, and your session keeps running from $NAGI_PATH."
+  echo
+  ui_confirm "Clone it?" Clone || status=$?
+  if ((status)); then
+    ((status != UI_CANCELLED)) || echo "Nothing was done."
+    return "$status"
+  fi
+  # no user name and password asked in the terminal: a repository that needs them fails
+  env -u GIT_DIR -u GIT_WORK_TREE GIT_TERMINAL_PROMPT=0 git clone -- "$from" "$dir" \
+    || die "dev setup: the clone failed (above; is the network up?). Your Nagi is as it was"
+  echo
+  echo "Cloned to $dir. What is left, when you want it:"
+  if command -v pacman >/dev/null; then
+    mapfile -t missing < <(sed 's/#.*//' "$dir/packages-dev.txt" 2>/dev/null | awk 'NF { print $1 }' | xargs -r pacman -T 2>/dev/null)
+  fi
+  if ((${#missing[@]})); then
+    echo "  Development packages that are missing (packages-dev.txt says what each one is for):"
+    echo "    sudo pacman -S --needed ${missing[*]}"
+  else
+    echo "  Development packages: all there"
+  fi
+  echo "  Make your session use the clone (--dry-run shows it first), then log out and in:"
+  printf '    cd %q && ./install.sh\n' "$dir"
+  echo "  How to work on it: $dir/CONTRIBUTING.md"
+}
+
 cmd_about() {
   # tests, in the nested session only: a value that is the same in every checkout and machine
   if [[ ${NAGI_NESTED:-} == 1 && -n ${NAGI_TEST_ABOUT:-} && ${1:-} =~ ^(commit|quickshell|os|kernel|hyprland)$ ]]; then
@@ -3899,7 +3947,9 @@ cmd_about() {
       need hyprctl
       need jq
       hyprctl version -j | jq -r '.version // .tag | ltrimstr("v")' ;;
-    commit) git -C "$NAGI_PATH" rev-parse --short HEAD 2>/dev/null || die "about: no commit (not a git checkout)" ;;
+    commit)
+      . "$NAGI_PATH/bin/nagi-source.sh"
+      nagi_commit "$NAGI_PATH" --short || die "about: the commit is unknown ($NAGI_PATH is neither a clone nor a release)" ;;
     license) awk 'NR == 1 { print $1 }' "$NAGI_PATH/LICENSE" ;;
     repository)
       launch_detached "$REPOSITORY" xdg-open "$REPOSITORY" ;;
@@ -3931,6 +3981,7 @@ main() {
     shell) shift; cmd_shell "$@" ;;
     doctor) shift; exec "$NAGI_PATH/bin/nagi-doctor" "$@" ;;
     about) cmd_about "${2:-}" ;;
+    dev) shift; cmd_dev "$@" ;;
     settings) shift; cmd_settings "$@" ;;
     launch) shift; cmd_launch "$@" ;;
     media) shift; cmd_media_any "$@" ;;

@@ -18,10 +18,10 @@ In the shell the symbol is drawn by `shell/components/NagiSymbol.qml` in `color.
 blue (`#7dcfff`). The glitch (a copy shifted 1.2 px in `#f7768e`, opacity 0.55) is for large sizes only
 and isn't in the files.
 
-`wordmark.svg` and `ascii.txt` come from `dev/branding/build.mjs` (needs the Titan One file and
+`wordmark.svg` and `ascii.txt` come from [`dev/branding/build.mjs`](https://github.com/ArturCousseau/nagi/blob/main/dev/branding/build.mjs) (needs the Titan One file and
 `opentype.js`; neither is kept in the repo). The rest is plain SVG.
 
-The wallpapers (`default/wallpapers/`, sources in `src/`) are brand art too and follow the same license.
+The wallpapers (`default/wallpapers/`, sources in [`src/`](https://github.com/ArturCousseau/nagi/tree/main/default/wallpapers/src)) are brand art too and follow the same license.
 
 ## License
 

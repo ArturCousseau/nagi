@@ -114,7 +114,7 @@ extras/        nagi-extras: optional parts, outside the shell (extras/README.md)
 bin/           nagi (the CLI), nagi-logind: the product
 default/       default config (nagi/*.json, hypr/*.lua, pam/, gtk-*/, qt6ct/)
 themes/        theme.json: nagi-shizuka, nagi-akane, _fallback
-dev/           dev tooling: nagi-dev (the nested session), test PAM and logind
+dev/           dev tooling: nagi-dev (the nested session, check, release build), test PAM and logind
 tests/         Node tests; fake-bin/, fake-system.mjs, fake-apps/: the fake system
 docs/          agents/ (area instructions), keys.md
 ```
@@ -180,4 +180,4 @@ Never say a task is finished before:
 | `polkit.md` | the polkit agent (`shell/polkit`), `nagi polkit`, `hyprpolkitagent` |
 | `branding.md` | `branding/` (symbol, emblem, wordmark), the symbol in the bar / About, the greeter's emblem |
 | `theme.md` | the icon theme: `nagi theme icons`, GTK / qt6ct / shell, `theme.json`, folder colors |
-| `install.md` | `install.sh`, `nagi doctor`, `nagi shell`, `packages*.txt`, adding a dependency |
+| `install.md` | `install.sh`, `nagi doctor`, `nagi shell`, `packages*.txt`, adding a dependency; the release package (`nagi-dev release build`, `nagi dev setup`), adding a file that ships |

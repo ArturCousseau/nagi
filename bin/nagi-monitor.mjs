@@ -25,7 +25,7 @@ const fail = m => { throw new Failure(m) }
 function connect() {
   const s = own(M.socketPath(process.env))
   if (s.error) fail(s.error)
-  const hint = nested ? "nagi-dev nested monitord start" : "systemctl --user start hyprmoncfgd"
+  const hint = nested ? "a test hyprmoncfgd, for this nested session" : "systemctl --user start hyprmoncfgd"
   return new Promise((resolve, reject) => {
     const sock = net.createConnection(s.path)
     const waiting = new Map()

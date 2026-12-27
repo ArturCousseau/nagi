@@ -72,7 +72,7 @@ function status(json) {
     console.log("cliphist:  " + (have ? "installed" : "missing (sudo pacman -S cliphist)"))
     console.log("service:   " + out.service + " (nagi-clipboard.service)")
     console.log("history:   " + out.entries + " entries in " + out.dir)
-    console.log("vicinae:   " + (vicinae ? "running: it keeps a history of its own (see docs/agents/clipboard.md)" : "not running"))
+    console.log("vicinae:   " + (vicinae ? "running: it keeps a history of its own" : "not running"))
   }
   return 0
 }

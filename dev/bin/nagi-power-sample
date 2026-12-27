@@ -15,7 +15,8 @@
 
 set -euo pipefail
 
-NAGI_DEV_PATH="${NAGI_DEV_PATH:-$HOME/Developer/projects/nagi}"
+# the checkout this script is in
+NAGI_DEV_PATH="${NAGI_DEV_PATH:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)}"
 OUT_DIR="$NAGI_DEV_PATH/docs/power"
 
 die() { echo "nagi-power-sample: $*" >&2; exit 1; }

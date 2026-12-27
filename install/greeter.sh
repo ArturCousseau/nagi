@@ -10,7 +10,7 @@
 # user can't read your home), writes its Hyprland config with this session's keyboard
 # layout and monitor scales, creates /var/lib/nagi-greeter (tmpfiles.d), points greetd's
 # default session at it and adds the keyring lines to /etc/pam.d/greetd. It enables and
-# starts nothing, and leaves the getty services alone. docs/agents/greeter.md.
+# starts nothing, and leaves the getty services alone.
 #
 # NAGI_ROOT=<dir> (tests): every system path under that folder, no root needed, nothing
 # of systemd or snapper run (NAGI_SNAPPER=<cmd> stands in for snapper).
@@ -41,6 +41,8 @@ PAM_READ_DIR=$ROOT/etc/pam.d
 . "$REPO/install/pam.sh"
 # shellcheck source=install/greeter-files.sh
 . "$REPO/install/greeter-files.sh"
+# shellcheck source=bin/nagi-source.sh
+. "$REPO/bin/nagi-source.sh"
 
 uninstall=0 from_update=0
 case "$#:${1:-}" in
@@ -300,16 +302,18 @@ theme=$(greeter_theme "$(user_settings)")
 mine=$(dirname "$(user_settings)")
 [[ ! $theme =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ || ! -e $mine/themes/$theme/theme.json || -e $REPO/themes/$theme/theme.json ]] \
   || theme=$(greeter_theme_id "$theme" "$mine" "$REPO")
-jq -n --arg t "$theme" 'if $t == "" then {} else { appearance: { theme: $t } } end' >"$new/appearance.json"
+clock=$(greeter_clock "$(user_settings)")
+jq -n --arg t "$theme" --arg c "$clock" '(if $t == "" then {} else { appearance: { theme: $t } } end)
+  + (if $c == "" then {} else { clock: { format: $c } } end)' >"$new/appearance.json"
 machine=$(machine_lua)
 printf '%s\n' "$machine" >"$new/machine.lua"
 # the main display of whoever ran sudo (task 41b): the greeter shows its form there
 primary=$(greeter_primary "$(user_settings)")
 jq -n --arg p "$primary" '{ primary: $p }' >"$new/display.json"
 # the commit, "-dirty" when what was copied isn't it (git as root writes nothing here)
-version=$(git -C "$REPO" --no-optional-locks rev-parse HEAD 2>/dev/null || echo unknown)
+version=$(nagi_commit "$REPO" || echo unknown)
 mapfile -t sources < <(greeter_sources)
-if [[ -n $(git -C "$REPO" --no-optional-locks status --porcelain -- "${sources[@]}" 2>/dev/null) ]]; then
+if nagi_dirty "$REPO" "${sources[@]}"; then
   version+=-dirty
   warn "the repo has uncommitted changes in what was copied"
 fi
@@ -324,6 +328,7 @@ say "$SHARE: version $version"
 sed 's/^/  /' "$SHARE/machine.lua"
 [[ -n $primary ]] && say "main display: the one in your settings (displays.primary)" || say "main display: none (the form on the cursor's screen)"
 say "theme: $(greeter_theme_id "$theme") (appearance.theme of your settings; nagi theme set changes it here only on the next install)"
+say "clock: ${clock:-automatic} (clock.format of your settings)"
 
 # write_file <path> <text>: only when it differs
 write_file() {

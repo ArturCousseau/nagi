@@ -4,6 +4,10 @@
 
 ## Layout (v0.1)
 
+**Only in a clone, never in the release package:** `tests/`, `dev/`, `docs/agents/`, `default/wallpapers/src/`,
+`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md` and git's own files. A new development file goes into one of
+those folders (`install.md`, "The release package").
+
 ```
 extras/                  # nagi-extras: optional parts, one folder per extra (extras/README.md, extras.md);
                          #   nothing outside it reaches in (tests/extras/)
@@ -73,14 +77,17 @@ bin/                     # nagi-* (the real product); nagi-logind: Idle's logind
                          #   nagi-system.mjs: wifi, network, bluetooth, audio devices, power profile,
                          #   battery, timezone, locale, default-app (system.md)
 default/share/           # applications/nagi-settings.desktop: Nagi's own desktop entries
-dev/                     # dev tooling: bin/nagi-dev (nested), nested/ (drop-target/: a drop target), pam/, logind/
-install.sh               # the installer (install.md); packages.txt, packages-aur.txt
+dev/                     # dev tooling: bin/nagi-dev (nested, check, release build), bin/nagi-power-sample (battery power),
+                         #   nested/ (drop-target/: a drop target), pam/, logind/, release/files.txt (what a package holds)
+COMMIT  .gitattributes   # the release package: its commit, and what stays out of it (install.md)
+install.sh               # the installer (install.md); packages.txt, packages-aur.txt, packages-dev.txt (development only)
 install/                 # greeter.sh (root: the greeter under greetd), greeter-files.sh (what it copies), pam.sh (shared)
 default/greeter/         # system/: the greeter's Hyprland config and session scripts; demo/: fixture users
 dev/greetd/              # fake-greetd.mjs: greetd's IPC, no root (greeter.md)
 default/gtk-3.0/, gtk-4.0/, qt6ct/  # the dark defaults install.sh copies (install.md)
 default/logind/          # 50-nagi.conf: the power button drop-in (install.sh, asked)
 default/xdg-desktop-portal/  # hyprland-portals.conf (install.sh)
+bin/nagi-source.sh       # clone or package? its commit (about, nagi-update, install/greeter.sh)
 bin/nagi-packages, bin/nagi-shortcuts.mjs, bin/nagi-ui.sh  # the installers: packages, TUIs and web apps, their look (system.md)
 default/systemd/         # nagi-shell.service (user unit); bin/nagi-doctor: `nagi doctor`
 default/hypr/            # the Hyprland base config (hypr.md): hyprland.lua loads the rest; fallback.lua, user-template.lua

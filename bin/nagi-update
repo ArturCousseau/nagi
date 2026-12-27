@@ -2,7 +2,7 @@
 # nagi-update (nagi update): update the whole system (Arch and CachyOS together, never in
 # part) with a way back: checks, what comes, a copy of the config, a snapshot, `yay -Syu`
 # (paru without yay), the greeter's copy, a smoke test and a record. Interactive; run it
-# in a terminal of the Nagi session, as yourself. docs/agents/system.md, "Update".
+# in a terminal of the Nagi session, as yourself.
 #
 # State, in ${XDG_STATE_HOME:-~/.local/state}/nagi:
 #   updates/<date-time>/    nagi-config/ (~/.config/nagi), hypr/ (the real files of
@@ -17,6 +17,8 @@ set -euo pipefail
 NAGI_PATH="${NAGI_PATH:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
 # shellcheck source=install/greeter-files.sh
 . "$NAGI_PATH/install/greeter-files.sh"
+# shellcheck source=bin/nagi-source.sh
+. "$NAGI_PATH/bin/nagi-source.sh"
 # shellcheck source=bin/nagi-ui.sh
 . "$NAGI_PATH/bin/nagi-ui.sh"
 NAGI="$NAGI_PATH/bin/nagi"
@@ -201,6 +203,18 @@ repo_head() {
   fi
 }
 
+# Nagi's own: a clone, or a release package (no git: the commit it was made from)
+nagi_head() {
+  local sha
+  if nagi_is_clone "$NAGI_PATH"; then
+    repo_head nagi "$NAGI_PATH"
+  elif sha=$(nagi_commit "$NAGI_PATH"); then
+    echo "nagi $sha release $NAGI_PATH"
+  else
+    warn "nagi: the commit of $NAGI_PATH is unknown"
+  fi
+}
+
 # the user's dotfiles repo, when they named one
 dotfiles_head() {
   [[ -n $DOTFILES ]] || return 0
@@ -232,7 +246,7 @@ save_config() {
   done
   if ((DRY)); then
     say "would run: copy $CONFIG_DIR and the files of $CONFIG_HOME/hypr to $COPY"
-    repo_head nagi "$NAGI_PATH" >/dev/null
+    nagi_head >/dev/null
     dotfiles_head >/dev/null
     return 0
   fi
@@ -246,7 +260,7 @@ save_config() {
     done < <(find -H "$CONFIG_HOME/hypr" -type f -printf '%P\0')
   fi
   {
-    repo_head nagi "$NAGI_PATH"
+    nagi_head
     dotfiles_head
   } >"$COPY/heads.txt"
   prune_copies
@@ -410,7 +424,7 @@ for h in yay paru; do
   fi
 done
 [[ -n $HELPER ]] || die "needs yay or paru"
-for tool in jq git checkupdates nmcli; do
+for tool in jq checkupdates nmcli; do
   command -v "$tool" >/dev/null || die "needs '$tool' (not in PATH)"
 done
 ui_header Update System

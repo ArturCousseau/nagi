@@ -58,11 +58,11 @@ they say or do.
 - `nagi theme list | get` shows them and the one in use; `nagi theme set <id>` switches the
   shell live (Hyprland's borders too).
 - Your own: `nagi theme new <name>` makes `~/.config/nagi/themes/<id>/theme.json`, a base
-  theme plus what you change ([docs/agents/theme.md](docs/agents/theme.md)).
+  theme plus what you change ([docs/agents/theme.md](https://github.com/ArturCousseau/nagi/blob/main/docs/agents/theme.md)).
 - `nagi theme wallpaper <file> | none | default`: your own wallpaper stays when the theme
   changes; `default` goes back to the theme's.
-- The login screen keeps a copy of the theme from when it was installed: after
-  `nagi theme set`, run `nagi greeter install` again (`nagi doctor` says when they differ).
+- The login screen keeps a copy of the theme and the clock's format from when it was installed:
+  after changing them, run `nagi greeter install` again (`nagi doctor` says when they differ).
 
 ## Good to know
 
@@ -107,6 +107,13 @@ capslock = layer(hyper)
 Your keyboard layouts are in Settings > Input and your monitors in Settings > Displays; the
 defaults are `us` and Hyprland's automatic placement. Anything the pages don't cover goes in
 `~/.config/hypr/user.lua` (start from `default/hypr/user-template.lua`).
+
+## Developing
+
+Releases leave out the tests and the development tools. To change Nagi itself, run `nagi dev setup`:
+it clones the full repository (to `~/nagi`, after asking) and says what is left to do. If you cloned this
+repository, you have it all. Then read
+[CONTRIBUTING.md](https://github.com/ArturCousseau/nagi/blob/main/CONTRIBUTING.md).
 
 ## A note before you try it
 

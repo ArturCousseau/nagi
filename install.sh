@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Nagi's installer, for a freshly installed CachyOS. Run it from the clone: the repo stays
-# where it is. Safe to run again. What it does and doesn't: docs/agents/install.md.
+# where it is. Safe to run again.
 #
 #   ./install.sh              packages, user files, user services, then `nagi doctor`
 #   ./install.sh --dry-run    print every action, do nothing
@@ -8,7 +8,7 @@
 # sudo for pacman / yay / paru, to enable system services and for the root steps: each of
 # those is shown first and runs only when you answer y (no input: it is only printed).
 #
-# Tests only (tests/system/install.test.mjs): NAGI_SYSROOT, put in front of the system
+# Tests only: NAGI_SYSROOT, put in front of the system
 # paths it reads (/usr/share/omarchy, /etc); NAGI_PAM_DIR, a stand-in for /etc/pam.d that
 # is read and written without sudo.
 

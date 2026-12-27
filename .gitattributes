@@ -1,0 +1,17 @@
+# RELEASE PACKAGE
+# ───────────────
+# What only developing Nagi needs stays out of the archives: `nagi-dev release build` and the
+# ones GitHub makes. A clone has everything. tests/release/ proves that what is left runs, and
+# fails on a new file nobody placed (dev/release/files.txt).
+/tests                   export-ignore
+/dev                     export-ignore
+/docs/agents             export-ignore
+/default/wallpapers/src  export-ignore
+/AGENTS.md               export-ignore
+/CLAUDE.md               export-ignore
+/CONTRIBUTING.md         export-ignore
+/.gitattributes          export-ignore
+/.gitignore              export-ignore
+
+# the commit a package comes from: written into it by git archive (bin/nagi-source.sh)
+/COMMIT                  export-subst

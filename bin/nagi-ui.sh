@@ -43,8 +43,8 @@ ui_nested_guard() {
   local t
   [[ ${NAGI_NESTED:-} == 1 ]] || return 0
   for t in pacman sudo; do
-    [[ $(command -v "$t") == */tests/fake-bin/$t ]] && continue
-    echo "nested: refused, $t is the real one (nagi-dev nested start --fake-system)" >&2
+    [[ $(command -v "$t") == */fake-bin/$t ]] && continue
+    echo "nested: refused, $t is the real one (this nested session has no fake system)" >&2
     return 1
   done
 }

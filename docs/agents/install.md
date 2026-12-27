@@ -1,5 +1,6 @@
 **Read when** the task touches `install.sh`, `nagi doctor`, `nagi shell`,
-`default/systemd/`, `packages.txt` / `packages-aur.txt`, or adds a dependency.
+`default/systemd/`, `packages.txt` / `packages-aur.txt` / `packages-dev.txt`, the release package,
+`nagi dev setup`, or adds a dependency.
 
 # Installation
 
@@ -12,7 +13,8 @@ package falls back without it (`SUPER + SPACE` is the Nagi launcher; Vicinae is 
 
 **Rule: a new dependency goes into `packages.txt` (or `packages-aur.txt`) with a comment
 saying who uses it.** `nagi doctor` reads the same lists; a new thing it must check (a
-service, a file) goes into `bin/nagi-doctor`.
+service, a file) goes into `bin/nagi-doctor`. What only `dev/` and `tests/` use goes into
+`packages-dev.txt`: nobody installs or checks it (`nagi dev setup` says what is missing).
 
 ## `install.sh [--dry-run]`
 
@@ -95,6 +97,29 @@ An enabled user service that isn't running is a warn only inside a Nagi session.
 `unit:nagi-shell`: a warn when `~/.config/systemd/user/nagi-shell.service` differs from
 `default/systemd/` (the fix: `cp`, `daemon-reload`, `nagi shell restart`), or systemd still
 has the old one (`NeedDaemonReload`); no file there is `service:nagi-shell`'s.
+
+## The release package
+
+One repo, two ways to have it (49d). A **clone** has everything; the **package**, `nagi-<version>.tar.gz`,
+is `git archive` of a commit without what only developing needs, which `.gitattributes` marks
+`export-ignore` (so GitHub's own archives leave it out too).
+
+- `nagi-dev release build [<dir>]` (default `dist/`, not versioned): from a clean tree, the package and its
+  `.sha256`; prints size, files and commit. The same commit gives the same bytes. No tag, nothing sent.
+- **Its commit:** `COMMIT` (`export-subst`: a placeholder in a clone, the hash in a package).
+  `bin/nagi-source.sh` is the only reader: git when the folder itself has a `.git`, else that file; a repo
+  above the folder is never taken for Nagi's. `nagi about commit`, `nagi-update` (`heads.txt`: `nagi <hash>
+  release <folder>`) and `install/greeter.sh` use it: never call git on `$NAGI_PATH` yourself.
+- **Nothing that ships may need or name what doesn't:** no call, no message (`--help` headers too), no link:
+  the shipped Markdown links to GitHub instead. Comments in code may stay. Inside a nested session,
+  `nagi shell restart` runs what `NAGI_NESTED_TOOL` names (`nagi-dev` sets it).
+- **A new file** that ships goes into `dev/release/files.txt` (`bin/` and the root by name, the rest by
+  pattern); anything else goes to `dev/` or `tests/`. `tests/release/package.test.mjs` fails on one in
+  neither, builds the package from the checkout as it is and runs it, inside somebody else's repo.
+- `nagi dev setup [folder]` (default `~/nagi`): from a package to a full clone. One question, `git clone`,
+  then what is left: the missing packages of `packages-dev.txt` and `./install.sh` of the clone. Installs
+  nothing, never writes over a folder; in a clone it only says so. `NAGI_DEV_REPOSITORY` (tests): cloned
+  instead. How people get, install and update a release: not decided yet.
 
 ## Testing
 

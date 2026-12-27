@@ -304,7 +304,7 @@ function pickRecorder(forced, nested, have, allowNested) {
   if (nested && forced === "gpu-screen-recorder")
     return { error: "nested: gpu-screen-recorder would record the real screen; it is always refused here" }
   if (nested && !allowNested)
-    return { error: "nested: recording is refused (NAGI_ALLOW_NESTED_RECORD=1 allows wf-recorder on the nested output; tests use a fake recorder, docs/agents/capture.md)" }
+    return { error: "nested: recording is refused (NAGI_ALLOW_NESTED_RECORD=1 allows wf-recorder on the nested output; tests use a fake recorder)" }
   const order = forced ? [forced] : nested ? ["wf-recorder"] : RECORDERS
   const name = order.find(r => have[r])
   if (name) return { name: name }

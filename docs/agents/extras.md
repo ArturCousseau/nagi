@@ -20,6 +20,9 @@ tests the lookup.
 
 - An unknown `nagi <command>` runs `extras/<id>/bin/nagi-<command>` (repo, then
   `~/.local/share/nagi/extras`; the later folder wins per id). A built-in always wins.
+- **In the release package:** `extras/` goes whole, like the shell. An extra's tests go to `tests/`, not
+  inside its folder (`tests/release/package.test.mjs` fails on one there), and a new extra's files into
+  `dev/release/files.txt`.
 - `nagi extras list [--json]`: id, name, description, dir, commands.
 - Something new: if the shell would break or lose a feature without it, it is shell;
   otherwise it goes in `extras/`. In doubt, ask the maintainer.

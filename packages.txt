@@ -1,6 +1,6 @@
 # Nagi's packages from the official repos (pacman). install.sh installs them with --needed;
 # `nagi doctor` checks them. One per line; the comment says who uses it.
-# A new dependency goes here (or in packages-aur.txt): docs/agents/install.md.
+# A new dependency goes here (or in packages-aur.txt; what only development uses: packages-dev.txt).
 
 # session
 hyprland                  # the compositor; hyprctl (bin/nagi, the shell)

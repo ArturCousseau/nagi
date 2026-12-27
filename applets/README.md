@@ -50,7 +50,7 @@ collapsible applets always sit together left of `‹`, keeping their relative or
 
 Every manifest has the same fields: `id`, `name`, `description`, `icon`, `tint`, `version`, `requires`, `mode`, `section`,
 `collapsible`, `settings`; `interval` with `poll` only, `fixed` only when true
-(`tests/components/applets.test.mjs`).
+([`tests/components/applets.test.mjs`](https://github.com/ArturCousseau/nagi/blob/main/tests/components/applets.test.mjs)).
 
 ## The Widget.qml contract
 

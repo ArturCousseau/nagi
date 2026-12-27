@@ -567,10 +567,10 @@ check_greeter() {
       [[ $why != *$'\n'* ]] || why="${why%%$'\n'*} … ${why##*$'\n'}"
       if ((same)); then
         check greeter-copy fail "the greeter's copy has the repo's files but doesn't start: $why" \
-          "fix the repo's greeter (tests/greeter/start.test.mjs), then $install"
+          "a fault in this version of Nagi, not in your setup: please report it"
       else
         check greeter-copy fail "the greeter's copy (${copied:0:7}) doesn't start, and differs from the repo: $why" \
-          "$install (from a repo whose tests pass)"
+          "$install"
       fi
     elif [[ -z $recorded ]]; then
       check greeter-copy warn "the greeter's copy (${copied:0:7}) has no record of its files: an older install" "$install"
@@ -603,6 +603,13 @@ check_greeter() {
         check greeter-theme ok "the greeter has your theme ($my_theme)"
       else
         check greeter-theme warn "the greeter's theme ($their_theme) differs from yours ($my_theme)" "$install"
+      fi
+      # the clock (49d): only where the copy knows of it (its files are the repo's)
+      local my_clock their_clock
+      my_clock=$(greeter_clock "${NAGI_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/nagi}/settings.json")
+      their_clock=$(greeter_clock "$share/appearance.json")
+      if ((same)) && [[ $my_clock != "$their_clock" ]]; then
+        check greeter-clock warn "the greeter's clock (${their_clock:-automatic}) differs from yours (${my_clock:-automatic})" "$install"
       fi
     fi
   fi

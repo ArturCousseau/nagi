@@ -1,0 +1,105 @@
+# What a release package may hold (tests/release/package.test.mjs, in `nagi-dev check`). A file of the
+# repo that is neither here nor kept out by .gitattributes fails the test: say which one it is.
+#   product: add it here (or its pattern)      development: move it to dev/ or tests/, or `export-ignore` it
+# * is any name in that folder, ** any depth. In shell/, applets/ and extras/, a name that looks like a
+# test's or a tool's (test, spec, bench, mock, fixture, fake…) fails even when a pattern takes it.
+
+# the root: each by name
+COMMIT
+LICENSE
+README.md
+THIRD_PARTY.md
+VERSION
+install.sh
+packages.txt
+packages-aur.txt
+packages-dev.txt
+
+# bin/ is in the PATH of whoever installs Nagi: each by name
+bin/nagi
+bin/nagi-binds.lua
+bin/nagi-capture.mjs
+bin/nagi-clipboard.mjs
+bin/nagi-doctor
+bin/nagi-extra-applets.mjs
+bin/nagi-keys.mjs
+bin/nagi-launcher-run
+bin/nagi-launcher.mjs
+bin/nagi-logind
+bin/nagi-monitor.mjs
+bin/nagi-packages
+bin/nagi-settings.mjs
+bin/nagi-shortcuts.mjs
+bin/nagi-source.sh
+bin/nagi-system.mjs
+bin/nagi-theme-apps.mjs
+bin/nagi-theme-lib.mjs
+bin/nagi-theme-select.mjs
+bin/nagi-theme-user.mjs
+bin/nagi-theme-wallpaper.mjs
+bin/nagi-theme.mjs
+bin/nagi-trash.mjs
+bin/nagi-ui.sh
+bin/nagi-update
+install/greeter-files.sh
+install/greeter.sh
+install/pam.sh
+
+# documentation of whoever uses Nagi
+docs/keys.md
+docs/images/*.jpg
+applets/README.md
+branding/README.md
+default/wallpapers/README.md
+extras/README.md
+
+# the brand
+branding/LICENSE
+branding/ascii.txt
+branding/*.svg
+branding/*.png
+
+# the defaults
+default/greeter/demo/passwd
+default/greeter/demo/shells
+default/greeter/system/greeter-run
+default/greeter/system/greeter-session
+default/greeter/system/hyprland.lua
+default/greeter/system/nagi-session
+default/gtk-3.0/settings.ini
+default/gtk-4.0/settings.ini
+default/hypr/*.lua
+default/logind/50-nagi.conf
+default/nagi/*.json
+default/nagi/settings-pages/*.json
+default/pam/nagi-lock
+default/qt6ct/qt6ct.conf
+default/share/applications/*.desktop
+default/systemd/*.service
+default/wallpapers/LICENSE
+default/wallpapers/nagi-*/*.png
+default/wallpapers/lock/nagi-*/*.png
+default/wallpapers/greeter/nagi-*/*.png
+default/xdg-desktop-portal/hyprland-portals.conf
+themes/*/theme.json
+
+# the shell and its applets
+shell/*.qml
+shell/**/*.qml
+shell/js/*.js
+shell/**/js/*.js
+shell/fonts/*/OFL.txt
+shell/fonts/*/*.otf
+shell/fonts/*/*.ttf
+shell/greeter/screens.sh
+shell/greeter/sessions.sh
+shell/icons/icons.json
+shell/launcher/extensions/*/manifest.json
+shell/launcher/extensions/*/*.mjs
+shell/launcher/extensions/emoji/LICENSE-unicode.txt
+shell/launcher/extensions/emoji/data.json
+shell/launcher/lib/*.mjs
+applets/*/manifest.json
+applets/*/backend.sh
+applets/*/*.qml
+applets/*/js/*.js

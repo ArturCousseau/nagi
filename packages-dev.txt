@@ -1,0 +1,15 @@
+# What working on Nagi needs beyond packages.txt and packages-aur.txt: the checks, the tests and
+# the nested session of a full clone (`nagi dev setup`). Nobody needs these to use Nagi: install.sh
+# doesn't install them and `nagi doctor` doesn't ask for them. One per line; the comment says who uses it.
+
+git                       # the clone itself; the release package is made from a commit
+ripgrep                   # rg: the text checks
+shellcheck                # lint of the bash scripts
+qt6-declarative           # qmllint: lint of the QML (Quickshell brings it already)
+python                    # the virtual pointer and keyboard of the nested session
+python-gobject            # its pretend logind
+foot                      # the test terminal of the nested session
+wtype                     # typing into the nested session
+libxkbcommon              # xkbcli: the virtual keyboard's keymap (Hyprland brings it already)
+imagemagick               # magick, compare: the visual tests
+librsvg                   # rsvg-convert: the wallpapers' PNGs from their SVG sources
