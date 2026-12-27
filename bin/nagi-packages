@@ -12,8 +12,10 @@
 #   nagi-packages _in-repos <name>                    exit 0 when a repository has it
 #   nagi-packages _owner <file>                       the package that owns a file
 #   nagi-packages _plan <name…>                       what installing these of the repositories brings, in a line
-#   nagi-packages _install <name…> [-- <AUR name…>]   nagi apps setup, which asked already: no question.
-#                                                      Exit 4: no password, nothing was tried
+#   nagi-packages _install <report> <name…> [-- <AUR name…>]    nagi apps setup, which asked already: no
+#                                                      question. What came of each goes to the file <report>
+#                                                      ("ok|failed <name> [why]", then "log <path>"), for it to
+#                                                      show. Exit 4: no password, nothing was tried
 #
 # Exit: 0 all done, 1 something failed or was refused, 130 cancelled.
 # After the one confirmation nothing is asked: pacman and the AUR helper take the default
@@ -235,8 +237,7 @@ show_skipped() {
   failures
 }
 
-# finish <past> <command to try again> [--alone]: what was done, what was not and why. --alone: the
-# command takes no names
+# finish <past> <command to try again>: what was done, what was not and why
 finish() {
   local n
   local -a again=()
@@ -251,7 +252,6 @@ finish() {
   echo
   failures
   for n in "${FAILED[@]}"; do ! valid_name "$n" || again+=("$n"); done
-  if [[ ${3:-} == --alone ]]; then echo "  Try again: $2"; again=(); fi
   ((!${#again[@]})) || echo "  Try again: $2 ${again[*]}"
   [[ ! -f $LOG ]] || echo "  Log: ${LOG/#"$HOME"/\~}"
   return 1
@@ -442,7 +442,9 @@ aur_each() {
 
 # what nagi apps setup installs: it showed it and asked
 install_asked() {
+  local n report=$1
   local -a repo=() aur=()
+  shift
   while (($#)) && [[ $1 != -- ]]; do repo+=("$1"); shift; done
   ((!$#)) || shift
   aur=("$@")
@@ -455,7 +457,12 @@ install_asked() {
   SUDO_REFUSED=4 start_sudo
   if ((${#repo[@]})); then repo_run "${repo[@]}"; fi
   if ((${#aur[@]})); then aur_each "${aur[@]}"; fi
-  finish Installed "nagi apps setup" --alone
+  {
+    for n in "${OK[@]}"; do echo "ok $n"; done
+    for n in "${FAILED[@]}"; do echo "failed $n ${WHY[$n]}"; done
+    echo "log ${LOG/#"$HOME"/\~}"
+  } >"$report"
+  ((!${#FAILED[@]}))
 }
 
 # "12 dependencies · download 80 MiB · on disk 240 MiB", nothing when pacman cannot tell
@@ -1076,8 +1083,10 @@ case $verb in
   "_owner "*) pacman -Qqo -- "${2:-}" 2>/dev/null; exit ;;
   "_plan "* | "_install "*)
     shift
+    report=''
+    if [[ $verb == _install* ]]; then report=$1; shift; fi
     for word in "$@"; do [[ $word == -- ]] || valid_name "$word" || die "not a package's name: '$word'"; done
-    if [[ $verb == _plan* ]]; then plan_line "$@"; else install_asked "$@"; fi
+    if [[ $verb == _plan* ]]; then plan_line "$@"; else install_asked "$report" "$@"; fi
     exit ;;
   "_preview "*) shift; preview "$@"; exit ;;
 esac

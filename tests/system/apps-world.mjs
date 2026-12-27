@@ -8,6 +8,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { terminal } from "../terminal.mjs"
 
 export const repo = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "")
 export const nagi = join(repo, "bin/nagi")
@@ -74,17 +75,51 @@ export function setup(t, { installed = [], defaults = {}, browser = "", helper =
   }
   const log = () => existsSync(join(fake, "calls.log")) ? readFileSync(join(fake, "calls.log"), "utf8").trim().split("\n").map(l => JSON.parse(l)) : []
   const calls = () => log().filter(c => c.args).map(c => [c.tool, ...c.args].join(" "))
-  const offered = () => log().filter(c => c.event === "offered").map(c => c.lines.map(l => l.split("\t")))
   const dock = () => JSON.parse(readFileSync(join(config, "nagi/dock.json"), "utf8")).pinned
   const json = () => Object.fromEntries(JSON.parse(run(["apps", "list", "--json"]).stdout).map(x => [x.id, x]))
-  return { dir, home, config, data, env, run, read, change, log, calls, offered, dock, json }
+  return { t, dir, home, config, data, env, run, read, change, log, calls, dock, json }
 }
 
-export const go = (s, given, extra) => {
-  const r = s.run(["apps", "setup"], given, extra)
-  assert.ok(!s.log().some(c => c.event === "unexpected question"), r.all)
-  assert.deepEqual(r.left, [], r.all)
-  return r
+// nagi apps setup in a terminal, answered by what it shows. An answer: an app's id (or its name), "keep" (the
+// row the cursor starts on), "none", "yes" / "no" (Chromium for web apps; the summary's Install / Back), "back"
+// (Esc), "cancel" (Ctrl+C), a list of ids: marked, those only. → status; seen: each screen, as it was answered;
+// stdout: what is left in the terminal
+export async function go(s, given, { rows = 30, columns = 110, extra } = {}) {
+  const m = terminal(s.t, [nagi, "apps", "setup"], { env: { ...s.env, ...extra }, rows, columns }), { screen } = m, seen = []
+  const nameOf = x => apps.find(a => a.desktop === x)?.name || { yes: "Add Chromium", no: "No web apps", none: "None" }[x] || x
+  const at = name => screen.lines.findIndex(l => new RegExp("^    [› ] (\\[.\\] )?" + name + "( |$)").test(l))
+  const to = async name => {
+    assert.ok(at(name) >= 0, name + " is not there:\n" + screen.text)
+    while (screen.band !== at(name)) await m.step(screen.band < at(name) ? "down" : "up")
+  }
+  await m.until(() => screen.frames > 0, "the first screen")
+  for (const answer of given) {
+    seen.push(screen.text)
+    const summary = /Summary$/.test(screen.line(0))
+    if (answer === "cancel") { m.send("\x03"); break }
+    if (answer === "back") await m.step("esc")
+    else if (summary) {
+      if (answer === "no") await m.step("right")
+      await m.step("enter")
+    } else if (Array.isArray(answer)) {
+      for (const l of screen.lines) {
+        const row = /^    [› ] \[(.)\] (.+?)  /.exec(l)
+        if (!row || (row[1] === "✓") === answer.map(nameOf).includes(row[2])) continue
+        if (/  (in use|installed)$/.test(l) || row[2] === "Ghostty") continue
+        await to(row[2])
+        await m.step("space")
+      }
+      await m.step("enter")
+    } else {
+      if (answer !== "keep" && !(answer === "none" && at("None") < 0)) await to(nameOf(answer))
+      await m.step("enter")
+    }
+  }
+  if (screen.alternate && screen.text.includes("Nothing to change.")) { seen.push(screen.text); m.send("\r") }
+  const end = await m.ended()
+  assert.ok(end.restored && !screen.alternate && screen.cursor && screen.wrap, "the terminal is back")
+  const stdout = m.raw.slice(m.raw.lastIndexOf("\x1b[?1049l") + 8).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replaceAll("\r\n", "\n")
+  return { status: end.status, stdout, stderr: stdout, all: stdout + seen.at(-1), seen }
 }
 export const changing = c => /^sudo|^yay -S |^xdg-mime default|^xdg-settings set|^systemctl/.test(c)
 export const G = "com.mitchellh.ghostty.desktop"

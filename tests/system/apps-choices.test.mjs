@@ -5,56 +5,58 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { G, apps, files, go, id, setup } from "./apps-world.mjs"
+import { G, go, id, setup } from "./apps-world.mjs"
 
-test("Firefox: Chromium only for web apps, or not; not asked when there is one", t => {
+test("Firefox: Chromium only for web apps, or not; not asked when there is one", async t => {
   const rest = ["none", "none", "none", "none", "none", "none", "yes"]
   const both = setup(t, { installed: ["Ghostty"] })
-  const r = go(both, [[G], id("Firefox"), "yes", ...rest])
-  assert.match(r.stdout, /Chromium +repositories +only for web apps/)
+  const r = await go(both, [[G], id("Firefox"), "yes", ...rest])
+  assert.match(r.seen.at(-1), /Firefox +\+ install · new default · with Chromium for web apps\n/)
   assert.ok(both.calls().includes("sudo pacman -S --needed --noconfirm -- firefox chromium"))
   assert.equal(both.read().mime.browser, "firefox.desktop")
-  assert.match(both.log().filter(c => c.tool === "fzf" && c.args)[2].args.find(a => a.startsWith("--header=")), /Web apps need .*Firefox isn't one/)
+  // inside the same step
+  assert.match(r.seen[2], /2 of 8\n[\s\S]*■ Browser +Firefox\n +Web apps need .*Firefox isn't one/)
 
   const alone = setup(t, { installed: ["Ghostty"] })
-  go(alone, [[G], id("Firefox"), "no", ...rest])
+  await go(alone, [[G], id("Firefox"), "no", ...rest])
   assert.ok(alone.calls().includes("sudo pacman -S --needed --noconfirm -- firefox"))
 
   const has = setup(t, { installed: ["Ghostty", "Chromium"], browser: "Chromium" })
-  assert.equal(go(has, [[G], id("Firefox"), ...rest]).status, 0)
+  assert.equal((await go(has, [[G], id("Firefox"), ...rest])).status, 0)
   // changed to a Chromium after going back: it is not installed for nothing
   const back = setup(t, { installed: ["Ghostty"] })
-  go(back, [[G], id("Firefox"), "yes", "back", "back", id("Brave"), ...rest])
+  await go(back, [[G], id("Firefox"), "yes", "back", "back", id("Brave"), ...rest])
   assert.ok(back.calls().includes("sudo pacman -S --needed --noconfirm -- brave-bin"))
 })
 
-test("the AUR: Strata is built; with no helper it is there, with the reason, and can't be chosen", t => {
+test("the AUR: Strata is built; with no helper it is there, with the reason, and can't be chosen", async t => {
   const s = setup(t, { installed: ["Ghostty", "Chromium"], browser: "Chromium" })
   const rest = ["none", "none", "none", "none", "none"]
-  assert.equal(go(s, [[G], "keep", id("Strata"), ...rest, "yes"]).status, 0)
+  assert.equal((await go(s, [[G], "keep", id("Strata"), ...rest, "yes"])).status, 0)
   assert.ok(s.calls().some(c => /^yay -S --noconfirm .*aur\/strata-bin$/.test(c)))
 
   const no = setup(t, { installed: ["Ghostty", "Chromium"], browser: "Chromium", helper: false })
   assert.match(no.json().files.apps.find(a => a.name === "Strata").unavailable, /needs yay or paru/)
-  const r = go(no, [[G], "keep", id("Strata"), "none", ...rest])
+  const r = await go(no, [[G], "keep", id("Strata"), "none", ...rest])
   assert.match(r.stdout, /Nothing to change/, r.all)
-  assert.match(no.offered()[2].find(l => l[1] === "Strata")[2], /AUR +unavailable +Can't be installed here/)
-  assert.match(no.log().filter(c => c.tool === "fzf" && c.args)[3].args.find(a => a.startsWith("--header=")), /Strata: from the AUR, which needs yay or paru: nagi install package yay/)
+  assert.match(r.seen[2], / Strata .* AUR {2}unavailable\n/)
+  // still there, with the reason
+  assert.match(r.seen[3], /3 of 8[\s\S]*\n {4}Strata: from the AUR, which needs yay or paru: nagi install package yay\n/)
   // a package the repositories don't have, with an AUR one: taken from there
   const arch = setup(t, { edit: (st, db) => { db.aur.push(db.sync.find(p => p.name === "zen-browser-bin")); db.sync = db.sync.filter(p => p.name !== "zen-browser-bin") } })
   assert.equal(arch.json().browser.apps.find(a => a.name === "Zen").source, "aur")
 })
 
-test("the editors: every text type, also the ones the app doesn't list; Neovim brings its terminal helper", t => {
+test("the editors: every text type, also the ones the app doesn't list; Neovim brings its terminal helper", async t => {
   const s = setup(t, { installed: ["Ghostty", "Chromium"], browser: "Chromium" })
   const pick = name => go(s, [[G], "keep", "none", id(name), "none", "none", "none", "none", "yes"])
-  assert.equal(pick("VS Code").status, 0)
+  assert.equal((await pick("VS Code")).status, 0)
   for (const m of ["text/plain", "application/json", "text/x-python"]) assert.equal(s.read().mime.defaults[m], id("VS Code"))
-  pick("Neovim")
+  await pick("Neovim")
   assert.ok(s.calls().includes("sudo pacman -S --needed --noconfirm -- neovim xdg-terminal-exec"))
 })
 
-test("remove: Chromium and Nautilus may go; Ghostty not, nor the last browser", t => {
+test("remove: Chromium and Nautilus may go; Ghostty not, nor the last browser", async t => {
   const s = setup(t, { installed: ["Ghostty", "Chromium", "Firefox", "Nautilus"], browser: "Chromium" })
   s.change((st, db) => { db.installed.ghostty.explicit = true })
   const out = s.run(["remove", "package", "nautilus", "chromium", "ghostty"], ["yes"])
@@ -80,7 +82,7 @@ test("remove: Chromium and Nautilus may go; Ghostty not, nor the last browser", 
   assert.equal(two.run(["remove", "package", "firefox"], ["yes"]).status, 0)
 })
 
-test("the Open and Save dialogs follow the file manager", t => {
+test("the Open and Save dialogs follow the file manager", async t => {
   const s = setup(t, { installed: ["Strata", "Nautilus", "Dolphin"] })
   const conf = join(s.config, "xdg-desktop-portal/hyprland-portals.conf")
   const line = () => readFileSync(conf, "utf8").match(/^org\.freedesktop\.impl\.portal\.FileChooser=(.*)$/m)[1]

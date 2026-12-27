@@ -6,6 +6,9 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from "node:path"
 import { ALL, G, KEEP, SUGGESTED, apps, changing, files, go, id, setup, types } from "./apps-world.mjs"
 
+// the options a screen shows
+const rows = text => text.split("\n").map(l => /^ {4}[› ] (?:\[.\] )?(\S.*?)(?: {2}|$)/.exec(l)?.[1]).filter(Boolean)
+
 test("the list: each type has one suggested app, each name, id and role is good", () => {
   assert.deepEqual(types.map(t => t.id), ["terminal", "browser", "files", "editor", "image", "pdf", "video", "audio"])
   for (const t of types) assert.equal(apps.filter(a => a.type === t.id && a.suggested).length, 1, t.id)
@@ -17,108 +20,109 @@ test("the list: each type has one suggested app, each name, id and role is good"
   assert.equal(new Set(apps.map(a => a.desktop)).size, apps.length)
 })
 
-test("nothing installed: the suggested ones, one question, one transaction, the defaults and the dock", t => {
+test("nothing installed: the suggested ones, one question, one transaction, the defaults and the dock", async t => {
   const s = setup(t)
-  const r = go(s, [...SUGGESTED, "yes"])
+  const r = await go(s, [...SUGGESTED, "yes"])
   assert.equal(r.status, 0, r.all)
   assert.deepEqual(s.calls().filter(c => /^sudo/.test(c)), ["sudo -v",
     "sudo pacman -S --needed --noconfirm -- ghostty chromium nautilus gnome-text-editor loupe papers showtime decibels"])
-  assert.equal(s.calls().filter(c => c.startsWith("gum")).length, 1)
+  assert.deepEqual(s.calls().filter(c => /^(fzf|gum)/.test(c)), [])
   const m = s.read().mime
   assert.equal(m.browser, "chromium.desktop")
   for (const [mime, name] of [["inode/directory", "Nautilus"], ["text/plain", "GNOME Text Editor"], ["application/json", "GNOME Text Editor"], ["image/svg+xml", "Loupe"],
     ["application/pdf", "Papers"], ["video/x-matroska", "Showtime"], ["audio/flac", "Decibels"]]) assert.equal(m.defaults[mime], id(name), mime)
   assert.equal(JSON.parse(readFileSync(join(s.config, "nagi/settings.json"), "utf8")).apps.terminal, G)
-  assert.match(r.stdout, /凪 {2}Setup › Summary\n\n {2}Installs\n {4}Ghostty +repositories/)
-  assert.match(r.stdout, /download [\d.]+ MiB · on disk/)
-  assert.match(r.stdout, /Installed \(8\)[\s\S]*Default apps\n[\s\S]*Video +Showtime/)
+  assert.match(r.seen.at(-1), /\n {2}✓ Terminal {6}Ghostty {13}\+ install · new default\n {2}✓ Browser {7}Chromium {12}\+ install · new default\n/)
+  assert.match(r.seen.at(-1), /\n {2}8 packages(, [\d.]+ MiB)? · 8 new defaults\n/)
+  // the same lines at the end, under the title
+  assert.match(r.stdout, /^ {2}凪 {2}Setup › Default apps\n\n[\s\S]*\n {2}✓ Terminal {6}Ghostty {13}installed · new default\n[\s\S]*\n {2}✓ Video {9}Showtime {12}installed · new default\n/)
   // the shipped dock has these three already: nothing written
   assert.ok(!existsSync(join(s.config, "nagi/dock.json")))
-  // the position, no "None" for a browser when there is none, "None" for the others
-  const titles = s.log().filter(c => c.tool === "fzf" && c.args).map(c => c.args.find(a => a.startsWith("--bind=start")).replaceAll("\\", ""))
-  assert.match(titles[1], /凪 {2}Setup › Browser {3}2 of 8/)
-  const ids = s.offered().map(o => o.map(l => l[0]))
-  assert.deepEqual(ids[1], ["chromium.desktop", "firefox.desktop", "zen.desktop", "brave-browser.desktop"])
-  assert.equal(ids[2].at(-1), "none")
-  assert.match(s.offered()[2].find(l => l[1] === "Strata")[2], /^Strata +AUR +Keyboard/)
+  // the position; no "None" for a browser when there is none, "None" for the others
+  assert.match(r.seen[1], /^ {2}凪 {2}Setup › Default apps +2 of 8\n/)
+  assert.deepEqual(rows(r.seen[1]), ["Chromium", "Firefox", "Zen", "Brave"])
+  assert.deepEqual(rows(r.seen[2]), ["Nautilus", "Thunar", "Dolphin", "Strata", "None"])
+  assert.match(r.seen[2], / Strata +Keyboard first, with columns +AUR\n/)
+  assert.match(r.seen[2], /› Nautilus .* suggested\n/)
   assert.deepEqual(readdirSync(s.data + "/applications").length, 8)
 })
 
-test("everything kept: no question at the end, no file changes", t => {
+test("everything kept: no question at the end, no file changes", async t => {
   const s = setup(t, { installed: ["Ghostty", "Zen", "Chromium", "Nautilus", "Zed", "Loupe", "Papers", "Showtime", "Decibels"], browser: "Zen", defaults: ALL })
   const before = files(s.home)
-  const r = go(s, [[G], ...KEEP])
+  const r = await go(s, [[G], ...KEEP])
   assert.equal(r.status, 0, r.all)
   assert.match(r.stdout, /Nothing to change\./)
   assert.deepEqual(files(s.home), before)
   assert.deepEqual(s.calls().filter(changing), [])
-  const [, browser] = s.offered()
-  assert.deepEqual(browser.map(l => l[1]), ["Keep current (Zen)", "Chromium", "Firefox", "Brave", "None"])
-  assert.match(browser[1][2], /installed/)
-  // it starts at the app in use
-  assert.ok(s.log().filter(c => c.tool === "fzf" && c.args)[1].args.includes("--bind=load:pos(1)"))
+  // the app in use is in the list, with the cursor; no "None", which would change nothing either
+  assert.deepEqual(rows(r.seen[1]), ["Chromium", "Firefox", "Zen", "Brave"])
+  assert.match(r.seen[1], / {4}› Zen .* in use\n/)
+  assert.match(r.seen[1], / Chromium .* installed\n/)
+  assert.ok(!r.seen.join("").includes("suggested"))
+  // a key closed it: its window doesn't ask for another
+  assert.equal((await go(s, [[G], ...KEEP], { extra: { NAGI_HELD: "1" } })).status, 130)
 })
 
-test("None everywhere changes nothing", t => {
-  const s = setup(t, { installed: ["Ghostty", "Firefox"], browser: "Firefox" })
-  const r = go(s, [[G], "none", "none", "none", "none", "none", "none", "none"])
+test("None everywhere changes nothing", async t => {
+  const s = setup(t, { installed: ["Ghostty", "Firefox"] })
+  const r = await go(s, [[G], "none", "none", "none", "none", "none", "none", "none"])
   assert.match(r.stdout, /Nothing to change/)
   assert.deepEqual(s.calls().filter(changing), [])
 })
 
-test("back: the choices are still there, and can change; Back at the summary too", t => {
+test("back: the choices are still there, and can change; Back at the summary too", async t => {
   const s = setup(t, { installed: ["Ghostty", "Chromium"], browser: "Chromium" })
   const none = ["none", "none", "none"]
-  const r = go(s, [[G], "keep", id("Thunar"), "back", "back", id("Brave"), id("Thunar"), "none", "none", ...none, "no", id("Decibels"), "yes"])
+  const r = await go(s, [[G], "keep", id("Thunar"), "back", "back", id("Brave"), id("Thunar"), "none", "none", ...none, "no", id("Decibels"), "yes"])
   assert.equal(r.status, 0, r.all)
-  const starts = s.log().filter(c => c.tool === "fzf" && c.args).map(c => c.args.find(a => a.startsWith("--bind=load:")))
-  // files again: at Thunar; browser again: at "keep"
-  assert.deepEqual([starts[4], starts[5]], ["--bind=load:pos(2)", "--bind=load:pos(1)"])
+  // files again: at Thunar; browser again: at the one in use
+  assert.match(r.seen[3], /4 of 8/)
+  assert.match(r.seen[4], /› Thunar/)
+  assert.match(r.seen[5], /› Chromium .* in use/)
   assert.equal(s.read().mime.browser, "brave-browser.desktop")
   assert.ok(s.calls().includes("sudo pacman -S --needed --noconfirm -- brave-bin thunar decibels gvfs"))
-  assert.match(r.stdout, /gvfs +repositories +needed by it/)
+  assert.match(r.seen.at(-1), /Thunar +\+ install · new default · with gvfs\n/)
   assert.deepEqual(s.dock(), ["com.mitchellh.ghostty", "brave-browser", "thunar"])
 })
 
-test("cancelled in every screen and at the summary: 130, nothing done", t => {
+test("cancelled in every screen and at the summary: 130, nothing done", async t => {
   const s = setup(t)
   const before = files(s.home)
   for (let n = 0; n <= SUGGESTED.length; n++) {
-    const r = go(s, [...SUGGESTED.slice(0, n), "cancel"])
+    const r = await go(s, [...SUGGESTED.slice(0, n), "cancel"])
     assert.equal(r.status, 130, n + r.all)
-    assert.match(r.stdout, /Cancelled\.\n$/)
+    assert.equal(r.stdout, "Cancelled.\n")
   }
-  // Esc on the first screen cancels as well, where the others go back
-  assert.equal(go(s, ["back"]).status, 130)
   assert.deepEqual(s.calls().filter(changing), [])
   assert.deepEqual(files(s.home), before)
 })
 
-test("one that fails stops nobody, and its type keeps the default it had", t => {
+test("one that fails stops nobody, and its type keeps the default it had", async t => {
   const s = setup(t, { installed: ["Ghostty", "Chromium", "Zed"], browser: "Chromium", defaults: { editor: "Zed" },
     edit: (st, db) => { db.sync.find(p => p.name === "gnome-text-editor").fails = "error: failed to commit transaction (conflicting files)" } })
-  const r = go(s, [[G], "keep", "none", id("GNOME Text Editor"), "none", "none", id("Showtime"), id("Decibels"), "yes"])
+  const r = await go(s, [[G], "keep", "none", id("GNOME Text Editor"), "none", "none", id("Showtime"), id("Decibels"), "yes"])
   assert.equal(r.status, 1)
-  assert.match(r.stdout, /Installed \(2\)\n {4}showtime decibels/)
-  assert.match(r.stdout, /Failed \(1\)\n {4}gnome-text-editor: conflict[\s\S]*Try again: nagi apps setup\n/)
-  assert.match(r.stdout, /Not the default\n {4}Text Editor +GNOME Text Editor is not installed; Zed stays/)
+  assert.match(r.stdout, /\n {2}✓ Video +Showtime +installed · new default\n/)
+  assert.match(r.stdout, /\n {2}✗ Text Editor {3}GNOME Text Editor {3}conflict: .*(· |\n +)Zed stays the default\n/)
+  assert.match(r.stdout, /\n {2}Try again: nagi apps setup\n {2}Log: .*install\.log\n$/)
   assert.equal(s.read().mime.defaults["text/plain"], id("Zed"))
   assert.equal(s.read().mime.defaults["video/mp4"], id("Showtime"))
   assert.equal(s.calls().filter(c => c === "sudo -v").length, 1)
 })
 
-test("the wrong password: nothing at all is changed", t => {
+test("the wrong password: nothing at all is changed", async t => {
   const s = setup(t, { installed: ["Ghostty", "Chromium", "Firefox"], browser: "Chromium", edit: st => { st.sudoDenied = true } })
-  const r = go(s, [[G], id("Firefox"), "none", "none", "none", "none", "none", id("Decibels"), "yes"])
+  const r = await go(s, [[G], id("Firefox"), "none", "none", "none", "none", "none", id("Decibels"), "yes"])
   assert.equal(r.status, 1)
   assert.match(r.stderr, /sudo said no: nothing was changed/)
   assert.equal(s.read().mime.browser, "chromium.desktop")
 })
 
-test("another terminal as the default; one Nagi doesn't list stays when kept", t => {
+test("another terminal as the default; one Nagi doesn't list stays when kept", async t => {
   const s = setup(t, { installed: ["Ghostty", "Chromium"], browser: "Chromium" })
   const none = ["none", "none", "none", "none", "none", "none"]
-  const r = go(s, [[id("Foot"), id("Kitty")], id("Foot"), "keep", ...none, "yes"])
+  const r = await go(s, [[id("Foot"), id("Kitty")], id("Foot"), "keep", ...none, "yes"])
   assert.equal(r.status, 0, r.all)
   assert.ok(s.calls().includes("sudo pacman -S --needed --noconfirm -- foot kitty"))
   assert.equal(JSON.parse(readFileSync(join(s.config, "nagi/settings.json"), "utf8")).apps.terminal, "foot.desktop")
@@ -126,33 +130,42 @@ test("another terminal as the default; one Nagi doesn't list stays when kept", t
 
   writeFileSync(join(s.data, "applications/wez.desktop"), "[Desktop Entry]\nType=Application\nName=WezTerm\nExec=wez\nCategories=TerminalEmulator;\n")
   s.run(["default-app", "set", "terminal", "wez.desktop"])
-  const again = go(s, [[G], "wez.desktop", "keep", ...none])
+  const again = await go(s, [[G], "WezTerm", "keep", ...none])
   assert.match(again.stdout, /Nothing to change/)
+  // the first row, though it isn't Nagi's
+  assert.deepEqual(rows(again.seen[0]).slice(0, 2), ["WezTerm", "Ghostty"])
+  assert.match(again.seen[1], /■ Terminal +WezTerm, Ghostty, Foot, Kitty\n +Which one opens by default\?\n\n {4}› WezTerm .* in use\n/)
 })
 
-test("the dock: a changed one is left alone; the one setup made follows a later change", t => {
+test("the dock: a changed one is left alone; the one setup made follows a later change", async t => {
   const s = setup(t, { installed: ["Ghostty", "Chromium"], browser: "Chromium" })
   const file = join(s.config, "nagi/dock.json")
   const rest = ["none", "none", "none", "none", "none", "yes"]
   mkdirSync(join(s.config, "nagi"), { recursive: true })
   writeFileSync(file, JSON.stringify({ autohide: "off", pinned: ["com.mitchellh.ghostty", "chromium", "org.gnome.Nautilus"] }))
-  go(s, [[G], "keep", id("Thunar"), ...rest])
+  await go(s, [[G], "keep", id("Thunar"), ...rest])
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { autohide: "off", pinned: ["com.mitchellh.ghostty", "chromium", "thunar"] })
-  go(s, [[G], id("Brave"), "keep", ...rest])
+  await go(s, [[G], id("Brave"), "keep", ...rest])
   assert.deepEqual(s.dock(), ["com.mitchellh.ghostty", "brave-browser", "thunar"])
   writeFileSync(file, JSON.stringify({ pinned: ["thunar"] }))
-  go(s, [[G], id("Chromium"), "keep", ...rest])
+  await go(s, [[G], id("Chromium"), "keep", ...rest])
   assert.deepEqual(s.dock(), ["thunar"])
 })
 
-test("a default whose app is gone is none; the list says what is installed and the default", t => {
+test("a default whose app is gone is none; the list says what is installed and the default", async t => {
   const s = setup(t, { installed: ["Ghostty", "Chromium", "Papers"], browser: "Firefox", defaults: { pdf: "Papers", video: "Showtime" } })
   const l = s.json()
   assert.deepEqual([l.browser.default, l.video.default, l.pdf.default.name], [null, null, "Papers"])
   assert.equal(l.browser.apps.find(a => a.name === "Chromium").installed, true)
-  assert.match(s.run(["apps", "list"]).stdout, /PDF {2}Papers\n {2}Papers +papers +repositories +default\n/)
+  // in a pipe: only letters
+  const text = s.run(["apps", "list"]).stdout, all = s.run(["apps", "list", "--all"]).stdout
+  assert.match(text, /^ {2}Default apps\n\n {16}In use {14}Also installed\n {2}Terminal {6}Ghostty\n {2}Browser {7}none {16}Chromium\n/)
+  assert.match(all, /\n {2}PDF\n {4}Papers +papers +repositories +in use\n/)
+  assert.match(all, /\n {4}Strata +strata-bin +AUR\n/)
+  assert.match(all, /\n {4}Showtime +showtime +repositories +suggested\n/)
+  assert.match(text + all, /^[\x20-\x7e\n]*$/)
   assert.deepEqual(s.calls().filter(changing), [])
   assert.equal(s.run(["apps", "x"]).status, 1)
   // it only asks in a terminal
-  assert.match(s.run(["apps", "setup"], [], { NAGI_FAKE_ANSWERS: "" }).stderr, /asks in a terminal/)
+  assert.match(s.run(["apps", "setup"]).stderr, /asks in a terminal/)
 })

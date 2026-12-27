@@ -357,7 +357,8 @@
 #   nagi apps setup [--terminal]                  choose the terminal, browser, files, editor and
 #                                                 viewers: installs them and makes them the default,
 #                                                 after one question; again later to change one
-#   nagi apps list [--json]                       what it offers, what is installed, the defaults
+#   nagi apps list [--all|--json]                 the app in use for each type and what else is
+#                                                 installed; --all: every app it offers
 #   nagi install package|aur [name…]              packages, from the repositories or the AUR: with
 #                                                 no name, a search (tab: several); asks once
 #   nagi install tui [command] [name]             a terminal program as an app of the launcher
@@ -2207,7 +2208,8 @@ run_floating() { TERMINAL_APP_ID=org.nagi.terminal run_in_terminal "$@"; }
 hold() {
   local status=0
   trap : INT
-  "$@" || status=$?
+  # NAGI_HELD: this window waits for a key; what asked for one itself ends with 130
+  NAGI_HELD=1 "$@" || status=$?
   ((status != 130)) || return 130
   echo
   # keys typed while it ran don't count
@@ -2253,8 +2255,8 @@ cmd_apps() {
   done
   case "${words[*]}" in
     setup) ;;
-    list | "list --json") window=0 ;;
-    *) die "usage: nagi apps setup [--terminal] | list [--json]" ;;
+    list | "list --all" | "list --json") window=0 ;;
+    *) die "usage: nagi apps setup [--terminal] | list [--all|--json]" ;;
   esac
   need node
   if ((window)); then run_floating "nagi apps setup" "$NAGI_PATH/bin/nagi" _hold "$NAGI_PATH/bin/nagi-apps.mjs" setup
