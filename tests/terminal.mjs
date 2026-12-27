@@ -60,7 +60,15 @@ export class Screen {
     const [a = 0, b = 0] = args.split(";").map(Number)
     if (what === "H") { this.row = Math.min(this.rows, a || 1) - 1; this.col = Math.min(this.columns, b || 1) - 1 }
     else if (what === "K") this.cells[this.row].length = Math.min(this.cells[this.row].length, this.col)
-    else if (what === "J") { this.clears++; for (const l of this.cells) l.length = 0 }
+    else if (what === "J" && a === 2) { this.clears++; for (const l of this.cells) l.length = 0 }
+    else if (what === "J") { this.csi("K", ""); for (const l of this.cells.slice(this.row + 1)) l.length = 0 }
+    // what a shell's line editor uses besides
+    else if (what === "A") this.row = Math.max(0, this.row - (a || 1))
+    else if (what === "B") this.row = Math.min(this.rows - 1, this.row + (a || 1))
+    else if (what === "C") this.col = Math.min(this.columns - 1, this.col + (a || 1))
+    else if (what === "D") this.col = Math.max(0, Math.min(this.col, this.columns - 1) - (a || 1))
+    else if (what === "P") this.cells[this.row].splice(this.col, a || 1)
+    else if (what === "@") this.cells[this.row].splice(this.col, 0, ...Array.from({ length: a || 1 }, () => ({ c: " ", style: "" })))
     else if (what === "m") this.style = !args || /^(0|22|39)$/.test(args) ? "" : [this.style, args].filter(Boolean).join(";")
     else if (what === "?h" || what === "?l") {
       const on = what === "?h"
@@ -88,8 +96,8 @@ export class Screen {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
-export function terminal(t, command, { env, rows = 24, columns = 80 } = {}) {
-  const p = spawn(PYTHON, [PTY, String(rows), String(columns), ...command], { env: { TERM: "xterm-256color", ...env }, stdio: ["pipe", "pipe", "inherit", "pipe", "pipe"] })
+export function terminal(t, command, { env, cwd, rows = 24, columns = 80 } = {}) {
+  const p = spawn(PYTHON, [PTY, String(rows), String(columns), ...command], { cwd, env: { TERM: "xterm-256color", ...env }, stdio: ["pipe", "pipe", "inherit", "pipe", "pipe"] })
   const screen = new Screen(rows, columns)
   const me = { screen, raw: "", end: null }
   let last = Date.now(), end = ""
