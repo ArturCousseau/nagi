@@ -97,7 +97,7 @@ boot_nagi() {
   current=${NAGI_PATH:-$(boot_current)}
   for t in "$current" "$app"; do
     [[ -n $t && -e $t/.git ]] || continue
-    boot_die "Nagi runs here from a clone, $t, and that stays as it is." "To update it: git pull there, then ./install.sh"
+    boot_die "Nagi runs here from a clone, $t, and that stays as it is." "To update it: git pull there, then $t/install.sh"
   done
 
   trap boot_clean EXIT

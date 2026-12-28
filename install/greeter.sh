@@ -126,7 +126,7 @@ fi
 
 if [[ -z $ROOT ]]; then
   for c in greetd tuigreet Hyprland quickshell jq; do
-    command -v "$c" >/dev/null || die "$c is missing: sudo pacman -S --needed greetd greetd-tuigreet (or ./install.sh)"
+    command -v "$c" >/dev/null || die "$c is missing: sudo pacman -S --needed greetd greetd-tuigreet (or $REPO/install.sh)"
   done
   getent passwd greeter >/dev/null || die "no \"greeter\" user (greetd's package creates it)"
 fi

@@ -158,7 +158,7 @@ check_command() {
   local found
   found=$(command -v nagi || true)
   if [[ -z $found ]]; then
-    check command fail "nagi is not in PATH" "./install.sh, and ~/.local/bin in your PATH"
+    check command fail "nagi is not in PATH" "$REPO/install.sh, and ~/.local/bin in your PATH"
   elif [[ $(readlink -f "$found") != "$REPO/bin/nagi" ]]; then
     check command warn "nagi in PATH is another one: $found" "$REPO/install.sh"
   else
@@ -170,7 +170,7 @@ check_hypr_main() {
   local line path
   line=$(grep -E '^[[:space:]]*dofile\(.*/default/hypr/hyprland\.lua' "$HYPR_MAIN" 2>/dev/null | head -n1)
   if [[ -z $line ]]; then
-    check hypr-config fail "$HYPR_MAIN does not load Nagi's base config" "./install.sh"
+    check hypr-config fail "$HYPR_MAIN does not load Nagi's base config" "$REPO/install.sh"
     return
   fi
   path=${line#*\"}
@@ -223,7 +223,7 @@ check_portals() {
 check_user_service() {
   local unit=$1 id="service:${1%.service}"
   if ! command -v systemctl >/dev/null || ! systemctl --user cat "$unit" >/dev/null 2>&1; then
-    check "$id" fail "user service $unit is not installed" "./install.sh"
+    check "$id" fail "user service $unit is not installed" "$REPO/install.sh"
   elif systemctl --user is-active --quiet "$unit" 2>/dev/null; then
     check "$id" ok "user service $unit is running"
   elif ! systemctl --user is-enabled --quiet "$unit" 2>/dev/null; then
@@ -370,7 +370,7 @@ check_clipboard() {
   if systemctl --user is-active --quiet nagi-clipboard.service 2>/dev/null; then
     check clipboard ok "clipboard history: nagi-clipboard.service is running"
   else
-    check clipboard warn "clipboard history: nagi-clipboard.service is not running" "./install.sh, then: systemctl --user enable --now nagi-clipboard.service"
+    check clipboard warn "clipboard history: nagi-clipboard.service is not running" "$REPO/install.sh, then: systemctl --user enable --now nagi-clipboard.service"
   fi
 }
 
@@ -480,7 +480,7 @@ check_keyring_pam() {
     check keyring-pam ok "the login opens the keyring (pam_gnome_keyring)"
   else
     check keyring-pam warn "no pam_gnome_keyring in /etc/pam.d/greetd or login: the keyring asks for its password" \
-      "add its auth and session lines (./install.sh offers it)"
+      "add its auth and session lines ($REPO/install.sh offers it)"
   fi
 }
 

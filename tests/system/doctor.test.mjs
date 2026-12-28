@@ -106,6 +106,9 @@ test("doctor: no Ghostty is a fail, no browser a warning, one warning for every 
   let d = await s.doctor()
   const of = id => d.get(id)
   assert.equal(of("package:ghostty").status, "fail")
+  // the installer in use, from any folder
+  assert.equal(of("hypr-config").fix, join(repo, "install.sh"))
+  assert.deepEqual(d.checks.filter(c => (c.fix || "").includes("./install.sh")), [])
   assert.deepEqual([of("browser").status, of("browser").fix], ["warn", "nagi apps setup"])
   const apps = join(s.env.NAGI_APP_DIRS, "applications"), state = join(s.env.NAGI_FAKE_SYSTEM, "state.json")
   mkdirSync(apps, { recursive: true })
