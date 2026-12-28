@@ -168,7 +168,8 @@ Singleton {
   // The focused workspace (id, name: undefined → the real one): its label, its name (or
   // "Workspace N") and how many windows it holds. `windows`: undefined → counted.
   function workspace(id, name, windows) {
-    const fw = Hyprland.focusedWorkspace
+    HyprlandState.sync()
+    const fw = HyprlandState.focused
     const wid = id === undefined ? (fw ? fw.id : 0) : id
     const wname = name !== undefined ? name : id !== undefined ? String(id) : (fw ? fw.name : "")
     const n = windows !== undefined ? windows : Windows.onWorkspace(id !== undefined ? String(id) : Windows.currentTarget).length

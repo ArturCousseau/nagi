@@ -6,9 +6,9 @@ import "js/gate.js" as Gate
 // One window's picture, through the compositor (ScreencopyView on the window's Wayland
 // toplevel). Generic: the dock (the frame kept when a window is minimized), later alt-tab
 // and the overview.
-//   toplevel   a Wayland Toplevel, or a Hyprland one (its .wayland is used); null = none
-//   monitor    the window's output name for the gate ("" = take the Hyprland toplevel's,
-//              else unknown: every monitor must be on)
+//   toplevel   a Wayland Toplevel; null = none. Never a Hyprland one: a binding on it can take
+//              Quickshell down (services/HyprlandState)
+//   monitor    the window's output name for the gate ("" = unknown: every monitor must be on)
 //   live       false: one frame (asked again every retryInterval until it comes, up to
 //              retries times); true: a copy on every frame of the window, while
 //              ThumbnailGate allows one more (settings.json thumbnails.maxLive); over the
@@ -37,9 +37,7 @@ Item {
   readonly property bool ready: view.hasContent
   readonly property size sourceSize: view.sourceSize
 
-  readonly property var _wayland: !toplevel ? null : toplevel.wayland !== undefined ? toplevel.wayland : toplevel
-  readonly property string _monitor: monitor !== "" ? monitor
-    : toplevel && toplevel.monitor && toplevel.monitor.name ? toplevel.monitor.name : ""
+  readonly property var _wayland: toplevel || null
   readonly property bool _wanted: active && _wayland !== null
 
   property bool _allowed: false
@@ -91,7 +89,7 @@ Item {
       return
     }
     const target = root._wayland
-    ThumbnailGate.check(root._monitor, (ok, reason) => {
+    ThumbnailGate.check(root.monitor, (ok, reason) => {
       // destroyed while the check ran (an overview strip cell that went away)
       if (!root || target !== root._wayland || !root._wanted) return
       if (!ok) {

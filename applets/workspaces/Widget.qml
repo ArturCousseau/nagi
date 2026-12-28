@@ -46,12 +46,25 @@ AppletWidget {
     return m ? m.wsId : -1
   }
 
-  readonly property var listed: WorkspaceLabels.listed(Hyprland.workspaces.values.map(w => ({
-    id: w.id, name: w.name, windows: w.toplevels.values.length, active: root.activeIds.indexOf(w.id) !== -1
+  readonly property var listed: WorkspaceLabels.listed(HyprlandState.workspaces.map(w => ({
+    id: w.id, name: w.name, windows: w.windows, active: root.activeIds.indexOf(w.id) !== -1
   })), Settings.workspaces.shown)
 
   function workspace(id) {
-    return Hyprland.workspaces.values.find(w => w.id === id) || null
+    return HyprlandState.workspaces.find(w => w.id === id) || null
+  }
+
+  // workspaces that turned urgent while not shown anywhere, until they are visited: ids, by id
+  property var urgentIds: []
+  function checkUrgent() {
+    const next = HyprlandState.workspaces.filter(w => w.id > 0 && root.activeIds.indexOf(w.id) === -1
+      && (w.urgent || root.urgentIds.indexOf(w.id) !== -1)).map(w => w.id)
+    if (next.join(" ") !== root.urgentIds.join(" ")) root.urgentIds = next
+  }
+  onActiveIdsChanged: checkUrgent()
+  Connections {
+    target: HyprlandState
+    function onWorkspacesChanged() { root.checkUrgent() }
   }
 
   function go(id, name) {
@@ -82,39 +95,16 @@ AppletWidget {
     }
 
     // ---------------------------------------------------------- urgent
-    // One delegate per Hyprland workspace (stable objects, so the urgent state
-    // survives list changes); only latched ones are visible, Row skips the rest.
 
     Repeater {
-      model: root.list ? null : Hyprland.workspaces
+      model: root.list ? [] : root.urgentIds
 
       WorkspaceChip {
-        id: cell
-
-        required property HyprlandWorkspace modelData
-        // modelData is null for a moment while a reload or a workspace's end takes it away
-        readonly property int wsId: modelData ? modelData.id : -1
-        readonly property string wsName: modelData ? modelData.name : ""
-        readonly property bool onScreen: root.activeIds.indexOf(wsId) !== -1
-        // set when it turns urgent while not shown anywhere, cleared when it's visited
-        property bool latched: false
-
-        function check() {
-          if (onScreen) latched = false
-          else if (wsId > 0 && modelData && modelData.urgent) latched = true
-        }
-        onOnScreenChanged: check()
-        Component.onCompleted: check()
-
-        Connections {
-          target: cell.modelData
-          function onUrgentChanged() { cell.check() }
-        }
-
-        visible: latched
-        urgent: latched
-        text: WorkspaceLabels.label(wsId, wsName)
-        onClicked: root.go(wsId, wsName)
+        required property int modelData
+        readonly property var ws: root.workspace(modelData)
+        urgent: true
+        text: WorkspaceLabels.label(modelData, ws ? ws.name : "")
+        onClicked: root.go(modelData, "")
       }
     }
 
@@ -133,7 +123,7 @@ AppletWidget {
         stamped: current
         lit: onScreen && !current
         urgent: !onScreen && ws !== null && ws.urgent
-        textColor: ws !== null && ws.toplevels.values.length > 0 ? root.theme.color.fg : root.theme.color.off
+        textColor: ws !== null && ws.windows > 0 ? root.theme.color.fg : root.theme.color.off
         passClicks: current
         onClicked: root.go(modelData.id, modelData.name)
       }

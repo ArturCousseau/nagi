@@ -12,11 +12,12 @@ import "../windows/js/workspaces.js" as S
 // The windows, minimize and restore, for every part of the shell (the dock, the keybind
 // through `nagi window`, alt-tab and the overview). Not the dock's: the dock only reads
 // `minimized` and calls minimize / restore. The logic is in js/windows.js (pure, tested in
-// Node); this file turns Quickshell objects into plain data and talks to Hyprland.
+// Node); this file talks to Hyprland (its lists come from HyprlandState, never a binding on
+// Quickshell's own).
 //
 // Hyprland has no minimize: a minimized window is parked on the special workspace
-// "special:minimized" (W.MINIMIZED). `minimized` is derived live from Hyprland.toplevels,
-// so it never disagrees with the compositor (a window moved out by hand is simply no
+// "special:minimized" (W.MINIMIZED). `minimized` is derived live from Hyprland's
+// windows (HyprlandState), so it never disagrees with the compositor (a window moved out by hand is simply no
 // longer minimized).
 //   minimize(address)         "" = the active window. Records where it came from, moves it
 //                             there silently, and when it had focus hands focus to the most
@@ -115,19 +116,17 @@ Singleton {
   // width, height, x, y (Hyprland's last report: refresh() for current ones) }
   readonly property var windows: {
     const out = []
-    for (const t of Hyprland.toplevels.values) {
-      const ipc = t.lastIpcObject || {}
-      const ws = t.workspace
-      const ipcWs = ipc.workspace || {}
+    for (const t of HyprlandState.toplevels) {
       const address = W.normalizeAddress(t.address)
       // the recording's camera window (38c) is not a window to switch to, show or pin in the dock
-      if (W.isAuxiliary((t.wayland && t.wayland.appId) || ipc.class || "")) continue
+      if (W.isAuxiliary(t.appId)) continue
+      const ipc = t.ipc
       const w = {
         address: address,
-        appId: (t.wayland && t.wayland.appId) || ipc.class || "",
-        title: t.title || "",
-        workspace: ws ? ws.name : (ipcWs.name || ""),
-        workspaceId: ws ? ws.id : (ipcWs.id || 0),
+        appId: t.appId,
+        title: t.title,
+        workspace: t.workspace,
+        workspaceId: t.workspaceId,
         focusedAt: root.focusedAt[address] || 0,
         width: ipc.size ? ipc.size[0] : 0,
         height: ipc.size ? ipc.size[1] : 0,
@@ -156,10 +155,10 @@ Singleton {
   // [{ workspace: target, windows: [addresses, MRU] }]; minimized ones under their origin
   readonly property var byWorkspace: M.byWorkspace(root.windows, root.origins)
   readonly property string currentTarget: {
-    const w = Hyprland.focusedWorkspace
+    const w = HyprlandState.focused
     return w ? W.workspaceTarget(w.name, w.id) : ""
   }
-  readonly property int currentId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 0
+  readonly property int currentId: HyprlandState.focused ? HyprlandState.focused.id : 0
 
   // the workspace a window belongs to (minimized: the one it came from)
   function homeOf(w) {
@@ -172,9 +171,7 @@ Singleton {
   }
 
   // the overview's workspace strip (windows/js/workspaces.js)
-  readonly property var strip: S.strip(Hyprland.workspaces.values.map(w => ({
-    id: w.id, name: w.name, monitor: w.monitor ? w.monitor.name : ""
-  })), root.mru, root.currentId, Settings.workspaces.labelOptions)
+  readonly property var strip: S.strip(HyprlandState.workspaces, root.mru, root.currentId, Settings.workspaces.labelOptions)
 
   function _target(arg) {
     return S.parseTarget(arg, root.currentTarget, root.strip[root.strip.length - 1].id)
@@ -191,9 +188,10 @@ Singleton {
     return JSON.stringify({ windows: M.listRows(root.windows, root.origins, { mru: mru, workspace: target, active: root.activeAddress }) })
   }
 
-  // the Hyprland toplevel of an address, or null (for captures)
+  // what a capture of the window needs: { wayland (its Wayland toplevel), monitor (name) }, or null
   function toplevel(address) {
-    return root._toplevel(W.normalizeAddress(address))
+    const a = W.normalizeAddress(address)
+    return HyprlandState.toplevels.find(t => W.normalizeAddress(t.address) === a) || null
   }
 
   // ask Hyprland again for sizes and the rest of lastIpcObject (the answer comes later)
@@ -222,13 +220,13 @@ Singleton {
     root._save()
     console.info("windows: minimize " + a + " (" + (w.appId || "?") + ") from " + (origin || "?")
                  + (handoff ? ", focus to " + handoff : a === root.activeAddress ? ", no window left to focus" : ""))
-    const t = root._toplevel(a)
+    const t = root.toplevel(a)
     const fx = root.effect
     const f = Object.assign({}, root._fading)
     f[a] = Date.now() + 400 + fx.ms
     root._fading = f
     // the frame first (a faded window would capture faded), then the effect and the move
-    Frames.capture(a, t ? t.wayland : null, t && t.monitor ? t.monitor.name : "", () => {
+    Frames.capture(a, t ? t.wayland : null, t ? t.monitor : "", () => {
       if (fx.kind === "fade") console.info("windows: fade " + a + " out over " + fx.ms + " ms, then park")
       root._eval(W.minimizeLua(a, handoff, fx.ms))
     })
@@ -241,8 +239,7 @@ Singleton {
     const a = W.normalizeAddress(address)
     if (root._isFading(a)) return "window " + a + " is being minimized"
     if (root.isMinimized(a)) return root.restore(a, "current")
-    const fw = Hyprland.focusedWorkspace
-    const current = fw ? W.workspaceTarget(fw.name, fw.id) : ""
+    const current = root.currentTarget
     if (!current) return "no workspace in view"
     root._eval(W.restoreLua(a, current, 0))
     return ""
@@ -260,8 +257,7 @@ Singleton {
     const w = root.windows.find(x => x.address === a)
     if (!w) return "no window " + a
     if (!w.minimized) return "window " + a + " is not minimized"
-    const fw = Hyprland.focusedWorkspace
-    const current = fw ? W.workspaceTarget(fw.name, fw.id) : ""
+    const current = root.currentTarget
     const target = W.restoreTarget(root.origins[a], current, root.restoreTo, where || "")
     if (!target) return "nowhere to restore " + a + " to"
     root._dropOrigin(a)
@@ -411,16 +407,12 @@ Singleton {
     for (const a of root._needFrames) {
       if (root._backfillAt[a] && now - root._backfillAt[a] < 29000) continue
       root._backfillAt[a] = now
-      const t = root._toplevel(a)
+      const t = root.toplevel(a)
       if (!t || !t.wayland) continue
-      Frames.capture(a, t.wayland, t.monitor ? t.monitor.name : "", () => {
+      Frames.capture(a, t.wayland, t.monitor, () => {
         if (a in Frames.frames) console.info("windows: frame for " + a + " taken from " + W.MINIMIZED)
       })
     }
-  }
-
-  function _toplevel(a) {
-    return Hyprland.toplevels.values.find(t => W.normalizeAddress(t.address) === a) || null
   }
 
   // JSON for `nagi window minimized --json`
@@ -450,6 +442,7 @@ Singleton {
         if (!e) return
         // the event may come before Quickshell's list has the window's workspace
         Qt.callLater(() => {
+          HyprlandState.sync()
           const w = root.windows.find(x => x.address === e.address)
           if (!w || w.minimized === e.minimize) return
           console.info("windows: the app asks to " + (e.minimize ? "minimize " : "restore ") + e.address)

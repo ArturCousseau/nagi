@@ -67,7 +67,9 @@ Item {
       WindowThumbnail {
         id: capture
         anchors.fill: parent
-        toplevel: root.win ? Windows.toplevel(root.address) : null
+        readonly property var source: root.win ? Windows.toplevel(root.address) : null
+        toplevel: source ? source.wayland : null
+        monitor: source ? source.monitor : ""
         active: root.capturing
         live: root.live && !root.minimized
       }

@@ -82,7 +82,9 @@ Item {
           WindowThumbnail {
             id: shot
             anchors.fill: parent
-            toplevel: Windows.toplevel(mini.modelData)
+            readonly property var source: Windows.toplevel(mini.modelData)
+            toplevel: source ? source.wayland : null
+            monitor: source ? source.monitor : ""
             live: false
             active: Overview.open
           }

@@ -58,8 +58,6 @@ AppletPanel {
 
   // ------------------------------------------------------------ data
 
-  // the lists don't depend on `rev`: their objects are stable, so rows (and a name
-  // being edited) survive window events; per-row texts read `rev` themselves
   readonly property var monitors: {
     const list = Hyprland.monitors.values.slice()
     return list.sort((a, b) => a.x - b.x)
@@ -68,8 +66,12 @@ AppletPanel {
   // the monitor column in the workspace rows only shows with 2+ monitors
   readonly property bool multiMonitor: monitors.length > 1
 
-  readonly property var workspaces: {
-    return Hyprland.workspaces.values.filter(w => w && w.id > 0).sort((a, b) => a.id - b.id)
+  readonly property var workspaces: HyprlandState.workspaces.filter(w => w.id > 0).sort((a, b) => a.id - b.id)
+  // the rows' ids; replaced only when they change
+  property var ids: []
+  onWorkspacesChanged: {
+    const next = root.workspaces.map(w => w.id)
+    if (next.join(" ") !== root.ids.join(" ")) root.ids = next
   }
 
   function label(id, name) {
@@ -81,7 +83,7 @@ AppletPanel {
   readonly property real labelColumn: {
     let widest = 0
     for (const w of root.workspaces)
-      if (w) widest = Math.max(widest, Math.ceil(labelMetrics.advanceWidth(root.label(w.id, w.name))))
+      widest = Math.max(widest, Math.ceil(labelMetrics.advanceWidth(root.label(w.id, w.name))))
     return Math.max(root.theme.applet.cellSize,
                     Math.min(widest, root.theme.workspace.labelMaxWidth) + 2 * root.theme.space.xs)
   }
@@ -116,28 +118,16 @@ AppletPanel {
     return (o.width || m.width) + "×" + (o.height || m.height)
   }
 
-  // the window the row stands for: the workspace's last focused one, else any
-  function windowOf(ws) {
-    root.rev
-    if (!ws) return null
-    const tops = ws.toplevels.values
-    if (tops.length === 0) return null
-    const last = (ws.lastIpcObject || {}).lastwindow
-    for (let i = 0; i < tops.length; i++) {
-      if (last && "0x" + tops[i].address === last) return tops[i]
-    }
-    return tops[0]
+  // the window the row stands for: the workspace's last focused one
+  function windowOf(id) {
+    return Windows.mru.find(w => w.workspaceId === id) || null
   }
 
   // short app name: class "com.mitchellh.ghostty" → "ghostty"; title when there's no class
-  function windowName(t) {
-    const o = t.lastIpcObject || {}
-    const cls = o.class || o.initialClass || ""
-    if (cls !== "") {
-      const parts = cls.split(".")
-      return parts[parts.length - 1]
-    }
-    return t.title
+  function windowName(w) {
+    if (w.appId === "") return w.title
+    const parts = w.appId.split(".")
+    return parts[parts.length - 1]
   }
 
   function refresh() {
@@ -202,17 +192,17 @@ AppletPanel {
     label: "workspaces"
 
     Repeater {
-      model: root.workspaces
+      model: root.ids
 
       Item {
         id: wsRow
 
-        required property HyprlandWorkspace modelData
-        readonly property var ws: modelData
-        readonly property bool current: !!ws && Hyprland.focusedWorkspace === ws
+        required property int modelData
+        readonly property var ws: root.workspaces.find(w => w.id === modelData) || null
+        readonly property bool current: Windows.currentId === modelData
         readonly property bool shownElsewhere: !current && !!ws && ws.active
         readonly property bool urgent: !!ws && ws.urgent && !current
-        readonly property var win: root.windowOf(ws)
+        readonly property var win: root.windowOf(modelData)
         readonly property string customName: ws ? root.customName(ws.id) : ""
         readonly property color tint: urgent ? root.theme.color.active : root.theme.color.fg
 
@@ -241,7 +231,7 @@ AppletPanel {
 
         // the window (its workspace comes along), or the empty workspace
         function clickRow() {
-          if (win) root.run(["window", "focus", "0x" + win.address])
+          if (win) root.run(["window", "focus", win.address])
           else clickStamp()
         }
 
@@ -374,7 +364,7 @@ AppletPanel {
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
           text: wsRow.urgent ? "urgent"
-              : root.multiMonitor && wsRow.ws.monitor ? wsRow.ws.monitor.name : ""
+              : root.multiMonitor && wsRow.ws ? wsRow.ws.monitor : ""
           font.pixelSize: root.theme.applet.metaSize
           color: wsRow.urgent ? root.theme.color.active : root.theme.color.off
         }
