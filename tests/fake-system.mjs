@@ -673,6 +673,9 @@ function packageDb() {
   }
 
   if (letters === "-R") {
+    // refused by the real one (7.1) before anything else
+    if (args.includes("--needed")) err("error: invalid option '--needed'")
+    if (flags.includes("n") && printing) err("error: invalid option: '--nosave' and '--print' may not be used together")
     const go = new Set()
     for (const n of names) if (!inst[n]) err("error: target not found: " + n); else go.add(n)
     for (let more = true; more;) {
@@ -830,7 +833,7 @@ function pacman() {
       return save()
     }
   }
-  if (/^-(Q[a-z]*|S[a-z]*|Rns|Gp)$/.test(args[0]) && !/y/.test(args[0])) return packageDb()
+  if (/^-(Q[a-z]*|S[a-z]*|Rn?s|Gp)$/.test(args[0]) && !/y/.test(args[0])) return packageDb()
   die("fake " + tool + ": not faked: " + args.join(" "), 2)
 }
 

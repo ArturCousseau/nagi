@@ -369,6 +369,16 @@ test("remove: needed by another one, unless both go", t => {
   assert.ok(!s.installed().includes("lib") && !s.installed().includes("app"))
 })
 
+test("the fake pacman refuses what the real one does: --nosave with --print", t => {
+  const s = setup(t)
+  const pac = (...args) => spawnSync("pacman", args, { env: s.env, encoding: "utf8" })
+  const r = pac("-Rns", "--noconfirm", "--print-format", "%n", "--", "fastfetch")
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /'--nosave' and '--print' may not be used together/)
+  assert.equal(pac("-Rs", "--noconfirm", "--print-format", "%n", "--", "fastfetch").stdout, "fastfetch\nyyjson\n")
+  assert.ok(s.installed().includes("fastfetch"))
+})
+
 test("update aur: only the ones with a new version; the repositories' are refused", t => {
   const s = setup(t, st => { st.updates = { repo: [], aur: ["zen-browser-bin 1.17-1 -> 1.18-1"] } })
   const r = s.run(["update", "aur"], [["zen-browser-bin"], "yes"])

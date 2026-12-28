@@ -678,10 +678,11 @@ read_browsers() {
   done
 }
 
-# removal <name…>: "name version size" of all that leaves; else the reason in $ERRORS, status 1
+# removal <name…>: "name version size" of all that leaves; else the reason in $ERRORS, status 1.
+# -Rs, not -Rns: pacman refuses --nosave with --print, and the packages are the same
 removal() {
   local out
-  if ! out=$(pacman -Rns --noconfirm --print-format 'nagi %n %v %s' -- "$@" 2>&1); then
+  if ! out=$(pacman -Rs --noconfirm --print-format 'nagi %n %v %s' -- "$@" 2>&1); then
     printf '%s\n' "$out" >"$ERRORS"
     return 1
   fi

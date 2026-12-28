@@ -328,7 +328,7 @@ without `-u`; no snapshot (snap-pac makes them). `reason()` turns what the tool 
 (always in English: `LC_ALL=C.UTF-8`). The log: `$NAGI_STATE_DIR/install.log` (pacman's stderr; a build whole).
 Exit 1 when something failed.
 
-**Removing.** `-Rns`, all that leaves shown first. Refused, chosen or as a dependency: `packages.txt`,
+**Removing.** `-Rns`, all that leaves shown first (worked out with `-Rs --print-format`: pacman refuses `--nosave` with `--print`, and so does the fake). Refused, chosen or as a dependency: `packages.txt`,
 `packages-aur.txt` (Ghostty too), the login shell's, the last browser of `apps.json` installed (its reason said), `base`, the kernel in use, the bootloader, the AUR helper.
 
 **`nagi remove app <desktop-id>`** (the launcher's Uninstall…): what the app is comes from the `.desktop` the launcher uses
