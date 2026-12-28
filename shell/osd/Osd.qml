@@ -1,7 +1,6 @@
 pragma Singleton
 import QtQuick
 import Quickshell
-import Quickshell.Bluetooth
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Networking
@@ -316,10 +315,10 @@ Singleton {
 
   readonly property var _sink: Audio.sink
   readonly property var _source: Audio.source
-  readonly property var _adapter: Bluetooth.defaultAdapter
+  readonly property bool _btPresent: BluetoothPower.present
   on_SinkChanged: _hush()
   on_SourceChanged: _hush()
-  on_AdapterChanged: _hush()
+  on_BtPresentChanged: _hush()
 
   // Audio.shown: the real volume, or the demo value (`nagi demoVolume`)
   readonly property real _volume: Audio.ready ? Audio.shown : -1
@@ -340,7 +339,7 @@ Singleton {
   }
   // a disconnect (SSID → "") with the radio still on shows "Wi-Fi off", not "on"
   property bool _wifiDropped: false
-  readonly property bool _btOn: _adapter !== null && _adapter.enabled
+  readonly property bool _btOn: BluetoothPower.on
 
   // audio changes made in the open audio panel: the panel shows them already
   function _audioLive() {
@@ -361,7 +360,14 @@ Singleton {
     _wifiDropped = _ssid === "" && _wifiOn
     if (_live()) _real("wifi", () => root.wifi())
   }
-  on_BtOnChanged: if (_live()) _real("bluetooth", () => root.bluetooth())
+  // an adapter that comes already on, or goes, is not a switch being turned (as _hush, whichever comes first)
+  property bool _btWas: false
+  on_BtOnChanged: Qt.callLater(root._bluetoothChanged)
+  function _bluetoothChanged() {
+    if (_btOn === _btWas) return
+    _btWas = _btOn
+    if (_live()) _real("bluetooth", () => root.bluetooth())
+  }
 
   // airplane mode: rfkill events (services/Airplane); the first read is never shown
   readonly property bool _airplane: Airplane.on

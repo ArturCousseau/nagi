@@ -29,7 +29,7 @@ shell/
   notifications/         # toasts (Toasts: the window and stack, Toast: one card)
   dialogs/               # system dialogs + power menu (Dialogs: state, ConfirmDialog, PowerMenu)
   services/              # singletons: Audio, Battery, Brightness, CapsLock, Notifications, Windows,
-                         #   WorkspaceLabels, AppIcons (an app's icon from the icon theme: the dock and the launcher), ScreenInsets (room a floating dock takes at a screen's bottom; `rest`: the dock's resting height, which the OSD reads), Airplane (rfkill state + events), Wifi (the panel's and Settings' one model), MainDisplay (the port of the main display)
+                         #   WorkspaceLabels, BluetoothPower (the bar, its panel and the OSD, 52a), AppIcons (an app's icon from the icon theme: the dock and the launcher), ScreenInsets (room a floating dock takes at a screen's bottom; `rest`: the dock's resting height, which the OSD reads), Airplane (rfkill state + events), Wifi (the panel's and Settings' one model), MainDisplay (the port of the main display)
     js/                  # audio.js: a device's most descriptive name; windows.js: minimize / restore logic; capture.js: screenshots and
                          #   recording (arguments, names, geometry, state). Pure (tested in Node)
   windows/               # alt-tab and overview state (AltTab + AltTabWindow, AltTabCell; Overview)

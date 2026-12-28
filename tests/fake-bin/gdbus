@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# fake gdbus (tests/fake-system.mjs), only for BlueZ's signals: state in $NAGI_FAKE_SYSTEM, never the
+# real system. Anything else (nagi-logind on the nested test bus) is the next gdbus in PATH
+here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+if [[ " $* " == *" org.bluez "* ]]; then exec node "$here/../fake-system.mjs" gdbus "$@"; fi
+while IFS= read -r real; do
+  [[ $(readlink -f "$real") == "$here/"* ]] || exec "$real" "$@"
+done < <(type -aP gdbus)
+exit 127

@@ -4,13 +4,14 @@ import Quickshell
 import Quickshell.Io
 import qs.components
 import qs.dialogs
+import qs.services
 import "js/rows.js" as Rows
 import "../../shell/js/bluetooth.js" as Bt
 
 // Bluetooth panel (35b: the panels' one grammar). Everything goes through `nagi bluetooth`
 // (the Settings page's commands), so the fake system answers it in tests and nested.
-//   data:    `nagi bluetooth power` + `nagi bluetooth devices --json` when it opens, every
-//            applet.poll ms while open and after each action
+//   data:    the power (services/BluetoothPower, the bar's icon reads it too) + `nagi bluetooth devices
+//            --json` when it opens, every applet.poll ms while open and after each action
 //   header:  "Bluetooth" 青; "↻ searching…" while a scan runs (else "Scan": a click
 //            scans) and the switch: `nagi bluetooth power on|off`
 //   scan:    `nagi bluetooth scan <applet.scan>` when the panel opens (and when Bluetooth is
@@ -35,7 +36,7 @@ AppletPanel {
 
   property var devices: []
   property bool loaded: false      // the first `devices` answer arrived (the headline waits for it)
-  property string power: ""        // "on" / "off"; "" until known, or no adapter
+  readonly property string power: BluetoothPower.power   // "on" / "off"; "" until known, or no adapter
   property var ui: ({})            // address → { busy, error, code }
   readonly property bool on: power === "on"
   readonly property bool scanning: scanProc.running
@@ -69,8 +70,9 @@ AppletPanel {
   }
 
   function load() {
-    if (powerProc.running || listProc.running) return
-    powerProc.running = true
+    if (listProc.running) return
+    BluetoothPower.refresh()
+    listProc.running = true
   }
 
   function scan() {
@@ -111,7 +113,11 @@ AppletPanel {
     if (err) console.warn("bluetooth: " + err)
   }
 
-  Component.onCompleted: load()
+  Component.onCompleted: {
+    load()
+    // on already: onOnChanged has nothing to say
+    Qt.callLater(scan)
+  }
   Component.onDestruction: {
     if (scanProc.running) scanProc.signal(15)
     if (pairProc.running) pairProc.signal(15)
@@ -126,19 +132,6 @@ AppletPanel {
     running: true
     repeat: true
     onTriggered: root.load()
-  }
-
-  Process {
-    id: powerProc
-    command: [root.nagi, "bluetooth", "power"]
-    stdout: StdioCollector { id: powerOut }
-    stderr: StdioCollector { id: powerErr }
-    onExited: code => {
-      const v = powerOut.text.trim()
-      root.power = code === 0 && (v === "on" || v === "off") ? v : ""
-      if (code !== 0) console.warn("bluetooth: `nagi bluetooth power` failed (" + code + "): " + powerErr.text.trim())
-      listProc.running = true
-    }
   }
 
   Process {

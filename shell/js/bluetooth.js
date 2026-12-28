@@ -99,3 +99,20 @@ function headlineState(d, playing, ui, on) {
   return st.battery === null ? { lead: what, strong: "", tail: "", error: false, busy: false, buttons: true }
     : { lead: what + ", ", strong: st.battery + "%", tail: " battery", error: false, busy: false, buttons: true }
 }
+
+// ---- the power (services/BluetoothPower.qml, 52a)
+
+// a line of `gdbus monitor --system --dest org.bluez` that may change it: BlueZ came or went, an
+// adapter came or went, an adapter's power changed (not a device's signals, many during a scan)
+function powerSignal(line) {
+  const s = String(line)
+  if (/^The name org\.bluez /.test(s)) return true
+  return s.indexOf("'org.bluez.Adapter1'") >= 0 && /InterfacesAdded|InterfacesRemoved|'Powered'/.test(s)
+}
+
+// `nagi bluetooth power`: "on", "off", "" (no adapter), or null: it could not be read
+function powerRead(code, out, err) {
+  const v = String(out).trim()
+  if (code === 0 && (v === "on" || v === "off")) return v
+  return /no Bluetooth adapter/.test(err) ? "" : null
+}

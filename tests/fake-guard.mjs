@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 
 export const fakeBin = fileURLToPath(new URL("fake-bin", import.meta.url))
-export const TOOLS = ["nmcli", "rfkill", "bluetoothctl", "wpctl", "pactl", "powerprofilesctl", "upower",
+export const TOOLS = ["nmcli", "rfkill", "bluetoothctl", "gdbus", "wpctl", "pactl", "powerprofilesctl", "upower",
   "timedatectl", "xdg-mime", "xdg-settings", "pacman", "paru", "yay", "chwd", "sudo", "systemctl", "gsettings", "dconf",
   "snapper", "checkupdates", "df", "pkexec", "getent", "chsh",
   "fzf", "gum", "fwupdmgr", "curl",
