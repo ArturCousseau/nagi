@@ -89,7 +89,7 @@ panel, the countdown, the preview toast and the OSD (task 26c).
 - `nagi capture config get [<key>] [--json]` / `set <key> <value|default>`: `folder`,
   `recordings-folder`, `copy`, `copy-recordings`, `freeze` (`settings.json capture.*`, written
   through `nagi settings`; folders: full path or `~/…`). `get` of a folder prints the one in use.
-- A workspace slides in for 250 ms: a shot then shows two workspaces. At each switch the shell
+- A workspace slides in for 350 ms: a shot then shows two workspaces. At each switch the shell
   writes when it is over (`motion.captureSettle`) to `$XDG_RUNTIME_DIR/nagi/settle-<instance>`;
   `cap_settle` waits for it before shooting, freezing or recording.
 - **Debug log** `$NAGI_STATE_DIR/capture.log` (`~/.local/state/nagi/`), one line per capture

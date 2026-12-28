@@ -46,8 +46,11 @@ hl.animation({ leaf = "fadeOut", enabled = true, speed = 1.6, bezier = "nagiLine
 
 -- WORKSPACES
 -- ──────────
--- A short slide with a fade; the special workspace (shown by hand) from the top.
-hl.animation({ leaf = "workspaces", enabled = true, speed = 2.5, bezier = "nagiOut", style = "slidefade 20%" })
+-- A slide of the whole screen, opaque: with a fade the windows of both workspaces are
+-- translucent at once and the wallpaper shows through them. 3.5 = 350 ms, for a 3440 px
+-- screen; a capture waits for it (the theme's motion.captureSettle, longer than this).
+-- The special workspace (shown by hand) comes from the top, with a fade.
+hl.animation({ leaf = "workspaces", enabled = true, speed = 3.5, bezier = "nagiOut", style = "slide" })
 hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 2.5, bezier = "nagiOut", style = "slidefadevert 20%" })
 
 -- LAYERS
