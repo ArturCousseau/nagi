@@ -64,7 +64,7 @@ test("nested: ALT let go switches, Esc doesn't", { skip, timeout: 120000 }, asyn
   const mine = ["nagi-alttab-a", "nagi-alttab-b"]
   for (const title of mine) {
     if (clients().some(c => c.title === title)) continue
-    spawn(dev, ["nested", "run", "foot", "-T", title], { detached: true, stdio: "ignore" }).unref()
+    spawn(dev, ["nested", "run", "foot", "-T", title, "sh", "-c", "sleep 600"], { detached: true, stdio: "ignore" }).unref()
   }
   assert.ok(await until(() => mine.every(m => clients().some(c => c.title === m)), 5000), "test terminals")
   const ours = mine.map(m => clients().find(c => c.title === m))

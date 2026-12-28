@@ -78,11 +78,9 @@ test("scrollFor: the selected cell shows whole, moving as little as it can", () 
   assert.equal(A.scrollFor(1, 500, A.strip(2, 1188, M), 18), 0)
 })
 
-test("release: the echo of a close is ignored, a stray one commits the next open", () => {
-  assert.equal(A.releaseIsStray(10000, 0, 500), true)
-  assert.equal(A.releaseIsStray(10000, 9900, 500), false)
-  assert.equal(A.releaseIsStray(10000, 9000, 500), true)
-  assert.equal(A.releasedAlready(10100, 10000, 150), true)
-  assert.equal(A.releasedAlready(10200, 10000, 150), false)
-  assert.equal(A.releasedAlready(10200, 0, 150), false)
+test("withFirst: a window about to take the focus leads the order", () => {
+  const ids = l => plain(l).map(w => w.address)
+  assert.deepEqual(ids(A.withFirst(list, "c")), ["c", "a", "b"])
+  assert.deepEqual(ids(A.withFirst(list, "a")), ["a", "b", "c"])
+  assert.deepEqual(ids(A.withFirst(list, "gone")), ["a", "b", "c"])
 })
