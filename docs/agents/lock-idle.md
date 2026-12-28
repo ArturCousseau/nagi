@@ -29,7 +29,7 @@
   the later stages. A new time (power source, settings) restarts that stage's count and
   leaves a stage reached under the old one (dim goes, screens on; a lock stays).
   `nagi idle lock-after` (the lock times in words, for Settings › General), `nagi idle status [--json]` (power source, times, seconds idle, stage, inhibited and by
-  whom: `manual`, `wayland`, plus the windows Hyprland says inhibit), `nagi idle inhibit
+  whom: `manual`, `wayland`, `recording`, plus the windows Hyprland says inhibit), `nagi idle inhibit
   [on|off|toggle]` (stay awake: no stage runs; kept in
   `$XDG_RUNTIME_DIR/nagi/awake-<Hyprland instance>`, so it survives a restart or a crash of the shell and is
   off again at the next login; `NAGI_IDLE_INHIBIT_FILE` names another file: the nested session
@@ -37,6 +37,10 @@
   see nested.md; no UI yet),
   `nagi idle simulate ac|battery|off` (pretend the power source; only with `NAGI_NESTED=1` or
   `NAGI_DRY_RUN=1`). Log lines start with `idle:`.
+- A screen recording holds every stage back (52b): `Idle.recording` is `Recording.active`, which checks
+  that the recorder lives. Nothing is written, so it ends with the recording however that ends (stop,
+  error, killed) and a new shell finds it again. "Stay awake" is apart; locking, suspending and the lid
+  by hand work as always.
 - Lock before sleep and logind's Lock signal: `bin/nagi-logind`, a child of the shell. It holds a `delay` sleep inhibitor (`systemd-inhibit
   --who=Nagi`, listed by `systemd-inhibit --list`) whose fd lives in a pipe only it can
   write: it lets go when it closes the pipe or dies in any way. `PrepareForSleep(true)` →

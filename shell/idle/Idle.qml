@@ -7,6 +7,7 @@ import Quickshell.Wayland
 import Quickshell.Services.UPower
 import qs
 import qs.lock
+import qs.services
 
 // Idle stages and the lock before sleep.
 //
@@ -126,6 +127,14 @@ Singleton {
     }
   }
 
+  // ------------------------------------------------------------ a screen recording
+
+  // while one runs no stage does (52b): nobody touches the keyboard in a demo. Only read from
+  // services/Recording, which checks that the recorder lives: nothing is kept, so it ends with the
+  // recording however that ends, and a new shell finds it again. "Stay awake" (manual) is apart
+  readonly property bool recording: Recording.active
+  onRecordingChanged: console.info("idle: " + (recording ? "recording: no stage runs" : "recording over: the stages count again"))
+
   // ------------------------------------------------------------ activity
 
   // input idle for 1 s, inhibitors ignored: the "idle for" count (idleSince) and, with the
@@ -168,7 +177,7 @@ Singleton {
     required property string name
     readonly property real seconds: root.times[name] || 0
     property bool _restarting: false
-    enabled: !root.manual && seconds > 0 && !_restarting
+    enabled: !root.manual && !root.recording && seconds > 0 && !_restarting
     timeout: Math.max(1, seconds)
     respectInhibitors: true
     onIsIdleChanged: root._stage(name, isIdle)
@@ -353,6 +362,7 @@ Singleton {
     for (const s of root.stageNames) stages[s] = { seconds: root.times[s], idle: root._stages[s].isIdle }
     const by = []
     if (root.manual) by.push("manual")
+    if (root.recording) by.push("recording")
     if (root.waylandInhibited) by.push("wayland")
     return JSON.stringify({
       source: root.source, upowerOnBattery: UPower.onBattery, simulated: root.simulated,
