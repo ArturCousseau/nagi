@@ -55,7 +55,7 @@ test("nested: SUPER + left button moves the launcher on every monitor, the windo
   for (const m of monitors) {
     hypr(`hl.dispatch(hl.dsp.focus({ monitor = "${m.name}" }))`)
     const title = "nagi-drag-" + m.name
-    spawn(dev, ["nested", "run", "foot", "-T", title], { detached: true, stdio: "ignore" }).unref()
+    spawn(dev, ["nested", "run", "foot", "-T", title, "sh", "-c", "sleep 600"], { detached: true, stdio: "ignore" }).unref()
     const window = () => json(["hyprctl", "clients", "-j"])?.find(c => c.title === title)
     assert.ok(await until(window), "a window on " + m.name)
     mine.push(window().pid)
