@@ -1151,7 +1151,7 @@ polkit_takeover() {
   [[ $main == "$PPID" ]] || polkit_keep "this shell is not $SHELL_UNIT"
   hook=$(systemctl --user show --property=ExecStopPost --value "$SHELL_UNIT" 2>/dev/null || true)
   [[ $hook == *"$POLKIT_OLD"* ]] \
-    || polkit_keep "the installed $SHELL_UNIT doesn't bring it back (./install.sh)"
+    || polkit_keep "the installed $SHELL_UNIT doesn't bring it back ($NAGI_PATH/install.sh)"
   systemctl --user stop "$POLKIT_OLD" || die "polkit: could not stop $POLKIT_OLD"
   echo "nagi: polkit: $POLKIT_OLD stopped"
 }
@@ -2215,7 +2215,9 @@ run_floating() { TERMINAL_APP_ID=org.nagi.terminal run_in_terminal "$@"; }
 # in a terminal window: the command, then the window waits for a key. Cancelled (130): it
 # closes at once
 hold() {
-  local status=0
+  local status=0 margin=''
+  # in line with what the window shows: the setups' text has a margin of 2
+  case ${1##*/} in nagi-apps.mjs | nagi-login-shell.mjs | nagi-welcome.mjs) margin='  ' ;; esac
   trap : INT
   # NAGI_HELD: this window waits for a key; what asked for one itself ends with 130
   NAGI_HELD=1 "$@" || status=$?
@@ -2223,7 +2225,7 @@ hold() {
   echo
   # keys typed while it ran don't count
   while read -rsn1 -t 0.01 _; do :; done
-  printf 'Press any key to close.'
+  printf '%sPress any key to close.' "$margin"
   read -rsn1 _ || true
   return "$status"
 }

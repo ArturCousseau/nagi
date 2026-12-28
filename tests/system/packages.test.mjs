@@ -464,7 +464,12 @@ test("each terminal gets the app id its own way; an unknown one opens all the sa
 
 test("the window waits for a key at the end, and closes at once when cancelled", t => {
   const s = setup(t)
-  assert.match(s.run(["_hold", "true"]).all, /Press any key to close\./)
+  assert.match(s.run(["_hold", "true"]).all, /^Press any key to close\./m)
+  // the setups' text has a margin, and so has this
+  for (const n of ["nagi-apps.mjs", "nagi-login-shell.mjs", "nagi-welcome.mjs"]) {
+    writeFileSync(join(s.dir, n), "#!/bin/sh\n", { mode: 0o755 })
+    assert.match(s.run(["_hold", join(s.dir, n)]).all, /^ {2}Press any key to close\./m)
+  }
   assert.equal(s.run(["_hold", "false"]).status, 1)
   const r = s.run(["_hold", "sh", "-c", "exit 130"])
   assert.equal(r.status, 130)
