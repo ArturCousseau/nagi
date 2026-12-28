@@ -61,7 +61,7 @@ Nagi goes to `~/.local/share/nagi/app`. To work on it, clone this repository whe
 (`--dry-run` only shows what it would do).
 
 **Tested on real hardware:** AMD graphics. NVIDIA is prepared (CachyOS's own driver, the variables it needs) but not tried yet;
-Intel, laptops with two graphics cards and installing over Wi-Fi are not tested either. Tell how it went in an issue.
+Intel, laptops with two graphics cards and installing over Wi-Fi are not tested either.
 
 ## Themes
 
