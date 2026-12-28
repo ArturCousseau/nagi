@@ -227,7 +227,7 @@ order, ties keep the backend's), below apps and commands unless `rootTop`.
 **ctrl K**: the item's title; the first action, the extension's others, a line, then the engine's,
 for every item alike: Add to / Remove from Favorites `ctrl shift F`, Move Up / Down, Set / Change
 Alias… `ctrl shift A` (commands and apps), Configure… `ctrl shift O`, Remove from Recent
-`ctrl shift X` (when it is kept). An action of the shell's own items with `last: true` comes after them, below a line
+`ctrl shift X` (when it is kept), Reset Position (last, in any list, only when the window was moved on that monitor). An action of the shell's own items with `last: true` comes after them, below a line
 of its own: an app's Uninstall… `ctrl shift U` (48b; `nagi remove app <id> --terminal`, which asks in its window, so no `confirm`). "Search for actions…" filters them all.
 
 **Keys**: ↑ ↓ move (round the ends; a grid: a row, and ← → a tile with an empty search) · ↵
@@ -240,7 +240,7 @@ bind on that key (`default/hypr/bindings.lua`) is a function: over a `nagi-launc
 pointer every 8 ms until the button is let go (socket2 `custom>>nagi-launcher-drag,start|move|end,x,y`; the click never
 reaches the launcher), anywhere else it is `window.drag()`. `Launcher.positions` keeps the place, one per
 monitor, until the shell restarts; the window stays whole on its screen (`js/place.js`). SUPER + a double click on the
-search bar: back to the centre. The user's own bind on that key replaces it (then the launcher doesn't move).
+search bar: back to the centre; so do ctrl K → Reset Position (52a) and `nagi launcher reset-position` (closed: on the focused monitor). The user's own bind on that key replaces it (then the launcher doesn't move).
 
 **Dragging out** (task 45a spike, works): an item with `drag` is a real Wayland drag
 (QML `Drag.Automatic`, `LauncherDragSource`), so any app takes it (the portal's file
@@ -415,10 +415,10 @@ Pass `NAGI_STATE_DIR`, `XDG_*`, `HOME` and `NAGI_QALC_DATA` temporary in a test 
 ## Commands and code
 
 `nagi launcher [open|close|toggle] [ext[/cmd]]` (toggle on another command goes there) ·
-`status [--json]` (tests: open, focused, dragging, level, kind, mode, query, filter, place, selected,
+`reset-position` · `status [--json]` (tests: open, focused, dragging, level, kind, mode, query, filter, place, selected,
 items, titles, sections, actions, position, drag, pending, error, errorKind, detail, notice, undo, total,
 configure, panel, extensions, apps, caps, thumbnails, timing) · `folders [<path>…]` (what the shell watches) · `ext list [--json] | new <name> | secret set|clear|status <ext> <id>` ·
-`commands` (JSON) · `favorite add|remove|up|down <key> | list [--json]` · `recent list|remove|clear` · `config pref <ext> <id> <json> | alias <cmd|key> <alias|none>` · `submap hold [seconds]` (the key recorder's). IPC: `launcher`, `launcherStatus`, `launcherForget`. `nagi app index`: the
+`commands` (JSON) · `favorite add|remove|up|down <key> | list [--json]` · `recent list|remove|clear` · `config pref <ext> <id> <json> | alias <cmd|key> <alias|none>` · `submap hold [seconds]` (the key recorder's). IPC: `launcher`, `launcherStatus`, `launcherResetPosition`, `launcherForget`. `nagi app index`: the
 desktop files and the ids whose entry says `Hidden=true` (Quickshell's DesktopEntry has no
 such property).
 

@@ -33,3 +33,10 @@ test("a double press: soon and in the same place", () => {
   assert.equal(P.isDouble(first, { x: 102, y: 99, time: 1500 }, 400), false)
   assert.equal(P.isDouble(first, { x: 160, y: 99, time: 1300 }, 400), false)
 })
+
+test("moved: somewhere else than the centre of this monitor (Reset Position shows only then)", () => {
+  const centre = { x: 473, y: 190 }
+  assert.equal(P.moved(undefined, centre), false)
+  assert.equal(P.moved({ x: 473, y: 190 }, centre), false)
+  assert.equal(P.moved({ x: 473, y: 191 }, centre), true)
+})

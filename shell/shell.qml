@@ -134,6 +134,11 @@ ShellRoot {
       LauncherExtensions.forget(extension)
     }
 
+    // `nagi launcher reset-position`
+    function launcherResetPosition(): void {
+      Launcher.resetPosition()
+    }
+
     function launcherStatus(): string {
       return Launcher.statusJson()
     }

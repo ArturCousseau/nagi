@@ -40,6 +40,7 @@ LazyLoader {
     // dragged with SUPER + left button (Launcher.positions): from the left edge, whole on the
     // screen it is on now; else centred by the compositor
     readonly property int centreTop: screen ? Math.round(screen.height * Theme.launcher.topFraction) : 0
+    readonly property int centreLeft: screen ? Math.round((screen.width - applied.width) / 2) : 0
     readonly property var place: {
       const at = screen ? Launcher.positions[screen.name] : undefined
       return at ? Place.clamp(at, applied, screen) : null
@@ -51,7 +52,8 @@ LazyLoader {
       property: "geometry"
       value: win.screen ? {
         monitor: win.screen.name, search: Theme.launcher.searchHeight,
-        x: win.place ? win.place.x : Math.round((win.screen.width - win.applied.width) / 2),
+        centre: { x: win.centreLeft, y: win.centreTop },
+        x: win.place ? win.place.x : win.centreLeft,
         y: win.place ? win.place.y : win.centreTop,
         width: win.applied.width, height: win.applied.height,
         screen: { x: win.screen.x, y: win.screen.y, width: win.screen.width, height: win.screen.height }

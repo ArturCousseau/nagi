@@ -28,6 +28,8 @@
 #   nagi launcher [open|close|toggle] [ext[/cmd]] the new launcher (default: toggle); right in
 #                                                 an extension's command ("apps", "apps/apps")
 #   nagi launcher status [--json]                 open, level, search, items, extensions
+#   nagi launcher reset-position                  its window back to the centre of the monitor it is on
+#                                                 (closed: the focused one)
 #   nagi launcher ext list [--json]               its extensions (the shell's, the extras', then
 #                                                 ~/.config/nagi/launcher/extensions) and state
 #   nagi launcher ext new <name>                  a working skeleton in the user's folder
@@ -1558,7 +1560,7 @@ cmd_clipboard() {
 
 cmd_launcher() {
   local action=${1:-toggle} out json
-  local usage="usage: nagi launcher [open|close|toggle] [ext[/cmd]] | status [--json] | ext list|new|secret | config pref|alias | favorite add|remove|up|down|list | recent list|remove|clear"
+  local usage="usage: nagi launcher [open|close|toggle] [ext[/cmd]] | status [--json] | reset-position | ext list|new|secret | config pref|alias | favorite add|remove|up|down|list | recent list|remove|clear"
   case $action in
     ext | shortcuts | commands | config | favorite | recent | folders) launcher_js "$@" ;;
     submap) launcher_submap "${2:-}" "${3:-}" ;;
@@ -1566,6 +1568,9 @@ cmd_launcher() {
       (($# <= 2)) || die "$usage"
       out=$(menu_ipc launcher "$action" "${2:-}")
       [[ -z $out ]] || die "launcher: $out" ;;
+    reset-position)
+      (($# == 1)) || die "$usage"
+      menu_ipc launcherResetPosition ;;
     status)
       need jq
       json=$(menu_ipc launcherStatus)

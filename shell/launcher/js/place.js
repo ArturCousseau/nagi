@@ -25,6 +25,11 @@ function grab(pointer, at) {
   return { dx: pointer.x - at.x, dy: pointer.y - at.y }
 }
 
+// is it somewhere else than the centre? at: its place on this monitor (undefined: never moved)
+function moved(at, centre) {
+  return !!at && (at.x !== centre.x || at.y !== centre.y)
+}
+
 function follow(held, pointer, size, screen) {
   return clamp({ x: pointer.x - held.dx, y: pointer.y - held.dy }, size, screen)
 }

@@ -839,6 +839,7 @@ Singleton {
       else if (b.id === "favorite-down") root.favoriteOp("down", item.key)
       else if (b.id === "alias") root.editAlias(item)
       else if (b.id === "forget") root.forget(item.key)
+      else if (b.id === "reset-position") root.resetPosition()
       return
     }
     const action = item ? item.actions[index] : null
@@ -964,9 +965,23 @@ Singleton {
 
   function _place(at) {
     const next = Object.assign({}, root.positions)
-    if (at) next[root.geometry.monitor] = at
-    else delete next[root.geometry.monitor]
+    next[root.geometry.monitor] = at
     root.positions = next
+  }
+
+  // out of the centre of the monitor it is on now
+  readonly property bool moved: geometry !== null && Place.moved(positions[geometry.monitor], geometry.centre)
+
+  // back to the centre there; closed (`nagi launcher reset-position`): on the focused monitor
+  function resetPosition() {
+    const m = Hyprland.focusedMonitor
+    const name = root.geometry ? root.geometry.monitor : m ? m.name : ""
+    root._held = null
+    if (root.positions[name] === undefined) return
+    const next = Object.assign({}, root.positions)
+    delete next[name]
+    root.positions = next
+    console.info("launcher: back to the centre of " + name)
   }
 
   function _pointerEvent(e) {
@@ -982,8 +997,7 @@ Singleton {
       root._press = twice ? null : now
       // twice on the search bar: back to the centre
       if (twice && e.y - g.screen.y - g.y < g.search) {
-        root._held = null
-        root._place(null)
+        root.resetPosition()
         return
       }
       root._held = Place.grab({ x: e.x - g.screen.x, y: e.y - g.screen.y }, g)
@@ -1033,7 +1047,7 @@ Singleton {
   property int panelSelected: 0
   // the launcher's own actions (the panel's last section, and their shortcuts without it):
   // Favorites and Alias on the root's commands and items, Configure… on anything of a command,
-  // Remove from Recent on what is kept. Move Up / Down while the favorites are shown in order
+  // Remove from Recent on what is kept, Reset Position last, on anything, when the window was moved. Move Up / Down while the favorites are shown in order
   readonly property var builtins: {
     const out = []
     if (!current || editing !== "") return out
@@ -1052,6 +1066,7 @@ Singleton {
     if (rootItem) add("alias", LauncherExtensions.alias(Search.aliasKey(current)) === "" ? "Set Alias…" : "Change Alias…", "ctrl shift a", "tag")
     if (root._commandOf(current) !== "") add("configure", "Configure…", "ctrl shift o", "gear")
     if (root.frecency[current.key] !== undefined) add("forget", "Remove from Recent", "ctrl shift x", "history")
+    if (root.moved) add("reset-position", "Reset Position", "", "refresh")
     return View.withoutTaken(out, current.actions)
   }
   readonly property var panelActions: panelOpen ? View.panel(current, panelQuery, builtins) : []
@@ -1109,7 +1124,7 @@ Singleton {
       timing: root.timing,
       focused: root.focused,
       dragging: root.dragging,
-      position: root.geometry ? { x: root.geometry.x, y: root.geometry.y, moved: root.positions[root.geometry.monitor] !== undefined } : null,
+      position: root.geometry ? { x: root.geometry.x, y: root.geometry.y, moved: root.moved, monitor: root.geometry.monitor } : null,
       level: root.top.kind === "root" ? null : root.top.key,
       kind: root.top.kind,
       mode: root.mode,
