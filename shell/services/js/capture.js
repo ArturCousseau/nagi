@@ -482,8 +482,6 @@ function recorderArgv(recorder, o) {
   }
   if (o.audio && o.mic) return { error: "wf-recorder records one audio source: --audio or --mic (both need gpu-screen-recorder)" }
   const a = [recorder, "-x", "yuv420p"].concat(g ? ["-g", formatGeometry(g)] : ["-o", o.output])
-  // yuv420p has no odd sizes (the encoder refuses them): a last odd pixel is left out
-  a.push("-F", "crop=trunc(iw/2)*2:trunc(ih/2)*2")
   if (o.audio || o.mic) {
     const dev = o.audio ? (o.sink ? o.sink + ".monitor" : "") : o.source
     if (!dev) return { error: "no default audio " + (o.audio ? "output" : "input") }

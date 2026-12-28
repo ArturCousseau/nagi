@@ -87,7 +87,7 @@ test("recorder command lines", () => {
   assert.deepEqual(plain(C.recorderArgv("gpu-screen-recorder", { ...base, audio: true, mic: true }).argv),
     ["gpu-screen-recorder", "-w", "region", "-region", "30x40+1+2", "-f", "60", "-a", "default_output|default_input", "-o", "/f.mp4"])
   assert.deepEqual(plain(C.recorderArgv("wf-recorder", { ...base, mode: "screen", output: "A", audio: true }).argv),
-    ["wf-recorder", "-x", "yuv420p", "-o", "A", "-F", "crop=trunc(iw/2)*2:trunc(ih/2)*2", "--audio=s.monitor", "-f", "/f.mp4"])
+    ["wf-recorder", "-x", "yuv420p", "-o", "A", "--audio=s.monitor", "-f", "/f.mp4"])
   assert.ok(C.recorderArgv("wf-recorder", { ...base, audio: true, mic: true }).error)
   assert.ok(C.recorderArgv("wf-recorder", { ...base, mic: true, source: "" }).error)
   assert.ok(C.recorderArgv("wf-recorder", { ...base, geometry: "" }).error)

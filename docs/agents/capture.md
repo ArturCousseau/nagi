@@ -156,7 +156,7 @@ panel, the countdown, the preview toast and the OSD (task 26c).
   `stop`, `status [--json]`, `folder`. gpu-screen-recorder, else wf-recorder; `NAGI_RECORDER` forces one.
   wf-recorder takes one audio source (`--audio` or `--mic`).
 - A region over two monitors is refused (`recordRegionError`): both recorders take one monitor's
-  picture. wf-recorder's odd sizes are cut to even ones (`-F crop`): yuv420p has no odd ones.
+  picture. wf-recorder cuts odd sizes to even ones by itself (161x101 → 160x100).
 - While one runs the idle stages don't (`lock-idle.md`).
 - The preview picture, the copy and the camera's place are optional: none of them may end the script
   (`set -e`) before the notice "Recording saved" / "Screenshot saved".
