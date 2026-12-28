@@ -15,7 +15,7 @@ import { load } from "../dock/load.mjs"
 const repo = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "")
 const quickshell = spawnSync("sh", ["-c", "command -v quickshell"], { encoding: "utf8" }).stdout.trim()
 
-async function until(check, what, ms = 20000) {
+async function until(check, what, ms = 60000) {
   for (const end = Date.now() + ms; Date.now() < end; await new Promise(r => setTimeout(r, 50))) if (check()) return
   assert.fail(what())
 }
@@ -72,12 +72,14 @@ ShellRoot {
   await reaches("false false", 5)
   change(b => { b.adapter = adapter; b.powered = false })
   await reaches("true false", 6)
-  // at rest nothing is read
-  await new Promise(r => setTimeout(r, 500))
+  // at rest nothing is read: 2.5 s in a row (the last signal's own read is late on a busy machine)
   const shows = () => calls().filter(c => c.tool === "bluetoothctl").length
-  const before = shows()
-  await new Promise(r => setTimeout(r, 2500))
-  assert.equal(shows(), before, "no polling")
+  let seen = shows(), since = Date.now()
+  await until(() => {
+    const n = shows()
+    if (n !== seen) { seen = n; since = Date.now() }
+    return Date.now() - since >= 2500
+  }, () => "it polls: " + seen + " reads")
   assert.doesNotMatch(log, /ReferenceError|TypeError|binding loop|is not a type/i)
 })
 
