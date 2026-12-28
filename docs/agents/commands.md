@@ -50,11 +50,12 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
   which waits for a key at the end and closes at once when it was cancelled (exit 130). `nagi snapshot last` / `nagi update last`: one line about the last one, or why not (exit 1; snapper
   answers without a password only when its config allows the user).
 - `nagi apps setup [--terminal]` · `nagi apps list [--all|--json]` (50a, 50a2; `system.md`): installs and chooses the default apps; what is in use and installed.
+- `nagi welcome [--terminal]` (51b, `system.md`): both of these in one go; the first login after an installation opens it. `_first`, `_closed`: internal.
 - `nagi login-shell [setup [--terminal]]` (50b, `system.md`): the terminals' shell, not `nagi shell`: Zsh with Nagi's config, Fish or Bash.
 - Installers (48a; `system.md`, "Installers"): `nagi install package|aur [name…]`, `nagi install tui
   [command] [name]`, `nagi install webapp [url] [name]`, `nagi remove package|tui|webapp [name…]`,
   `nagi remove app <desktop-id>` (what the app is, by its `.desktop`),
-  `nagi update aur [name…]`, `nagi update firmware`; `nagi update system` is `nagi update`. All take
+  `nagi update aur [name…]`, `nagi update firmware`; `nagi update system` is `nagi update` (the system and Nagi itself); `nagi update nagi [--undo]` (51b): only Nagi, and back. All take
   `--terminal`. What the shortcuts they make run: `nagi launch webapp <url>`, `nagi launch tui
   <shortcut>`.
 - Which layouts there are (46d): `nagi keyboard list|available|add|remove|move|switch-key`

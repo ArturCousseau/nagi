@@ -150,6 +150,10 @@ const { status, answers } = await runSteps({
 })                                          // status: done | nothing | cancelled; answers: { shell: "zsh" }
 ```
 
+Two optional pages (51b): `intro { text, yes, no }`, before the first step (`no` is `cancelled`; Esc in the first step comes back to it), and
+`wait { need, checking, text, ready }`, after the summary's yes: while something is missing it says so and looks every 2 seconds, goes on by
+itself, and Esc is back at the summary with every answer.
+
 The place in the title ("2 of 8") only with more than one step. Every field is in the file's header: `many` (marks), `more` (a question that depends on the answer, inside the same step), `locked`, `blocked`
 (with the reason), `last` ("None"). `options`, `answer` and `more` are called at each drawing: compute before, never run a command there. After it, `stepLines` prints the
 same lines for the result.
@@ -168,7 +172,7 @@ same lines for the result.
 The shell of the terminals (`nagi shell` is the graphical one). `nagi login-shell`: one line, the one of now (from `getent`, not
 `$SHELL`, which is the last login's) and whose config Zsh has. `nagi login-shell setup [--terminal]`, `bin/nagi-login-shell.mjs`, one step:
 **Zsh** with Nagi's config, **Fish** or **Bash** as the system has them, nothing of Nagi's. Settings > Default apps, the 凪 menu's
-Install; stage 4's installer calls it.
+Install; `nagi welcome` has it as its last step.
 
 - The cursor starts on the one in use; another shell (Nu…) has a row of its own. Keeping what is in use does nothing.
 - A `~/.zshrc` that isn't Nagi's: "Keep mine" (the default: only the login shell, and `zsh` if missing) or "Use Nagi's". Empty or none: no question.
@@ -191,6 +195,24 @@ No instant prompt: it breaks what the person writes below that asks something.
 Tests: `tests/system/login-shell.test.mjs` (fakes; `NAGI_SYSROOT` holds `/etc/shells` and the shells), `zsh.test.mjs` (the system's
 zsh in a pty, temporary `HOME`; skipped where P10K or a plugin is missing). **Never run chsh for real.**
 
+### `nagi welcome` (51b)
+
+`bin/nagi-welcome.mjs`: the steps of `nagi apps setup` and the one of `nagi login-shell setup` in one screen ("1 of 9"), one summary, one
+install, one password. It has no step, package or default of its own: both files export `survey`, `steps` / `step`, `describe`, `settle`
+(they run as commands only when they are the program: `isCommand`). Change a step there, never here.
+
+- **The password, once**: `chsh` is run as `sudo -n chsh -s <shell> <user>` with the ticket of the packages. With nothing to install, or no
+  ticket, plain `chsh` asks. The summary says how many.
+- **No network** and something to install: a page says so and how to connect on the bar; it goes on when there is one.
+- The end, in the same window: what was done, what failed with its command, and four keys, read from the binds in use
+  (`KEYS`: launcher, 凪 menu, terminal, close window); a key turned off isn't shown.
+- **By itself, once**: `install.sh` leaves `$NAGI_STATE_DIR/first-login`; `autostart.lua` runs `nagi welcome _first` only while it is there, which waits
+  for the bar's and the dock's layers, then opens the installers' window. Never nested, never in a clone.
+- **The mark goes when the person decided**: the end, Later, Esc, Ctrl+C, a wrong password, the window closed (HUP: `nagi welcome _closed`,
+  outside the window, looks if the session goes on). Later and a closed window: a notification says how to open it.
+  The session or the computer ending is no decision: it opens again at the next login.
+- Tests: `welcome.test.mjs`; `whole-life.test.mjs`: `boot.sh`, install, first login, update and back in one HOME.
+
 ## Snapshots and update
 
 Task 33. **Claude never runs `nagi-update`, `nagi snapshot`
@@ -209,14 +231,14 @@ never in part (no `IgnorePkg`); yay, paru without it.
 
 | Step | What | Stops when |
 |---|---|---|
-| a. checks | `nagi doctor`; its `snapshots` check must be ok; `nmcli networking connectivity check` (`full` or `unknown`) | a doctor fail (free space is one), snapshots not whole, no network |
-| b. what comes | `checkupdates` and `yay -Qua` (nothing there: "AUR: none"); central packages marked `*`, release notes for Hyprland and Quickshell; asks, default no | nothing to update (exit 0), a no, a failed check |
+| a. checks | `nagi doctor`; its `snapshots` check must be ok, or snapshots aren't possible here (no Btrfs + Limine: said, and in the list); `online`: `nmcli networking connectivity check` (`full` or `unknown`), else GitHub answers | a doctor fail (free space is one), snapshots possible but not whole, no network |
+| b. what comes | Nagi itself (below); `checkupdates` and `yay -Qua` (nothing there: "AUR: none"); central packages marked `*`, release notes for Hyprland and Quickshell; asks, default no | nothing to update (exit 0), a no, a failed check |
 | c. config copy | `~/.config/nagi` and the real files (no links) of `~/.config/hypr`; `heads.txt`: the commit of the Nagi repo, and of the user's dotfiles repo when `update.dotfiles` (`settings.md`) or `NAGI_DOTFILES` names one, with a warning when uncommitted (or when the folder isn't there) | |
 | d. snapshot | `nagi snapshot pre-update` | no snapshot, no update |
-| e. update | `yay -Syu` without questions (the options of "Installers"); a package conflict: said, and once more with the questions | it fails (a "no" to it too) |
+| e. update | `yay -Syu` (`sudo pacman -Syu` without a helper) without questions (the options of "Installers"), with the packages the new Nagi needs; a package conflict: said, and once more with the questions | it fails (a "no" to it too) |
 | f. greeter | only when the installed copy's hash differs: shows `sudo …/install/greeter.sh --from-update` (no snapshot of its own: "pre-update" is there), asks | the script fails |
 | g. smoke test | an installed `nagi-shell.service` that differs from the repo's: the diff, copied + `daemon-reload` only on a yes; offers `nagi shell restart` when quickshell or qt6-base changed or the unit was copied; `nagi doctor`, `hyprctl version`, `nagi shell status`; recommends a reboot when the kernel, Mesa, Hyprland or Aquamarine changed. Never restarts Hyprland or the machine | |
-| h. record | `last-update.json` | |
+| h. record | `last-update.json`, only when the system was updated; `snapshot` is `null` where there are none | |
 
 The central packages: `is_central` in `bin/nagi-update`. `NAGI_DRY_RUN=1`: a to c's reads
 run, every change is only printed, nothing is written.
@@ -230,6 +252,26 @@ State, in `$NAGI_STATE_DIR` (default `${XDG_STATE_HOME:-~/.local/state}/nagi`):
   `outdated`, `not installed`), `shellRestarted`, `rebootRecommended`, `configCopy`.
   Written once the update ran, a failed smoke test included; not when `yay` failed.
   `nagi doctor` warns when its date is over 35 days old.
+
+### Nagi itself (51b)
+
+Only for what `boot.sh` installed (`~/.local/share/nagi/app`). A clone: one line that says `git pull`, and the system goes on.
+
+- **Which version**: GitHub's newest release, else `main`; its commit against the one in use (`compare`: one that is behind is not new).
+  No answer, the limit of requests, a repository that can't be read: one line, and only the system. The list links what changed: the
+  release's page, or the comparison.
+- **The order**: download and check, beside `app`, before anything changes → snapshot and config copy → the system, with the packages the
+  new version needs → swap (`app` ↔ `app.previous`) → `exec app/bin/nagi-update _after`: **from here on the new version's code runs** →
+  `install.sh --update` (`install.md`) → greeter, unit, shell restart, doctor. A bad download: Nagi stays, the system goes on. The system
+  fails: nothing is swapped.
+- **The hand-off** is the file `$NAGI_STATE_DIR/nagi-update`, "key value" lines. The line `# HANDOFF 1` in `bin/nagi-update` says which form
+  it reads, and the download is refused without it: a new form needs a new number, and the old one read too. An update cut after the swap is
+  finished by the next `nagi update`.
+- **Back by itself**: the new files can't be put in place, or the new shell doesn't start: `app.previous` is swapped back, with its units.
+- `nagi update nagi`: only Nagi; its new packages with `pacman -S --needed`, never `-y`. `nagi update nagi --undo`: swaps the two folders and
+  restarts the shell; again goes forward. The packages, the config and the login screen stay (it says where the config copy is).
+- `last-nagi-update.json`: `date`, `from`, `to`, `result` (`ok`, `reverted`), `configCopy`.
+- Tests: `update-nagi.test.mjs`, against a server that stands in for GitHub (`NAGI_GITHUB`, `NAGI_GITHUB_API`). Never the real one.
 
 ### Going back
 

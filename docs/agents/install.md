@@ -28,6 +28,8 @@ Only bash, curl, tar and gzip. All in functions, called by the last line: a scri
   whole (`gzip -t`, tar, `install.sh`, `bin/nagi`, `VERSION`), then renames: `~/.local/share/nagi/app` →
   `app.previous`, the new one → `app`. The rest of that folder (wallpapers, extras) is the person's.
 - `exec app/install.sh "$@" </dev/tty`: by `curl | bash` the input is the pipe. `… | bash -s -- --dry-run` passes arguments.
+- **One download for both**: `nagi-update` sources it with `NAGI_BOOT_LIB=1` (then it runs nothing) and calls `boot_download <ref> <folder>`
+  (`NAGI_NEW`, or `BOOT_WHY` for why not) and `boot_swap <new> <app>`. A check of the download goes there, for both.
 - Tests only: `NAGI_BOOT_URL`, `NAGI_SYSROOT`.
 
 ## `install.sh [--dry-run | --yes] [--no-snapshot]`
@@ -69,10 +71,21 @@ Ctrl+C is read as a key, by taking the characters away from the terminal (`stty 
 - **The keyboard**, on the first installation only: `system_keyboard` reads what CachyOS's installer chose (`vconsole.conf`'s XKB
   lines, X11's `00-keyboard.conf`, else the console's keymap through systemd's `kbd-model-map`) and `nagi keyboard init` writes it to `hypr.json`, unless a layout was
   chosen there or in `user.lua`. The session, the lock and the greeter start with it.
-- The end: what was done, what failed with its command, Restart now / Later, and `nagi apps setup`, `nagi login-shell setup` for after the
-  login. Exit 0, 1 (a step that stops), 130 (cancelled).
+- The end: what was done, what failed with its command, Restart now / Later, and that the first login asks for the apps and the shell
+  (in a clone: `nagi welcome`). Exit 0, 1 (a step that stops), 130 (cancelled).
 
-Doesn't: open the apps' or the shell's setup, set up snapper, start anything, touch the text login on Ctrl+Alt+F3 or git's credential helper.
+**The first login** (51b): the end of a first installation that isn't a clone's leaves `$NAGI_STATE_DIR/first-login`; `nagi welcome` opens
+once because of it (`system.md`). Never on a second installation, an update or a clone.
+
+Doesn't: set up snapper, start anything, touch the text login on Ctrl+Alt+F3 or git's credential helper.
+
+### Updating: `--update=<app.previous>`
+
+`nagi update` runs the **new** version's `install.sh` with it, after the swap (`system.md`, "Nagi itself"): the same steps, only AUR, Your
+files, System files and Services, and in each **only what this version brings**: what the version before had too is not looked at again (`had`,
+`knew`, `due`). So a file the person removed stays removed, a service they turned off stays off, and what they changed is theirs.
+No question, no page, no snapshot, never `nagi keyboard init` nor the first-login mark. **A change to the installer that must reach who
+has Nagi already goes into one of those four steps**, comparing with the version before; there is no other migration (only `nagi keys migrate`).
 
 ## The graphics card
 
@@ -112,7 +125,7 @@ Read only, bash only (it must run without node or jq). Packages, `nagi` in PATH,
 `hyprland.lua` line, `user.lua` (syntax with `luac` if there), the user services (polkit
 agent and keyring socket too), the portals' choice, NetworkManager, bluetooth (ok with no adapter), where Nagi comes from (`source`: a clone, `app`, a package), the graphics cards,
 `/etc/pam.d/nagi-lock`, `pam_gnome_keyring` in greetd's or login's PAM, `HandlePowerKey`, snapshots
-(snapper, `limine-snapper-sync`, snapper's `root` config), free space in `/boot` (500 MiB)
+(snapper, `limine-snapper-sync`, snapper's `root` config; ok, and said, where they aren't possible: no Btrfs + Limine), free space in `/boot` (500 MiB)
 and `/` (10 GiB), both a fail under it (`install/hardware.sh`), the age
 of the last `nagi-update` (warn over 35 days), and the greeter: greetd installed /
 enabled (only said), Quickshell built against another Qt (`quickshell
@@ -147,7 +160,7 @@ is `git archive` of a commit without what only developing needs, which `.gitattr
 - `nagi dev setup [folder]` (default `~/nagi`): from a package to a full clone. One question, `git clone`,
   then what is left: the missing packages of `packages-dev.txt` and `./install.sh` of the clone. Installs
   nothing, never writes over a folder; in a clone it only says so. `NAGI_DEV_REPOSITORY` (tests): cloned
-  instead. How people get Nagi: `boot.sh`; updating Nagi itself: 51b.
+  instead. How people get Nagi: `boot.sh`; updating it: `nagi update` (`system.md`, "Nagi itself").
 
 ## Testing
 

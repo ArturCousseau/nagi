@@ -52,10 +52,24 @@ Work in progress, in daily use on one laptop.
 
    It shows what it found and what it will do before it changes anything. After **Install** it asks for your
    password once, makes a snapshot, and installs everything. If it stops, run the same command again: it goes on from there.
-4. Restart: Nagi's login screen is there. Then, in a terminal (`SUPER + Return`), `nagi apps setup` chooses your apps
-   (browser, files, editor, viewers) and `nagi login-shell setup` the terminal's shell: Zsh with Nagi's prompt, or Fish or Bash as they come.
+4. Restart and log in on Nagi's login screen. The first time, a window helps you choose your apps (browser, files, editor, viewers) and the
+   terminal's shell: Zsh with Nagi's prompt, or Fish or Bash as they come. **Later** closes it; `nagi welcome` opens it again.
 
 `nagi doctor` tells what is missing. The whole output of the installation is in `~/.local/state/nagi/install.log`.
+
+### Updating
+
+```bash
+nagi update                 # the system and Nagi, together
+nagi update nagi            # only Nagi
+nagi update nagi --undo     # back to the version of Nagi before; again, forward
+```
+
+Also in the 凪 menu, under Update. It lists what comes and asks before it changes anything, makes a snapshot where the system has them
+(Btrfs + Limine), and keeps your settings, wallpapers and extras. If the new shell doesn't start, the version before comes back by itself.
+To take the whole system back, choose a snapshot in Limine's menu. In a clone, Nagi itself is updated with `git pull`.
+
+### Where it is
 
 Nagi goes to `~/.local/share/nagi/app`. To work on it, clone this repository where you want it to stay and run `./install.sh` there
 (`--dry-run` only shows what it would do).
