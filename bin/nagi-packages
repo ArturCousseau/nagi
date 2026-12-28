@@ -561,7 +561,7 @@ install_aur() {
     if [[ ! -s $AUR_NAMES ]]; then
       aur_fetch || die "cannot write to ${AUR_NAMES%/*}"
       # the search is there at once and says so; no list in the end: it closes, and why is said below
-      loading=(--header="Loading the AUR's list…" --bind='enter:accept-non-empty'
+      loading=(--header="Loading the AUR's list…" --color=header:-1:dim --bind='enter:accept-non-empty'
         --bind="load:transform:if [[ -s $(printf %q "$AUR_NAMES") ]]; then echo 'change-header()'; else echo abort; fi")
     elif [[ -n $(find "$AUR_NAMES" -mmin +1440) ]]; then
       # shown as it is, renewed meanwhile for the next time; it fails (no network): this one stays
