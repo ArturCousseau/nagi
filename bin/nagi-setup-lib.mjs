@@ -1,4 +1,4 @@
-// What the terminal setups share (nagi apps setup, nagi login-shell setup): the lines they print, installing
+// What the terminal setups share (nagi apps setup, nagi login-shell setup, nagi welcome): the lines they print, installing
 // with bin/nagi-packages, how they end. The questions are bin/nagi-steps.mjs. docs/agents/system.md.
 import fs from "node:fs"
 import os from "node:os"
@@ -10,6 +10,8 @@ import { BOLD, DIM, clean, colored, paint } from "./nagi-steps.mjs"
 export const ROOT = process.env.NAGI_PATH || path.dirname(path.dirname(fs.realpathSync(fileURLToPath(import.meta.url))))
 export const PACKAGES = path.join(ROOT, "bin/nagi-packages")
 export const CANCELLED = 130
+// the window was closed
+export const GONE = 129
 
 export class Stop extends Error {
   constructor(status, message) { super(message || ""); this.status = status }
@@ -51,6 +53,7 @@ export function install(who, todo) {
   try {
     const r = spawnSync(PACKAGES, ["_install", report, ...todo.repos, ...(todo.aur.length ? ["--", ...todo.aur] : [])], { stdio: "inherit", env: { ...process.env, NAGI_SETUP: who } })
     if (r.status === null || r.status === CANCELLED) throw new Stop(CANCELLED)
+    if (r.status === GONE) throw new Stop(GONE)
     // no password: it said so, and nothing at all is changed
     if (r.status === 4) throw new Stop(1)
     let text = ""
@@ -62,6 +65,9 @@ export function install(who, todo) {
     fs.rmSync(dir, { recursive: true, force: true })
   }
 }
+
+// this file is the command, not a part of another one (nagi welcome)
+export const isCommand = url => fs.realpathSync(process.argv[1]) === fileURLToPath(url)
 
 export async function main(run) {
   try {

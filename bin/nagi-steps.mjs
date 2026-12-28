@@ -23,6 +23,10 @@
 //     changes   what changes, on the step's line; a step without any is dimmed
 //     nothing   a text: there is nothing to do, any key ends
 //     later     async signal => { total, detail }: what takes time to know; the screen doesn't wait
+//   intro     (optional) { text: [lines], yes, no }: a page before the first step; "no" cancels
+//   wait      (optional) { need, checking, text: [lines], ready }: a page after the summary's button, while what it
+//             needs isn't there (a network). need: said => bool; ready: async signal => bool, asked again and again.
+//             It goes on by itself; Esc is back at the summary, with every answer
 //
 // `said` is every answer so far, by id. Only the terminal's own ANSI colors; none with NO_COLOR.
 // The terminal always comes back: at the end, on Ctrl+C (or Esc in the first step), TERM, HUP or an error.
@@ -117,6 +121,9 @@ export class Steps {
     this.column = answerColumn(this.steps.map(s => s.label))
     this.title = "凪  " + spec.title.join(" › ")
     this.open(0)
+    this.button = 0
+    // a page of text over the steps: "intro", "wait" or none
+    this.page = spec.intro ? "intro" : ""
   }
 
   // the question in hand: a step's own, or the one inside it; null at the summary
@@ -156,7 +163,11 @@ export class Steps {
   // → "done", "nothing" or "cancelled" when it ends
   press(key) {
     if (key === "ctrl+c") return "cancelled"
-    if (key === "esc" && this.first) return "cancelled"
+    if (this.page) return this.pressPage(key)
+    if (key === "esc" && this.first) {
+      if (!this.spec.intro) return "cancelled"
+      return void Object.assign(this, { page: "intro", button: 0 })
+    }
     if (key === "esc") return void this.back()
     if (this.summary) return this.pressButton(key)
     this.note = ""
@@ -175,6 +186,21 @@ export class Steps {
     }
   }
 
+  pressPage(key) {
+    if (this.page === "wait") {
+      if (key === "esc") Object.assign(this, { page: "", waited: false })
+      return
+    }
+    if (key === "esc") return "cancelled"
+    if (["left", "h", "up", "k"].includes(key)) this.button = 0
+    else if (["right", "l", "down", "j"].includes(key)) this.button = 1
+    else if (key === "tab") this.button = 1 - this.button
+    else if (key === "enter") {
+      if (this.button) return "cancelled"
+      this.page = ""
+    }
+  }
+
   pressButton(key) {
     if (this.summary.nothing) return "nothing"
     if (key === "up" || key === "k") this.top = Math.max(0, this.top - 1)
@@ -183,7 +209,11 @@ export class Steps {
     else if (key === "right" || key === "l") this.button = 1
     else if (key === "tab") this.button = 1 - this.button
     else if (key === "enter") {
-      if (this.button === 0) return "done"
+      if (this.button === 0) {
+        if (!this.spec.wait?.need(this.said)) return "done"
+        // `waited`: it was looked at, and it isn't there
+        return void Object.assign(this, { page: "wait", waited: false })
+      }
       this.back()
     }
   }
@@ -203,7 +233,7 @@ export class Steps {
   frame(columns, rows) {
     this.columns = columns
     this.right = Math.max(8, columns - EDGE)
-    return (this.summary ? this.summaryFrame(rows) : this.stepFrame(rows)).slice(0, Math.max(1, rows))
+    return (this.page ? this.pageFrame(rows) : this.summary ? this.summaryFrame(rows) : this.stepFrame(rows)).slice(0, Math.max(1, rows))
   }
 
   header(place) {
@@ -213,8 +243,26 @@ export class Steps {
   rule() { return [["  "], ["─".repeat(this.right - EDGE), DIM]] }
   keys(list) { return wrap(list, this.right - EDGE, " · ").map(l => [["  "], [l, DIM]]) }
 
+  buttons(yes, no) {
+    const button = (t, i) => [this.button === i ? "› " + t + "  " : "  " + t + "  ", this.button === i ? "1;7" : ""]
+    return [["  "], button(yes, 0), ["  "], button(no, 1)]
+  }
+
+  // the intro, or what is waited for
+  pageFrame(rows) {
+    const intro = this.page === "intro" ? this.spec.intro : null, wait = this.spec.wait, blank = []
+    const text = intro ? intro.text : this.waited ? wait.text : [wait.checking]
+    const lines = text.flatMap((t, i) => wrap(t, this.right - EDGE).map(l => [["  "], [l, !intro && !i ? BOLD : ""]]))
+    const keys = this.keys(intro ? ["←→ move", "enter choose", "esc " + intro.no.toLowerCase()] : ["esc back", "ctrl+c cancel"])
+    const top = [blank, this.header(""), blank, ...lines, ...(intro ? [blank, this.buttons(intro.yes, intro.no)] : [])], bottom = [this.rule(), ...keys]
+    // too low: without the keys, then without the air
+    if (top.length + bottom.length > rows) bottom.length = 0
+    if (top.length > rows) return top.filter(l => l !== blank)
+    return [...top, ...Array(rows - top.length - bottom.length).fill(blank), ...bottom]
+  }
+
   stepKeys(q, first) {
-    return this.keys(["↑↓ move", ...(q.many ? ["space mark", "enter continue"] : ["enter choose"]), ...(first ? ["esc cancel"] : ["esc back", "ctrl+c cancel"])])
+    return this.keys(["↑↓ move", ...(q.many ? ["space mark", "enter continue"] : ["enter choose"]), ...(first && !this.spec.intro ? ["esc cancel"] : ["esc back", "ctrl+c cancel"])])
   }
 
   // the lines above the options: the step's name and what it is for; inside it, its answer and the question
@@ -301,8 +349,7 @@ export class Steps {
     const total = s.nothing ? text(s.nothing, BOLD) : text(s.total, BOLD)
     // its line is there from the start: nothing moves when the size comes
     const detail = s.nothing ? [] : s.detail || s.later ? [text(s.detail || "Working out the size…", DIM)[0]] : []
-    const button = (t, i) => [this.button === i ? "› " + t + "  " : "  " + t + "  ", this.button === i ? "1;7" : ""]
-    const buttons = s.nothing ? [] : [[["  "], button(s.yes, 0), ["  "], button("Back", 1)]]
+    const buttons = s.nothing ? [] : [this.buttons(s.yes, "Back")]
     const keysFor = scrolls => this.keys(s.nothing ? ["enter close", "esc back"] : [...(scrolls ? ["↑↓ scroll"] : []), "←→ move", "enter choose", "esc back", "ctrl+c cancel"])
     let keys = keysFor(false)
     // the rule and the keys at the bottom are where the steps have them
@@ -361,6 +408,7 @@ export function readKeys(text) {
 
 // ── the terminal ────────────────────────────────────────────────────────
 
+const LOOK_AGAIN = 2000    // ms, between two looks at what is waited for
 const ESC_WAIT = 50    // ms: Esc by itself, or the start of an arrow
 const ENTER = "\x1b[?1049h\x1b[2J\x1b[?25l\x1b[?7l"
 const LEAVE = "\x1b[?7h\x1b[?25h\x1b[0m\x1b[?1049l"
@@ -371,7 +419,7 @@ export const interactive = (input = process.stdin, output = process.stdout) => !
 export async function runSteps(spec, { input = process.stdin, output = process.stdout } = {}) {
   if (!interactive(input, output)) throw new Error("it asks in a terminal")
   const steps = new Steps(spec), color = colored(output), decoder = new StringDecoder("utf8")
-  let shown = [], pending = "", timer = null, summary = null, abort = null, entered = false, end
+  let shown = [], pending = "", timer = null, summary = null, abort = null, waiting = null, entered = false, end
   const ended = new Promise((resolve, reject) => { end = { resolve, reject } })
 
   // only the lines that changed, in one go: no flicker
@@ -406,12 +454,29 @@ export async function runSteps(spec, { input = process.stdin, output = process.s
     })
   }
 
+  // the wait page: asked until it is there, or the page is left
+  const watch = () => {
+    if (steps.page !== "wait") { waiting?.abort(); waiting = null; return }
+    if (waiting) return
+    const { signal } = waiting = new AbortController()
+    const look = async () => {
+      const ready = await Promise.resolve(spec.wait.ready(signal)).catch(() => false)
+      if (signal.aborted) return
+      if (ready) return end.resolve("done")
+      steps.waited = true
+      safely(() => draw())
+      setTimeout(() => { if (!signal.aborted) look() }, LOOK_AGAIN).unref()
+    }
+    look()
+  }
+
   const safely = f => { try { return f() } catch (e) { end.reject(e) } }
   const take = keys => safely(() => {
     for (const k of keys) {
       const status = steps.press(k)
       if (status) return end.resolve(status)
       work()
+      watch()
     }
     if (keys.length) draw()
   })
@@ -432,6 +497,7 @@ export async function runSteps(spec, { input = process.stdin, output = process.s
     entered = false
     clearTimeout(timer)
     abort?.abort()
+    waiting?.abort()
     // the terminal may be gone (HUP)
     try { input.setRawMode(false) } catch (e) {}
     try { output.write(LEAVE) } catch (e) {}

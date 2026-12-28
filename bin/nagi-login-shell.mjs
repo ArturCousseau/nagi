@@ -6,13 +6,15 @@
 // loads Nagi's config (yours is copied beside it first; a link is never written) and chsh sets the login
 // shell. Never removes a package nor a ~/.zshrc, never changes root's shell.
 //
+// `nagi welcome` asks the same step, after the apps: survey, step, describe, settle and showLine are its too.
+//
 // Exit: 0 done, 1 something failed, 130 cancelled. Tests: NAGI_SYSROOT (/etc/shells and the shells).
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { RED, DIM, answerColumn, clean, interactive, partsColumn, runSteps, stepLines, wrap } from "./nagi-steps.mjs"
-import { CANCELLED, Stop, columns, count, guard, install, main, read, rule, say, show, title, weigh } from "./nagi-setup-lib.mjs"
+import { CANCELLED, Stop, columns, count, guard, install, isCommand, main, read, rule, say, show, title, weigh } from "./nagi-setup-lib.mjs"
 
 const HOME = process.env.HOME || ""
 const SYSROOT = process.env.NAGI_SYSROOT || ""
@@ -72,7 +74,7 @@ function fileOf(shell) {
   return files.find(f => f.startsWith("/usr/bin/")) || files[0] || ""
 }
 
-function survey() {
+export function survey() {
   const all = [...new Set([...NAGIS, "fish", "bash"])]
   return { now: path.basename(loginShell()), rc: zshrc(), missing: new Set(read("pacman", ["-T", ...all]).stdout.split("\n").filter(Boolean)) }
 }
@@ -86,7 +88,7 @@ function status() {
 
 // ── the step ────────────────────────────────────────────────────────────
 
-function step(world) {
+export function step(world) {
   const { now, rc } = world, tag = shell => now === shell ? "in use" : ""
   const options = [
     { id: "zsh", name: "Zsh", about: "Nagi's: red prompt, suggestions, colored commands", tag: tag("zsh") || "suggested" },
@@ -117,12 +119,18 @@ function plan(world, said) {
     shell: change ? said.shell : "" }
 }
 
-function summary(world, said) {
-  const { install: packages, file, shell } = plan(world, said), rc = tilde(ZSHRC), n = packages.length
-  const parts = [...(n ? ["+ install " + packages.join(", ")] : []),
+// what changes, and the change of the login shell
+export function describe(world, said) {
+  const todo = plan(world, said), { install: packages, file, shell } = todo, rc = tilde(ZSHRC)
+  const parts = [...(packages.length ? ["+ install " + packages.join(", ")] : []),
     ...(file ? [{ write: "writes " + rc, replace: "saves your " + rc + " and writes Nagi's", show: "shows the line for your " + rc }[file]] : []), ...(shell ? ["new login shell"] : [])]
+  return { todo, parts, change: shell ? "login shell: " + nameOf(world.now) + " → " + nameOf(shell) : "" }
+}
+
+function summary(world, said) {
+  const { todo: { install: packages, file, shell }, parts, change } = describe(world, said), n = packages.length
   if (!parts.length) return { changes: {}, nothing: "Nothing to change." }
-  const total = size => [...(n ? [count(n, "package") + (size ? ", " + size : "")] : []), ...(shell ? ["login shell: " + nameOf(world.now) + " → " + nameOf(shell)] : [])].join(" · ")
+  const total = size => [...(n ? [count(n, "package") + (size ? ", " + size : "")] : []), ...(change ? [change] : [])].join(" · ")
   const detail = shell ? "It asks for your password; the change is for your next login" : ""
   return { changes: { shell: parts }, total: total() || (file === "show" ? "Nothing is written" : "One file"), detail, yes: n ? "Install" : file === "show" && !shell ? "Show it" : "Set",
     ...(n ? { later: async signal => ({ total: total((await weigh(packages, signal)).down), detail }) } : {}) }
@@ -156,10 +164,13 @@ function writeZshrc(replace) {
   return copy
 }
 
-// → "" or why not. chsh asks for the password itself; Ctrl+C there ends chsh, not this
-function changeShell(shell) {
+// → "" or why not. chsh asks for the password itself; Ctrl+C there ends chsh, not this.
+// ticket: sudo has the password from the packages a moment ago (nagi welcome): root's chsh asks for none. It
+// names this user, and `file` is one of /etc/shells (root's chsh would take any). Without the ticket: as above
+function changeShell(shell, ticket) {
   const file = fileOf(shell)
   if (!file) return nameOf(shell) + " is not in /etc/shells"
+  if (ticket && spawnSync("sudo", ["-n", "chsh", "-s", file, os.userInfo().username], { stdio: "ignore" }).status === 0 && path.basename(loginShell()) === shell) return ""
   const tty = spawnSync("stty", ["-g"], { stdio: ["inherit", "pipe", "ignore"], encoding: "utf8" }).stdout?.trim()
   const ignore = () => {}
   process.on("SIGINT", ignore)
@@ -174,12 +185,9 @@ function changeShell(shell) {
   } finally { process.off("SIGINT", ignore) }
 }
 
-function apply(world, said, answer) {
-  const todo = plan(world, said), rc = tilde(ZSHRC)
-  say("")
-  title(TITLE.join(" › "))
-  say("")
-  const got = install("nagi login-shell setup", { repos: todo.install, aur: [] })
+// after the packages came (`got`): ~/.zshrc and the login shell → { row, for the result; notes; failed; line: show it }
+export function settle(world, todo, said, answer, got, ticket) {
+  const rc = tilde(ZSHRC)
   const good = [], bad = [], notes = []
   const came = todo.install.filter(got.ok)
   if (came.length) good.push("installed " + came.join(", "))
@@ -195,38 +203,57 @@ function apply(world, said, answer) {
   }
   if (todo.shell) {
     if (todo.install.length) say("")
-    const why = there ? changeShell(todo.shell) : nameOf(todo.shell) + " is not installed"
+    const why = there ? changeShell(todo.shell, ticket) : nameOf(todo.shell) + " is not installed"
     if (why) bad.push(why, nameOf(world.now) + " stays your login shell")
     else {
       good.push("new login shell")
       notes.push("Your terminals open it from your next login" + (said.shell === "zsh" ? "; to try it now: zsh" : ""))
     }
   }
+  const parts = [...good, ...bad]
+  return { row: { mark: bad.length ? "✗" : "✓", style: bad.length ? RED : "", label: "Shell", answer, parts, dim: !parts.length }, notes, failed: bad.length > 0, line: there && todo.file === "show" }
+}
+
+// a ~/.zshrc that isn't written: what to add to it
+export function showLine(world) {
+  say("")
+  for (const l of wrap(tilde(ZSHRC) + " was not changed: " + world.rc.keep + ". Add this line to it, near the top:", columns() - 4)) show([["  " + l]])
+  say("")
+  // whole, to be copied
+  say(LINE)
+}
+
+function apply(world, said, answer) {
+  const todo = plan(world, said)
+  say("")
+  title(TITLE.join(" › "))
+  say("")
+  const got = install("nagi login-shell setup", { repos: todo.install, aur: [] })
+  const { row, notes, failed, line } = settle(world, todo, said, answer, got)
   if (todo.install.length || todo.shell) rule()
-  const column = answerColumn(["Shell"]), parts = [...good, ...bad]
-  for (const l of stepLines({ mark: bad.length ? "✗" : "✓", style: bad.length ? RED : "", label: "Shell", answer, parts }, { column, at: partsColumn([answer], column, columns()), columns: columns() })) show(l)
+  const column = answerColumn(["Shell"])
+  for (const l of stepLines({ ...row, dim: false }, { column, at: partsColumn([answer], column, columns()), columns: columns() })) show(l)
   if (notes.length) say("")
   for (const n of notes) for (const l of wrap(n, columns() - 4)) show([["  "], [l, DIM]])
-  if (there && todo.file === "show") {
-    say("")
-    for (const l of wrap(rc + " was not changed: " + world.rc.keep + ". Add this line to it, near the top:", columns() - 4)) show([["  " + l]])
-    say("")
-    // whole, to be copied
-    say(LINE)
-  }
-  if (bad.length) {
+  if (line) showLine(world)
+  if (failed) {
     say("")
     show([["  Try again: nagi login-shell setup"]])
     if (got.log) show([["  Log: " + got.log, DIM]])
   }
-  return bad.length ? 1 : 0
+  return failed ? 1 : 0
+}
+
+// who may run it, and where
+export function allowed() {
+  if (process.getuid() === 0) throw new Stop(1, "run it as yourself: root's shell is never changed")
+  // the nested session keeps the real HOME: its tests bring one of their own
+  if (process.env.NAGI_NESTED === "1" && path.resolve(HOME) === os.userInfo().homedir) throw new Stop(1, "nested: refused, HOME is the real one")
 }
 
 async function setup() {
-  if (process.getuid() === 0) throw new Stop(1, "run it as yourself: root's shell is never changed")
+  allowed()
   if (!interactive()) throw new Stop(1, "it asks in a terminal: nagi login-shell setup --terminal")
-  // the nested session keeps the real HOME: its tests bring one of their own
-  if (process.env.NAGI_NESTED === "1" && path.resolve(HOME) === os.userInfo().homedir) throw new Stop(1, "nested: refused, HOME is the real one")
   guard()
   const world = survey(), asked = step(world)
   const { status, answers } = await runSteps({ title: TITLE, steps: [asked], summary: said => summary(world, said) })
@@ -238,7 +265,7 @@ async function setup() {
   return apply(world, answers, asked.answer(answers))
 }
 
-await main(async () => {
+if (isCommand(import.meta.url)) await main(async () => {
   const words = process.argv.slice(2)
   if (!words.length) status()
   else if (words.length === 1 && words[0] === "setup") process.exitCode = await setup()

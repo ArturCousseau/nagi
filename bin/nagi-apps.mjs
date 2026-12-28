@@ -6,12 +6,14 @@
 // set` makes the defaults (only of what is installed), and a dock nobody changed gets the terminal, the
 // browser and the file manager in use. Never removes an app.
 //
+// `nagi welcome` asks the same steps, with the shell's: survey, steps, describe and settle are its too.
+//
 // Exit: 0 done, 1 something failed, 130 cancelled. Tests: NAGI_APP_DIRS.
 import fs from "node:fs"
 import path from "node:path"
 import { CHROMIUM, appList, desktopEntries, handlersOf } from "./nagi-apps-lib.mjs"
 import { BOLD, DIM, NOTHING, RED, answerColumn, clean, colored, cut, interactive, pad, paint, partsColumn, runSteps, stepLines, width, wrap } from "./nagi-steps.mjs"
-import { CANCELLED, ROOT, Stop, columns, count, guard, install, main, read, rule, say, show, title, weigh } from "./nagi-setup-lib.mjs"
+import { CANCELLED, ROOT, Stop, columns, count, guard, install, isCommand, main, read, rule, say, show, title, weigh } from "./nagi-setup-lib.mjs"
 
 const HOME = process.env.HOME || ""
 const CONFIG = process.env.NAGI_CONFIG_DIR || path.join(process.env.XDG_CONFIG_HOME || path.join(HOME, ".config"), "nagi")
@@ -39,7 +41,7 @@ const names = apps => apps.map(a => a.name).join(", ")
 
 // the list, with each app's state: installed, where it comes from, why it can't be had; after each type's,
 // the other installed apps that open it (`listed` false: `nagi default-app list` has them too); its app in use
-function survey() {
+export function survey() {
   const { types, apps } = appList(ROOT)
   const entries = new Map(desktopEntries().map(e => [e.id, e]))
   const using = JSON.parse(nagi("default-app", "_all").stdout)
@@ -132,7 +134,7 @@ function listAll(types) {
 
 const row = (t, a) => ({ id: a.desktop, name: a.name, about: a.about, origin: a.from === "aur" ? "AUR" : "", tag: tag(t, a), blocked: a.unavailable })
 
-function steps(world) {
+export function steps(world) {
   return world.types.map(t => {
     const step = { id: t.id, label: t.label, about: ABOUT[t.id] || "" }
     if (t.id === "terminal") return { ...step, ...terminalStep(world, t) }
@@ -210,29 +212,30 @@ function changes({ many, install, needs, webapps, def }) {
     ...(more ? [(install.length ? "with " : "+ install ") + more] : [])]
 }
 
-function summary(world, said) {
-  const todo = plan(world, said), n = todo.repos.length + todo.aur.length
-  const defaults = todo.defaults.length ? [count(todo.defaults.length, "new default")] : []
-  const out = { changes: Object.fromEntries(todo.rows.map(r => [r.type.id, changes(r)])), yes: n ? "Install" : "Set" }
-  if (!n && !defaults.length) return { ...out, nothing: "Nothing to change." }
-  const total = size => [...(n ? [count(n, "package") + (size ? ", " + size : "")] : []), ...defaults].join(" · ")
-  const aur = todo.built.length ? [(todo.repos.length ? "not counting " : "built here: ") + names(todo.built) + " (AUR)"] : []
-  if (!todo.repos.length) return { ...out, total: total(), detail: aur.join("") }
+// for the summary: { todo, changes, total: [parts besides the packages], detail: [parts] }
+export function describe(world, said) {
+  const todo = plan(world, said)
+  return { todo, changes: Object.fromEntries(todo.rows.map(r => [r.type.id, changes(r)])),
+    total: todo.defaults.length ? [count(todo.defaults.length, "new default")] : [],
+    detail: todo.built.length ? [(todo.repos.length ? "not counting " : "built here: ") + names(todo.built) + " (AUR)"] : [] }
+}
+
+// the summary of what is described, one or several together: { todo: { repos, aur }, changes, total, detail }
+export function summary({ todo, changes, total: more, detail }) {
+  const n = todo.repos.length + todo.aur.length, out = { changes, yes: n ? "Install" : "Set" }
+  if (!n && !more.length) return { ...out, nothing: "Nothing to change." }
+  const total = size => [...(n ? [count(n, "package") + (size ? ", " + size : "")] : []), ...more].join(" · ")
+  if (!todo.repos.length) return { ...out, total: total(), detail: detail.join(" · ") }
   return { ...out, total: total(), later: async signal => {
     const { deps, down, disk } = await weigh(todo.repos, signal)
-    return { total: total(down), detail: [...(deps ? ["with " + deps] : []), ...(disk ? [disk + " on disk"] : []), ...aur].join(" · ") }
+    return { total: total(down), detail: [...(deps ? ["with " + deps] : []), ...(disk ? [disk + " on disk"] : []), ...detail].join(" · ") }
   } }
 }
 
 // ── doing it ────────────────────────────────────────────────────────────
 
-function apply(world, said, answers) {
-  const todo = plan(world, said)
-  // where the steps had it
-  say("")
-  title(TITLE.join(" › "))
-  say("")
-  const got = install("nagi apps setup", todo)
+// after the packages came (`got`, of install()): the defaults and the dock → { rows, for the result; notes; failed }
+export function settle(world, todo, said, answers, got) {
   const there = new Set(desktopEntries().map(e => e.id))
   const done = [], notes = []
   let failed = false
@@ -259,15 +262,28 @@ function apply(world, said, answers) {
     failed ||= bad.length > 0
     return { mark: bad.length ? "✗" : said[type.id] === "none" ? NOTHING : "✓", style: bad.length ? RED : "", label: type.label, answer: answers[type.id], parts: [...good, ...bad], dim: !good.length && !bad.length }
   })
-  const column = answerColumn(rows.map(r => r.label)), at = partsColumn(rows.filter(r => r.parts.length).map(r => r.answer), column, columns())
-  if (todo.repos.length || todo.aur.length) {
-    rule()
-  }
-  for (const r of rows) for (const l of stepLines(r, { column, at, columns: columns() })) show(l)
   const pins = done.some(d => DOCK_TYPES.includes(d.type.id)) ? dock(world, done, there) : null
   if (pins) notes.push("Dock: " + pins)
+  return { rows, notes, failed }
+}
+
+// the lines of the result, as the summary had them
+export function results(rows, notes) {
+  const column = answerColumn(rows.map(r => r.label)), at = partsColumn(rows.filter(r => r.parts.length).map(r => r.answer), column, columns())
+  for (const r of rows) for (const l of stepLines(r, { column, at, columns: columns() })) show(l)
   if (notes.length) say("")
   for (const n of notes) for (const l of wrap(n, columns() - 4)) show([["  "], [l, DIM]])
+}
+
+function apply(world, said, answers) {
+  const todo = plan(world, said)
+  // where the steps had it
+  say("")
+  title(TITLE.join(" › "))
+  say("")
+  const got = install("nagi apps setup", todo), { rows, notes, failed } = settle(world, todo, said, answers, got)
+  if (todo.repos.length || todo.aur.length) rule()
+  results(rows, notes)
   if (failed) {
     say("")
     show([["  Try again: nagi apps setup"]])
@@ -302,21 +318,24 @@ function write(file, value) {
   fs.renameSync(to + ".tmp", to)
 }
 
+// what was answered, in words, by step
+export const inWords = (asked, answers) => Object.fromEntries(asked.map(s => [s.id, s.answer ? s.answer(answers) : clean(s.options(answers).find(o => o.id === answers[s.id]).name)]))
+
 async function setup() {
   if (!interactive()) throw new Stop(1, "it asks in a terminal: nagi apps setup --terminal")
   guard()
   const world = survey(), asked = steps(world)
-  const { status, answers } = await runSteps({ title: TITLE, steps: asked, summary: said => summary(world, said) })
+  const { status, answers } = await runSteps({ title: TITLE, steps: asked, summary: said => summary(describe(world, said)) })
   if (status === "cancelled") throw new Stop(CANCELLED)
   if (status === "nothing") {
     say("Nothing to change.")
     // a key ended it already: the window doesn't ask for another
     return process.env.NAGI_HELD ? CANCELLED : 0
   }
-  return apply(world, answers, Object.fromEntries(asked.map(s => [s.id, s.answer ? s.answer(answers) : clean(s.options(answers).find(o => o.id === answers[s.id]).name)])))
+  return apply(world, answers, inWords(asked, answers))
 }
 
-await main(async () => {
+if (isCommand(import.meta.url)) await main(async () => {
   const [verb, ...rest] = process.argv.slice(2)
   if (verb === "setup" && !rest.length) process.exitCode = await setup()
   else if (verb === "list" && (!rest.length || (rest.length === 1 && ["--all", "--json"].includes(rest[0])))) list(rest[0])
