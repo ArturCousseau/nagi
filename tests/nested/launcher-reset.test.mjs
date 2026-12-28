@@ -1,5 +1,5 @@
-// Reset Position (52a): in ctrl K, in any list, only on a monitor where the launcher was moved, last of the
-// launcher's own actions; it brings back that monitor's place and no other's, and so does the command.
+// Reset Position (52a): a root command. ↵ brings back the place on that monitor and no other's, and leaves the
+// launcher open on a clean root; run by a key while it is closed, it takes the focused monitor and opens nothing.
 // Opt-in, as launcher-drag.test.mjs: `dev/bin/nagi-dev nested start --base`, then
 // `NAGI_TEST_NESTED=1 node --test tests/nested/launcher-reset.test.mjs`.
 import "../env-guard.mjs"
@@ -24,7 +24,7 @@ async function until(check, what) {
 }
 const key = (...keys) => { const r = nested(["key", "--on", "layer:nagi-launcher", ...keys]); assert.equal(r.status, 0, r.stderr) }
 
-test("nested: Reset Position, on two monitors, in the root and in a command", { skip, timeout: 120000 }, async t => {
+test("nested: Reset Position, on two monitors, by its name and by a key", { skip, timeout: 120000 }, async t => {
   const NAME = "NAGI-R"
   const first = JSON.parse(nested(["run", "hyprctl", "monitors", "-j"]).stdout)[0].name
   nested(["run", "hyprctl", "output", "create", "headless", NAME])
@@ -44,37 +44,63 @@ test("nested: Reset Position, on two monitors, in the root and in a command", { 
     launcher("open", ...what)
     return until(() => { const s = status(); return s.focused && s.selected && s.position?.monitor === monitor && s.position }, "open on " + monitor)
   }
-  const panel = async () => { key("ctrl+k"); return until(() => status().panel, "the panel") }
+  const type = text => { const r = nested(["type", "--on", "layer:nagi-launcher", text]); assert.equal(r.status, 0, r.stderr) }
+  const clean = s => s.open && s.focused && s.kind === "root" && s.query === "" && s.panel === null
+  const reset = async () => {
+    type("reset")
+    await until(() => { const s = status(); return s.query === "reset" && s.selected === "command:nagi/reset-position" }, "found by its name")
+  }
 
   const centre = await open(first)
   assert.equal(centre.moved, false)
-  assert.ok(!(await panel()).includes("reset-position"), "not moved: no action")
-  key("Escape")
   const there = await drag(centre)
   assert.deepEqual([there.x, there.y], [centre.x - 70, centre.y + 40])
+  key("ctrl+k")
+  assert.ok(!(await until(() => status().panel, "the panel")).includes("reset-position"), "no longer an action")
+  key("Escape")
 
   // the other monitor has its own place
   const other = await open(NAME)
   assert.equal(other.moved, false)
-  assert.ok(!(await panel()).includes("reset-position"))
-  key("Escape")
   await drag(other)
 
-  // in a command's list too, the last one of the launcher's
-  assert.equal((await open(first, "nagi/nagi")).moved, true)
-  const rows = await panel()
-  assert.equal(rows.at(-1), "reset-position")
-  nested(["type", "--on", "layer:nagi-launcher", "reset"])
-  await until(() => JSON.stringify(status().panel) === '["reset-position"]', "found by its name")
+  // by its name: the centre of this monitor, still open, the root with nothing typed, the keyboard in it
+  assert.equal((await open(first)).moved, true)
+  await reset()
   if (process.env.NAGI_TEST_SHOT) nested(["shot", process.env.NAGI_TEST_SHOT])
   key("Return")
-  const back = await until(() => { const s = status(); return !s.position.moved && s }, "back to the centre")
-  assert.deepEqual([back.position.x, back.position.y, back.open], [centre.x, centre.y, true])
+  const back = await until(() => { const s = status(); return !s.position.moved && clean(s) && s }, "the centre, on a clean root")
+  assert.deepEqual([back.position.x, back.position.y], [centre.x, centre.y])
 
-  // the other one stayed where it was; closed, the command takes the focused monitor
-  assert.equal((await open(NAME)).moved, true)
+  // already there: only the clean root; the search has the keyboard (typed with no click)
+  await reset()
+  key("Return")
+  await until(() => clean(status()), "the clean root")
+  await new Promise(r => setTimeout(r, 1500))
+  const still = status()
+  assert.ok(clean(still), "it stays open after the backend answered")
+  assert.deepEqual([still.position.moved, still.notice || ""], [false, ""])
+  assert.ok(!JSON.stringify(JSON.parse(launcher("recent", "list", "--json").stdout)).includes("reset-position"), "not in Recent")
+
+  // by a key: open in a command, back to the root; closed, the focused monitor, and it stays closed
+  assert.equal((await open(NAME, "nagi/nagi")).moved, true)
+  launcher("toggle", "nagi/reset-position")
+  const root = await until(() => { const s = status(); return !s.position.moved && clean(s) && s }, "from a command")
+  await drag(root.position)
+  launcher("close")
+  await until(() => !status().open, "closed")
+  launcher("toggle", "nagi/reset-position")
+  for (const end = Date.now() + 1500; Date.now() < end; await new Promise(r => setTimeout(r, 100))) assert.equal(status().open, false, "it doesn't open")
+  const after = await open(NAME)
+  assert.equal(after.moved, false)
+
+  // `nagi launcher reset-position`, closed, and only for the focused monitor
+  await drag(after)
+  await drag(await open(first))
   launcher("close")
   await until(() => !status().open, "closed")
   assert.equal(launcher("reset-position").status, 0)
-  assert.equal((await open(NAME)).moved, false)
+  assert.equal((await open(first)).moved, false)
+  assert.equal((await open(NAME)).moved, true)
+  assert.equal(launcher("reset-position").status, 0)
 })

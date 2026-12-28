@@ -60,15 +60,22 @@ test("Change Wallpaper: Use Theme Default first, then Nagi's pictures, never the
 test("the power commands are root commands that do what the power menu does (never run here)", async () => {
   const cmds = manifest().ext.commands
   const power = Object.fromEntries(cmds.filter(c => c.mode === "action").map(c => [c.id, c.name]))
-  assert.deepEqual(power, { lock: "Lock", suspend: "Suspend", restart: "Restart", shutdown: "Shut Down", logout: "Log Out", "clear-recent": "Clear Recent", about: "About Nagi" })
+  assert.deepEqual(power, { lock: "Lock", suspend: "Suspend", restart: "Restart", shutdown: "Shut Down", logout: "Log Out", "clear-recent": "Clear Recent", "reset-position": "Reset Position", about: "About Nagi" })
   const { ACTIONS } = await import(join(dir, "backend.mjs"))
   // Dialogs.qml: Lock and Suspend at once (`nagi system <id>`), the rest through `nagi power confirm` (its dialog asks first)
   assert.deepEqual(plain(ACTIONS), { lock: ["system", "lock"], suspend: ["system", "suspend"], restart: ["power", "confirm", "reboot"],
     shutdown: ["power", "confirm", "poweroff"], logout: ["power", "confirm", "logout"], about: ["about"],
-    "clear-recent": ["launcher", "recent", "clear"] })
+    "clear-recent": ["launcher", "recent", "clear"], "reset-position": ["launcher", "reset-position"] })
   const dialogs = readFileSync(join(repo, "shell/dialogs/Dialogs.qml"), "utf8")
   assert.match(dialogs, /id === "lock" \|\| id === "suspend"\) root\.run\(\["system", id\]\)/)
   for (const verb of ["reboot", "poweroff", "logout"]) assert.match(dialogs, new RegExp("\\b" + verb + ":"))
+})
+
+test("Reset Position is found by what it does, keeps the launcher open and isn't kept in Recent", () => {
+  const c = manifest().ext.commands.find(x => x.id === "reset-position")
+  assert.deepEqual(plain([c.subtitle, c.mode, c.recent, c.keepOpen, c.confirm]), ["Nagi", "action", false, true, null])
+  assert.deepEqual(plain(c.keywords), ["center", "centre", "window", "move", "launcher"])
+  assert.deepEqual(plain(manifest().ext.commands.filter(x => x.keepOpen).map(x => x.id)), ["reset-position"])
 })
 
 test("the System category is gone from the menu (power is SUPER+ESC and these root commands)", () => {

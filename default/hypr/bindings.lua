@@ -189,6 +189,7 @@ for _, c in ipairs({
   { "nagi/shutdown", "", "Shut Down" },
   { "nagi/logout", "", "Log Out" },
   { "nagi/clear-recent", "", "Clear Recent" },
+  { "nagi/reset-position", "", "Reset Position" },
   { "nagi/about", "", "About Nagi" },
 }) do
   bind(c[1], c[2], nagi_launcher(c[1]), { description = c[3] })

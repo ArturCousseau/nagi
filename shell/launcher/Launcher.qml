@@ -341,7 +341,7 @@ Singleton {
   // a command's `confirm` asks first, also when opened by name or shortcut
   function _runCommand(f, why) {
     const ask = f.cmd.confirm ? Actions.confirmSpec({ id: "run", title: f.cmd.name, confirm: f.cmd.confirm }, f.cmd.name) : null
-    root.close(why)
+    if (!f.cmd.keepOpen) root.close(why)
     if (!ask) return root._runBackend(f.cmd.key, "run", "")
     Qt.callLater(() => {
       const refused = Dialogs.ask(ask, () => root._runBackend(f.cmd.key, "run", ""))
@@ -565,6 +565,16 @@ Singleton {
     LauncherExtensions.reset()
   }
 
+  // open: back to the root as it opens, nothing typed. Closed, it stays closed
+  function home() {
+    if (!root.open) return
+    root.closePanel()
+    root.stopConfigInput()
+    root.hotkeyMessage = ""
+    root.nav = Nav.start("")
+    root.reveal()
+  }
+
   function toggle(key) {
     if (!root.open) return root.openAt(key)
     // open on another command: go there instead of closing
@@ -642,7 +652,7 @@ Singleton {
     }
     if (f.cmd.mode === "action") {
       // confirmed already, by the item that opens it
-      root.close("run " + f.cmd.key)
+      if (!f.cmd.keepOpen) root.close("run " + f.cmd.key)
       root._runBackend(f.cmd.key, "run", "")
       return
     }
@@ -839,7 +849,6 @@ Singleton {
       else if (b.id === "favorite-down") root.favoriteOp("down", item.key)
       else if (b.id === "alias") root.editAlias(item)
       else if (b.id === "forget") root.forget(item.key)
-      else if (b.id === "reset-position") root.resetPosition()
       return
     }
     const action = item ? item.actions[index] : null
@@ -883,9 +892,12 @@ Singleton {
   }
 
   // a backend action: it says what happened ({ notice, close }); the launcher closes unless
-  // it answers close: false
+  // it answers close: false, or its command has keepOpen: then it goes back to the root at once
   function _runBackend(key, actionId, itemId) {
     console.info("launcher: action " + key + " " + actionId + (itemId ? " " + itemId : ""))
+    const f = LauncherExtensions.find(key)
+    const keep = f !== null && f !== undefined && f.cmd.keepOpen
+    if (keep) root.home()
     LauncherExtensions.runAction(key, actionId, itemId, (error, value) => {
       if (error !== "") {
         if (root.open) root._say(error)
@@ -900,7 +912,7 @@ Singleton {
       }
       // closed before its list came again
       if (!root.open && value.close === false) LauncherExtensions.forget(key.split("/")[0])
-      if (value.close !== false) root.close("action done")
+      if (value.close !== false && !keep) root.close("action done")
       // what it did (a file to the trash) may change the root's lists
       else if (root.open) {
         LauncherExtensions.refresh(key)
@@ -1047,7 +1059,7 @@ Singleton {
   property int panelSelected: 0
   // the launcher's own actions (the panel's last section, and their shortcuts without it):
   // Favorites and Alias on the root's commands and items, Configure… on anything of a command,
-  // Remove from Recent on what is kept, Reset Position last, on anything, when the window was moved. Move Up / Down while the favorites are shown in order
+  // Remove from Recent on what is kept. Move Up / Down while the favorites are shown in order
   readonly property var builtins: {
     const out = []
     if (!current || editing !== "") return out
@@ -1066,7 +1078,6 @@ Singleton {
     if (rootItem) add("alias", LauncherExtensions.alias(Search.aliasKey(current)) === "" ? "Set Alias…" : "Change Alias…", "ctrl shift a", "tag")
     if (root._commandOf(current) !== "") add("configure", "Configure…", "ctrl shift o", "gear")
     if (root.frecency[current.key] !== undefined) add("forget", "Remove from Recent", "ctrl shift x", "history")
-    if (root.moved) add("reset-position", "Reset Position", "", "refresh")
     return View.withoutTaken(out, current.actions)
   }
   readonly property var panelActions: panelOpen ? View.panel(current, panelQuery, builtins) : []

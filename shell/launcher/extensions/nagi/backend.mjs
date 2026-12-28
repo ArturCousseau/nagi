@@ -95,6 +95,7 @@ export const ACTIONS = {
   shutdown: ["power", "confirm", "poweroff"],
   logout: ["power", "confirm", "logout"],
   "clear-recent": ["launcher", "recent", "clear"],
+  "reset-position": ["launcher", "reset-position"],
   about: ["about"]
 }
 

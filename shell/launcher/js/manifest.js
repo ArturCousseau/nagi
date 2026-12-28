@@ -110,6 +110,8 @@ function command(raw, ext, warn) {
     actionKeys: isObject(raw.actionKeys) ? raw.actionKeys : {},
     confirm: raw.confirm === true || isObject(raw.confirm) ? { title: str(raw.confirm && raw.confirm.title),
       detail: str(raw.confirm && raw.confirm.detail), button: str(raw.confirm && raw.confirm.button), destructive: !raw.confirm || raw.confirm.destructive !== false } : null,
+    // an action without a question: ↵ leaves the launcher open, on a clean root (Reset Position)
+    keepOpen: raw.keepOpen === true && mode === "action" && !raw.confirm,
     rootTop: raw.rootTop === true,
     hidden: raw.hidden === true
   }

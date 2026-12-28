@@ -45,12 +45,12 @@ Read at shell start and when something in these folders changes (`nagi launcher 
 
 A **command**: `{ id, name, icon, tint, mode, keywords, subtitle, search, debounceMs,
 timeoutMs, minQuery, detail, placeholder, filters, root, rootMinQuery, rootLimit, recent,
-actionKeys, confirm, thumbnails }`.
+actionKeys, confirm, keepOpen, thumbnails }`.
 
 | Key | Default | |
 |---|---|---|
 | `tint` | the extension's | the color of its icon's square; its items take it too |
-| `mode` | `list` | `list` \| `grid` (tiles: an item's `image`) \| `detail` (one detail view) \| `action` (no view: runs the backend with `action: "run"` and closes) |
+| `mode` | `list` | `list` \| `grid` (tiles: an item's `image`) \| `detail` (one detail view) \| `action` (no view: runs the backend with `action: "run"` and closes, unless `keepOpen`) |
 | `search` | `local` | `local`: the backend runs once (empty query), the launcher filters. `backend`: it runs on every keystroke, `debounceMs` after the last one (150), the run before cancelled with its children: for slow, remote services |
 | `minQuery` | 0 (`backend`: 1) | characters before a backend search runs |
 | `timeoutMs` | 3000 | 100–30000 |
@@ -60,9 +60,10 @@ actionKeys, confirm, thumbnails }`.
 | `rootTop` | `false` | with `root` and `search: backend`: that section comes before "Results" (Math's answer) |
 | `rootMinQuery` | `minQuery`, at least 1 | characters before the root searches it (Files: 3) |
 | `rootLimit` | 0 (all) | how many of its items the root shows; the backend is asked for 50 and the root orders them (Files: 5) |
-| `recent` | `true`; `false` with `secrets` | `false`: what is opened from it is never kept (no frecency, not in Recent): private content (Clipboard), answers (Math), an action that must not list itself (Clear Recent) |
+| `recent` | `true`; `false` with `secrets` | `false`: what is opened from it is never kept (no frecency, not in Recent): private content (Clipboard), answers (Math), an action that must not list itself (Clear Recent, Reset Position) |
 | `actionKeys` | `{}` | `{ "<action id>": "ctrl e" }`: the direct shortcuts of its items' actions (below) |
 | `confirm` | none | an `action` command: ask first (`true` or `{ title, detail, button }`) |
+| `keepOpen` | `false` | an `action` command without `confirm`: ↵ leaves the launcher open, at the root, with an empty search (Reset Position). Run by a key while closed, it doesn't open it |
 | `hidden` | `false` | not listed at the root (nor searched there); reached by `nagi launcher open ext/cmd` (the Nagi menu's `capture`, `toggle`) |
 | `subtitle` | the extension's name | beside the command's name in the root |
 | `placeholder` | `Search <name>…` | |
@@ -227,7 +228,7 @@ order, ties keep the backend's), below apps and commands unless `rootTop`.
 **ctrl K**: the item's title; the first action, the extension's others, a line, then the engine's,
 for every item alike: Add to / Remove from Favorites `ctrl shift F`, Move Up / Down, Set / Change
 Alias… `ctrl shift A` (commands and apps), Configure… `ctrl shift O`, Remove from Recent
-`ctrl shift X` (when it is kept), Reset Position (last, in any list, only when the window was moved on that monitor). An action of the shell's own items with `last: true` comes after them, below a line
+`ctrl shift X` (when it is kept). An action of the shell's own items with `last: true` comes after them, below a line
 of its own: an app's Uninstall… `ctrl shift U` (48b; `nagi remove app <id> --terminal`, which asks in its window, so no `confirm`). "Search for actions…" filters them all.
 
 **Keys**: ↑ ↓ move (round the ends; a grid: a row, and ← → a tile with an empty search) · ↵
@@ -240,7 +241,7 @@ bind on that key (`default/hypr/bindings.lua`) is a function: over a `nagi-launc
 pointer every 8 ms until the button is let go (socket2 `custom>>nagi-launcher-drag,start|move|end,x,y`; the click never
 reaches the launcher), anywhere else it is `window.drag()`. `Launcher.positions` keeps the place, one per
 monitor, until the shell restarts; the window stays whole on its screen (`js/place.js`). SUPER + a double click on the
-search bar: back to the centre; so do ctrl K → Reset Position (52a) and `nagi launcher reset-position` (closed: on the focused monitor). The user's own bind on that key replaces it (then the launcher doesn't move).
+search bar: back to the centre; so do the root command **Reset Position** (52a: `nagi/reset-position`, the launcher stays open on a clean root) and `nagi launcher reset-position` (closed: on the focused monitor). The user's own bind on that key replaces it (then the launcher doesn't move).
 
 **Dragging out** (task 45a spike, works): an item with `drag` is a real Wayland drag
 (QML `Drag.Automatic`, `LauncherDragSource`), so any app takes it (the portal's file
@@ -349,7 +350,7 @@ Firmware), Toggles. Install, Remove and Update run `nagi install|remove|update �
 (power is SUPER+ESC). The same extension has **root commands** (not in the tree, searched by name): *Switch Theme*
 (`nagi theme list`, ↵ `nagi theme set`, the one in use has a ■), *Change Wallpaper* (Use Theme Default, then Nagi's
 pictures and the user's, `nagi theme wallpaper`), and the actions *Lock*, *Suspend*, *Restart*, *Shut Down*, *Log Out*
-(what the power menu runs, so the same confirmation dialogs; `ACTIONS` in `backend.mjs`) and *About Nagi*. The command's
+(what the power menu runs, so the same confirmation dialogs; `ACTIONS` in `backend.mjs`), *Reset Position* and *About Nagi*. The command's
 icon is the mark `mark:凪` (an icon spec: one character in the display font, in the glyph's tile).
 Not carried over from the old menu: menu extensions (the launcher's own format replaced them; the shipped example,
 Downloads, is a native extension), favorites of an item *inside* the menu (Favorites are for root items), and the
