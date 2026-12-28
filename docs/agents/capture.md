@@ -46,10 +46,25 @@ panel, the countdown, the preview toast and the OSD (task 26c).
   are of the live screen (`freezes()`). Turned on while open: the layer leaves, frames, returns.
   A cut at a fractional pixel, or across monitors of different scales, is nearest-neighbour and
   differs from grim's resampling in under 1 % of the pixels.
-- Confirm: the layer turns invisible, closes `motion.captureHide` later and runs the normal
-  command (`--geometry` / `--address` / `--output`, `--delay`), which waits for the layer to
-  be gone (`cap_wait_layers`). **Nothing of the layer may reach the image**: compare a capture
-  with a plain grim of the same rectangle (`magick compare -metric AE`) after a change here.
+- Confirm: the layer runs the normal command at once (`--geometry` / `--address` + `--geometry` /
+  `--output`, `--delay`, `--confirmed <monitor>:<ws>@<epoch ms>`), turns invisible and closes; the
+  command waits for it to be gone (`cap_wait_layers`). **Nothing of the layer may reach the image.**
+  It closes when the compositor **took** the empty frame: `CaptureWindow` follows that frame
+  (`emptied`) and waits for a second one's swap. Closed one step earlier, Hyprland fades the last
+  frame it had and the border was in 1 of 60 to 180 images: after a change here, check
+  hundreds, on a plain colour (`magick … -format %k` says 1).
+- **The image is of the moment it was confirmed (52b).** `cap_shoot_early` starts grim before
+  anything slow (node, settings, names): into a private `shot-*` folder, named and copied after.
+  Confirm → image: ~35 ms in nested (it was ~550). A switch, a closed window or a moved pointer
+  after that changes nothing; a window is shot as the rectangle that was highlighted. Keep it so:
+  no node, no settings read, nothing optional before `cap_shoot`.
+  In the first ~50 ms there is no image yet: a switch then counts as one already running, and the shot
+  is of where it went, still (`cap_shot_moved` takes it again if a switch got into it; the log says
+  "taken again"). `tests/nested/capture-switch.test.mjs` proves it by colour (opt-in).
+- Private folders in `$XDG_RUNTIME_DIR/nagi/capture`: `freeze-*`, `shot-*`, each with an `owner`
+  (`<pid> <start>`: the shell while the selection is open, then the command). A command removes its
+  own; `cap_sweep` only those whose owner died. Never `rm` them by pattern (it lost the first of two
+  frozen captures in a row).
 - `record` has no window mode: a window is recorded as its rectangle (it isn't followed).
 - Window mode: the windows are read from Hyprland when the layer opens and again after a
   workspace or window change under it (frozen: those of the frame); stacking is guessed
@@ -59,14 +74,15 @@ panel, the countdown, the preview toast and the OSD (task 26c).
   lies wholly on the focused monitor** (`rememberedRegion`): restored on another one, Enter
   captured a screen nobody was looking at (38a). Arrows 1 px
   (Shift 10), Ctrl + arrows resize. Window / screen: a click or Enter.
-- Keys: R W S (mode), Space (next mode), C V (capture / record), A (audio, record only),
+- Keys: R W S (mode), Space (next mode), C V (capture / record), A (audio: the system's sound,
+  record only), M (mic, record only: beside audio or without it; no microphone: the chip says "no mic"),
   B (camera window, record only; this recording only, like F),
   D (delay 0 / 3 / 5 / 10 s), F (freeze), Esc.
 - Mode bar: centred `capture.barMargin` over the bottom edge, plus an autohide dock that shows
   (`ScreenInsets`). A selection (or window) within `capture.barAvoidGap` of it puts it just over
   the selection; one too tall for that leaves it at the bottom (`barPlacement`). The change is
   logged (`capture: mode bar over the selection` / `at the bottom`).
-- Remembered: `$NAGI_STATE_DIR/capture.json` `{mode, record, audio, delay, region}`. Sizes shown are
+- Remembered: `$NAGI_STATE_DIR/capture.json` `{mode, record, audio, mic, delay, region}`. Sizes shown are
   logical px (as `--geometry`); the file has them times the monitor's scale.
 - `NAGI_DRY_RUN=1` in the shell: confirming only logs `capture: would run: …`.
 - Testing in nested: `nested pointer` in click mode (`dblclick` for the double click); wait for a `scale: capture … mapped
@@ -90,7 +106,7 @@ panel, the countdown, the preview toast and the OSD (task 26c).
   `recordings-folder`, `copy`, `copy-recordings`, `freeze` (`settings.json capture.*`, written
   through `nagi settings`; folders: full path or `~/…`). `get` of a folder prints the one in use.
 - A workspace slides in for 350 ms: a shot then shows two workspaces. At each switch the shell
-  writes when it is over (`motion.captureSettle`) to `$XDG_RUNTIME_DIR/nagi/settle-<instance>`;
+  writes when it is over (`motion.captureSettle`) and when it began to `$XDG_RUNTIME_DIR/nagi/settle-<instance>`;
   `cap_settle` waits for it before shooting, freezing or recording.
 - **Debug log** `$NAGI_STATE_DIR/capture.log` (`~/.local/state/nagi/`), one line per capture
   (`logLine`): time, shot / record, mode, region, the monitors under it with their workspace and
@@ -98,14 +114,19 @@ panel, the countdown, the preview toast and the OSD (task 26c).
   <12 hex>`, `frame <sha of the frozen frames> <folder>` (frozen only), `preview <sha>` (what the
   notice shows: the file). A second line a moment later, `clipboard | file … | copied <sha> |
   read back <sha> | match | DIFFERENT` (`wl-paste` after `wl-copy`: a manager that puts an older
-  selection back shows as DIFFERENT). 43a adds, for an image: `opened <monitor> ws <id> at <time>`
+  selection back shows as DIFFERENT; a capture that comes sooner has the pending ones read first,
+  `cap_clip_flush`, and one it still beat says `newer capture`). 43a adds, for an image: `opened <monitor> ws <id> at <time>`
   (the layer's opening; the shell passes `--opened <monitor>:<ws>@<time>`), `image <start>-<end>`
   (grim, fresh only; frozen: `frame of`) and `switch over <time>` (the settle file: when the last
-  workspace switch ended; `(AFTER the image)` when grim ran before that). Nothing of the image. A
+  workspace switch ended; `(AFTER the image)` when grim ran before that, `(it began after the image)` when it changed nothing). 52b:
+  `confirmed <monitor> ws <id> at <time> (<n> ms later)`, n to the image; without the layer `asked
+  at …` (the command's start, or the countdown's zero). An image of the wrong workspace is `confirmed`
+  and `on` naming different ones. Nothing of the image. A
   frozen window capture is logged as its region. The shell's `capture:` lines (journal) say on
   which monitor the layer opened and whether the remembered region came back.
 
-- 43a, "an image of another workspace": not reproduced in nested (220 captures; see report).
+- 43a, "an image of another workspace": it was the time between confirming and grim (52b, above): a
+  switch in that half second got into the image.
   `dev/nested/capture-ws-loop.sh setup|run` repeats it: solid terminals per workspace, switch, wait,
   capture, check the pixel of file and clipboard. Known: Hyprland's screencopy hands back the
   **last presented frame**; a nested output that draws nothing (hidden outer window, no
@@ -118,7 +139,8 @@ panel, the countdown, the preview toast and the OSD (task 26c).
   (`selection`) has `no_anim` in `default/hypr/animations.lua`, else its border is in the shot.
 - `window`: the active one or `--address`; only a window that is on screen. grim takes the
   rectangle, so whatever covers it is in the shot.
-- `nagi capture edit <picture>`: satty on a saved picture, saving `…-edited.png` (the notification's
+- `nagi capture edit <picture>`: satty on a saved picture, saving `…-edited.png`, then `…-edited-2.png`… (`cap_edited`: satty writes
+  over a file without asking, and saves late, so a name given once isn't given again until logout) (the notification's
   Edit; the launcher's Screenshots uses it).
 - Folder: `$NAGI_CAPTURES_DIR` (tests), else `capture.folder`, else `<xdg PICTURES>/Screenshots`
   (`~/Pictures` when xdg answers `$HOME`). Name: `capture-YYYY-MM-DD_HH-MM-SS.png` (`-2`, `-3`… when taken).
@@ -133,6 +155,11 @@ panel, the countdown, the preview toast and the OSD (task 26c).
 - `nagi record region|screen [--geometry …] [--output …] [--audio] [--mic] [--delay <s>]`,
   `stop`, `status [--json]`, `folder`. gpu-screen-recorder, else wf-recorder; `NAGI_RECORDER` forces one.
   wf-recorder takes one audio source (`--audio` or `--mic`).
+- A region over two monitors is refused (`recordRegionError`): both recorders take one monitor's
+  picture. wf-recorder's odd sizes are cut to even ones (`-F crop`): yuv420p has no odd ones.
+- While one runs the idle stages don't (`lock-idle.md`).
+- The preview picture, the copy and the camera's place are optional: none of them may end the script
+  (`set -e`) before the notice "Recording saved" / "Screenshot saved".
 - Folder: `$NAGI_RECORDINGS_DIR`, else `capture.recordingsFolder`, else `<xdg VIDEOS>/Recordings`.
 - `capture.recordingCopy` (default off): the finished file goes to the clipboard as
   `text/uri-list` (`wl-copy`); the notice says "Recording copied". Name:
