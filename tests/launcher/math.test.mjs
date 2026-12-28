@@ -9,7 +9,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { number, read, short } from "../../shell/launcher/extensions/math/parse.mjs"
+import { number, read, lookalike, short } from "../../shell/launcher/extensions/math/parse.mjs"
 
 const backend = fileURLToPath(new URL("../../shell/launcher/extensions/math/backend.mjs", import.meta.url))
 const temp = mkdtempSync(join(tmpdir(), "nagi-math-test-"))
@@ -74,19 +74,26 @@ const TABLE = [
   // sums
   ["2+2", "2 + 2", "4"], ["1,5 + 2", "1.5 + 2", "3.5"], ["1.5+2", "1.5 + 2", "3.5"], ["1.234,56 + 1", "1234.56 + 1", "1235.56"], ["1,234,567 * 2", "1234567 × 2", "2469134"],
   ["2+2=", "2 + 2", "4"], ["(2+3)*4", "(2 + 3) × 4", "20"], ["3x4", "3 × 4", "12"], ["10/3", "10 / 3", "3.33333"], ["2^10", "2^10", "1024"], ["2**3", "2^3", "8"], ["-3+5", "-3 + 5", "2"],
+  // 52a: taken for a date, a phone number or a screen size before
+  ["30-10-10", "30 - 10 - 10", "10"], ["5-3-1", "5 - 3 - 1", "1"], ["100-20-30", "100 - 20 - 30", "50"], ["30-10-10-5", "30 - 10 - 10 - 5", "5"], ["30/10/10", "30 / 10 / 10", "0.3"],
+  ["2000-500-300", "2000 - 500 - 300", "1200"], ["2026 - 10 - 10", "2026 - 10 - 10", "2006"], ["2026-10-10+1", "2026 - 10 - 10 + 1", "2007"],
+  ["24 / 12 / 2026", "24 / 12 / 2026", "0.000987167"], ["200 x 300", "200 × 300", "60000"], ["2026-13-32", "2026 - 13 - 32", "1981"], ["40/12/2026", "40 / 12 / 2026", "0.00164528"], ["20x300", "20 × 300", "6000"], ["24/12/26", "24 / 12 / 26", "0.0769231"],
   ["sqrt(16)", "sqrt(16)", "4"], ["max(1,5)", "max(1, 5)", "5"], ["5!", "5!", "120"], ["2 pi", "2π", "6.28319"], ["1e3*2", "1e3 × 2", "2000"], ["2^100", "2^100", "1.26765e30"], ["sin(30 deg)", "sin(30°)", "0.5"],
   ["5 km + 300 m", "5 km + 300 m", "5.3 km"], ["5 ft + 3 in", "5 ft + 3 in", "5.25 ft"], ["2 * $5,50", "2 × $5.50", "$11.00"], ["10 km / 2 h", "10 km / 2 h", "5 km/h"],
   // percentages
   ["20% of 350", "20% of 350", "70"], ["20% de 350", "20% of 350", "70"], ["350 + 10%", "350 + 10%", "385"], ["350 - 10%", "350 - 10%", "315"], ["15% off 80 usd", "15% off $80", "$68.00"], ["7,5% of 200", "7.5% of 200", "15"]
 ]
 // nothing at the root; in the command, no answer either
-const NOT = ["hello world", "nagi workspace label 6 Q", "foo bar 3", "42", "firefox", "2+", "1/0", "5 apples + 2", "10 cm", "1080p", "1920x1080", "2026-12-24", "24/12/2026",
-  "192.168.0.1", "v1.2.3", "555-123-4567", "10 cm to kg", "5 m + 3 kg", "10 cm in", "to do in may", "windows 11", "report 2 in progress", "50 usd to foo", "day to day", "3 in 1", "sqrt(-1)"]
+const NOT = ["hello world", "nagi workspace label 6 Q", "foo bar 3", "42", "firefox", "2+", "1/0", "5 apples + 2", "10 cm", "1080p",
+  "192.168.0.1", "v1.2.3", "1.2.3", "10 cm to kg", "5 m + 3 kg", "10 cm in", "to do in may", "windows 11", "report 2 in progress", "50 usd to foo", "day to day", "3 in 1", "sqrt(-1)"]
+// a date, a phone number, a screen size: sums in the command only (52a)
+const LOOKALIKE = [["24/12/2026", "24 / 12 / 2026", "0.000987167"], ["2026-10-10", "2026 - 10 - 10", "2006"], ["2026-12-24", "2026 - 12 - 24", "1990"], ["1920x1080", "1920 × 1080", "2073600"],
+  ["200x300", "200 × 300", "60000"], ["555-123-4567", "555 - 123 - 4567", "-4135"], ["500-200-1000", "500 - 200 - 1000", "-700"]]
 
 test("the table: what was typed at the left, the answer in the unit asked for at the right", { skip }, async () => {
   assert.ok(TABLE.length + NOT.length >= 60)
   const w = world()
-  const todo = TABLE.map(row => ["root", ...row]).concat(NOT.map(q => ["root", q]), NOT.map(q => ["command", q]))
+  const todo = TABLE.concat(LOOKALIKE).map(row => ["command", ...row]).concat(TABLE.map(row => ["root", ...row]), LOOKALIKE.map(([q]) => ["root", q]), NOT.map(q => ["root", q]), NOT.map(q => ["command", q]))
   const wrong = []
   const worker = async () => {
     while (todo.length > 0) {
@@ -107,6 +114,13 @@ test("numbers: a separator is thousands only where it can't be decimal", () => {
   for (const [a, b] of [["1,5", "1.5"], ["1.5", "1.5"], ["1.234,56", "1234.56"], ["1,234.56", "1234.56"], ["1.234.567", "1234567"], ["1,234", "1.234"], [".5", "0.5"], ["1.2.3", null], ["1,23,4", null], ["12,34.5", null]])
     assert.equal(number(a), b, a)
   assert.deepEqual(["1048576", "142857.142857", "0.000123456789", "1000000.4"].map(short), ["1048576", "142857", "0.000123457", "1000000"])
+})
+
+test("a date, a phone number and a screen size, only whole and with no spaces, are not for the root", () => {
+  for (const q of LOOKALIKE.map(r => r[0]).concat("1/1/2000", "12-31-2026", "2026/1/5", "640X480", "1920×1080")) assert.ok(lookalike(q), q)
+  for (const q of ["30/10/10", "24/12/26", "2026 - 10 - 10", "2026-10-10+1", "2026-13-32", "0/12/2026", "24/12-2026", "2000-500-300", "555 123-4567", "1555-123-4567", "20x300", "12345x300", "200 x 300", "1080p"])
+    assert.ok(!lookalike(q), q)
+  for (const q of ["192.168.0.1", "10.0.0.1/24", "1.2.3", "v1.2.3", "firefox"]) assert.equal(read(q).kind, "no", q)
 })
 
 test("the expression is data: nothing but what was understood reaches qalc", () => {

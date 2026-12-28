@@ -380,12 +380,23 @@ function conversion(toks) {
   return why ? { kind: "no", why } : null
 }
 
-// what is written like a sum and isn't one: a date, a screen size, a phone number
-const NOT_MATH = [/^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/, /^\d{1,2}[-/]\d{1,2}[-/]\d{2,4}$/, /^\d{3,}\s?[x×]\s?\d{3,}$/i, /^\+?\d[\d\s]*(?:-\d+){2,}$/, /^\+?\d{2,}[\s-]+\d{3,}-\d{4}$/]
+// what is written like a sum and is more likely something else: at the root (52a) it answers nothing,
+// inside the command it is a sum like any other. Only these three, whole and with no spaces:
+// a date (a 4-digit year, day and month either way round), a phone number (3-3-4), a screen size
+export function lookalike(text) {
+  const s = String(text).trim()
+  const d = /^(\d{4})([-/])(\d{1,2})\2(\d{1,2})$/.exec(s) || /^(\d{1,2})([-/])(\d{1,2})\2\d{4}$/.exec(s)
+  if (d) {
+    const [x, y] = d[4] === undefined ? [d[1], d[3]] : [d[3], d[4]]
+    const date = (day, month) => day >= 1 && day <= 31 && month >= 1 && month <= 12
+    return date(Number(x), Number(y)) || date(Number(y), Number(x))
+  }
+  return /^\d{3}-\d{3}-\d{4}$/.test(s) || /^\d{3,4}[x×]\d{3,4}$/i.test(s)
+}
 
 export function read(text) {
   const s = String(text).replace(/\s+/g, " ").replace(/\bfl\.? ?oz\b/gi, "floz").trim()
-  if (s === "" || s.length > 200 || NOT_MATH.some(r => r.test(s))) return { kind: "no", why: "" }
+  if (s === "" || s.length > 200) return { kind: "no", why: "" }
   try {
     let toks = tokens(s)
     // "2+2=" asks the same as "2+2"

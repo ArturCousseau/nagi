@@ -63,7 +63,10 @@ offers, so Dolphin, Thunar, Nautilus and Strata all take it. Not tested against 
 
 **What was typed is understood first** (47b, `parse.mjs`, pure; `units.mjs`: the units, their names in English and
 Portuguese, their dimensions): `qalc` only gets an expression Math wrote itself, never the text. Not understood: nothing at the
-root ("firefox", "42", a date, "1920x1080"), a short reason in the command (`error`).
+root ("firefox", "42", an IP address, a version), a short reason in the command (`error`).
+- **Sums that look like something else** (52a, `lookalike`): inside the command every valid sum is worked out ("24/12/2026",
+  "1920x1080"). The root alone leaves out three, whole and with no spaces: a date with a 4-digit year ("24/12/2026",
+  "2026-12-24"), a 3-3-4 phone number, a screen size (3 or 4 digits x 3 or 4). "2026 - 10 - 10" and "30/10/10" are sums there too.
 - **Conversions**: `in`, `to`, `as`, `into`, `em`, `para`, `=`, `->` or nothing between two units ("50 usd brl"), always sent as
   `to -<unit>` (the `-`: no mixed units, "62 mi + 241 yd"). "in" is the inch only where a unit is ("10 in to cm", "10 in in cm"). The
   two sides must measure the same thing, and qalc's answer must be in the unit asked for, else it isn't shown. A name that is two

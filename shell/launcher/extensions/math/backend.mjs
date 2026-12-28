@@ -12,7 +12,7 @@ import { join, dirname } from "node:path"
 import { homedir } from "node:os"
 import { request, say, now } from "../../lib/files.mjs"
 import { stateDir, stateRoot, safe } from "../../lib/paths.mjs"
-import { read, answer, answers, present } from "./parse.mjs"
+import { read, lookalike, answer, answers, present } from "./parse.mjs"
 
 const req = request()
 const HOME = process.env.HOME || homedir()
@@ -175,6 +175,7 @@ async function items() {
   const q = String(req.query || "").trim()
   const root = req.context === "root"
   if (q === "") return { items: root ? [] : historyItems() }
+  if (root && lookalike(q)) return { items: [] }
   const c = await calculate(q)
   if (c.shown !== undefined) return { items: [answerItem(c)] }
   if (root) return { items: [] }
