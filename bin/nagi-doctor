@@ -527,6 +527,11 @@ check_power_key() {
 
 check_snapshots() {
   local -a why=()
+  local fix="CachyOS with Btrfs + Limine: sudo pacman -S --needed inotify-tools; sudo systemctl enable --now limine-snapper-sync.service"
+  if ! snapshots_possible; then
+    check snapshots ok "snapshots: none here, they need Btrfs and Limine (nagi update runs without)"
+    return
+  fi
   systemctl is-active --quiet limine-snapper-sync.service 2>/dev/null || why+=("limine-snapper-sync is not active")
   if ! command -v snapper >/dev/null; then
     why+=("snapper is not installed")
@@ -538,7 +543,8 @@ check_snapshots() {
   else
     local text=${why[0]}
     ((${#why[@]} > 1)) && text+="; ${why[1]}"
-    check snapshots warn "snapshots: $text" "CachyOS with Btrfs + Limine: sudo pacman -S --needed inotify-tools; sudo systemctl enable --now limine-snapper-sync.service"
+    [[ $text != "snapper has no"* ]] || fix="sudo snapper -c root create-config /"
+    check snapshots warn "snapshots: $text" "$fix"
   fi
 }
 

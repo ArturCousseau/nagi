@@ -8,6 +8,9 @@
 #   ./install.sh --yes          without the question (a script; sudo must not need a password)
 #   ./install.sh --no-snapshot  without the snapshot that is made first
 #
+# (`nagi update` runs it with --update=<the version before>: only what this version brings, nothing the person
+# has or changed.)
+#
 # After "Install" it asks for your password once and nothing else. The whole output goes to
 # ~/.local/state/nagi/install.log. Nothing is started, only enabled: it all begins with the restart.
 #
@@ -25,11 +28,11 @@ LOG=$STATE_DIR/install.log
 SNAPSHOT_FILE=$STATE_DIR/install-snapshot
 # there from the start of a first installation to its end
 UNFINISHED=$STATE_DIR/install-unfinished
+# the first login after a new installation opens `nagi welcome` while this is there
+WELCOME=$STATE_DIR/first-login
 BIN_LINK=$HOME/.local/bin/nagi
 HYPR_MAIN=$CONFIG_HOME/hypr/hyprland.lua
 USER_LUA=$CONFIG_HOME/hypr/user.lua
-# the first login after a new installation opens `nagi welcome` while this is there
-WELCOME=$STATE_DIR/first-login
 NAGI_CONFIG=$CONFIG_HOME/nagi
 UNIT_DIR=$CONFIG_HOME/systemd/user
 DESKTOP=$DATA_HOME/applications/nagi-settings.desktop
@@ -43,12 +46,13 @@ USER_SERVICES=(nagi-shell.service nagi-clipboard.service hyprmoncfgd.service hyp
 # the line of a main config that is Nagi's, wherever the clone is
 STUB_RE='^[[:space:]]*dofile\(.*/default/hypr/hyprland\.lua'
 
-DRY=0 YES=0 SNAPSHOT=1
+DRY=0 YES=0 SNAPSHOT=1 UPDATE=0 PREVIOUS=""
 for arg in "$@"; do
   case $arg in
     --dry-run) DRY=1 ;;
     --yes) YES=1 ;;
     --no-snapshot) SNAPSHOT=0 ;;
+    --update=*) UPDATE=1 PREVIOUS=${arg#*=} ;;
     -h | --help) sed -n '2,/^$/p' "$0" | sed '/^$/d; s/^# \{0,1\}//'; exit 0 ;;
     *) echo "usage: ./install.sh [--dry-run | --yes] [--no-snapshot]" >&2; exit 2 ;;
   esac
@@ -148,7 +152,7 @@ look_system() {
   local id name fs text state=ok why="" other
   id=$(os_release ID) name=$(os_release NAME)
   name=${name% Linux}
-  fs=$(awk '$2 == "/" { fs = $3 } END { print fs }' "$SYSROOT/proc/self/mounts" 2>/dev/null) || fs=""
+  fs=$(root_fs)
   if [[ -d $DATA_HOME/omarchy || -d $HOME/.local/share/omarchy || -d $SYSROOT/usr/share/omarchy ]]; then
     fact System "Omarchy" stop "This is an Omarchy system. Nagi installs on a clean CachyOS."
     return
@@ -159,7 +163,7 @@ look_system() {
     fact System "$name · $(uname -m)" stop "Nagi needs an x86_64 machine."
     return
   fi
-  if [[ $fs == btrfs && ( -f $SYSROOT/usr/lib/systemd/system/limine-snapper-sync.service || -f $SYSROOT/etc/default/limine ) ]]; then
+  if snapshots_possible; then
     text="$name · Btrfs + Limine"
     if command -v snapper >/dev/null && [[ -f $SYSROOT/etc/snapper/configs/root ]]; then CAN_SNAPSHOT=1
     else state=note why="Snapper has no \"root\" config: no snapshot will be made."
@@ -227,6 +231,18 @@ look_space() {
 
 # ------------------------------------------------------------------ what to do
 
+# with --update: what the version before had was put in place when it was installed. What is there now, or
+# isn't, is the person's
+had() { ((UPDATE)) && [[ -e $PREVIOUS/$1 ]]; }
+knew() { ((UPDATE)) && grep -qF -- "$1" "$PREVIOUS/install.sh" 2>/dev/null; }
+# due <file of Nagi's> <where it goes>: it is to be written. With --update: a new one, or one that changed and
+# is still there (a link is somebody's)
+due() {
+  ((UPDATE)) || return 0
+  had "$1" || return 0
+  ! cmp -s "$PREVIOUS/$1" "$REPO/$1" && [[ -e $2 && ! -L $2 ]]
+}
+
 # the package names of a list: one per line, # comments
 packages() { sed 's/#.*//' "$REPO/$1" | awk 'NF { print $1 }'; }
 
@@ -248,6 +264,11 @@ keyring_pending() {
   missing=$(pam_missing "$service" "$KEYRING_LINES")
   [[ -n $missing ]] || return 1
   [[ $missing != "$KEYRING_LINES" ]] || ! grep -qs '^[^#]*pam_gnome_keyring\.so' "$PAM_READ_DIR/$service"
+}
+
+# --update: the same lines as the version before had
+keyring_settled() {
+  ((UPDATE)) && [[ $(. "$PREVIOUS/install/pam.sh" 2>/dev/null; printf '%s' "$KEYRING_LINES") == "$KEYRING_LINES" ]]
 }
 
 greeter_pending() {
@@ -298,6 +319,22 @@ make_plan() {
   elif ! grep -qF "dofile(\"$REPO/default/hypr/hyprland.lua\")" "$HYPR_MAIN"; then PLAN+=("make your session use this copy of Nagi: $(home_path "$REPO")")
   fi
   if ((total + DRIVER + ${#login[@]} + ${#SERVICES_TODO[@]})); then ROOT_TODO=1; fi
+}
+
+# --update: the packages of the AUR that are new in the list, and whether anything needs the password
+plan_update() {
+  local p s
+  local -a new=()
+  [[ -f $PREVIOUS/install.sh && -f $PREVIOUS/VERSION ]] || die "--update: no version of Nagi in $PREVIOUS"
+  FIRST=0 FRESH=0 SNAPSHOT=0
+  for p in $(packages packages-aur.txt); do
+    grep -qE "^$p([[:space:]#]|\$)" "$PREVIOUS/packages-aur.txt" 2>/dev/null || new+=("$p")
+  done
+  mapfile -t AUR_MISSING < <(missing "${new[@]}")
+  ((!${#AUR_MISSING[@]})) || ROOT_TODO=1
+  while read -r s; do knew "$s" || ROOT_TODO=1; done < <(system_services)
+  if due default/pam/nagi-lock "$SYSROOT/etc/pam.d/nagi-lock" || due default/logind/50-nagi.conf "$SYSROOT/etc/systemd/logind.conf.d/50-nagi.conf"; then ROOT_TODO=1; fi
+  if ! keyring_settled && keyring_pending; then ROOT_TODO=1; fi
 }
 
 # every package, system file and service, for "Details"
@@ -519,7 +556,8 @@ s_files() {
   fi
 
   step "the nagi command"
-  if [[ -L $BIN_LINK && $(readlink "$BIN_LINK") == "$REPO/bin/nagi" ]]; then
+  if ((UPDATE)); then say "as it is"
+  elif [[ -L $BIN_LINK && $(readlink "$BIN_LINK") == "$REPO/bin/nagi" ]]; then
     say "$BIN_LINK: up to date"
   else
     if [[ -e $BIN_LINK && ! -L $BIN_LINK ]]; then act mv "$BIN_LINK" "$(backup_name "$BIN_LINK")"; fi
@@ -533,7 +571,8 @@ s_files() {
   entry="dofile(\"$lua_path/default/hypr/hyprland.lua\")"
   stub="-- Nagi's base config (install.sh). Yours goes in user.lua, beside this.
 $entry"
-  if is_nagi_stub; then
+  if ((UPDATE)); then say "$HYPR_MAIN: as it is"
+  elif is_nagi_stub; then
     if grep -qxF "$entry" "$HYPR_MAIN"; then
       say "$HYPR_MAIN: already Nagi's"
     elif [[ -L $HYPR_MAIN ]]; then
@@ -552,6 +591,8 @@ $entry"
   # yours: copied only when there is nothing there, a link (even a broken one) included
   if [[ -e $USER_LUA || -L $USER_LUA ]]; then
     say "$USER_LUA: yours, left alone"
+  elif had default/hypr/user-template.lua; then
+    say "$USER_LUA: not there, left so"
   else
     act install -Dm644 "$REPO/default/hypr/user-template.lua" "$USER_LUA"
   fi
@@ -569,6 +610,8 @@ $entry"
     say "$PORTAL_DIR/hyprland-portals.conf: there, left alone"
   elif [[ -e $PORTAL_DIR/portals.conf || -L $PORTAL_DIR/portals.conf ]]; then
     say "$PORTAL_DIR/portals.conf: yours, left alone (Nagi's would hide it)"
+  elif had default/xdg-desktop-portal/hyprland-portals.conf; then
+    say "no portals file, left so"
   else
     act install -Dm644 "$REPO/default/xdg-desktop-portal/hyprland-portals.conf" "$PORTAL_DIR/hyprland-portals.conf"
   fi
@@ -578,6 +621,8 @@ $entry"
   for f in "${LOOK_FILES[@]}"; do
     if [[ -e $CONFIG_HOME/$f || -L $CONFIG_HOME/$f ]]; then
       say "$CONFIG_HOME/$f: there, left alone"
+    elif had "default/$f"; then
+      say "$CONFIG_HOME/$f: not there, left so"
     else
       act install -Dm644 "$REPO/default/$f" "$CONFIG_HOME/$f"
     fi
@@ -589,6 +634,8 @@ $entry"
     now=$( ((DRY)) || dconf read "/org/gnome/desktop/interface/$key" 2>/dev/null || true)
     if [[ -n $now ]]; then
       say "gsettings $key: $now, left alone"
+    elif knew "$key="; then
+      say "gsettings $key: not set, left so"
     else
       act gsettings set org.gnome.desktop.interface "$key" "${pair#*=}" || flag "Could not set $key." "gsettings set org.gnome.desktop.interface $key ${pair#*=}"
     fi
@@ -596,27 +643,35 @@ $entry"
 
   step "your folders, units and desktop entry"
   # Pictures, Downloads…: named in your language
-  if ((DRY)) || command -v xdg-user-dirs-update >/dev/null; then
+  if ((!UPDATE)) && { ((DRY)) || command -v xdg-user-dirs-update >/dev/null; }; then
     act env LC_ALL="$USER_LC_ALL" xdg-user-dirs-update || true
   fi
-  copy_file "$REPO/default/systemd/nagi-shell.service" "$UNIT_DIR/nagi-shell.service"
-  f=$COPIED
+  COPIED=0
+  # nagi update shows this one's changes and asks
+  if ((UPDATE)); then say "nagi-shell.service: nagi update asks"
+  else copy_file "$REPO/default/systemd/nagi-shell.service" "$UNIT_DIR/nagi-shell.service"
+  fi
+  f=$COPIED COPIED=0
   # the clipboard history's unit (the launcher's Clipboard; cliphist in packages.txt)
-  copy_file "$REPO/default/systemd/nagi-clipboard.service" "$UNIT_DIR/nagi-clipboard.service"
+  if due default/systemd/nagi-clipboard.service "$UNIT_DIR/nagi-clipboard.service"; then
+    copy_file "$REPO/default/systemd/nagi-clipboard.service" "$UNIT_DIR/nagi-clipboard.service"
+  fi
   if ((COPIED || f)); then act systemctl --user daemon-reload || warn "systemctl --user daemon-reload failed"; fi
-  copy_file "$REPO/default/share/applications/nagi-settings.desktop" "$DESKTOP"
+  if due default/share/applications/nagi-settings.desktop "$DESKTOP"; then
+    copy_file "$REPO/default/share/applications/nagi-settings.desktop" "$DESKTOP"
+  fi
   note "in $(home_path "$CONFIG_HOME")"
 }
 
 s_root() {
   local failed=0
-  if cmp -s "$pam" "$SYSROOT/etc/pam.d/nagi-lock"; then say "/etc/pam.d/nagi-lock: up to date"
+  if ! due default/pam/nagi-lock "$SYSROOT/etc/pam.d/nagi-lock" || cmp -s "$pam" "$SYSROOT/etc/pam.d/nagi-lock"; then say "/etc/pam.d/nagi-lock: up to date"
   else act sudo install -Dm644 "$pam" /etc/pam.d/nagi-lock || { failed=1; flag "The lock screen's PAM file was not written." "nagi doctor"; }
   fi
-  if power_key_set; then say "HandlePowerKey: ignore already"
+  if ! due default/logind/50-nagi.conf "$SYSROOT/etc/systemd/logind.conf.d/50-nagi.conf" || power_key_set; then say "HandlePowerKey: ignore already"
   else act sudo install -Dm644 "$logind" /etc/systemd/logind.conf.d/50-nagi.conf || { failed=1; flag "The power button will turn the computer off." "nagi doctor"; }
   fi
-  if ! keyring_pending; then say "the keyring's PAM lines: there"
+  if keyring_settled || ! keyring_pending; then say "the keyring's PAM lines: there"
   elif ((DRY)); then step_keyring show
   else step_keyring run || { failed=1; flag "The keyring will ask for its password." "nagi doctor"; }
   fi
@@ -646,13 +701,14 @@ s_services() {
   local s failed=0
   local -a todo=()
   while read -r s; do
-    if ((!DRY)) && systemctl is-enabled --quiet "$s" 2>/dev/null; then say "$s: already enabled"; else todo+=("$s"); fi
+    if knew "$s"; then say "$s: as it is"
+    elif ((!DRY)) && systemctl is-enabled --quiet "$s" 2>/dev/null; then say "$s: already enabled"; else todo+=("$s"); fi
   done < <(system_services)
   # enabled, never --now: another network manager may be what holds the connection now
   for s in "${todo[@]}"; do
     act sudo systemctl enable "$s" || { failed=1; flag "Could not enable $s." "sudo systemctl enable $s"; }
   done
-  if ((DRY)) || [[ -e $RUN/greeter-ok ]]; then
+  if ((!UPDATE)) && { ((DRY)) || [[ -e $RUN/greeter-ok ]]; }; then
     if ((!DRY)) && greetd_enabled; then say "greetd.service: already enabled"
     else
       act sudo systemctl enable greetd.service || { failed=1; flag "Could not enable the login screen." "sudo systemctl enable greetd.service"; }
@@ -661,7 +717,8 @@ s_services() {
     if ((DRY)) || [[ $(systemctl get-default 2>/dev/null) != graphical.target ]]; then act sudo systemctl set-default graphical.target || failed=1; fi
   fi
   for s in "${USER_SERVICES[@]}"; do
-    if ((!DRY)) && systemctl --user is-enabled --quiet "$s" 2>/dev/null; then
+    if knew "$s"; then say "$s: as it is"
+    elif ((!DRY)) && systemctl --user is-enabled --quiet "$s" 2>/dev/null; then
       say "$s: already enabled"
     elif [[ $s == hyprmoncfgd.service ]] && ((!DRY)) && ! systemctl --user cat "$s" >/dev/null 2>&1; then
       say "$s: its package (hyprmoncfg-bin, from the AUR) isn't there"
@@ -669,7 +726,7 @@ s_services() {
       act systemctl --user enable "$s" || { failed=1; flag "Could not enable $s." "systemctl --user enable $s"; }
     fi
   done
-  if ((failed)); then note "some failed"; else note "enabled, they start with the restart"; fi
+  if ((failed)); then note "some failed"; else note "$(if ((UPDATE)); then echo "the new ones enabled"; else echo "enabled, they start with the restart"; fi)"; fi
 }
 
 # what the doctor says that matters now: not what waits for the restart, the first login or
@@ -705,7 +762,8 @@ clean_up() {
   if [[ -n $KEEPER ]]; then
     kill "$KEEPER" 2>/dev/null || true
     wait "$KEEPER" 2>/dev/null || true
-    command sudo -k 2>/dev/null || true
+    # nagi update goes on after this
+    ((UPDATE)) || command sudo -k 2>/dev/null || true
   fi
   screen_close
   rm -rf "$RUN"
@@ -718,12 +776,14 @@ trap 'STOPPED=1; exit 130' INT TERM HUP
 authenticate() {
   ((ROOT_TODO)) || return 0
   if ! command sudo -n true 2>/dev/null; then
-    ((SCREEN)) || die "sudo needs your password: run this in a terminal"
+    ((SCREEN || UPDATE)) || die "sudo needs your password: run this in a terminal"
     screen_plain
-    printf '\e[H\e[2J'
-    FRAME=()
-    title Install
-    frame_print
+    if ((SCREEN)); then
+      printf '\e[H\e[2J'
+      FRAME=()
+      title Install
+      frame_print
+    fi
     if ! command sudo -v -p "  Password for %u: "; then
       echo
       echo "  Without the password nothing was changed. Run the same command to try again."
@@ -883,6 +943,9 @@ reasons() {
     | grep -iE '^(error|warning|greeter|install|nagi|sudo):|==> ERROR|no space|could not resolve' | tail -n 3
 }
 
+# whoever works on Nagi from a clone opens it by hand
+welcomes() { [[ ! -e $REPO/.git ]]; }
+
 draw_end() {
   local i l text fix shown=0
   if ((STOPPED)); then title Stopped
@@ -923,8 +986,14 @@ draw_end() {
 
 ((EUID != 0)) || die "run it as your user, not root (it asks for your password where needed)"
 
-look_system
-if ((!${#STOPS[@]} || DRY)); then
+if ((UPDATE)); then
+  plan_update
+  STEP_IDS=(aur files root services)
+  STEP_LABELS=(AUR "Your files" "System files" Services)
+else
+  look_system
+fi
+if ((!UPDATE && (!${#STOPS[@]} || DRY))); then
   if ! command -v pacman >/dev/null; then ((DRY)) || die "needs pacman (CachyOS)"; fi
   look_graphics
   make_plan
@@ -945,11 +1014,8 @@ if ((DRY)); then
   done
   exit 0
 fi
-# whoever works on Nagi from a clone opens it by hand
-welcomes() { [[ ! -e $REPO/.git ]]; }
 
-
-screen_open || true
+((UPDATE)) || screen_open || true
 if ((${#STOPS[@]})); then
   FRAME=()
   draw_check
@@ -959,7 +1025,8 @@ if ((${#STOPS[@]})); then
   exit 1
 fi
 
-if ((!YES)); then
+if ((UPDATE)); then :
+elif ((!YES)); then
   ((SCREEN)) || die "it asks before it starts: run it in a terminal (or with --yes, or --dry-run)"
   if ((${#PLAN[@]})); then buttons=(Install Details Cancel); else buttons=(Check Details Cancel); fi
   at=0
@@ -1000,6 +1067,13 @@ chmod 600 "$LOG"
 run_steps
 [[ -z $FAILED ]] || reasons >"$RUN/reasons" || true
 
+if ((UPDATE)); then
+  # its steps are on the screen already
+  while IFS=$'\t' read -r text fix; do echo "  ! $text${fix:+ ($fix)}"; done 2>/dev/null <"$RUN/flags" || true
+  [[ -z $FAILED ]] || { sed 's/^/  /' "$RUN/reasons"; echo "  The whole output: $(home_path "$LOG")"; exit 1; }
+  exit 0
+fi
+
 if ((STOPPED)) || [[ -n $FAILED ]]; then
   FRAME=()
   draw_end
@@ -1007,6 +1081,8 @@ if ((STOPPED)) || [[ -n $FAILED ]]; then
   frame_print
   if ((STOPPED)); then exit 130; else exit 1; fi
 fi
+# the first login opens `nagi welcome`, once
+if ((FIRST)) && welcomes; then : >"$WELCOME"; fi
 # whole: the next run makes a snapshot of its own
 rm -f "$SNAPSHOT_FILE" "$UNFINISHED"
 
@@ -1030,5 +1106,3 @@ if [[ $CHOICE == "Restart now" ]]; then
   echo "  Restarting..."
   sudo systemctl reboot || systemctl reboot
 fi
-# the first login opens `nagi welcome`, once
-if ((FIRST)) && welcomes; then : >"$WELCOME"; fi

@@ -10,6 +10,22 @@ MIN_ROOT_MIB=10240
 
 hw_read() { local text=""; { read -r text <"$1"; } 2>/dev/null || [[ -n $text ]] || return 1; printf '%s' "$text"; }
 
+# THE NETWORK AND SNAPSHOTS
+# ─────────────────────────
+# is the internet there? NetworkManager's answer when it has one ("unknown": its check is off, a download will
+# tell); no answer, or a connection it doesn't manage: a look at the address Nagi itself comes from
+online() {
+  local net
+  net=$(LC_ALL=C nmcli networking connectivity check 2>/dev/null || true)
+  [[ $net == full || $net == unknown ]] || curl -fsSI --max-time 10 -o /dev/null https://github.com 2>/dev/null
+}
+
+root_fs() { awk '$2 == "/" { fs = $3 } END { print fs }' "$SYSROOT/proc/self/mounts" 2>/dev/null || true; }
+# a system that can go back to a snapshot from its boot menu: Btrfs and Limine. Whether that works is the doctor's
+snapshots_possible() {
+  [[ $(root_fs) == btrfs && ( -f $SYSROOT/usr/lib/systemd/system/limine-snapper-sync.service || -f $SYSROOT/etc/default/limine ) ]]
+}
+
 # THE GRAPHICS CARDS
 # ──────────────────
 # gpu_scan fills these, one place per card:

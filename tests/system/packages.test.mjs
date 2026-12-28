@@ -420,7 +420,7 @@ test("firmware: nothing to do, an update that needs a restart, no fwupd", t => {
 
 test("the words: usage, the older ones are gone, --terminal", t => {
   const s = setup(t)
-  for (const args of [["install"], ["install", "theme"], ["remove", "applet"], ["update", "nagi"], ["pkg", "remove", "x"]])
+  for (const args of [["install"], ["install", "theme"], ["remove", "applet"], ["update", "theme"], ["update", "system", "--undo"], ["pkg", "remove", "x"]])
     assert.equal(s.run(args).status, 1, args.join(" "))
   const run = (...args) => s.run(args, [], { NAGI_DRY_RUN: "1", TERMINAL: "", PATH: join(s.dir, "terminals") + ":" + s.env.PATH }).stdout
   mkdirSync(join(s.dir, "terminals"))

@@ -31,9 +31,10 @@
       ]
     },
     {
-      "id": "update", "label": "Update", "icon": "refresh", "tint": "blue", "hint": "system, AUR, firmware",
+      "id": "update", "label": "Update", "icon": "refresh", "tint": "blue", "hint": "system, Nagi, AUR, firmware",
       "children": [
         { "id": "update.system", "label": "System", "icon": "package", "command": "nagi update system --terminal", "keywords": ["upgrade", "packages"] },
+        { "id": "update.nagi", "label": "Nagi", "icon": "refresh", "command": "nagi update nagi --terminal", "keywords": ["upgrade", "version", "release"] },
         { "id": "update.aur", "label": "AUR Packages", "icon": "package", "command": "nagi update aur --terminal", "keywords": ["upgrade", "yay"] },
         { "id": "update.firmware", "label": "Firmware", "icon": "monitor", "command": "nagi update firmware --terminal", "keywords": ["fwupd", "bios"] }
       ]

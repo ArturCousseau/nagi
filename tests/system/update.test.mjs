@@ -213,7 +213,7 @@ test("checks that block: doctor, snapshots, network, checkupdates", async t => {
   await blocked(x => { x.df = { root: 5e9 } }, /fix what nagi doctor fails on/, x => { delete x.df })
   await blocked(x => { x.systemd.system.active = x.systemd.system.active.filter(u => u !== "limine-snapper-sync.service") },
     /snapshots are not whole/, x => { x.systemd.system.active.push("limine-snapper-sync.service") })
-  await blocked(x => { x.connectivity = "none" }, /no network/, x => { delete x.connectivity })
+  await blocked(x => { x.connectivity = "none"; x.noNetwork = true }, /no network/, x => { delete x.connectivity; delete x.noNetwork })
   await blocked(x => { x.checkupdatesFails = true }, /checkupdates failed/, x => { delete x.checkupdatesFails })
   await blocked(x => { x.aurFails = true }, /AUR could not be checked/, x => { delete x.aurFails })
   assert.ok(!s.calls().some(c => created(c) || upgraded(c)))

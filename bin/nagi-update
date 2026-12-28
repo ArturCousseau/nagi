@@ -1,16 +1,26 @@
 #!/usr/bin/env bash
 # nagi-update (nagi update): update the whole system (Arch and CachyOS together, never in
-# part) with a way back: checks, what comes, a copy of the config, a snapshot, `yay -Syu`
-# (paru without yay), the greeter's copy, a smoke test and a record. Interactive; run it
-# in a terminal of the Nagi session, as yourself.
+# part) and Nagi itself, with a way back: checks, what comes, a copy of the config, a snapshot,
+# `yay -Syu` (paru without yay, pacman without both), Nagi's folder, the greeter's copy, a smoke
+# test and a record. Interactive; run it in a terminal of the Nagi session, as yourself.
+#
+#   nagi-update                  the system and Nagi
+#   nagi-update nagi             only Nagi
+#   nagi-update nagi --undo      back to the version of Nagi before (again: forward)
+#
+# Nagi itself only when boot.sh installed it (~/.local/share/nagi/app): the newest release on GitHub,
+# main while there is none. A clone is updated with git, never here.
 #
 # State, in ${XDG_STATE_HOME:-~/.local/state}/nagi:
 #   updates/<date-time>/    nagi-config/ (~/.config/nagi), hypr/ (the real files of
 #                           ~/.config/hypr), heads.txt (the repos' commits). The last 6.
 #   last-update.json        the date, snapshot, versions, smoke test and copy of the last one
+#   last-nagi-update.json   the same of Nagi itself: from, to, result, its config copy
+#   nagi-update             an update of Nagi between the swap of its folder and its end
 #
 # NAGI_DRY_RUN=1: checks and lists, but every change is only printed ("would run: …").
 # NAGI_UPDATE_SETTLE (tests): seconds between a shell restart and its check (3).
+# NAGI_GITHUB, NAGI_GITHUB_API (tests): the repository's page and its API.
 
 set -euo pipefail
 
@@ -23,6 +33,14 @@ NAGI_PATH="${NAGI_PATH:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/..
 . "$NAGI_PATH/bin/nagi-ui.sh"
 NAGI="$NAGI_PATH/bin/nagi"
 SYSROOT=${NAGI_SYSROOT:-}
+# shellcheck source=install/hardware.sh
+. "$NAGI_PATH/install/hardware.sh"
+# boot_download, boot_swap: a new version comes the way the first one did
+# shellcheck source=boot.sh
+NAGI_BOOT_LIB=1 . "$NAGI_PATH/boot.sh"
+GITHUB=${NAGI_GITHUB:-https://github.com/ArturCousseau/nagi}
+GITHUB_API=${NAGI_GITHUB_API:-https://api.github.com/repos/ArturCousseau/nagi}
+APP=${XDG_DATA_HOME:-$HOME/.local/share}/nagi/app
 CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
 CONFIG_DIR="${NAGI_CONFIG_DIR:-$CONFIG_HOME/nagi}"
 STATE_DIR="${NAGI_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nagi}"
@@ -34,7 +52,13 @@ KEEP_COPIES=6
 DRY=0
 [[ ${NAGI_DRY_RUN:-} != 1 ]] || DRY=1
 
+HANDOFF=$STATE_DIR/nagi-update
+NAGI_RECORD=$STATE_DIR/last-nagi-update.json
+
 SNAPSHOT="" COPY="" STEP="" DONE=0
+# SNAPSHOTS: they are possible here. NEW_SHA: the version of Nagi to go to, "" for none.
+# SWAPPED: Nagi's folder is the new one
+SNAPSHOTS=1 NEW_SHA="" OLD_SHA="" NAGI_CHANGE="" SWAPPED=0 REPO_UPDATES="" AUR_UPDATES="" SYSTEM=0
 
 say() { echo "$*"; }
 head_() { printf '\n── %s\n' "$*"; }
@@ -61,6 +85,13 @@ run() {
 
 way_back() {
   say ""
+  if ((SWAPPED)); then
+    say "  Nagi itself is the new version. To have the one before: nagi update nagi --undo"
+  fi
+  if [[ -z $SNAPSHOT ]]; then
+    say "  There is no snapshot to go back to. Your config as it was: $COPY"
+    return
+  fi
   say "  Snapshot before the update: #$SNAPSHOT (nagi: pre-update)"
   say "  To go back: reboot, in Limine open Snapshots and boot #$SNAPSHOT, then run"
   say "  limine-snapper-restore (or accept \"Restore now\")."
@@ -70,7 +101,9 @@ way_back() {
 # after the snapshot, any way out but the end says how to go back
 on_exit() {
   local status=$?
-  if ((!DONE)) && [[ -n $SNAPSHOT ]]; then
+  # a version of Nagi downloaded and not used
+  boot_clean
+  if ((!DONE)) && [[ -n $STEP ]]; then
     {
       echo
       echo "nagi-update: stopped at: $STEP"
@@ -79,7 +112,7 @@ on_exit() {
   fi
   # stopped with Ctrl+C after the snapshot: not a plain "cancelled" (130), whose window closes
   # at once, with the way back in it
-  if ((status == 130 && !DONE)) && [[ -n $SNAPSHOT ]]; then status=1; fi
+  if ((status == 130 && !DONE)) && [[ -n $STEP ]]; then status=1; fi
   exit "$status"
 }
 trap on_exit EXIT
@@ -150,26 +183,30 @@ prechecks() {
   head_ "checks"
   doctor_report
   jq -e '.fail == 0' >/dev/null <<<"$DOCTOR" || die "fix what nagi doctor fails on first"
-  # only a warn for the doctor; here there is no update without the way back
-  jq -e '.checks[] | select(.id == "snapshots") | .status == "ok"' >/dev/null <<<"$DOCTOR" \
+  # only a warn for the doctor; here, where there can be a way back, there is no update without it
+  if ! snapshots_possible; then
+    SNAPSHOTS=0
+  else jq -e '.checks[] | select(.id == "snapshots") | .status == "ok"' >/dev/null <<<"$DOCTOR" \
     || die "snapshots are not whole (above): limine-snapper-sync active and snapper's root config are needed"
-  local net
-  net=$(nmcli networking connectivity check 2>/dev/null || true)
-  # "unknown": NetworkManager's check is off; a download will tell
-  [[ $net == full || $net == unknown ]] || die "no network (nmcli connectivity: ${net:-no answer})"
+  fi
+  online || die "no network"
   say "network: ok"
 }
 
 # ------------------------------------------------------------------ b. what comes
 
 list_updates() {
-  head_ "updates"
   local status=0 errors
   REPO_UPDATES=$(checkupdates --nocolor) || status=$?
   # 2: nothing to update
   if ((status != 0 && status != 2)); then
     mirrors_hint
     die "checkupdates failed"
+  fi
+  if [[ -z $HELPER ]]; then
+    show_updates "repositories" "$REPO_UPDATES"
+    say "AUR: not checked, it needs yay or paru (nagi install package yay)"
+    return 0
   fi
   errors=$(mktemp)
   status=0
@@ -271,16 +308,19 @@ save_config() {
 
 # without questions: each one takes its default, the same as `nagi install` (docs/agents/system.md).
 # What the helper says on stderr is read for a conflict, so in English
+# upgrade [package…]: with these, which the new Nagi needs
 upgrade() {
   local errors status=0
-  local -a quiet=(--noconfirm --answerclean None --answerdiff None --answeredit None)
+  local -a quiet=(--noconfirm --answerclean None --answerdiff None --answeredit None) new=()
   [[ $HELPER == yay ]] || quiet=(--noconfirm --skipreview)
+  [[ -n $HELPER ]] || quiet=(--noconfirm)
+  (($# == 0)) || new=(--needed -- "$@")
   if ((DRY)); then
-    run "$HELPER" -Syu "${quiet[@]}"
+    run "${PACMAN[@]}" -Syu "${quiet[@]}" "${new[@]}"
     return
   fi
   errors=$(mktemp)
-  { LC_ALL=C.UTF-8 "$HELPER" -Syu "${quiet[@]}" 2>&1 1>&3 3>&- | tee -i "$errors" >&2 || status=$?; } 3>&1
+  { LC_ALL=C.UTF-8 "${PACMAN[@]}" -Syu "${quiet[@]}" "${new[@]}" 2>&1 1>&3 3>&- | tee -i "$errors" >&2 || status=$?; } 3>&1
   # packages that cannot be together: which one goes is yours to say (a file in the way is not
   # a question, asking again would not help)
   if ((status)) && grep -vi 'conflicting files' "$errors" | grep -qi 'conflict'; then
@@ -288,11 +328,230 @@ upgrade() {
     say ""
     say "A package conflict stopped the update. Running it again with its questions, so you can answer."
     say ""
-    "$HELPER" -Syu
+    "${PACMAN[@]}" -Syu "${new[@]}"
     return
   fi
   rm -f "$errors"
   return "$status"
+}
+
+# ------------------------------------------------------------------ Nagi itself
+
+# where this Nagi comes from: app (boot.sh's), clone, other (a package put somewhere by hand)
+nagi_kind() {
+  if [[ -e $NAGI_PATH/.git ]]; then echo clone
+  elif [[ ! -L $APP && $(readlink -f "$NAGI_PATH") == "$(readlink -f "$APP")" ]]; then echo app
+  else echo other
+  fi
+}
+
+# "~/code/nagi"
+tilde() { if [[ $1 == "$HOME"/* ]]; then echo "~${1#"$HOME"}"; else echo "$1"; fi; }
+
+not_updated_here() {
+  case $1 in
+    clone) echo "Nagi runs from a clone, $(tilde "$NAGI_PATH"): git pull there updates it" ;;
+    other) echo "Nagi runs from $(tilde "$NAGI_PATH"), where boot.sh didn't put it: not updated here" ;;
+  esac
+}
+
+# github <path> <kind of answer>: → GH_STATUS (000: no answer) and GH_BODY
+github() {
+  local file
+  file=$(mktemp)
+  GH_STATUS=$(curl -sSL --connect-timeout 10 --max-time 25 -H "Accept: application/vnd.github.$2" -o "$file" -w '%{http_code}' "$GITHUB_API/$1" 2>/dev/null) || GH_STATUS=000
+  GH_BODY=$(<"$file")
+  rm -f "$file"
+}
+
+github_why() {
+  case $GH_STATUS in
+    000) echo "GitHub didn't answer" ;;
+    403 | 429) echo "GitHub's limit of requests was reached (it opens again within an hour)" ;;
+    404) echo "its repository can't be read (private?)" ;;
+    *) echo "GitHub answered $GH_STATUS" ;;
+  esac
+}
+
+# version_of <folder>: "0.1 (dca6c6c)"
+version_of() { echo "$(head -n1 "$1/VERSION" 2>/dev/null || echo unknown) ($(nagi_commit "$1" --short || echo unknown))"; }
+
+# is there a newer Nagi? Sets NEW_SHA, NAGI_CHANGE ("old → new") and NAGI_NOTES (the page that says what changed).
+# Exit 1 when it can't be known, with why in NAGI_WHY
+look_for_nagi() {
+  local tag="" version ahead="" state=""
+  NAGI_WHY="" NEW_SHA=""
+  OLD_SHA=$(nagi_commit "$NAGI_PATH") || { NAGI_WHY="the commit in use is unknown"; return 1; }
+  # no release (404) is not a private repository yet: main tells
+  github releases/latest json
+  case $GH_STATUS in
+    200)
+      tag=$(jq -r '.tag_name? | strings' <<<"$GH_BODY" 2>/dev/null || true)
+      [[ $tag =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { NAGI_WHY="GitHub's answer makes no sense"; return 1; } ;;
+    404) ;;
+    *) NAGI_WHY=$(github_why); return 1 ;;
+  esac
+  github "commits/${tag:-main}" sha
+  [[ $GH_STATUS == 200 ]] || { NAGI_WHY=$(github_why); return 1; }
+  [[ $GH_BODY =~ ^[0-9a-f]{40}$ ]] || { NAGI_WHY="GitHub's answer makes no sense"; return 1; }
+  [[ $GH_BODY != "$OLD_SHA" ]] || return 0
+  NEW_SHA=$GH_BODY
+  # the one in use may be ahead of the release: nothing newer then. 404: a commit GitHub doesn't have
+  github "compare/$OLD_SHA...$NEW_SHA" json
+  case $GH_STATUS in
+    200) read -r state ahead < <(jq -r '"\(.status) \(.ahead_by)"' <<<"$GH_BODY" 2>/dev/null) || true ;;
+    404) ;;
+    *) NAGI_WHY=$(github_why); NEW_SHA=""; return 1 ;;
+  esac
+  if [[ $state == behind || $state == identical ]]; then NEW_SHA=""; return 0; fi
+  version=$(head -n1 "$NAGI_PATH/VERSION")
+  if [[ -n $tag && ${tag#v} != "$version" ]]; then
+    NAGI_CHANGE="$version → ${tag#v}"
+  else
+    NAGI_CHANGE="${OLD_SHA:0:7} → ${NEW_SHA:0:7}"
+  fi
+  if [[ $ahead == 1 ]]; then NAGI_CHANGE+=" (1 commit)"; elif [[ $ahead =~ ^[0-9]+$ ]]; then NAGI_CHANGE+=" ($ahead commits)"; fi
+  if [[ -n $tag ]]; then NAGI_NOTES="$GITHUB/releases/tag/$tag"; else NAGI_NOTES="$GITHUB/compare/${OLD_SHA:0:7}...${NEW_SHA:0:7}"; fi
+}
+
+show_nagi() {
+  say "Nagi (1):"
+  say "  * nagi  $NAGI_CHANGE"
+  say "      $NAGI_NOTES"
+}
+
+# the new version, whole, beside the one in use, and what it needs: NEW_PACKAGES. Nothing in use is touched
+NEW_PACKAGES=()
+download_nagi() {
+  NEW_PACKAGES=()
+  head_ "download Nagi"
+  if ((DRY)); then say "would run: download Nagi ${NEW_SHA:0:7} and check it"; return 0; fi
+  if ! boot_download "$NEW_SHA" "$(dirname "$APP")"; then warn "${BOOT_WHY[0]}"; boot_clean; NAGI_NEW=""; return 1; fi
+  # the very commit that was asked for, able to finish the update by itself (it does the rest)
+  if [[ $(nagi_commit "$NAGI_NEW/app" || true) != "$NEW_SHA" ]] \
+    || ! grep -q '^# HANDOFF 1$' "$NAGI_NEW/app/bin/nagi-update" 2>/dev/null \
+    || ! (for f in bin/nagi bin/nagi-update install.sh; do bash -n "$NAGI_NEW/app/$f" 2>/dev/null || exit 1; done); then
+    warn "What was downloaded is not the version that was asked for, or can't be installed from here."
+    boot_clean
+    NAGI_NEW=""
+    return 1
+  fi
+  mapfile -t NEW_PACKAGES < <(sed 's/#.*//' "$NAGI_NEW/app/packages.txt" | awk 'NF { print $1 }' | xargs -r pacman -T 2>/dev/null || true)
+  say "Nagi ${NEW_SHA:0:7}: whole"
+  ((!${#NEW_PACKAGES[@]})) || say "It needs, and this update installs: ${NEW_PACKAGES[*]}"
+}
+
+# HANDOFF 1
+# The swap of the folder, then the NEW nagi-update does the rest (`_after`): this file is the old one. What it has
+# to know is in $HANDOFF, a "key value" a line: from, to (commits), change (words), snapshot, copy, system (1:
+# packages came too), before (a central package and its version, one a line). The number in the line above is this
+# format's: a version that can't read this one's is not swapped in.
+swap_nagi() {
+  local name version
+  head_ "Nagi"
+  if ((DRY)); then say "would run: put it in $APP (the one there goes to $APP.previous), then what it brings"; return 0; fi
+  mkdir -p "$STATE_DIR"
+  {
+    printf '%s\n' "from $OLD_SHA" "to $NEW_SHA" "change $NAGI_CHANGE" "snapshot $SNAPSHOT" "copy $COPY" "system $SYSTEM"
+    while read -r name version; do [[ -z $name ]] || echo "before $name $version"; done <<<"$BEFORE"
+  } >"$HANDOFF.tmp"
+  mv "$HANDOFF.tmp" "$HANDOFF"
+  boot_swap "$NAGI_NEW/app" "$APP" || { rm -f "$HANDOFF"; warn "Could not write to $(dirname "$APP"): Nagi is as it was"; exit 1; }
+  boot_clean
+  exec "$APP/bin/nagi-update" _after
+}
+
+read_handoff() {
+  local key value
+  BEFORE=""
+  while read -r key value; do
+    case $key in
+      from) OLD_SHA=$value ;;
+      to) NEW_SHA=$value ;;
+      change) NAGI_CHANGE=$value ;;
+      snapshot) SNAPSHOT=$value ;;
+      copy) COPY=$value ;;
+      system) SYSTEM=$value ;;
+      before) BEFORE+=${BEFORE:+$'\n'}$value ;;
+    esac
+  done <"$HANDOFF"
+}
+
+# an update that was cut after the swap (the power, a closed window)
+unfinished() { [[ -f $HANDOFF && $(sed -n 's/^to //p' "$HANDOFF") == "$(nagi_commit "$NAGI_PATH" || true)" ]]; }
+
+# nagi_record <ok|reverted>
+nagi_record() {
+  jq -n --arg date "$(date -Iseconds)" --arg from "$OLD_SHA" --arg to "$NEW_SHA" --arg result "$1" --arg copy "$COPY" \
+    '{ date: $date, from: $from, to: $to, result: $result, configCopy: $copy }' >"$NAGI_RECORD.tmp"
+  mv "$NAGI_RECORD.tmp" "$NAGI_RECORD"
+  rm -f "$HANDOFF"
+}
+
+# the shell runs, and a moment later it is still the same one (one that fails is started again by systemd)
+shell_stays() {
+  local one
+  one=$("$NAGI" shell status && systemctl --user show --property=MainPID --value nagi-shell.service 2>/dev/null) || return 1
+  sleep "${NAGI_UPDATE_SETTLE:-3}"
+  [[ $("$NAGI" shell status && systemctl --user show --property=MainPID --value nagi-shell.service 2>/dev/null) == "$one" ]]
+}
+
+# the session's config and the shell, from the folder that is there now
+start_shell() {
+  hyprctl reload >/dev/null 2>&1 || true
+  "$NAGI" shell restart && shell_stays
+}
+
+# the version before comes back by itself. revert_nagi <why>
+revert_nagi() {
+  say ""
+  say "$1 Going back to the version before."
+  boot_swap "$APP.previous" "$APP" || die "could not: mv $APP.previous by hand"
+  SWAPPED=0
+  if [[ -n ${UNIT_BEFORE:-} ]]; then
+    install -m644 "$UNIT_BEFORE" "$CONFIG_HOME/systemd/user/nagi-shell.service" && systemctl --user daemon-reload || true
+  fi
+  nagi_record reverted
+  if [[ ${2:-} == restart ]]; then
+    if start_shell; then say "The shell runs again."; else say "The shell doesn't start with it either: nagi shell log"; fi
+  fi
+  say "Nagi is the version before: $(version_of "$APP"). The other one is in $(tilde "$APP.previous")."
+  [[ ${GREETER:-} != reinstalled ]] || say "The login screen stays the new one; to put this version's: nagi greeter install"
+}
+
+# nagi update nagi --undo
+undo_nagi() {
+  local copy="" was now
+  ui_header Update Nagi
+  [[ -d $APP.previous && -x $APP.previous/bin/nagi ]] || die "there is no version before this one ($(tilde "$APP.previous"))"
+  was=$(version_of "$APP") now=$(version_of "$APP.previous")
+  say "Nagi:  $was → $now"
+  say ""
+  confirm "Change to that version and restart the shell?" || { say "Nothing was changed."; exit 0; }
+  if ((DRY)); then say "would run: swap $APP and $APP.previous, nagi shell restart"; exit 0; fi
+  # the copy of the update between these two versions
+  copy=$(jq -r --arg a "$(nagi_commit "$APP" || true)" --arg b "$(nagi_commit "$APP.previous" || true)" \
+    'select([.from, .to] == [$a, $b] or [.from, .to] == [$b, $a]) | .configCopy // empty' "$NAGI_RECORD" 2>/dev/null || true)
+  boot_swap "$APP.previous" "$APP" || die "could not write to $(dirname "$APP")"
+  rm -f "$HANDOFF"
+  # from a text login there is no shell to restart
+  if [[ -n ${WAYLAND_DISPLAY:-} ]] || "$NAGI" shell status >/dev/null; then
+    if ! start_shell; then
+      say ""
+      say "The shell does not start with $now. Changing back."
+      boot_swap "$APP.previous" "$APP" || die "could not write to $(dirname "$APP")"
+      start_shell || say "Nor with $was: nagi shell log"
+      exit 1
+    fi
+  fi
+  say ""
+  say "Nagi is now $now. To change again: nagi update nagi --undo"
+  if [[ -n $copy && -d $copy ]]; then
+    say "Your config was not touched. As it was before that update: $(tilde "$copy")"
+  else
+    say "Your config was not touched."
+  fi
+  say "The packages and the login screen stay as they are; nagi doctor says if something doesn't match."
 }
 
 # ------------------------------------------------------------------ f. the greeter
@@ -334,6 +593,7 @@ shell_unit() {
   say "$mine differs from the repo's:"
   diff -u "$mine" "$repo" || true
   if confirm "Copy the repo's unit over it and reload (systemctl --user daemon-reload)?"; then
+    if ((SWAPPED)); then cp "$mine" "$COPY/nagi-shell.service" && UNIT_BEFORE=$COPY/nagi-shell.service; fi
     run install -m644 "$repo" "$mine" && run systemctl --user daemon-reload && RESTART_WANTED=true
   else
     say "left as it is (nagi doctor says how, later)"
@@ -351,19 +611,30 @@ smoke_test() {
   RESTARTED=false REBOOT=false
   SMOKE_DOCTOR=ok SMOKE_HYPR=ok SMOKE_SHELL=ok
   shell_unit
-  if changed 'quickshell(-git)?|qt6-base' || $RESTART_WANTED; then
-    if changed 'quickshell(-git)?|qt6-base'; then
+  if changed 'quickshell(-git)?|qt6-base' || $RESTART_WANTED || ((SWAPPED)); then
+    if ((SWAPPED)); then
+      say "Nagi changed: the running shell is still the old one."
+    elif changed 'quickshell(-git)?|qt6-base'; then
       say "Quickshell or Qt changed: the running shell still has the old one."
     else
       say "The new unit counts from the shell's next start."
     fi
     if confirm "Restart the shell now (nagi shell restart)?"; then
-      if run "$NAGI" shell restart; then
+      if ((SWAPPED)); then
+        if start_shell; then RESTARTED=true
+        else
+          revert_nagi "The new shell doesn't start (nagi shell log says why)." restart
+          SMOKE_SHELL=fail REVERTED=1
+        fi
+      elif run "$NAGI" shell restart; then
         RESTARTED=true
         ((DRY)) || sleep "${NAGI_UPDATE_SETTLE:-3}"
       else
         SMOKE_SHELL=fail
       fi
+    elif ((SWAPPED)); then
+      say "The new one starts with your next login, or with: nagi shell restart"
+      say "If it doesn't: nagi update nagi --undo"
     fi
   fi
   doctor_report
@@ -392,9 +663,11 @@ smoke_test() {
 
 record() {
   local result=$1
+  # Nagi alone: the system is as old as it was
+  ((SYSTEM)) || return 0
   ((!DRY)) || { say "would run: write $STATE_DIR/last-update.json"; return 0; }
   mkdir -p "$STATE_DIR"
-  jq -n --arg date "$(date -Iseconds)" --argjson snapshot "$SNAPSHOT" --arg before "$BEFORE" --arg after "$AFTER" \
+  jq -n --arg date "$(date -Iseconds)" --argjson snapshot "${SNAPSHOT:-null}" --arg before "$BEFORE" --arg after "$AFTER" \
     --arg result "$result" --arg doctor "$SMOKE_DOCTOR" --arg hypr "$SMOKE_HYPR" --arg shell "$SMOKE_SHELL" \
     --arg copy "$COPY" --arg greeter "$GREETER" --argjson restarted "$RESTARTED" --argjson reboot "$REBOOT" '
     def versions: split("\n") | map(select(. != "") | split(" ") | {(.[0]): .[1]}) | add // {};
@@ -409,11 +682,64 @@ record() {
 
 # ------------------------------------------------------------------ run
 
-case "$#:${1:-}" in
-  0:) ;;
+# the packages are there, and Nagi's folder: what is left, by the version that is in use from now on
+finish() {
+  REVERTED=0 UNIT_BEFORE="" GREETER=""
+  if ((SWAPPED)); then
+    STEP="what the new Nagi brings"
+    head_ "Nagi $NAGI_CHANGE"
+    # its installer does only what this version has and the one before didn't
+    if ! "$NAGI_PATH/install.sh" --update="$APP.previous"; then
+      revert_nagi "The new version could not be put in place."
+      exit 1
+    fi
+  fi
+
+  STEP="the launcher's keys"
+  migrate_keys
+
+  STEP="the greeter"
+  greeter_step
+
+  STEP="the smoke test"
+  AFTER=$(central_versions)
+  smoke_test
+  RESULT=ok
+  [[ $SMOKE_DOCTOR$SMOKE_HYPR$SMOKE_SHELL == okokok ]] || RESULT=fail
+
+  STEP="writing the record"
+  record "$RESULT"
+  if ((SWAPPED)); then nagi_record ok; fi
+  if [[ $RESULT != ok ]]; then
+    STEP="the smoke test (it failed, above)"
+    ((!REVERTED)) || STEP="the new version of Nagi (the one before is back, above)"
+    exit 1
+  fi
+  DONE=1
+  head_ "done"
+  if ((DRY)); then
+    say "dry run: nothing was changed"
+    return
+  fi
+  ((!SWAPPED)) || say "Nagi $NAGI_CHANGE · back: nagi update nagi --undo"
+  say "${SNAPSHOT:+snapshot #$SNAPSHOT · }config copy $COPY"
+  ((!SYSTEM)) || say "record: $STATE_DIR/last-update.json"
+}
+
+case "$#:$*" in
+  0:) MODE=all ;;
+  1:nagi) MODE=nagi ;;
+  "2:nagi --undo") MODE=undo ;;
+  1:_after) MODE=after ;;
   1:--help | 1:-h) sed -n '2,/^$/p' "$0" | sed '/^$/d; s/^# \{0,1\}//'; DONE=1; exit 0 ;;
-  *) die "usage: nagi-update (or: nagi update)" ;;
+  *) die "usage: nagi-update [nagi [--undo]] (or: nagi update …)" ;;
 esac
+KIND=$(nagi_kind)
+if [[ $MODE != all && $KIND != app ]]; then
+  ui_header Update Nagi
+  say "$(not_updated_here "$KIND")."
+  exit 0
+fi
 ui_nested_guard || exit 1
 ((EUID != 0)) || die "run it as yourself: it asks for sudo when it needs it"
 HELPER=""
@@ -423,64 +749,94 @@ for h in yay paru; do
     break
   fi
 done
-[[ -n $HELPER ]] || die "needs yay or paru"
-for tool in jq checkupdates nmcli; do
+PACMAN=("${HELPER:-sudo}")
+[[ -n $HELPER ]] || PACMAN+=(pacman)
+for tool in jq checkupdates curl; do
   command -v "$tool" >/dev/null || die "needs '$tool' (not in PATH)"
 done
-ui_header Update System
+
+if [[ $MODE == undo ]]; then
+  undo_nagi
+  exit 0
+fi
+if [[ $MODE != after ]] && [[ $KIND == app ]] && unfinished; then
+  say "The last update of Nagi was cut before its end. Finishing it; then run this again for what is new."
+  MODE=after
+fi
+if [[ $MODE == after ]]; then
+  [[ -f $HANDOFF ]] || die "there is no update of Nagi to finish"
+  read_handoff
+  SWAPPED=1
+  finish
+  exit 0
+fi
+
+if [[ $MODE == nagi ]]; then ui_header Update Nagi; else ui_header Update System; fi
 ((!DRY)) || say "NAGI_DRY_RUN=1: nothing will be changed"
 
 prechecks
-list_updates
-if [[ -z $REPO_UPDATES$AUR_UPDATES ]]; then
+head_ "updates"
+if [[ $KIND != app ]]; then
+  say "$(not_updated_here "$KIND")"
+elif ! look_for_nagi; then
+  [[ $MODE == all ]] || die "$NAGI_WHY. Nagi is as it was"
+  say "Nagi: not checked, $NAGI_WHY. Only the system is updated"
+elif [[ -n $NEW_SHA ]]; then
+  show_nagi
+else
+  say "Nagi: up to date"
+fi
+[[ $MODE == nagi ]] || list_updates
+if [[ -z $NEW_SHA$REPO_UPDATES$AUR_UPDATES ]]; then
   migrate_keys
   say "Nothing to update."
   exit 0
 fi
 say ""
-say "* = central to the desktop"
+[[ $MODE == nagi ]] || say "* = central to the desktop"
+if ((!SNAPSHOTS)); then
+  say "No snapshots here (they need Btrfs and Limine): if an update of the system goes wrong, there is no way back to it."
+fi
 confirm "Continue with the update?" || { say "Nothing was changed."; exit 0; }
 BEFORE=$(central_versions)
+if [[ -n $NEW_SHA ]] && ! download_nagi; then
+  NEW_SHA=""
+  [[ -n $REPO_UPDATES$AUR_UPDATES ]] || die "Nagi is as it was"
+  say "Nagi stays as it is. Going on with the system."
+fi
+[[ -z $REPO_UPDATES$AUR_UPDATES ]] || SYSTEM=1
 save_config
 
 head_ "snapshot"
-if ((DRY)); then
+if ((!SNAPSHOTS)); then
+  say "none: not possible here"
+elif ((DRY)); then
   "$NAGI" snapshot pre-update
 else
   SNAPSHOT=$("$NAGI" snapshot pre-update) || die "no snapshot, so no update. Nothing was changed on the system."
   say "snapshot #$SNAPSHOT"
 fi
 
-STEP="$HELPER -Syu"
-head_ "$STEP"
-if ! upgrade; then
-  mirrors_hint
-  exit 1
+if ((SYSTEM)) || { [[ $MODE == all ]] && ((${#NEW_PACKAGES[@]})); }; then
+  SYSTEM=1
+  STEP="${PACMAN[*]} -Syu"
+  head_ "$STEP"
+  if ! upgrade "${NEW_PACKAGES[@]}"; then
+    mirrors_hint
+    exit 1
+  fi
+elif ((${#NEW_PACKAGES[@]})); then
+  # with the package lists there are, never -Sy alone: when they are too old, the whole system has to come along
+  STEP="the packages the new Nagi needs"
+  head_ "$STEP"
+  if ! sudo pacman -S --needed --noconfirm -- "${NEW_PACKAGES[@]}"; then
+    say "They may need newer package lists: nagi update brings them, with the whole system." >&2
+    exit 1
+  fi
 fi
 
-STEP="the launcher's keys"
-migrate_keys
-
-STEP="the greeter"
-greeter_step
-
-STEP="the smoke test"
-AFTER=$(central_versions)
-smoke_test
-RESULT=ok
-[[ $SMOKE_DOCTOR$SMOKE_HYPR$SMOKE_SHELL == okokok ]] || RESULT=fail
-
-STEP="writing the record"
-record "$RESULT"
-if [[ $RESULT != ok ]]; then
-  STEP="the smoke test (it failed, above)"
-  exit 1
+if [[ -n $NEW_SHA ]]; then
+  STEP="the new version of Nagi"
+  swap_nagi
 fi
-DONE=1
-head_ "done"
-if ((DRY)); then
-  say "dry run: nothing was changed"
-else
-  say "snapshot #$SNAPSHOT · config copy $COPY"
-  say "record: $STATE_DIR/last-update.json"
-fi
+finish
