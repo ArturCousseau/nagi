@@ -16,7 +16,7 @@ const repo = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, ""
 const quickshell = spawnSync("sh", ["-c", "command -v quickshell"], { encoding: "utf8" }).stdout.trim()
 
 const bash = (script, ...args) => spawnSync("bash", ["-c", '. "$1/install/greeter-files.sh"; shift; ' + script, "-", repo, ...args],
-  { encoding: "utf8", timeout: 60000 })
+  { encoding: "utf8", timeout: 120000 })
 
 // a copy as `nagi greeter install` lays it out
 function copy(t) {
@@ -113,7 +113,7 @@ function themed(t, appearance, { dropAkane = false } = {}) {
   if (dropAkane) rmSync(join(c, "themes/nagi-akane"), { recursive: true, force: true })
   const log = join(c, "..", "greeter.log")
   const r = spawnSync("bash", ["-c", '. "$1/install/greeter-files.sh"; greeter_check "$2" "$1"', "-", repo, c],
-    { encoding: "utf8", timeout: 60000, env: { ...process.env, NAGI_GREETER_CHECK_LOG: log } })
+    { encoding: "utf8", timeout: 120000, env: { ...process.env, NAGI_GREETER_CHECK_LOG: log } })
   assert.equal(r.status, 0, "greeter_check:\n" + r.stdout + r.stderr)
   const text = readFileSync(log, "utf8")
   return { theme: (/greeter: theme (\S+)/.exec(text) || [])[1], text }

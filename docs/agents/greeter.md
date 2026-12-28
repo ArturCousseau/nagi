@@ -67,6 +67,8 @@ real PAM.**
   even compile offscreen: `GreeterWindow` is only compiled, its one expected error dropped),
   the Restart confirmation open. It fails on any type unavailable / not a type, module not
   installed, unresolvable import, ReferenceError, TypeError, binding loop, or an exit.
+  It waits 60 s at most for the screen, and ends before when it is up or the load ended with an error (52a: the
+  scanner's warning comes before the errors that say why, seconds before on a busy machine).
   Run by `tests/greeter/start.test.mjs` (on a copy made by `greeter_copy`),
   `nagi-dev check`, and `nagi doctor` (against the installed copy, read only: `fail`
   when it doesn't start, saying whether it has the repo's files).

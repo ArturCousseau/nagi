@@ -137,17 +137,26 @@ greeter_check() (
       | sed 's/^ *//' | head -n 20
   }
   # up: loaded, the layer window compiled, the confirmation shown (the deepest part of the
-  # screen); 15 s at most, less when it already says what is wrong
+  # screen); 60 s at most (a slow disk, a busy machine), less when it is up or says what is wrong.
+  # What is wrong is only whole once the load has ended: Quickshell's scanner warns of an import first, and
+  # the errors that say why may come seconds later (52a)
   up=0
-  for _ in $(seq 150); do
+  end=$((SECONDS + 60))
+  while ((SECONDS < end)); do
     kill -0 "$pid" 2>/dev/null || break
     if grep -q 'Configuration Loaded' "$log" && grep -q 'greeter: asks before reboot' "$log" \
       && grep -q 'greeter: GreeterWindow compiles' "$log"; then up=1; break; fi
-    [[ -z $(bad) ]] || break
+    if grep -qE 'Configuration Loaded|Failed to load' "$log" && [[ -n $(bad) ]]; then break; fi
     sleep 0.1
   done
-  # late errors of what loads after it
-  sleep 0.5
+  # late errors of what loads after it: until it has said nothing for half a second (5 s at most)
+  size=-1
+  for _ in {1..10}; do
+    now=$(stat -c %s "$log")
+    ((now != size)) || break
+    size=$now
+    sleep 0.5
+  done
   if ! kill -0 "$pid" 2>/dev/null; then
     wait "$pid"
     problem "the greeter left by itself (exit $?)"
