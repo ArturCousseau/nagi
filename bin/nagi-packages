@@ -22,6 +22,8 @@
 # answer of each question (--noconfirm), which is not always "yes": a conflict fails, it is
 # never forced. Never `-Sy` without `-u`. No snapshot here: snap-pac makes them.
 #
+# The AUR's names: ${XDG_CACHE_HOME:-~/.cache}/nagi/aur-names, a day old at most when it can be renewed.
+#
 # Log: $NAGI_STATE_DIR/install.log. NAGI_SUDO_KEEPALIVE (tests): seconds between two renewals
 # of sudo's ticket (50). NAGI_SYSROOT (tests) stands in for / where modules are read.
 
@@ -42,8 +44,13 @@ unset LANGUAGE
 die() { echo "nagi: $*" >&2; exit 1; }
 usage() { die "usage: nagi install package|aur [name…] | nagi remove package [name…] | nagi remove app <desktop-id> | nagi update aur [name…] | nagi update firmware"; }
 
-WORK="" KEEPALIVE=""
+WORK="" KEEPALIVE="" FETCH="" PART=""
 cleanup() {
+  if [[ -n $FETCH ]]; then
+    kill "$FETCH" 2>/dev/null
+    wait "$FETCH" 2>/dev/null
+    rm -f -- "$PART"
+  fi
   [[ -z $KEEPALIVE ]] || kill "$KEEPALIVE" 2>/dev/null
   [[ -z $WORK ]] || rm -rf -- "$WORK"
 }
@@ -481,10 +488,65 @@ plan_line() {
   printf 'download %s · on disk %s\n' "$(human "$download")" "$(human "$(installed_size "${!coming[@]}")")"
 }
 
-aur_pick() { # aur_pick <title> <verb>
-  ui_pick "$1" "$2" --nth=1 --tiebreak=begin,index "${PREVIEW[@]}" --keys="${KEYS/alt-p/alt-b PKGBUILD · alt-p}" \
+aur_pick() { # aur_pick <title> <verb> [fzf options…]
+  local title=$1 verb=$2
+  shift 2
+  ui_pick "$title" "$verb" "$@" --nth=1 --tiebreak=begin,index "${PREVIEW[@]}" --keys="${KEYS/alt-p/alt-b PKGBUILD · alt-p}" \
     --bind="$(preview_keys aur '{1} {2..}')" --preview="$ME _preview aur {1} {2..}" \
     --bind="alt-b:transform:if [[ \$FZF_PREVIEW_LABEL == *PKGBUILD* ]]; then $(preview_as Info "aur {1} {2..}"); else $(preview_as PKGBUILD "pkgbuild {1}"); fi"
+}
+
+# The AUR's names, kept so that the search opens at once (yay takes seconds to get them: 130 000 names)
+AUR_NAMES="${XDG_CACHE_HOME:-$HOME/.cache}/nagi/aur-names"
+
+# aur_whole <new list>: is it all there? A cut download may end well: names only, a last line that ends, and
+# not much shorter than the list it replaces (one not renewed for a month has no say)
+aur_whole() {
+  local new old
+  [[ -s $1 && -z $(tail -c 1 "$1") ]] || return 1
+  new=$(LC_ALL=C awk '!/^[A-Za-z0-9@_+][A-Za-z0-9@._+-]*$/ { bad = 1; exit } END { print bad ? 0 : NR }' "$1")
+  ((new > 0)) || return 1
+  [[ -s $AUR_NAMES && -z $(find "$AUR_NAMES" -mtime +30) ]] || return 0
+  old=$(wc -l <"$AUR_NAMES")
+  ((new * 10 >= old * 9))
+}
+
+# aur_fetch: gets the list in the background, into a file of its own that takes the old one's place only when
+# it is whole. How it went: $WORK/aur-status (0 a new list), what the helper said: $WORK/aur-errors.
+# It ends with this script (cleanup), and its file goes
+aur_fetch() {
+  local dir=${AUR_NAMES%/*}
+  mkdir -p "$dir" || return 1
+  # left by a run that was killed outright
+  find "$dir" -maxdepth 1 -name 'aur-names.part.*' -mmin +60 -delete 2>/dev/null
+  PART=$(mktemp "$dir/aur-names.part.XXXXXX") || return 1
+  (
+    helper=''
+    trap '[[ -z $helper ]] || kill "$helper" 2>/dev/null; exit 143' TERM HUP
+    setpriv --pdeathsig TERM -- "$HELPER" -Slqa >"$PART" 2>"$WORK/aur-errors" &
+    helper=$!
+    status=0
+    wait "$helper" || status=$?
+    if ((status == 0)); then
+      if aur_whole "$PART"; then mv -f -- "$PART" "$AUR_NAMES" || status=1
+      else status=1; echo "error: the list came incomplete" >>"$WORK/aur-errors"
+      fi
+    fi
+    ((status == 0)) || rm -f -- "$PART"
+    echo "$status" >"$WORK/aur-status.new" && mv "$WORK/aur-status.new" "$WORK/aur-status"
+  ) </dev/null >/dev/null 2>&1 &
+  FETCH=$!
+}
+
+# the list for fzf, what is installed dimmed; with no list yet, once it came (or could not)
+aur_rows() {
+  if [[ ! -s $AUR_NAMES ]]; then
+    while [[ ! -e $WORK/aur-status ]] && kill -0 "$FETCH" 2>/dev/null && kill -0 $$ 2>/dev/null; do sleep 0.05; done
+  fi
+  [[ -s $AUR_NAMES ]] || return 0
+  # -Qq, not -Qmq: five times faster, and a name of the AUR that is installed is installed
+  pacman -Qq 2>/dev/null | awk 'FILENAME == "-" { have[$1] = 1; next }
+    { if ($1 in have) printf "\033[2m%-44s installed\033[0m\n", $1; else print $1 }' - "$AUR_NAMES"
 }
 
 install_aur() {
@@ -495,14 +557,22 @@ install_aur() {
   work_dir
   take_names "$@"
   if ((!$#)); then
-    "$HELPER" -Slqa >"$WORK/names" 2>"$ERRORS"
-    if [[ ! -s $WORK/names ]]; then
+    local -a loading=()
+    if [[ ! -s $AUR_NAMES ]]; then
+      aur_fetch || die "cannot write to ${AUR_NAMES%/*}"
+      # the search is there at once and says so; no list in the end: it closes, and why is said below
+      loading=(--header="Loading the AUR's list…" --bind='enter:accept-non-empty'
+        --bind="load:transform:if [[ -s $(printf %q "$AUR_NAMES") ]]; then echo 'change-header()'; else echo abort; fi")
+    elif [[ -n $(find "$AUR_NAMES" -mmin +1440) ]]; then
+      # shown as it is, renewed meanwhile for the next time; it fails (no network): this one stays
+      aur_fetch || true
+    fi
+    picked=$(aur_pick "$(ui_title Install "AUR Package")" install "${loading[@]}" < <(aur_rows)) || status=$?
+    if ((status)) && [[ ! -s $AUR_NAMES && -e $WORK/aur-status ]]; then
+      cat "$WORK/aur-errors" >"$ERRORS"
       echo "The AUR's list did not come: $(reason)"
       return 1
     fi
-    pacman -Qmq >"$WORK/foreign" 2>/dev/null
-    picked=$(aur_pick "$(ui_title Install "AUR Package")" install \
-      < <(awk 'FILENAME == ARGV[1] { have[$1] = 1; next } { if ($1 in have) printf "\033[2m%-44s installed\033[0m\n", $1; else print $1 }' "$WORK/foreign" "$WORK/names")) || status=$?
     answered "$status"
     mapfile -t NAMES < <(awk '{ print $1 }' <<<"$picked")
   fi

@@ -312,6 +312,13 @@ resize, and Ghostty resizes as it opens): its own header and footer are indented
 the rest on `/dev/tty`, run by fzf on `start,resize,multi`, and puts the cursor back. The bottom's rows are
 reserved when it opens; under 16 rows there is no line.
 
+**The AUR's list** (52a). `yay -Slqa` takes about 2 s (130 000 names), and the search waited for it. The names are kept in
+`${XDG_CACHE_HOME:-~/.cache}/nagi/aur-names`: shown at once, renewed in the background when more than a day old (for the next
+time), with no request when newer. None kept: the search opens at once with "Loading the AUR's list…" and fills when it comes; it
+closes with the reason when it does not. No network: the kept one. The new list goes into a file of its own and replaces the old one
+only when it is whole (`aur_whole`: only names, a last line that ends, 90 % of the old one's length at least, unless that one
+is a month old). The window closed: the helper ends and its file goes. A name that left the AUR is said after the choice ("not in the AUR").
+
 **The preview** (`preview`, `details` in `nagi-packages`). One view at a time and the label says which: *Info* (name, version,
 origin, description, then only Size / Needs / Optional / Website, for the AUR Trust / Needs / Website, to remove Size / Used by),
 *All details* (alt-i, pacman's own output) and, for the AUR, *PKGBUILD* (alt-b); the same key goes back. No empty field; Needs and
@@ -361,7 +368,7 @@ it the two shims run the real ones, for nested.
 
 **No test changes the real Wi-Fi, Bluetooth, audio, power profile, time zone, mimeapps or
 Hyprland** (`safety.md`). `tests/fake-bin/` has one shim per tool above (nmcli, rfkill,
-bluetoothctl, wpctl, pactl, powerprofilesctl, upower, timedatectl, xdg-mime, xdg-settings, and pacman, paru, yay, sudo, systemctl, gsettings, dconf for `install.md`,
+bluetoothctl, gdbus (BlueZ's signals only, 52a), wpctl, pactl, powerprofilesctl, upower, timedatectl, xdg-mime, xdg-settings, and pacman, paru, yay, sudo, systemctl, gsettings, dconf for `install.md`,
 snapper, checkupdates, df, pkexec for the update, and fzf, gum, fwupdmgr, curl for the installers);
 each runs `tests/fake-system.mjs`, which answers as much as `bin/nagi` asks from a state
 file and appends `{ tool, args }` to a log (stdin, where a password goes, is never logged).
@@ -395,11 +402,11 @@ file and appends `{ tool, args }` to a log (stdin, where a password goes, is nev
 - Nested: `nagi-dev nested start --fake-system` puts fake-bin first in `PATH` of the nested
   Hyprland, its shell and `nested run`, with `NAGI_FAKE_SYSTEM=$XDG_RUNTIME_DIR/nagi-dev/nested/fake-system`
   and `NAGI_APP_DIRS`. The shell's own services (PipeWire volume in the bar, UPower,
-  Bluetooth applet) still read the real system: only what goes through `nagi` is fake. The
+  Networking) still read the real system: only what goes through `nagi` is fake. The
   Wi-Fi and Bluetooth PANELS (35b) read and act only through `nagi wifi` / `nagi bluetooth`,
   so in nested with `--fake-system` they show and change the fake state (the Wi-Fi model's live part,
-  `services/Wifi.qml`, reads the fake's `state.json` there: edit it to drop the connection); their bar icons
-  still read the real one (draw a state with `settings.simulate`, `applets/README.md`).
+  `services/Wifi.qml`, reads the fake's `state.json` there: edit it to drop the connection); the Bluetooth icon and
+  OSD read the fake too since 52a, `services/BluetoothPower`; the Wi-Fi icon still reads the real one (draw a state with `settings.simulate`, `applets/README.md`).
 - `tests/fake-session/`: qs, quickshell, hyprctl, uwsm, app2unit, for `nagi shell restart`
   and `nagi-update` (`assertSessionFakes`). Apart from `fake-bin`: a nested session needs
   the real ones. The only processes those tests signal are sleepers they start.

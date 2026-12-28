@@ -261,7 +261,7 @@ function rfkill() {
 function bluetoothctl() {
   const b = st.bluetooth
   const yes = v => v ? "yes" : "no"
-  if (!b.adapter) return out("No default controller available")
+  if (!b.adapter || b.stopped) return out("No default controller available")
   if (args.length === 0) return btInteractive()
   if (args[0] === "--timeout" && is("--timeout", args[1], "scan", "on")) return btScan(Number(args[1]) || 10)
   const dev = () => b.devices.find(d => d.address.toUpperCase() === String(args[1]).toUpperCase())
@@ -574,6 +574,7 @@ function dconf() {
 //   any of them: desc, url, optional (lines "name: what for"), info (more or other fields of -Si / -Qi, whole lines)
 //   owners file → package (else: the installed package named as the program)
 // Failures: a package's fails (what pacman says on stderr), st.offline, st.pkgLocked,
+// st.aurListMs (the AUR's list takes that long), st.aurCut ("error", "quiet", "line": cut, and how it ends),
 // st.togetherFails (a transaction of several), st.syuConflict (-Syu with --noconfirm), st.sudoDenied
 const PKGDB = {
   sync: [
@@ -701,7 +702,15 @@ function packageDb() {
   if (letters === "-S" && flags.includes("l")) {
     if (aur && flags.includes("a")) {
       if (st.offline) err("Get \"https://aur.archlinux.org/packages.gz\": dial tcp: lookup aur.archlinux.org: no such host")
-      return out(db.aur.map(p => p.name).join("\n"))
+      const names = db.aur.map(p => p.name).join("\n") + "\n"
+      if (st.aurListMs) logEvent({ event: "aur list", pid: process.pid })
+      sleep(st.aurListMs || 0)
+      // a download cut in the middle: a part of it, ending badly, or well ("quiet")
+      if (st.aurCut) {
+        fs.writeSync(1, names.slice(0, st.aurCut === "line" ? names.indexOf("\n") + 1 : names.length - 4))
+        return st.aurCut === "error" ? err("unexpected EOF") : undefined
+      }
+      return out(names.trimEnd())
     }
     return out(db.sync.map(p => [p.repo, p.name, p.version, inst[p.name] ? "[installed]" : ""].join(" ").trim()).join("\n"))
   }
@@ -1030,6 +1039,28 @@ function events(line) {
   }, 200)
 }
 
+// `gdbus monitor --system --dest org.bluez` (services/BluetoothPower): a line for each change of the state's
+// adapter and its power (bluetooth.stopped: BlueZ isn't there). Any other gdbus call is the real one's (fake-bin/gdbus)
+function gdbus() {
+  const at = "/org/bluez/hci0", owned = () => !st.bluetooth.stopped
+  const was = () => { try { st = load() } catch (e) {} return { up: owned(), adapter: !!st.bluetooth.adapter, on: !!st.bluetooth.powered } }
+  const name = up => out("The name org.bluez " + (up ? "is owned by :1.5" : "does not have an owner"))
+  let last = was()
+  out("Monitoring signals from all objects owned by org.bluez")
+  name(last.up)
+  process.on("SIGTERM", () => process.exit(0))
+  setInterval(() => {
+    if (process.ppid === 1) process.exit(0)
+    const now = was()
+    if (now.up !== last.up) name(now.up)
+    if (now.adapter !== last.adapter) out(now.adapter
+      ? "/: org.freedesktop.DBus.ObjectManager.InterfacesAdded (objectpath '" + at + "', {'org.bluez.Adapter1': {'Powered': <" + now.on + ">}})"
+      : "/: org.freedesktop.DBus.ObjectManager.InterfacesRemoved (objectpath '" + at + "', ['org.bluez.Adapter1'])")
+    else if (now.on !== last.on) out(at + ": org.freedesktop.DBus.Properties.PropertiesChanged ('org.bluez.Adapter1', {'Powered': <" + now.on + ">}, @as [])")
+    last = now
+  }, 100)
+}
+
 const ago = hours => new Date(Date.now() - hours * 3600000).toISOString()
 
 function docker() {
@@ -1147,6 +1178,8 @@ function fzf() {
   const text = fs.readFileSync(0, "utf8")
   const lines = (args.includes("--ansi") ? text.replace(/\x1b\[[0-9;]*m/g, "") : text).split("\n").filter(Boolean)
   logEvent({ event: "offered", lines })
+  // closed by its own load bind, as the real one would (the AUR's list that did not come)
+  if (!lines.length && args.some(a => /^--bind=load:transform:.*abort/.test(a))) process.exit(130)
   const a = [answer()].flat()   // one word: ui_choose's
   const hit = a.map(n => lines.find(l => l.split(/\s+/)[0] === n || l.split("\t").some(f => f.trim() === n)))
   if (hit.includes(undefined)) die("fake fzf: not in the list: " + a, 98)
@@ -1187,6 +1220,6 @@ function curl() {
 // there to be found (the applets' `requires`); a call is only logged
 function present() {}
 
-const tools = { chwd, loginctl, getent, chsh, fzf, gum, fwupdmgr, curl, docker, tailscale, ss, gh, lsblk, udisksctl, localsend: present, claude: present, ssh: present, checkupdates, snapper, df, pkexec, qs, quickshell: qs, hyprctl, uwsm, app2unit, "notify-send": notifySend, pacman, paru: pacman, yay: pacman, gsettings, dconf, sudo, systemctl, nmcli, rfkill, bluetoothctl, wpctl, pactl, powerprofilesctl, upower, timedatectl, "xdg-mime": xdgMime, "xdg-settings": xdgSettings }
+const tools = { gdbus, chwd, loginctl, getent, chsh, fzf, gum, fwupdmgr, curl, docker, tailscale, ss, gh, lsblk, udisksctl, localsend: present, claude: present, ssh: present, checkupdates, snapper, df, pkexec, qs, quickshell: qs, hyprctl, uwsm, app2unit, "notify-send": notifySend, pacman, paru: pacman, yay: pacman, gsettings, dconf, sudo, systemctl, nmcli, rfkill, bluetoothctl, wpctl, pactl, powerprofilesctl, upower, timedatectl, "xdg-mime": xdgMime, "xdg-settings": xdgSettings }
 if (!tools[tool]) die("fake-system: unknown tool " + tool, 2)
 tools[tool]()

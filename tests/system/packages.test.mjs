@@ -5,7 +5,7 @@ import { assertFakes, fakeBin } from "../fake-guard.mjs"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { spawn, spawnSync } from "node:child_process"
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, readdirSync, symlinkSync } from "node:fs"
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, readdirSync, symlinkSync, utimesSync } from "node:fs"
 import { tmpdir, release } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -76,7 +76,8 @@ test("install package: the search, one question, one transaction, the password o
 test("fzf gets the keys, the preview and the marks", t => {
   const s = setup(t)
   s.run(["install", "aur"], ["cancel"])
-  const args = s.log().find(c => c.tool === "fzf" && c.args).args
+  s.run(["install", "aur"], ["cancel"])   // with a list kept: the first time it says it is loading
+  const args = s.log().findLast(c => c.tool === "fzf" && c.args).args
   for (const a of ["--multi", "--pointer=■ ", "--marker=✓ ", "--highlight-line", "--ansi"]) assert.ok(args.includes(a), a)
   // the marked ones and the keys are drawn under the preview, not by fzf in its list
   assert.ok(!args.some(a => /^--(header|footer)/.test(a)) && args.some(a => /^--margin=1,0,\d,0$/.test(a)))
@@ -270,6 +271,114 @@ test("AUR: a conflict, a name of the repositories, one that is nowhere", t => {
   assert.match(r.stdout, /test-font-git: conflict: test-font-git and fastfetch are in conflict/)
   assert.match(r.stdout, /btop: not in the AUR, it is in the repositories: nagi install package btop/)
   assert.match(r.stdout, /nowhere: not in the AUR\n/)
+})
+
+// the AUR's list, kept (52a)
+const names = s => join(s.env.HOME, ".cache/nagi/aur-names")
+const keep = (s, list, hours = 0) => {
+  mkdirSync(join(s.env.HOME, ".cache/nagi"), { recursive: true })
+  writeFileSync(names(s), list)
+  const at = Date.now() / 1000 - hours * 3600
+  utimesSync(names(s), at, at)
+}
+const kept = s => existsSync(names(s)) ? readFileSync(names(s), "utf8") : null
+const inCache = s => readdirSync(join(s.env.HOME, ".cache/nagi"))
+const LIST = "nagi-test-tool\nzen-browser-bin\ntest-font-git\n"
+const offered = s => s.log().filter(x => x.event === "offered").at(-1).lines.map(l => l.split(/\s+/)[0])
+const asks = s => s.calls().filter(c => c === "yay -Slqa").length
+const alive = pid => { try { process.kill(pid, 0); return !/^State:\tZ/m.test(readFileSync(`/proc/${pid}/status`, "utf8")) } catch { return false } }
+async function until(check, what) {
+  for (const end = Date.now() + 15000; Date.now() < end; await new Promise(r => setTimeout(r, 50))) { const v = check(); if (v) return v }
+  assert.fail(what)
+}
+
+test("AUR's list: the first time it says it is loading, then it is kept and shown with no request", t => {
+  const s = setup(t)
+  assert.equal(s.run(["install", "aur"], [["test-font-git"], "yes"]).status, 0)
+  const first = s.log().find(c => c.tool === "fzf" && c.args).args
+  assert.ok(first.includes("--header=Loading the AUR's list…") && first.includes("--bind=enter:accept-non-empty"))
+  assert.equal(kept(s), LIST)
+  assert.deepEqual(inCache(s), ["aur-names"])
+  s.run(["install", "aur"], ["cancel"])
+  const again = s.log().findLast(c => c.tool === "fzf" && c.args).args
+  assert.ok(!again.some(a => /^--header/.test(a)))
+  assert.deepEqual(offered(s), LIST.trim().split("\n"))
+  assert.match(s.log().findLast(x => x.event === "offered").lines[0], /^nagi-test-tool +installed$/)
+  assert.equal(asks(s), 1)
+})
+
+test("AUR's list: older than a day it is shown as it is and renewed behind; a cut one never replaces it", async t => {
+  const old = "gone-tool\nzen-browser-bin\ntest-font-git\n"
+  const s = setup(t)
+  keep(s, old, 23)
+  s.run(["install", "aur"], ["cancel"])
+  assert.equal(asks(s), 0, "23 hours: no request")
+  keep(s, old, 25)
+  // a name that left the AUR since: said after the choice, the other one goes in
+  const r = s.run(["install", "aur"], [["gone-tool", "test-font-git"], "yes"])
+  assert.deepEqual(offered(s)[0], "gone-tool")
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /gone-tool: not in the AUR/)
+  assert.ok(s.installed().includes("test-font-git"))
+  assert.equal(asks(s), 1)
+  assert.equal(kept(s), LIST)
+  // much shorter than the one kept: not believed, unless that one is a month old
+  keep(s, LIST + LIST.replaceAll("\n", "-x\n"), 48)
+  s.run(["install", "aur"], [["test-font-git"], "yes"])
+  assert.equal(kept(s).split("\n").length, 7)
+  keep(s, kept(s), 32 * 24)
+  s.run(["install", "aur"], [["test-font-git"], "yes"])
+  assert.equal(kept(s), LIST)
+
+  for (const [cut, list] of [["error", LIST], ["quiet", LIST], ["line", LIST]]) {
+    s.change(st => { st.aurCut = cut })
+    keep(s, list, 48)
+    // long enough for the renewal to end: it asks what the package is, then waits for the answer
+    s.run(["install", "aur"], [["test-font-git"], "yes"])
+    assert.equal(kept(s), list, cut)
+    assert.deepEqual(inCache(s), ["aur-names"], cut)
+  }
+})
+
+test("AUR's list, no network: the one kept; with none, why, and nothing is left", t => {
+  const s = setup(t, st => { st.offline = true })
+  const none = s.run(["install", "aur"], [])
+  assert.equal(none.status, 1)
+  assert.match(none.stdout, /The AUR's list did not come: no network/)
+  assert.deepEqual(inCache(s), [])
+  keep(s, LIST, 72)
+  const r = s.run(["install", "aur"], [["test-font-git"]])
+  assert.deepEqual(offered(s), LIST.trim().split("\n"))
+  assert.match(r.stdout, /test-font-git: no network/)
+  assert.equal(kept(s), LIST)
+  // cut, and none kept
+  const cut = setup(t, st => { st.aurCut = "quiet" })
+  assert.match(cut.run(["install", "aur"], []).stdout, /did not come: error: the list came incomplete/)
+  assert.deepEqual(inCache(cut), [])
+})
+
+test("AUR's list: the window closed in the middle leaves no process and no piece of a file", async t => {
+  for (const [signal, list] of [["SIGHUP", null], ["SIGTERM", null], ["SIGHUP", LIST], ["SIGKILL", LIST]]) {
+    const s = setup(t, st => { st.aurListMs = 30000 })
+    if (list) keep(s, list, 48)
+    writeFileSync(s.answers, "[]")
+    // its own group, as a terminal's; with a list kept the search is open and waits for a key
+    const bin = join(s.dir, "bin")
+    mkdirSync(bin)
+    writeFileSync(join(bin, "fzf"), "#!/bin/sh\ncat >/dev/null\necho $$ >" + join(s.dir, "fzf") + "\nexec sleep 30\n", { mode: 0o755 })
+    const child = spawn(join(repo, "bin/nagi-packages"), ["install", "aur"], { env: { ...s.env, PATH: bin + ":" + s.env.PATH }, detached: true, stdio: "ignore" })
+    const ended = new Promise(r => child.on("exit", r))
+    const yay = (await until(() => s.log().find(e => e.event === "aur list"), "yay never started")).pid
+    if (list) await until(() => existsSync(join(s.dir, "fzf")), "the search did not open")
+    assert.ok(alive(yay))
+    process.kill(-child.pid, signal)
+    await ended
+    await until(() => !alive(yay), signal + ": yay is still there")
+    await until(() => spawnSync("pgrep", ["-g", String(child.pid)]).status === 1, signal + ": something is left")
+    assert.equal(kept(s), list)
+    // killed outright, nobody could tidy up: the next search does, when it is an hour old
+    if (signal !== "SIGKILL") assert.deepEqual(inCache(s), list ? ["aur-names"] : [], signal)
+  }
 })
 
 test("cancelled in every screen: 130 and nothing done", t => {
