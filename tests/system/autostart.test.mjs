@@ -56,3 +56,18 @@ test("nested: its private bus only, no systemd, no Vicinae server", { skip: !lua
   assert.ok(!c.some(l => l.startsWith("systemctl")))
   assert.ok(!s.commands.some(x => x.includes("vicinae")))
 })
+
+test("the first login: nagi welcome, only while install.sh's mark is there, never nested", { skip: !lua }, t => {
+  const s = setup(t, {}), c = s.commands.filter(x => x.includes("welcome"))
+  assert.equal(c.length, 1)
+  assert.match(c[0], /first-login" \] && exec '\S+\/bin\/nagi' welcome _first$/)
+  const dir = mkdtempSync(join(tmpdir(), "nagi-autostart-mark-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  // without the mark nothing is run at all
+  const r = spawnSync("sh", ["-c", c[0].replace(/exec .*/, "echo opens")], { env: { PATH: "/usr/bin", HOME: dir }, encoding: "utf8" })
+  assert.equal(r.stdout, "")
+  mkdirSync(join(dir, ".local/state/nagi"), { recursive: true })
+  writeFileSync(join(dir, ".local/state/nagi/first-login"), "")
+  assert.equal(spawnSync("sh", ["-c", c[0].replace(/exec .*/, "echo opens")], { env: { PATH: "/usr/bin", HOME: dir }, encoding: "utf8" }).stdout, "opens\n")
+  assert.ok(!setup(t, { NAGI_NESTED: "1", NAGI_SHELL_LOG: "/dev/null" }).commands.some(x => x.includes("welcome")))
+})

@@ -66,11 +66,19 @@ local check_monitord = "sleep 10; command -v hyprmoncfgd >/dev/null 2>&1 "
   .. "&& ! systemctl --user --quiet is-active hyprmoncfgd.service "
   .. "&& notify-send -a Nagi 'hyprmoncfgd is not running' 'systemctl --user enable --now hyprmoncfgd'"
 
+-- THE FIRST LOGIN
+-- ───────────────
+-- After a new installation install.sh leaves this file: `nagi welcome` opens once the bar and the
+-- dock are there, until the person decides (docs/agents/system.md). Never in the nested session.
+local welcome = "[ -e \"${NAGI_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nagi}/first-login\" ] && exec "
+  .. sh_quote(root .. "/bin/nagi") .. " welcome _first"
+
 hl.on("hyprland.start", function()
   -- in this order, in one shell: the environment first, then what starts with it
   hl.exec_cmd(export_env .. polkit .. start_shell)
   hl.exec_cmd(persist)
   if os.getenv("NAGI_NESTED") ~= "1" then
     hl.exec_cmd(check_monitord)
+    hl.exec_cmd(welcome)
   end
 end)

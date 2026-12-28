@@ -57,7 +57,7 @@ test("the whole way: facts, Details, the password once, the steps, Restart now",
   assert.match(x.screen.text, /install\.log[\s\S]*ctrl\+c stops/)
   fits(x)
   await at(x, /Restart now/)
-  assert.match(x.screen.text, /Nagi +Installed[\s\S]*ok +Login screen[\s\S]*nagi apps setup[\s\S]*nagi login-shell setup/)
+  assert.match(x.screen.text, /Nagi +Installed[\s\S]*ok +Login screen[\s\S]*nagi welcome/)
   fits(x); plain(x)
   assert.equal(s.calls().filter(c => /^sudo -v/.test(c)).length, 1)
   assert.ok(!s.state().rebooted)

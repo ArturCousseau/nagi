@@ -775,6 +775,12 @@ function pacman() {
   // install.sh: the update with what is missing. st.slowMs: in small steps, ends well on Ctrl+C (INT)
   if (is("-Syu") && args.includes("--") || args[0] === "-S" && args.includes("yay") && args.includes("--")) {
     const names = args.slice(args.indexOf("--") + 1)
+    if (st.syuFails) die("error: failed retrieving file 'core.db'", 1)
+    // nagi update: the updates and the new packages, together
+    if (tool !== "pacman" || u.repo.length) {
+      for (const line of u.repo.concat(tool === "pacman" ? [] : u.aur)) v[line.split(" ")[0]] = line.split(" ")[3]
+      st.updates = { repo: [], aur: tool === "pacman" ? u.aur : [] }
+    }
     if (st.repoFails) die("error: failed retrieving file 'extra.db' from mirror.test : Could not resolve host: mirror.test\nerror: failed to synchronize all databases (failed to retrieve some files)", 1)
     if (names.includes("yay") && st.noYay) die("error: target not found: yay", 1)
     out(":: Synchronizing package databases...")
@@ -897,6 +903,10 @@ function qs() {
 }
 
 function hyprctl() {
+  // the layers on the screen: st.layers, their namespaces; the running binds: none
+  if (args[0] === "layers") return out(JSON.stringify({ "DP-1": { levels: { 2: (st.layers || []).map(namespace => ({ namespace })) } } }))
+  if (args[0] === "binds") return out("[]")
+  if (args[0] === "reload") return out("ok")
   if (args[0] !== "version") die("fake hyprctl: not faked: " + args.join(" "), 2)
   if (st.hyprDown) die("Couldn't connect to socket", 1)
   out("Hyprland (fake)")
@@ -908,6 +918,9 @@ function uwsm() {
 
 function app2unit() {}
 
+// only logged
+function notifySend() {}
+
 // the login shell: st.loginShell. getent knows only this user; chsh: st.chshDenied (a wrong password)
 function getent() {
   const me = os.userInfo()
@@ -916,8 +929,10 @@ function getent() {
 }
 
 function chsh() {
-  if (st.chshDenied) die("Password: chsh: PAM: Authentication failure")
-  if (args[0] !== "-s" || args.length !== 2) die("chsh: unexpected arguments")
+  // root's (sudo chsh -s <shell> <user>) asks for nothing
+  const root = process.env.NAGI_FAKE_ROOT === "1"
+  if (st.chshDenied && !root) die("Password: chsh: PAM: Authentication failure")
+  if (args[0] !== "-s" || args.length !== (root ? 3 : 2) || (root && args[2] !== os.userInfo().username)) die("chsh: unexpected arguments")
   if (st.chshDies) process.kill(process.pid, "SIGINT")
   st.loginShell = args[1]
   save()
@@ -943,7 +958,8 @@ function sudo() {
   }
   const what = path.basename(args[0]), root = process.env.NAGI_SYSROOT
   let command = null
-  if (["pacman", "chwd", "systemctl", "snapper"].includes(args[0])) command = [process.execPath, process.argv[1], ...args]
+  if (args[0] === "chsh") process.env.NAGI_FAKE_ROOT = "1"
+  if (["pacman", "chwd", "systemctl", "snapper", "chsh"].includes(args[0])) command = [process.execPath, process.argv[1], ...args]
   else if (st.root && ["install", "tee", "cp", "greeter.sh"].includes(what)) {
     if (st.rootFails === what) die(what + ": cannot write: No space left on device")
     if (!root || !/^\/(tmp|var\/tmp|dev\/shm)\//.test(root)) die("fake sudo: no temporary NAGI_SYSROOT")
@@ -979,6 +995,7 @@ function systemctl() {
   if (verb === "show" && args.some(a => a.includes("NeedDaemonReload"))) return out(st.needDaemonReload ? "yes" : "no")
   if (verb === "show") return out(String(st.mainPid || 0))
   if (verb === "reload" || verb === "try-restart") return
+  if (verb === "is-system-running") return out(st.stopping ? "stopping" : "running")
   if (verb === "get-default") return out(st.defaultTarget || "graphical.target")
   if (verb === "set-default") { st.defaultTarget = units[0]; return save() }
   if (verb === "reboot") { st.rebooted = true; return save() }
@@ -990,6 +1007,8 @@ function systemctl() {
     for (const u of units) { add(s.enabled, u); if (now) add(s.active, u) }
     return save()
   }
+  // a shell that ends as it starts: while the file st.brokenShell is there
+  if (verb === "restart" && st.brokenShell && fs.existsSync(st.brokenShell)) { for (const u of units) drop(s.active, u); return save() }
   if (verb === "start" || verb === "restart") { for (const u of units) add(s.active, u); return save() }
   if (verb === "stop") { for (const u of units) drop(s.active, u); return save() }
   die("fake systemctl: not faked: " + args.join(" "), 2)
@@ -1165,6 +1184,6 @@ function curl() {
 // there to be found (the applets' `requires`); a call is only logged
 function present() {}
 
-const tools = { chwd, loginctl, getent, chsh, fzf, gum, fwupdmgr, curl, docker, tailscale, ss, gh, lsblk, udisksctl, localsend: present, claude: present, ssh: present, checkupdates, snapper, df, pkexec, qs, quickshell: qs, hyprctl, uwsm, app2unit, pacman, paru: pacman, yay: pacman, gsettings, dconf, sudo, systemctl, nmcli, rfkill, bluetoothctl, wpctl, pactl, powerprofilesctl, upower, timedatectl, "xdg-mime": xdgMime, "xdg-settings": xdgSettings }
+const tools = { chwd, loginctl, getent, chsh, fzf, gum, fwupdmgr, curl, docker, tailscale, ss, gh, lsblk, udisksctl, localsend: present, claude: present, ssh: present, checkupdates, snapper, df, pkexec, qs, quickshell: qs, hyprctl, uwsm, app2unit, "notify-send": notifySend, pacman, paru: pacman, yay: pacman, gsettings, dconf, sudo, systemctl, nmcli, rfkill, bluetoothctl, wpctl, pactl, powerprofilesctl, upower, timedatectl, "xdg-mime": xdgMime, "xdg-settings": xdgSettings }
 if (!tools[tool]) die("fake-system: unknown tool " + tool, 2)
 tools[tool]()

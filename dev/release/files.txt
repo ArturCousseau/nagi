@@ -47,6 +47,7 @@ bin/nagi-theme.mjs
 bin/nagi-trash.mjs
 bin/nagi-ui.sh
 bin/nagi-update
+bin/nagi-welcome.mjs
 install/greeter-files.sh
 install/greeter.sh
 install/hardware.sh

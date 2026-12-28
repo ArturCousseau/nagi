@@ -365,6 +365,7 @@
 #                                                 Zsh has Nagi's config
 #   nagi login-shell setup [--terminal]           choose it: Zsh with Nagi's config, or Fish or Bash as
 #                                                 they come; installs it, after one question
+#   nagi welcome [--terminal]                     both at once, in one go: what the first login opens
 #   nagi install package|aur [name…]              packages, from the repositories or the AUR: with
 #                                                 no name, a search (tab: several); asks once
 #   nagi install tui [command] [name]             a terminal program as an app of the launcher
@@ -2293,6 +2294,42 @@ update_last() {
   local file=${NAGI_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nagi}/last-update.json when
   need jq
   [[ -f $file ]] || die "update last: no nagi-update recorded yet"
+# nagi welcome: the first login (bin/nagi-welcome.mjs)
+cmd_welcome() {
+  local mark="$(record_state_dir)/first-login"
+  case "$#:${1:-}" in
+    0:) need node; NAGI_PATH="$NAGI_PATH" exec "$NAGI_PATH/bin/nagi-welcome.mjs" ;;
+    1:--terminal) need node; run_floating "nagi welcome" "$NAGI_PATH/bin/nagi" _hold "$NAGI_PATH/bin/nagi-welcome.mjs" ;;
+    1:_first) welcome_first "$mark" ;;
+    1:_closed) welcome_closed "$mark" ;;
+    *) die "usage: nagi welcome [--terminal]" ;;
+  esac
+}
+
+# at the login after a new installation (autostart.lua): once the bar and the dock are on the screen
+welcome_first() {
+  local i layers
+  [[ -e $1 && ${NAGI_NESTED:-} != 1 && ! -e $NAGI_PATH/.git ]] || return 0
+  # a shell that never comes doesn't take this with it
+  for ((i = 0; i < ${NAGI_WELCOME_WAIT:-60} * 2; i++)); do
+    layers=$(hyprctl layers -j 2>/dev/null || true)
+    [[ $layers != *'"nagi-bar"'* || $layers != *'"nagi-dock"'* ]] || break
+    sleep 0.5
+  done
+  cmd_welcome --terminal
+}
+
+# its window is gone. Closed by the person: that is "Later". The session ending closes it too, and then it
+# opens again at the next login: a moment later the compositor is gone, or systemd is stopping
+welcome_closed() {
+  sleep "${NAGI_WELCOME_SETTLE:-3}"
+  [[ -e $1 ]] || return 0
+  [[ $(systemctl is-system-running 2>/dev/null) != stopping && $(systemctl --user is-system-running 2>/dev/null) != stopping ]] || return 0
+  hyprctl version >/dev/null 2>&1 || return 0
+  rm -f -- "$1"
+  notify-send -a Nagi "Welcome to Nagi" "When you want it: nagi welcome, or Settings › Default apps." || true
+}
+
   when=$(jq -er .date "$file" 2>/dev/null) && when=$(short_date "$when") || die "update last: $file has no readable date"
   jq -r --arg d "$when" '"Last update \($d)" + (if .snapshot then " · snapshot #\(.snapshot)" else "" end)
     + (if (.smoke.result // "ok") != "ok" then " · its smoke test failed" else "" end)' "$file"
@@ -4052,6 +4089,7 @@ main() {
     snapshot) shift; cmd_snapshot "$@" ;;
     _hold) shift; hold "$@" ;;
     _first-terminal) first_terminal ;;
+    welcome) shift; cmd_welcome "$@" ;;
     menu) shift; cmd_menu "$@" ;;
     launcher) shift; cmd_launcher "$@" ;;
     clipboard) shift; cmd_clipboard "$@" ;;

@@ -77,7 +77,7 @@ test("the login screen: fails to install: stops; doesn't pass its test: not enab
   assert.match(r.stdout, /did not pass its test, so it is not turned on\.\n +log in here, then: uwsm start hyprland\.desktop/)
   assert.ok(!s.state().systemd.system.enabled.includes("greetd.service"))
   // the last try was before the first login still: the way on is told
-  assert.match(r.stdout, /nagi apps setup/)
+  assert.match(r.stdout, /nagi welcome/)
   writeFileSync(s.quickshell, good)
   s.set({ defaultTarget: "multi-user.target" })
   assert.equal((await s.install()).status, 0)

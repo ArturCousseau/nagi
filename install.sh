@@ -28,6 +28,8 @@ UNFINISHED=$STATE_DIR/install-unfinished
 BIN_LINK=$HOME/.local/bin/nagi
 HYPR_MAIN=$CONFIG_HOME/hypr/hyprland.lua
 USER_LUA=$CONFIG_HOME/hypr/user.lua
+# the first login after a new installation opens `nagi welcome` while this is there
+WELCOME=$STATE_DIR/first-login
 NAGI_CONFIG=$CONFIG_HOME/nagi
 UNIT_DIR=$CONFIG_HOME/systemd/user
 DESKTOP=$DATA_HOME/applications/nagi-settings.desktop
@@ -907,9 +909,11 @@ draw_end() {
     out "  Run the same command again: it goes on from there."
     out "  $(style dim "The whole output: $(home_path "$LOG")")"
   elif ((FIRST)); then
-    out "  After you log in, in a terminal (SUPER + Return):"
-    out "    nagi apps setup          the browser, the files, the editor..."
-    out "    nagi login-shell setup   the terminal's shell"
+    if welcomes; then out "  After you log in, Nagi asks for your apps and your terminal's shell."
+    else
+      out "  After you log in, in a terminal (SUPER + Return):"
+      out "    nagi welcome   your apps and your terminal's shell"
+    fi
   else
     out "  $(style dim "The whole output: $(home_path "$LOG")")"
   fi
@@ -941,6 +945,9 @@ if ((DRY)); then
   done
   exit 0
 fi
+# whoever works on Nagi from a clone opens it by hand
+welcomes() { [[ ! -e $REPO/.git ]]; }
+
 
 screen_open || true
 if ((${#STOPS[@]})); then
@@ -1023,3 +1030,5 @@ if [[ $CHOICE == "Restart now" ]]; then
   echo "  Restarting..."
   sudo systemctl reboot || systemctl reboot
 fi
+# the first login opens `nagi welcome`, once
+if ((FIRST)) && welcomes; then : >"$WELCOME"; fi

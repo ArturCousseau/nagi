@@ -45,7 +45,7 @@ test("a first installation: the order, nothing started, one snapshot; a second o
   assert.match(s.read("etc/systemd/logind.conf.d/50-nagi.conf"), /^HandlePowerKey=ignore$/m)
   assert.match(s.read("etc/pam.d/greetd"), /pam_gnome_keyring\.so auto_start/)
   assert.match(s.read("etc/greetd/config.toml"), /greeter-session/)
-  assert.match(r.stdout, /After you log in[\s\S]*nagi apps setup[\s\S]*nagi login-shell setup/)
+  assert.match(r.stdout, /After you log in[\s\S]*nagi welcome/)
   // the doctor has only what waits for the restart and for nagi apps setup
   assert.deepEqual((await s.doctor()).bad, ["browser warn", "default-apps warn", "clipboard warn", "service:NetworkManager fail", "snapshots warn", "greeter-state warn"])
 
