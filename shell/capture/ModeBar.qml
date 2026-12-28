@@ -2,8 +2,8 @@ import QtQuick
 import qs
 import qs.components
 
-// The selection layer's bar: region / window / screen · capture / record · audio and camera (record
-// only) · freeze · delay. Each chip is a click; its key is in CaptureWindow.
+// The selection layer's bar: region / window / screen · capture / record · audio (the system's), mic
+// and camera (record only) · freeze · delay. Each chip is a click; its key is in CaptureWindow.
 // layout.capture akane (44e): no fill on the chosen chips, the stamp after their name, dividers the
 // bar's height in color.line (ModeChip, BarDivider); capture.barInsetX more at the sides.
 Rectangle {
@@ -36,12 +36,22 @@ Rectangle {
     BarDivider {}
 
     ModeChip {
-      icon: "mic"
+      icon: "volume"
       text: "audio"
       available: Capture.record
       mark: true
       marked: Capture.record && Capture.audio
       onClicked: Capture.toggleAudio()
+    }
+
+    // with no microphone it says so, in its own name
+    ModeChip {
+      icon: Capture.micAvailable ? "mic" : "mic-off"
+      text: Capture.micAvailable ? "mic" : "no mic"
+      available: Capture.record && Capture.micAvailable
+      mark: Capture.micAvailable
+      marked: available && Capture.mic
+      onClicked: Capture.toggleMic()
     }
 
     ModeChip {
