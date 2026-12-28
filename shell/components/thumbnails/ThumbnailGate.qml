@@ -29,7 +29,7 @@ Singleton {
 
   function check(monitorName, callback) {
     root._pending = root._pending.concat([{ name: monitorName || "", callback: callback }])
-    if (!proc.running) proc.running = true
+    if (!proc.running && !tell.running && root._asked.length === 0) proc.running = true
   }
 
   function acquireLive() {
@@ -56,20 +56,37 @@ Singleton {
       id: out
     }
     onExited: code => {
-      const list = code === 0 ? Gate.parseMonitors(out.text) : null
-      const waiting = root._pending
+      root._answer = code === 0 ? Gate.parseMonitors(out.text) : null
+      root._asked = root._pending
       root._pending = []
-      for (const p of waiting) {
-        const r = Gate.check(list, p.name)
-        if (!r.ok) console.info("thumbnails: no capture: " + r.reason)
-        try {
-          p.callback(r.ok, r.reason)
-        } catch (e) {
-          console.warn("thumbnails: " + e)
-        }
-      }
-      // asked while this one ran: they need a fresh read
-      if (root._pending.length > 0) proc.running = true
+      tell.restart()
     }
+  }
+
+  // The answer is given from a turn of the event loop of its own, once what Hyprland sent
+  // meanwhile was read: a capture of a window it has just closed ends the whole connection, and the
+  // shell with it (0.57.2 makes no frame for it, then the frame's end is "invalid object").
+  property var _answer: null
+  property var _asked: []
+  Timer {
+    id: tell
+    interval: 1
+    // Qt queues the reading as an event of its own: behind it
+    onTriggered: Qt.callLater(root._tell)
+  }
+  function _tell() {
+    const waiting = root._asked
+    root._asked = []
+    for (const p of waiting) {
+      const r = Gate.check(root._answer, p.name)
+      if (!r.ok) console.info("thumbnails: no capture: " + r.reason)
+      try {
+        p.callback(r.ok, r.reason)
+      } catch (e) {
+        console.warn("thumbnails: " + e)
+      }
+    }
+    // asked while this one ran: they need a fresh read
+    if (root._pending.length > 0 && !proc.running && !tell.running) proc.running = true
   }
 }

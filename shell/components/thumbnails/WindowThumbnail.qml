@@ -14,9 +14,12 @@ import "js/gate.js" as Gate
 //              ThumbnailGate allows one more (settings.json thumbnails.maxLive); over the
 //              limit it takes one frame, as live false. Turning false gives the slot back
 //              at once (the view keeps showing; one new frame is taken)
+//   paused     true: no new frame is asked for (its window was told to close: ThumbnailGate)
 //   active     false = no capture held (no buffer, nothing asked)
 // Out: ready (a frame is there), sourceSize (the window's size in buffer px), refused(reason)
 // when the gate says no.
+//   fill       true: the picture fills this item whatever its proportion (the overview: the item
+//              is the window's own shape, and leads the picture while it is resized)
 // The picture is the window fitted inside this item, aspect kept, centred (letterbox:
 // nothing drawn around it). Never starts a capture the gate refuses (ThumbnailGate: the
 // output is there and on), so Hyprland 0.56 can't abort on it.
@@ -31,6 +34,8 @@ Item {
   property string monitor: ""
   property bool live: false
   property bool active: true
+  property bool paused: false
+  property bool fill: false
   property int retryInterval: 140
   property int retries: 6
 
@@ -57,6 +62,7 @@ Item {
     if (!root.live) root._releaseLive()
     root._schedule()
   }
+  onPausedChanged: if (!root.paused && !view.hasContent) root._schedule()
   Component.onCompleted: root._schedule()
   Component.onDestruction: root._releaseLive()
 
@@ -91,7 +97,7 @@ Item {
     const target = root._wayland
     ThumbnailGate.check(root.monitor, (ok, reason) => {
       // destroyed while the check ran (an overview strip cell that went away)
-      if (!root || target !== root._wayland || !root._wanted) return
+      if (!root || target !== root._wayland || !root._wanted || root.paused) return
       if (!ok) {
         root._stop()
         root.refused(reason || "gate")
@@ -126,7 +132,7 @@ Item {
     interval: root.retryInterval
     repeat: true
     onTriggered: {
-      if (view.hasContent || root._liveHeld || !root._allowed || ++root._tries >= root.retries) {
+      if (view.hasContent || root._liveHeld || !root._allowed || root.paused || ++root._tries >= root.retries) {
         stop()
         return
       }
@@ -138,15 +144,16 @@ Item {
     id: view
     readonly property var fit: Gate.fitSize(sourceSize.width, sourceSize.height, root.width, root.height)
     anchors.centerIn: parent
-    width: hasContent && fit.width > 0 ? fit.width : root.width
-    height: hasContent && fit.height > 0 ? fit.height : root.height
+    width: !root.fill && hasContent && fit.width > 0 ? fit.width : root.width
+    height: !root.fill && hasContent && fit.height > 0 ? fit.height : root.height
     captureSource: root._allowed ? root._wayland : null
-    live: root._allowed && root._liveHeld
+    live: root._allowed && root._liveHeld && !root.paused
     constraintSize: Qt.size(root.width, root.height)
     // the export failed (the window went away, the output changed): try the source again,
     // at most 3 times
     onStopped: {
-      if (!root._allowed || root._restarts >= 3) return
+      if (!root._allowed) return
+      if (root._restarts >= 3) return root._stop()
       root._restarts++
       console.info("thumbnails: capture stopped, again (" + root._restarts + ")")
       root._allowed = false
