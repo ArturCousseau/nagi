@@ -290,38 +290,15 @@ hl.bind("SUPER + M", hl.dsp.exec_cmd(sh_quote(root .. "/bin/nagi") .. " window m
 hl.bind("SUPER + ALT + SPACE", hl.dsp.exec_cmd(sh_quote(root .. "/bin/nagi") .. " launcher toggle nagi"),
   { description = "Nagi menu" })
 
--- alt-tab and overview. ALT let go: alt-tab switches. As default/hypr/bindings.lua: the
--- alt-tab keys watch the left ALT (keycode 64) until it is up, then write the release (41b)
--- the timer is made at the first alt-tab (one made while loading crashed --verify-config)
-local alt_watch
-local function watch_alt()
-  if alt_watch then
-    if not alt_watch:is_enabled() then alt_watch:set_enabled(true) end
-    return
-  end
-  alt_watch = hl.timer(function()
-    if hl.is_key_down(64) then return end
-    alt_watch:set_enabled(false)
-    hl.exec_cmd(sh_quote(root .. "/bin/nagi") .. " alttab release")
-  end, { timeout = 20, type = "repeat" })
-end
-for _, b in ipairs({
-  { "ALT + TAB", "alttab next", "Next window" },
-  { "ALT + SHIFT + TAB", "alttab prev", "Previous window" },
-  { "ALT + code:49", "alttab next --app", "Next window of this app" },
-  { "ALT + SHIFT + code:49", "alttab prev --app", "Previous window of this app" },
-  { "SUPER + CTRL + ALT + TAB", "overview toggle", "Overview" },
-}) do
-  local cmd = sh_quote(root .. "/bin/nagi") .. " " .. b[2]
-  if b[2]:sub(1, 6) == "alttab" then
-    hl.bind(b[1], function()
-      hl.exec_cmd(cmd)
-      watch_alt()
-    end, { description = b[3] })
-  else
-    hl.bind(b[1], hl.dsp.exec_cmd(cmd), { description = b[3] })
-  end
-end
+-- alt-tab and overview, by the same functions as default/hypr/bindings.lua
+nagi_path = root
+dofile(root .. "/default/hypr/switcher.lua")
+hl.bind("ALT + TAB", nagi_alttab(false, false), { description = "Next window" })
+hl.bind("ALT + SHIFT + TAB", nagi_alttab(true, false), { description = "Previous window" })
+hl.bind("ALT + code:49", nagi_alttab(false, true), { description = "Next window of this app" })
+hl.bind("ALT + SHIFT + code:49", nagi_alttab(true, true), { description = "Previous window of this app" })
+hl.bind("SUPER + CTRL + ALT + TAB", nagi_overview("SUPER + CTRL + ALT + TAB", false), { description = "Overview" })
+hl.bind("SUPER + CTRL + ALT + SHIFT + TAB", nagi_overview("SUPER + CTRL + ALT + SHIFT + TAB", true), { description = "Overview, previous workspace" })
 
 for i = 1, 5 do
   hl.bind("SUPER + ALT + " .. i, hl.dsp.focus({ workspace = tostring(i) }),

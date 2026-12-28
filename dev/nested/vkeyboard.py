@@ -13,7 +13,8 @@
 #
 # A step: `+alt` (press), `-alt` (release), `tab` (press and release), `sleep:<ms>`.
 # Keys: alt (ALT_L), shift (SHIFT_L), ctrl, super, tab, grave (code:49), return, escape, a
-# (a bind's letter: the launcher's SUPER + A).
+# (a bind's letter: the launcher's SUPER + A), the arrows, minus, equal, the digits, rsuper, ralt, f9.
+# NAGI_VKB_PAUSE: ms after each event (30). A layout where the right ALT is no modifier: use alt.
 # No dependencies: the wire protocol is written by hand, as in vpointer.py.
 
 import os
@@ -27,9 +28,10 @@ import time
 # evdev codes (linux/input-event-codes.h)
 KEYS = {"alt": 56, "shift": 42, "ctrl": 29, "super": 125, "tab": 15, "grave": 41,
         "return": 28, "escape": 1, "a": 30, "d": 32, "s": 31, "x": 45, "y": 21, "z": 44, "v": 47,
-        "backspace": 14, "space": 57}
+        "backspace": 14, "space": 57, "minus": 12, "equal": 13, "left": 105, "right": 106, "up": 103, "down": 108,
+        "rsuper": 126, "ralt": 100, "q": 16, "f9": 67, **{str(n % 10): n + 1 for n in range(1, 11)}}
 # the modifier masks of the US keymap (xkb: Shift 1, Control 4, Mod1 8, Mod4 64)
-MODS = {"alt": 8, "shift": 1, "ctrl": 4, "super": 64}
+MODS = {"alt": 8, "shift": 1, "ctrl": 4, "super": 64, "rsuper": 64, "ralt": 8}
 
 
 def die(msg):
@@ -136,15 +138,20 @@ def main(argv):
         wl.flush()
 
     held = 0
+    # NAGI_VKB_TIMES=1: when each key was sent (ms since the epoch), to measure against
+    times = os.environ.get("NAGI_VKB_TIMES") == "1"
+    pause = int(os.environ.get("NAGI_VKB_PAUSE", "30")) / 1000
 
     def key(name, pressed):
         nonlocal held
+        if times:
+            print("KEY", int(time.time() * 1000), ("+" if pressed else "-") + name, flush=True)
         wl.req(kb, 1, u(ms(), KEYS[name], 1 if pressed else 0))  # key
         if name in MODS:
             held = held | MODS[name] if pressed else held & ~MODS[name]
             wl.req(kb, 2, u(held, 0, 0, 0))  # modifiers(depressed, latched, locked, group)
         wl.flush()
-        time.sleep(0.03)
+        time.sleep(pause)
 
     for s in steps:
         if s.startswith("sleep:"):
