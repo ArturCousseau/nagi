@@ -114,9 +114,9 @@ test("a download that breaks leaves what was there", async t => {
 test("the script itself cut anywhere runs nothing", async t => {
   const s = machine(t)
   // every line's start, and every byte of the last line
-  const cuts = [...script.matchAll(/\n/g)].map(m => m.index + 1).filter((n, i) => i % 6 === 0 && n <= script.lastIndexOf("\nboot_nagi"))
-  const last = script.lastIndexOf("\nboot_nagi") + 1
-  for (let n = last - 3; n < last + "boot_nagi".length; n++) cuts.push(n)
+  const cuts = [...script.matchAll(/\n/g)].map(m => m.index + 1).filter((n, i) => i % 6 === 0 && n <= script.lastIndexOf("\n[[ -n"))
+  const last = script.lastIndexOf("\n[[ -n") + 1
+  for (let n = last - 3; n < script.lastIndexOf("boot_nagi") + "boot_nagi".length; n++) cuts.push(n)
   const all = await Promise.all(cuts.map(n => {
     writeFileSync(join(s.dir, "cut-" + n), script.slice(0, n))
     return s.start("bash", ["-c", `bash <"${join(s.dir, "cut-" + n)}"`], s.env)
