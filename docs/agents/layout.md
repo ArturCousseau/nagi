@@ -28,15 +28,16 @@ shell/
                          #   Identify + IdentifyWindow: `nagi monitor identify`
   notifications/         # toasts (Toasts: the window and stack, Toast: one card)
   dialogs/               # system dialogs + power menu (Dialogs: state, ConfirmDialog, PowerMenu)
-  services/              # singletons: Audio, Battery, Brightness, CapsLock, Notifications, Windows,
+  services/              # singletons: Audio, Battery, Brightness, CapsLock, Notifications, Windows, HyprlandState,
                          #   WorkspaceLabels, BluetoothPower (the bar, its panel and the OSD, 52a), AppIcons (an app's icon from the icon theme: the dock and the launcher), ScreenInsets (room a floating dock takes at a screen's bottom; `rest`: the dock's resting height, which the OSD reads), Airplane (rfkill state + events), Wifi (the panel's and Settings' one model), MainDisplay (the port of the main display)
     js/                  # audio.js: a device's most descriptive name; windows.js: minimize / restore logic; capture.js: screenshots and
                          #   recording (arguments, names, geometry, state). Pure (tested in Node)
-  windows/               # alt-tab and overview state (AltTab + AltTabWindow, AltTabCell; Overview)
-    js/                  # mru, alttab, layout, workspaces: pure (tests/windows/)
+  windows/               # alt-tab and overview state (AltTab + AltTabWindow, AltTabCell; Overview, Arrangement: Hyprland's
+                         #   geometry, swaps and resizes; Drawn: their times)
+    js/                  # mru, alttab, switcher (the keys' events), arrange, workspaces: pure (tests/windows/)
   capture/               # the screenshot / recording selection layer (Capture: state, CaptureWindow,
                          #   ModeBar, ModeChip, BarDivider, CaptureHint)
-  overview/              # the overview's view (OverviewWindow, OverviewWorkspace)
+  overview/              # the overview's view (OverviewWindow, OverviewCell, OverviewWorkspace)
   lock/                  # lock screen (Lock: state + PAM, LockScreen: session lock + demo window,
                          #   LockView: one screen, PasswordField: field + the line under it)
   idle/                  # idle stages (Idle: monitors, stages, logind backend; Dim: the dim layer)

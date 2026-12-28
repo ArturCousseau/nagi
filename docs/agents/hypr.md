@@ -89,6 +89,9 @@ Started once, by `autostart.lua`:
 drawn as one key cap only while the hyper scheme is in use: one of its six is on its HYPR key (`usesHyper`); else the three keys (49b).
 The launcher's keys go through the global `nagi_launcher("<ext[/cmd]>")` (47b2): an event on Hyprland's socket (`nagi-launcher,toggle,<key>`),
 no process. With no `nagi-*` layer (the shell is stopped) it runs the command and, if that fails, a Hyprland notification says so.
+Alt-tab's and the overview's keys go the same way (52c, `default/hypr/switcher.lua`, loaded by `bindings.lua`; `windows.md`). Its globals, also for `user.lua`:
+`nagi_alttab(back, app)`, `nagi_overview(keys, back)`, `nagi_focus("l")`, `nagi_swap("l")`, `nagi_resize(dx, dy)`, `nagi_power_menu()`: a bind of yours
+that focuses, swaps or resizes acts on the overview's selected window only through them. No timer is made while the config loads (`--verify-config` dumps core on one).
 
 Three ids have no key by default (49b): `browser-alt`, `window.close-alt`, `window.pseudo`.
 
@@ -125,6 +128,8 @@ and arrows). Keys `""`: no key until the user gives it one. SUPER + left button 
 
 - `<config>/keys.json`: `{ "<id>": { "keys": "SUPER + X" | "" (none), "on": false } }`. Only what
   differs from the default.
+- A bind that follows another (`follows` in `nagi_binds`): the overview's key with SHIFT. It has no id, goes where
+  `overview` goes, and gives way to anything else on that key (`bindings.lua`'s end, `follow` in `bin/nagi-keys.mjs`).
 - **One system (49b)**: the launcher's commands are binds like the others, id `ext/cmd`. Nagi's own are in
   `bindings.lua`, section LAUNCHER, with the manifest's name (a test compares them; a new command: a line there).
   One of another extension (the user's, an extra's) has no default and is only in `keys.json`; `keys.lua` then

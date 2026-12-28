@@ -24,7 +24,7 @@ overview, window thumbnails or captures, layer windows after a monitor scale cha
   exclusive keyboard, dim, card at the centre, key hints under it. It maps at once and stays
   transparent for `motion.altTabDelay` (`AltTab.shown`): a quick tap switches without drawing
   or capturing. One row; cells shrink from `alttab.cellWidth` to `cellMinWidth`, then it
-  scrolls, with half a cell peeking (`strip` / `scrollFor`). Live thumbnails (task 24c): the
+  scrolls, with half a cell peeking (`strip` / `scrollFor`). A cell appears with its icon and name at once, the picture when it comes. Live thumbnails (task 24c): the
   `thumbnails.maxLive` budget follows the selection, `ThumbnailGate.liveAround` (the selected
   one, then its neighbours, nearest first, the next before the previous; `gate.js`); the rest
   are one frame. A thumbnail that stops being live gives its slot back at once
@@ -32,65 +32,89 @@ overview, window thumbnails or captures, layer windows after a monitor scale cha
   Minimized ones are one frame (or the kept frame), dimmed and marked. `nagi alttab status`
   shows `live` (indices) and `liveRunning`. Keys: Tab / Shift+Tab / arrows, Enter, Esc, Q; ALT released commits.
   Pointer: selects only once it moves, click commits, click outside the card cancels.
-- ALT release comes twice: `Keys.onReleased` in the view (Alt, Meta with Shift held, or
-  scancode 64, the left ALT: with `grp:alts_toggle` Qt reads it as `Key_unknown`, task 41b),
-  and Hyprland. **Not a release bind**: Hyprland 0.57 fires a release bind on `ALT_L` only
-  when no other key was pressed while ALT was held, so never after Tab (41b, proved in
-  nested). Instead each alt-tab key is a Lua function bind (`default/hypr/bindings.lua`): it
-  runs the command and turns on a 20 ms `hl.timer` that checks `hl.is_key_down(64)` (the
-  left ALT's keycode, whatever the layout); ALT up, the timer stops and runs
-  `nagi alttab release`. That never calls the shell (task 24c): at the top of `bin/nagi`,
-  before bash reads the rest, it writes the time (µs, `$EPOCHREALTIME`, written over without
-  truncating) to `$XDG_RUNTIME_DIR/nagi-alttab-$HYPRLAND_INSTANCE_SIGNATURE.release` and
-  exits: ~7 ms against ~190 ms through the IPC. Alt-tab reads the file when it opens and
-  watches it while open (`FileView`, async: decided in `onLoaded`); closed, nothing wakes the
-  shell. A release counts when it is from the opening command's start on (`bin/nagi` passes
-  its own start time to the `altTab` IPC; unknown: `motion.altTabDelay` before the open) and
-  not within 500 ms after a close (the same release's echo): the quick tap, ALT up before the
-  view has the keyboard or even before the open arrives, commits at once. Right Alt isn't
-  watched (AltGr on ABNT2).
-- Test with real key events: `NAGI_TEST_NESTED=1 node --test tests/nested/` with a nested
-  `--base` running (`nested press`, `nested.md`): quick tap, held, two Tabs, Shift, the key
-  left of 1, Esc, with `us` and the real session's `us,br` + `grp:alts_toggle`.
+- The list of windows (task 52c, `services/HyprlandState.qml`): `toplevels`, `workspaces` and
+  `focused` are plain copies, renewed one turn of the event loop after Quickshell has read
+  Hyprland's answer. **Nothing binds to `Hyprland.toplevels` / `Hyprland.workspaces` itself**
+  (`tests/services/hyprland-state.test.mjs`): a binding evaluated while Quickshell parses
+  `j/clients` reads a list being changed (Quickshell's #1145, the likely cause of the crashes of
+  52b; not reproduced in nested, so not proved).
+- Their keys (task 52c, `default/hypr/switcher.lua`): no process. Each bind is a Lua function that
+  sends an event on Hyprland's socket, `nagi-switch,<alttab|overview>,<action>[,<arg>]`
+  (`js/switcher.js` reads it), as the launcher's keys; no `nagi-*` layer (the shell is stopped):
+  the command runs and a Hyprland notification says so. While a bind is held an 8 ms timer looks at the keys by
+  keycode, whatever the layout: the bind's key up = `up`, its modifiers up = `release`. **Not a
+  release bind**: Hyprland 0.57 fires one on a modifier only when no other key was pressed
+  meanwhile (41b). Events come in the order they were made, so a release can't pass its key, even
+  before the view has the keyboard. An arrow down is not a release: a remapper (keyd) lets the
+  modifier go to send one.
+- Held: after the keyboard's own `input.repeat_delay` (150 ms at least) a `repeat` every 125 ms,
+  whatever its rate, SHIFT read at each one. A step that wasn't drawn yet is taken back by `up`
+  and `release`: what counts is what was marked on the screen. No repeat while the last step
+  isn't drawn, so a slow machine steps slower and never runs on.
+- `Drawn.qml`: the time from the key's event to the frame, in the log when each one closes
+  (`alttab: … drawn in 86 ms, 3 steps in 6–14 ms`).
+- Test with real key events: `NAGI_TEST_NESTED=1 node --test tests/nested/<file>` with a nested
+  `--base` running (`nested press`, `nested.md`): `alttab-release`, `switcher` (held keys, two taps, random
+  moments, a busy machine; `us`, `br`, `us,br` + `grp:alts_toggle`; `NAGI_TEST_ROUNDS`,
+  `NAGI_TEST_MAP`, `NAGI_TEST_LOAD=0`), `overview-arrange` (swap, resize, floating, the row).
+  One at a time: they share the keyboard.
 - Overview state (`shell/windows/Overview.qml`): `strip` (`js/workspaces.js`: numbered
   workspaces by id, then named ones, never special ones, then an empty "new" one: highest id
-  + 1, past 10 the lowest free of 1–10; minimized windows aren't counted) and the current
-  workspace's windows, MRU, minimized ones that came from it included; `items` (their
-  addresses, replaced only when they change: the view keeps its captures), `layout` (in the
-  `area` the view sets), `selected`. The selection follows the focused window until a key or
-  command moves it, and again after a workspace switch. The selected window moved or closed
-  (task 24d): the neighbour takes it, the next in reading order, or the previous one when it
-  was last (`layout.js` `heir`); no such order: the first. Opening one of alt-tab / overview closes the other.
-- Overview view (task 24c, `shell/overview/`: `OverviewWindow`, `OverviewWorkspace`): an overlay layer over the focused monitor, exclusive
+  + 1, past 10 the lowest free of 1–10; minimized windows aren't counted), `target` (the workspace
+  it shows: the current one, or `stepped`), its windows, minimized ones that came from it included;
+  `items` (their addresses, replaced only when they change: the view keeps its captures),
+  `placed` (each one's rect in the `area` the view sets), `selected`. The selection follows the
+  focused window until a key or command moves it, and again after a workspace switch. The
+  selected window moved or closed (task 24d): the next in reading order takes it, or the previous one
+  (`heir`). Opening one of alt-tab / overview closes the other.
+- The overview's key (52c): a tap opens it and leaves it. With its modifier still held (or held
+  again over an open one) each press shows the strip's next workspace, SHIFT the previous, never
+  the "new" one, wrapping; **Hyprland stays where it is** until the modifier goes up, then the overview
+  closes and `Windows.goToAfterLayer` goes there. Esc changes nothing. Only a step makes letting go
+  close it (`_goes`); selecting, swapping or resizing ends that. The key and modifiers are the
+  user's (`nagi keys set overview …`); a key with no modifier only opens and closes it. The
+  key with SHIFT is bound after it, unless something else has it (`follows` in `nagi_binds`).
+- Where the windows are (52c, `Arrangement.qml` + `js/arrange.js`): one Lua function per request on
+  Hyprland's dispatch socket, one at a time, which does the change and reports every monitor and window by events
+  (`nagi-windows,<serial>,…`): goal geometry, stacking order, group. Quickshell's own list has no
+  order, and misses a changed scale. `arrange`: what shows, and the row at the foot, `aside`:
+  "minimized", "hidden" (behind one in full screen or maximized, or off the screen), "group" (another of the
+  group shows). Every window is in one of the two.
+- Swap and resize (0.57.2), without the focus or the pointer moving (`cursor.no_warps` during it;
+  the focused monitor given back): `hl.dsp.window.swap({ window, target })`, and
+  `hl.dsp.window.resize({ window, x, y, relative = true })`, which moves the nearest divider of
+  the dwindle tree. An edge no window's nearest divider is (`a b | c d`): the focused window takes a
+  place beside it, `togglesplit`, resize, and all back, in one function, before a frame
+  (`edgeLua`); refused when the focused window is floating or elsewhere. A tiled window never ends under
+  `MIN` (100 px) by it; floating ones stay on their monitor. Only the dwindle layout: others, full
+  screen and maximized are refused with a message at the foot (`notice`).
+- Overview view (`shell/overview/`: `OverviewWindow`, `OverviewCell`, `OverviewWorkspace`): an overlay layer over the focused monitor, exclusive
   keyboard, the screen almost covered (`overview.scrimOpacity`), square corners. Top: the
-  strip, each workspace a miniature of its monitor with its windows at their place (one
+  strip, each workspace a miniature of its monitor (one
   frame each, never live; a `surface` block until it comes; minimized ones not drawn), a
-  `border` frame, the current one's frame and kanji stamp red, the "new" one empty; a
-  dragged window over a cell: that frame dashed (`DashedFrame`). Under it the current
-  workspace's windows: `AltTabCell` (thumbnail, icon, name, title, no kanji corner; minimized
-  dimmed and marked) placed by `js/layout.js` with the labels' height under each row; live
-  budget as alt-tab, along the reading order. Foot: hints (`components/KeyHint`). Cells of
-  the strip and windows are keyed by target / address, so a title change doesn't restart
-  captures.
-- Overview input. Keys: arrows (`layout.js` `neighbour`: the nearest centre that way, a
-  sideways offset counting double; none: stays), Tab / Shift+Tab (reading order, wraps),
+  `border` frame, the shown one's frame and kanji stamp red, the "new" one empty; a
+  dragged window over a cell: that frame dashed (`DashedFrame`). Under it the monitor's miniature (`stage`):
+  each window at its real place and proportion, the bar's and dock's room left empty, floating ones
+  over the tiled in their order; icon, name and title on a backing at its foot, cut to
+  fit. A cell appears at once; its picture comes when it can. A new place: the cell moves there (`motion.overviewMove`) with the picture it
+  has, then takes one new one. An empty workspace says "no windows". Live budget as
+  alt-tab, along the reading order. Foot: hints (`components/KeyHint`; the resize one only
+  while its keys are the defaults).
+- Overview input. Keys: arrows (`neighbour`, by place), Tab / Shift+Tab (reading order, wraps),
   Enter (focus or restore the selected one, close), Esc, Q (close the selected window,
   graceful), 1–9 / 0 (show workspace 1–10: switches the real workspace, the overview stays),
   Shift + 1–9 / 0 (move the selected window there, silent), Shift + ←/→ (move it to the
   strip's previous / next workspace, "new" included). Digits: by the key's name, else by
-  its place (xkb keycodes 10–19, the digit row: Shift + 1 on ABNT2 is `!`). Pointer: hover
-  selects, as in alt-tab only once the pointer moves (`components/PointerGate`); click
-  a window = Enter; click a strip cell = show that workspace (the overview stays); press,
-  move past `Qt.styleHints.startDragDistance` and the window follows the pointer (a tilted
-  copy, `ShaderEffectSource` of the cell's picture), the cell under it dashed (not the
-  current one); release there = move (the "new" cell: `new`); elsewhere nothing; click on
-  the empty background closes.
-- Overview layout (`js/layout.js`, pure): thumbnails ordered by the window's place on screen
-  (x, then y; not MRU, which only alt-tab uses). For each row count, windows split in order into
-  rows with the narrowest possible widest row; each row as tall as (area − gaps) / rows, less
-  when it doesn't fit the width; never larger than the window; the row count with the largest
-  total area wins; block and rows centred. The gap is the caller's (a theme token). Window
-  sizes are Hyprland's last report (`Windows.refresh()`, done on open; the answer is async).
+  its place (xkb keycodes 10–19, the digit row: Shift + 1 on ABNT2 is `!`). The binds `SUPER + arrows`,
+  `SUPER + SHIFT + arrows` and the four resize ones act on the selected window
+  (`nagi_focus`, `nagi_swap`, `nagi_resize` ask for the overview's layer; elsewhere they are Hyprland's own),
+  `SUPER + ESC` closes it (`nagi_power_menu`).
+- Overview pointer: hover selects, only once the pointer moves (`components/PointerGate`); click
+  a window = Enter; click a strip cell = show that workspace (the overview stays); a click on
+  the empty background closes. Past `Qt.styleHints.startDragDistance` a tiled window follows the pointer (a tilted
+  copy, `ShaderEffectSource`), the target dashed: a strip cell = move there, a tiled window =
+  swap. A floating one moves itself, and its borders pull its size. The edge between tiled windows (`overview.edgeGrab` wide)
+  resizes both sides as it is dragged. Esc during a drag drops the drag only.
 - Workspace labels: `js/workspaces.js` `label` (settings.json `workspaces.style`: kanji 一–十,
   numbers or the user's text) and `listed` (the bar's list layout), for QML through
   `services/WorkspaceLabels.qml` (the bar applet, its panel, the strip).
@@ -99,21 +123,24 @@ overview, window thumbnails or captures, layer windows after a monitor scale cha
   dock; no shell: `hyprctl dispatch` focus, a minimized one refused), `nagi window move <address> <ws>` (silent, `follow = false`;
   `<ws>`: id, `name:`, `special:`, `current`, `new`; a minimized one is unparked there),
   `nagi alttab [open|next|prev|commit|cancel|close|release|status] [--workspace] [--app]` (`next` /
-  `prev` open it), `nagi overview [open|close|toggle|status]`, `nagi overview select left|right|up|down|next|prev|<address>`,
-  `commit`, `workspace <ws>`, `move <ws>` (the selected window), `close-window` (`<ws>`: id,
+  `prev` open it), `nagi overview [open|close|toggle|status]`, `next` / `prev` / `release` (its key),
+  `select left|right|up|down|next|prev|<address>`,
+  `commit`, `workspace <ws>`, `move <ws>` (the selected window), `swap left|right|up|down|<address>`,
+  `resize narrower|wider|shorter|taller|<dx> <dy>`, `edge left|right|top|bottom <px>`, `place <x> <y> [<w> <h>]`
+  (floating), `close-window` (`<ws>`: id,
   `name:`, `new`, `next` / `prev` along the strip). `Windows.goTo(ws)` focuses a workspace. IPC `windowList`,
-  `windowFocus`, `windowMove`, `altTab <action> <filters> <at>`, `altTabStatus`, `overview <action> <arg>`, `overviewStatus`. Keys
-  (`default/hypr/bindings.lua`, nested config too): `ALT + TAB`, `ALT + SHIFT + TAB`,
-  `ALT + (SHIFT +) code:49` (this app only: the physical key left of 1), the ALT watch,
-  `SUPER + TAB` (overview; nested's default mode: `SUPER + CTRL + ALT + TAB`). Log lines start with `alttab:` / `overview:`.
+  `windowFocus`, `windowMove`, `altTab <action> <filters>`, `altTabStatus`, `overview <action> <arg>`, `overviewStatus`. Keys
+  (`default/hypr/bindings.lua`): `ALT + TAB`, `ALT + SHIFT + TAB`,
+  `ALT + (SHIFT +) code:49` (this app only: the physical key left of 1),
+  `SUPER + (SHIFT +) TAB` (overview; nested's default mode: `SUPER + CTRL + ALT + TAB`). Log lines start with `alttab:` / `overview:`.
 - Minimize (`shell/services/Windows.qml`, task 18; logic in `services/js/windows.js`): a
   minimized window is parked on `special:minimized` (Hyprland has no minimize); the list is
-  derived live from `Hyprland.toplevels`. Minimize records the origin workspace in
+  derived live from `HyprlandState.toplevels`. Minimize records the origin workspace in
   `$NAGI_STATE_DIR/minimized.json` (kept across shell restarts, dropped when the window
   closes and, on start, for windows that are gone), moves the window silently and, if it had
   focus, focuses the most recently focused window of the same workspace (never another one;
   none left: no focused window). Restore moves it to `restoreTo`'s workspace and focuses it
-  there. Both run as one `hyprctl eval` chunk with `cursor.no_warps` on: the pointer never
+  there. Both run as one Lua function on Hyprland's dispatch socket (no process) with `cursor.no_warps` on: the pointer never
   moves. `nagi window minimize [address]` (default: the active window), `nagi window restore
   <address>|--last` (newest), `nagi window minimized [--json]`; IPC `windowMinimize`,
   `windowRestore <addr> <where>`, `windowRestoreLast`, `windowMinimized`. Keybind `SUPER + M`
@@ -126,7 +153,7 @@ overview, window thumbnails or captures, layer windows after a monitor scale cha
   `fade`: after the frame is taken the window takes the tag `nagi-minimizing`; the window rule
   in `default/hypr/animations.lua` (`opacity = "0 override"`) fades it out with Hyprland's
   `fade` leaf; focus is handed off at once; `motion.minimizeFade` later a Hyprland timer (in
-  the same `hyprctl eval` chunk) parks it and takes the tag off (its own opacity comes back;
+  the same function) parks it and takes the tag off (its own opacity comes back;
   a `set_prop opacity` can't be undone). A second minimize meanwhile is refused ("already
   being minimized"); a window closed meanwhile is skipped. Hyprland's animations off: the
   plain move at once. Restore: the tag comes off, Hyprland's `windowsIn` / `fadeIn` animate
@@ -156,6 +183,11 @@ overview, window thumbnails or captures, layer windows after a monitor scale cha
   buffer), through the same gate, 1 s after it shows up and again every 30 s while it has
   none (`windows: frame for … taken from special:minimized`). Until then: a plain tile.
   Log lines start with `thumbnails:`.
+- A capture asked for a window Hyprland has just closed ends the shell's connection, and the shell (0.57.2: it
+  makes no frame object, then the frame's `destroy` is "invalid object"; found in 52c). So the
+  gate answers from a turn of its own, after the waiting events were read, and a window told to
+  close (`Windows.closing`) is `paused`: no new frame. What is left: a window that closes by itself
+  within the same millisecond as a live frame (2 in 300 with windows that repaint without end).
 - Scale changes (task 18b): Hyprland 0.56.2 gives a new scale only to xdg surfaces; a mapped
   layer surface (bar, dock, toasts, dim) keeps its old one and is scaled (soft). `ScaleFix`
   maps such a window again when `ScaleWatch` (`hyprctl -j monitors` every 3 s) sees its

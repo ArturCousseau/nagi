@@ -179,7 +179,7 @@ systemd user manager are the real ones.
     real key presses and releases through `zwp_virtual_keyboard_v1`, with the keymap
     `xkbcli compile-keymap` makes (`NAGI_VKB_XKB`, default `--layout us`), so Hyprland's binds
     fire. Steps: `+alt` / `-alt` (hold, let go), `tab` (a tap), `sleep:<ms>`; keys alt, shift,
-    ctrl, super, tab, grave, return, escape, backspace, space and the letters a d s v x y z (a bind's or a hotkey's key; no text). Checked as `nested key`, once before
+    ctrl, super, tab, grave, return, escape, backspace, space, minus, equal, the arrows, the digits, rsuper, ralt, f9 and the letters a d q s v x y z (a bind's or a hotkey's key; no text). `NAGI_VKB_TIMES=1` prints when each was sent, `NAGI_VKB_PAUSE` the ms between two steps. Checked as `nested key`, once before
     the sequence. Used by `tests/nested/` (opt-in, `NAGI_TEST_NESTED=1`). It does type into the lock
     screen.
 - Crashes (task 24d): every Quickshell started in nested (the autostart, `shell-restart`,

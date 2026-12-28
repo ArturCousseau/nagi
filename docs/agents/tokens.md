@@ -179,13 +179,16 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `alttab.kanjiInset` / `kanjiPadding` | 6 / 4 | the workspace kanji (`font.display`, `fgSubtle`, on `bgAlt`) in the top right corner; "minimized" (`textSmall`, `off`) at the bottom |
 | `alttab.hintsGap` / `hintGap` / `keyHeight` / `keyPaddingX` / `keyBorder` | 27 / 48 / 21 / 7 / 1 | the hints under the card: key in a `border` box over its word (`textSmall`, `fgSubtle`); the box sizes are `components/KeyHint`'s (the overview's hints too) |
 | `alttab.scrimOpacity` / `minimizedOpacity` | 0.5 / 0.45 | the screen behind (`color.scrim`) / a minimized window's thumbnail |
-| `motion.altTabDelay` | 150 | ms alt-tab is open before it draws (a quick tap just switches); kept with `motion.enabled` false |
+| `motion.altTabDelay` | 80 | ms alt-tab is open before it draws (a quick tap just switches); kept with `motion.enabled` false |
 | `motion.layerCloseWait` | 300 | ms alt-tab / the overview wait for Hyprland's `closelayer` before focusing the picked window anyway (`Windows.activateAfterLayer`) |
 | `overview.marginX` / `marginTop` / `marginBottom` | 150 / 40 / 20 | the overview (24c): sides of the strip and the windows' area / above the strip / under the hints |
 | `overview.stripCellWidth` / `stripCellHeight` / `stripGap` / `stripInset` | 168 / 102 / 22 / 6 | a strip workspace: a miniature of its monitor (windows at their place, one frame each; `surface` block until it comes), inset inside the frame; cells shrink (same proportion) when they don't fit |
 | `overview.stripBorder` / `dash` | 1 / 4 | the cell's frame: `border`, current `active`, a dragged window over it dashed `fgSubtle` (px of line, then of gap) |
 | `overview.stripLabelGap` / `stampPaddingX` | 8 / 6 | the label under the cell (kanji, `font.display`, `fgSubtle`); current: `activeFg` on an `active` stamp, padded this much at the sides |
-| `overview.sectionGap` / `windowGap` / `hintsGap` / `hintGap` | 78 / 26 / 32 / 18 | strip → windows' area / between thumbnails (rows and columns; the labels come from `alttab.labelGap` + `labelHeight`) / area → hints / between hints (`KeyHint`, `alttab.key*` sizes) |
+| `overview.sectionGap` / `hintsGap` / `hintGap` | 44 / 32 / 18 | strip → the monitor's miniature / area → hints / between hints (`KeyHint`, `alttab.key*` sizes) |
+| `overview.asideWidth` / `asideHeight` / `asideLabel` / `asideGap` / `asideSpacing` | 112 / 63 / 42 / 20 / 18 | the row of windows that can't be seen where they are (52c): a cell, its two lines of text, the gap above the row, between cells |
+| `overview.edgeGrab` / `labelInset` | 16 / 6 | how wide the edge between two windows takes hold / a window's name from its picture's edges |
+| `motion.overviewMove` / `overviewNotice` | 160 / 2500 | ms a window takes to its new place / a refusal stays at the foot |
 | `overview.scrimOpacity` | 0.95 | the screen behind (`color.scrim`): almost covered |
 | `overview.dragWidth` / `dragOpacity` / `dragTilt` | 150 / 0.85 / -3 | the window being dragged follows the pointer: this wide, this opacity, tilted (degrees) |
 | `capture.dimOpacity` / `border` | 0.55 / 1 | the selection layer (26b): `color.scrim` outside the selection; its frame, `active` |

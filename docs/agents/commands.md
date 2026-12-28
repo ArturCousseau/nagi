@@ -8,6 +8,7 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
   (`journalctl --user -u nagi-shell.service`). It hot-reloads on save. Never `qs kill` or
   `qs -d`. New singletons need a restart; hot reload won't find them.
 - `nagi theme list|get|set <id>|new <name> [--from <theme>]|check` (47c: the user's own themes, `theme.md`); `nagi theme resolve <id>` prints a theme over its base.
+- `nagi alttab …`, `nagi overview …` (`windows.md`): all their keys and pointer do has a command. The keys don't run them (52c): events on Hyprland's socket, no process.
 - `nagi workspace add [<id>]` / `remove <id>` / `label <1-99> [text]`: the workspaces there are (`workspaces.ids`; no id: the lowest free one) and their custom labels. No key goes to one above 10: the bar, the overview or `nagi workspace go`.
 - `nagi workspace monitor [<id> [main|second|<port>]] [--json]` (47c): each workspace's monitor (`monitors.md`); no id: 1–10 and higher ones with a monitor. `nagi display primary` sets which one is the main display.
 - Log of the running instance: `qs log -p "$PWD/shell"`
