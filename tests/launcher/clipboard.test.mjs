@@ -65,7 +65,7 @@ const wait = async (f, ms = 3000) => { for (let t = 0; t < ms; t += 50) { if (f(
 // ---- store: what is never kept
 test("store keeps text, links, files and pictures with the time and the app; never a password", () => {
   const w = world()
-  assert.equal(store(w, "ssh DCOS-nagi true && echo ok\n").status, 0)
+  assert.equal(store(w, "ssh kaede-box true && echo ok\n").status, 0)
   assert.equal(store(w, png(10, 5)).status, 0)
   // marked sensitive by wl-paste, or by the hint the clipboard offers (older wl-clipboard)
   assert.equal(store(w, "hunter2", { CLIPBOARD_STATE: "sensitive" }).status, 0)
@@ -77,7 +77,7 @@ test("store keeps text, links, files and pictures with the time and the app; nev
   assert.equal(store(w, "  \n").status, 0)
   assert.equal(store(w, "").status, 0)
   const titles = list(w).items.map(i => i.title)
-  assert.deepEqual(titles, ["not secret", "Image (10×5)", "ssh DCOS-nagi true && echo ok"])
+  assert.deepEqual(titles, ["not secret", "Image (10×5)", "ssh kaede-box true && echo ok"])
   const all = readFileSync(join(w, "clip/db"), "utf8") + readFileSync(join(w, "clip/meta.tsv"), "utf8")
   for (const s of ["hunter", "keepassxc", "Bitwarden", "1password"]) assert.ok(!all.toLowerCase().includes(Buffer.from(s).toString("base64").toLowerCase()) && !all.toLowerCase().includes(s.toLowerCase()), s)
   assert.match(readFileSync(join(w, "clip/meta.tsv"), "utf8"), /\tcom\.mitchellh\.ghostty\n/)
