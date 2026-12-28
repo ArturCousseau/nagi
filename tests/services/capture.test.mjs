@@ -87,7 +87,7 @@ test("recorder command lines", () => {
   assert.deepEqual(plain(C.recorderArgv("gpu-screen-recorder", { ...base, audio: true, mic: true }).argv),
     ["gpu-screen-recorder", "-w", "region", "-region", "30x40+1+2", "-f", "60", "-a", "default_output|default_input", "-o", "/f.mp4"])
   assert.deepEqual(plain(C.recorderArgv("wf-recorder", { ...base, mode: "screen", output: "A", audio: true }).argv),
-    ["wf-recorder", "-x", "yuv420p", "-o", "A", "--audio=s.monitor", "-f", "/f.mp4"])
+    ["wf-recorder", "-x", "yuv420p", "-o", "A", "-F", "crop=trunc(iw/2)*2:trunc(ih/2)*2", "--audio=s.monitor", "-f", "/f.mp4"])
   assert.ok(C.recorderArgv("wf-recorder", { ...base, audio: true, mic: true }).error)
   assert.ok(C.recorderArgv("wf-recorder", { ...base, mic: true, source: "" }).error)
   assert.ok(C.recorderArgv("wf-recorder", { ...base, geometry: "" }).error)
@@ -132,7 +132,7 @@ test("ui arguments", () => {
 
 test("ui choices: remembered, then asked for", () => {
   const prefs = C.parsePrefs('{"mode":"screen","record":true,"audio":true,"delay":5}')
-  assert.deepEqual(plain(C.parsePrefs("nope")), { mode: "region", record: false, audio: false, delay: 0, region: null })
+  assert.deepEqual(plain(C.parsePrefs("nope")), { mode: "region", record: false, audio: false, mic: false, delay: 0, region: null })
   assert.equal(C.parsePrefs('{"delay":4}').delay, 0)
   const same = C.uiChoices(prefs, C.parseUi([]))
   assert.deepEqual([same.mode, same.record, same.audio, same.delay], ["screen", true, true, 5])
@@ -146,6 +146,9 @@ test("ui command line", () => {
   const argv = (o, t) => plain(C.uiArgv({ ...c, ...o }, t))
   assert.deepEqual(argv({}, { geometry: "1,2 3x4" }), ["capture", "region", "--geometry", "1,2 3x4", "--no-save"])
   assert.deepEqual(argv({ mode: "window", delay: 3, extra: [] }, { address: "0x1", geometry: "0,0 2x2" }), ["capture", "window", "--address", "0x1", "--delay", "3"])
+  // now: the rectangle that was highlighted, whatever the window does next
+  assert.deepEqual(argv({ mode: "window", extra: [], confirmed: "A:2@1798480000000" }, { address: "0x1", geometry: "0,0 2x2" }),
+    ["capture", "window", "--address", "0x1", "--geometry", "0,0 2x2", "--confirmed", "A:2@1798480000000"])
   assert.deepEqual(argv({ mode: "window", record: true }, { address: "0x1", geometry: "0,0 2x2" }), ["record", "region", "--geometry", "0,0 2x2", "--audio"])
   assert.deepEqual(argv({ mode: "screen", record: true, audio: false, delay: 10 }, { output: "A" }), ["record", "screen", "--output", "A", "--delay", "10"])
   assert.equal(argv({}, null), null)
@@ -415,4 +418,47 @@ test("sizeLabelPlace (44e, Akane): above the selection, else below, else inside;
   assert.deepEqual(plain(C.sizeLabelPlace({ x: 0, y: 0, w: 1280, h: 720 }, lab, scr, 12)), { x: 12, y: 12, where: "inside" })
   // at the right edge: the label's right on the screen's
   assert.deepEqual(plain(C.sizeLabelPlace({ x: 1200, y: 300, w: 80, h: 100 }, lab, scr, 12)), { x: 1120, y: 250, where: "above" })
+})
+
+test("52b: the microphone, beside or without the system's sound, and remembered", () => {
+  const prefs = C.parsePrefs('{"mic":true}')
+  assert.equal(prefs.mic, true)
+  assert.equal(C.uiChoices(C.parsePrefs(""), C.parseUi([])).mic, false)
+  assert.equal(C.uiChoices(prefs, C.parseUi([])).mic, true)
+  assert.equal(C.uiChoices(C.parsePrefs(""), C.parseUi(["--mic"])).mic, true)
+  for (const [audio, mic] of [[false, false], [true, false], [false, true], [true, true]]) {
+    const a = plain(C.uiArgv({ mode: "screen", record: true, audio, mic, camera: false, delay: 0 }, { output: "A" }))
+    assert.deepEqual(a, ["record", "screen", "--output", "A"].concat(audio ? ["--audio"] : [], mic ? ["--mic"] : []))
+    const o = C.parseRecord(a.slice(1))
+    const rec = plain(C.recorderArgv("gpu-screen-recorder", { ...o, file: "/f.mp4" }).argv)
+    const inputs = [audio && "default_output", mic && "default_input"].filter(Boolean).join("|")
+    assert.equal(rec[rec.indexOf("-a") + 1] || "", inputs || rec[0], inputs)
+  }
+})
+
+test("52b: what was confirmed and when; a window's own rectangle", () => {
+  const o = C.parseCapture(["window", "--address", "0xa", "--geometry", "1,2 3x4", "--confirmed", "DP-1:-98@1798480000123"])
+  assert.deepEqual([o.error, o.geometry, o.confirmed], [undefined, "1,2 3x4", "1798480000123"])
+  assert.ok(C.parseCapture(["window", "--geometry", "1,2 3x4"]).error, "no window named")
+  for (const bad of ["A:1", "A:1@12:00:00.000", "1798480000123"]) assert.ok(C.parseCapture(["screen", "--confirmed", bad]).error, bad)
+  const t = plain(C.logTiming({ confirmed: "1798480000100", confirmedAt: "A:3@1798480000100", imageStart: "1798480000120", imageEnd: "1798480000140",
+    settled: "1798480000600", switched: "1798480000200" }))
+  assert.match(t[0], /^confirmed A ws 3 at .* \(40 ms later\)$/)
+  assert.match(t[2], /it began after the image/)
+  assert.match(C.logTiming({ confirmed: "1798480000100", imageStart: "1798480000120", imageEnd: "1798480000140" })[0], /^asked at/)
+})
+
+test("52b: names of edits, a newer capture on the clipboard, a turned monitor, regions to record", () => {
+  assert.equal(C.editedName("/a.b/c.png", 1), "/a.b/c-edited.png")
+  assert.equal(C.editedName("/a.b/c.png", 3), "/a.b/c-edited-3.png")
+  assert.match(C.clipLine("T", "/f", "abc", "def", true), /\| newer capture$/)
+  assert.match(C.clipLine("T", "/f", "abc", "abc", true), /\| match$/)
+  const mons = [{ name: "A", x: 0, y: 0, width: 1920, height: 1080, scale: 1.5, transform: 0 }, { name: "B", x: 1280, y: 0, width: 1920, height: 1080, scale: 1, transform: 3 }]
+  assert.equal(C.monitorSize(mons, "A"), "1280 × 720")
+  assert.equal(C.monitorSize(mons, "B"), "1080 × 1920")
+  assert.equal(C.recordRegionError("10,10 100x100", mons), "")
+  assert.equal(C.recordRegionError("1280,800 101x77", mons), "")
+  assert.match(C.recordRegionError("1200,10 200x100", mons), /two monitors \(A and B\)/)
+  assert.match(C.recordRegionError("9000,10 200x100", mons), /no monitor/)
+  assert.match(C.cameraInputConf("/x y/nagi"), /^ESC run "\/x y\/nagi" capture camera close$/m)
 })

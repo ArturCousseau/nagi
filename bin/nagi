@@ -53,7 +53,9 @@
 #                                                 --address 0x… (window; none: the active one),
 #                                                 --output <monitor> (screen; none: focused),
 #                                                 --delay <s>, --copy, --no-copy, --no-save, --edit
-#                                                 (satty), --frozen <dir> (the selection layer's)
+#                                                 (satty), --frozen <dir>, --opened, --confirmed
+#                                                 (the selection layer's). The image is taken
+#                                                 first, before any other work
 #   nagi capture ui [region|window|screen] [--record] [--audio] [--mic]
 #                                                 the selection layer, in that mode (none:
 #                                                 the last used); takes the options above too, and
@@ -69,14 +71,17 @@
 #                                                 with --camera opens it and closes it at the end
 #   nagi capture camera close                     close the window
 #   nagi capture folder                           open the captures folder
-#   nagi capture edit <picture>                   edit a saved picture (satty, saves …-edited.png)
+#   nagi capture edit <picture>                   edit a saved picture (satty, saves …-edited.png,
+#                                                 the next one …-edited-2.png)
 #   nagi capture cancel                           cancel the countdown of a delayed capture or
 #                                                 recording (as Esc on it)
 #   nagi record region|screen [--geometry "X,Y WxH"] [--output <monitor>] [--audio] [--mic]
 #                                                 [--camera] record (gpu-screen-recorder, else
 #                                                 wf-recorder) into $NAGI_RECORDINGS_DIR, else
 #                                                 <Videos>/Recordings (nagi capture config); one at
-#                                                 a time; --delay <s>
+#                                                 a time, on one monitor; --delay <s>. --audio: the
+#                                                 system's sound; --mic: the microphone. Nothing
+#                                                 dims, locks or suspends by itself meanwhile
 #   nagi record stop | status [--json]            finish it / is one running
 #   nagi record toggle                            finish it; none running: the selection layer
 #                                                 in record mode
@@ -1412,7 +1417,8 @@ cmd_idle() {
                        + (if .screenOff then " (screens off)" else "" end),
         "inhibited:  " + (if .inhibited | not then "no" else
                            "yes: " + ([.inhibitedBy[] | if . == "manual" then "stay awake (nagi idle inhibit)"
-                                       elif . == "wayland" then "a Wayland inhibitor" else . end] | join(", ")) end)
+                                       elif . == "wayland" then "a Wayland inhibitor"
+                                       elif . == "recording" then "a screen recording (until it ends)" else . end] | join(", ")) end)
                        + (if (.inhibitingWindows | length) > 0
                           then "; windows inhibiting: " + ([.inhibitingWindows[] | .class + " \"" + .title + "\""] | join(", "))
                           else "" end),
@@ -2907,12 +2913,13 @@ cap_setting() {
     v=$(jq -r --arg k "$1" '.capture[$k]? | if . == null then empty else "=" + tostring end' "$f" 2>/dev/null) || continue
     [[ -n $v ]] && { printf '%s' "${v#=}"; return 0; }
   done
+  return 0
 }
 
 # cap_dir <override> <setting> <xdg name> <fallback folder> <subfolder>
 cap_dir() {
   local xdg=""
-  command -v xdg-user-dir >/dev/null && xdg=$(xdg-user-dir "$3")
+  ! command -v xdg-user-dir >/dev/null || xdg=$(xdg-user-dir "$3") || xdg=""
   cap_js mediaDir "$(json_args "$1" "$(cap_setting "$2")" "$xdg" "$HOME" "$4" "$5")" | jq -r .
 }
 captures_dir() { cap_dir "${NAGI_CAPTURES_DIR:-}" folder PICTURES Pictures Screenshots; }
@@ -2998,17 +3005,44 @@ cap_hash() { sha256sum -- "$1" 2>/dev/null | cut -c1-12; }
 # 38b, the intermittent "second capture is the first": a moment after wl-copy, read the clipboard
 # back and log whether it holds what was copied (wl-clip-persist or another manager can put an
 # older selection back). Detached: nobody waits for it. cap_clip_check <file> <hash>
+# A capture that comes sooner has the pending checks read now, before it copies (cap_clip_flush),
+# so each one answers for its own copy. last-copy names whose copy is the newest: a check that
+# still came late says "newer capture", not DIFFERENT.
 cap_clip_check() {
   command -v wl-paste >/dev/null || return 0
+  local base
+  base=$(cap_private)
   (
-    sleep 0.5
-    local got
-    got=$(timeout 3 wl-paste --type image/png 2>/dev/null | sha256sum | cut -c1-12)
+    trap : USR1
+    pending=$base/clip-$BASHPID
+    printf '%s %s\n' "$BASHPID" "$(proc_start "$BASHPID")" >"$pending"
+    sleep 0.5 &
+    wait $! || true
+    got=$(timeout 3 wl-paste --type image/png 2>/dev/null | sha256sum | cut -c1-12) || got=""
+    newest=$(cat "$base/last-copy" 2>/dev/null) || newest=""
+    rm -f -- "$pending"
     # an empty clipboard hashes the empty string
     [[ $got != e3b0c44298fc ]] || got=""
-    cap_log_write "$(cap_js clipLine "$(jq -cn --arg t "$(date +%Y-%m-%dT%H:%M:%S.%3N%:z)" --arg f "$1" --arg c "$2" --arg r "$got" '[$t, $f, $c, $r]')" | jq -r .)"
+    cap_log_write "$(cap_js clipLine "$(jq -cn --arg t "$(date +%Y-%m-%dT%H:%M:%S.%3N%:z)" --arg f "$1" --arg c "$2" --arg r "$got" \
+      --argjson n "$([[ -n $newest && $newest != "$1" ]] && echo true || echo false)" '[$t, $f, $c, $r, $n]')" | jq -r .)"
   ) >/dev/null 2>&1 </dev/null &
   disown 2>/dev/null || true
+}
+
+# before a copy: the checks still waiting read the clipboard now. cap_clip_flush <file about to be copied>
+cap_clip_flush() {
+  local base f pid start i
+  base=$(cap_private)
+  for f in "$base"/clip-*; do
+    { read -r pid start <"$f"; } 2>/dev/null || continue
+    if [[ -z $start || $(proc_start "$pid") != "$start" ]]; then rm -f -- "$f"; continue; fi
+    kill -USR1 "$pid" 2>/dev/null || true
+    for ((i = 0; i < 30; i++)); do
+      [[ -e $f ]] || break
+      sleep 0.01
+    done
+  done
+  printf '%s\n' "$1" >"$base/last-copy"
 }
 
 # a new file's path: cap_file <dir> <capture|recording>
@@ -3018,44 +3052,184 @@ cap_file() {
   mkdir -p -- "$dir" || cap_die "can't create $dir"
   while :; do
     path=$dir/$(cap_js fileName "[\"$kind\",\"$stamp\",$n]" | jq -r .)
-    [[ -e $path ]] || break
+    # a capture takes the name as it finds it: two in the same second never get the same one
+    if [[ $kind == capture ]]; then
+      (set -o noclobber; : >"$path") 2>/dev/null && break
+      [[ -e $path ]] || cap_die "can't write in $dir"
+    else
+      [[ -e $path ]] || break
+    fi
     n=$((n + 1))
   done
   realpath -m -- "$path"
 }
 
+now_ms() { local t=${EPOCHREALTIME//[!0-9]/}; printf '%s' "${t%???}"; }
+
 # the launcher (and the selection layer) run a command while still closing: wait until they are
-# off the screen
+# off the screen (up to 1 s). Read often: the shot waits for this
 cap_wait_layers() {
-  local i
-  for ((i = 0; i < 20; i++)); do
-    hyprctl -j layers 2>/dev/null | grep -qE '"nagi-(launcher|capture|capture-countdown)"' || return 0
-    sleep 0.05
+  local end=$(($(now_ms) + 1000)) layers
+  while layers=$(hyprctl -j layers 2>/dev/null) || true; do
+    [[ $layers =~ \"nagi-(launcher|capture|capture-countdown)\" ]] && (($(now_ms) < end)) || break
+    sleep 0.004
   done
+  return 0
 }
 
-# a workspace still sliding in would be in the shot, with the one leaving: the shell writes
-# when that is over (epoch ms) at each switch. A file, not an IPC call: every ms here is
-# before the shot
-cap_settle() {
-  local file until ms
-  file=${XDG_RUNTIME_DIR:-}/nagi/settle-${HYPRLAND_INSTANCE_SIGNATURE:-none}
+# the last workspace switch of this Hyprland, as the shell writes it at each one: "<when it is
+# over> <when it began>", epoch ms. A file, not an IPC call: every ms here is before the shot
+cap_switch() {
+  local file=${XDG_RUNTIME_DIR:-}/nagi/settle-${HYPRLAND_INSTANCE_SIGNATURE:-none}
+  SWITCH_OVER="" SWITCH_BEGAN=""
   [[ -r $file ]] || return 0
-  until=$(<"$file")
-  [[ $until =~ ^[0-9]+$ ]] || return 0
-  ms=$((until - $(date +%s%3N)))
+  read -r SWITCH_OVER SWITCH_BEGAN <"$file" || true
+  [[ $SWITCH_OVER =~ ^[0-9]+$ ]] || SWITCH_OVER=""
+  [[ $SWITCH_BEGAN =~ ^[0-9]+$ ]] || SWITCH_BEGAN=""
+}
+
+# a workspace still sliding in would be in the shot, with the one leaving: wait until it is over
+cap_settle() {
+  local ms
+  cap_switch
+  [[ -n $SWITCH_OVER ]] || return 0
+  ms=$((SWITCH_OVER - $(now_ms)))
   ((ms > 0 && ms <= 2000)) || return 0
   sleep "$(printf '%d.%03d' $((ms / 1000)) $((ms % 1000)))"
 }
 
-# when the last workspace switch of this Hyprland is (was) over, epoch ms ("" unknown): for the log
-cap_settled() {
-  local file=${XDG_RUNTIME_DIR:-}/nagi/settle-${HYPRLAND_INSTANCE_SIGNATURE:-none} v
-  [[ -r $file ]] && v=$(<"$file") && [[ $v =~ ^[0-9]+$ ]] && printf '%s' "$v"
+cap_freeze_root() { printf '%s' "${XDG_RUNTIME_DIR:?}/nagi/capture"; }
+cap_private() {
+  local base
+  base=$(cap_freeze_root)
+  [[ -d $base ]] || (umask 077; mkdir -p -- "$base")
+  printf '%s' "$base"
+}
+
+# The private folders of a capture: freeze-XXXXXX (the frames of a frozen selection) and
+# shot-XXXXXX (the image, until it has its name). Each has an "owner" ("<pid> <start>"): the
+# shell while the selection is open, then the command that uses it, which removes its own and no
+# other. cap_sweep removes those whose owner died.
+cap_own() { printf '%s %s\n' "$2" "$(proc_start "$2")" >"$1/owner"; }
+
+cap_sweep() {
+  local d pid start
+  for d in "$(cap_freeze_root)"/freeze-* "$(cap_freeze_root)"/shot-*; do
+    [[ -d $d ]] || continue
+    if { read -r pid start <"$d/owner"; } 2>/dev/null && [[ -n $start ]]; then
+      [[ $(proc_start "$pid") != "$start" ]] || continue
+    else
+      # being made right now: its owner is about to be written
+      [[ -n $(find "$d" -maxdepth 0 -mmin +1 2>/dev/null) ]] || continue
+    fi
+    rm -rf -- "$d"
+  done
   return 0
 }
 
-cap_freeze_root() { printf '%s' "${XDG_RUNTIME_DIR:?}/nagi/capture"; }
+CAP_FROZEN="" SHOT_DIR="" SHOT_PID="" SHOT_ON="" SHOT_AGAIN=""
+cap_cleanup() {
+  [[ -z $SHOT_PID ]] || kill "$SHOT_PID" 2>/dev/null || true
+  local d
+  for d in "$CAP_FROZEN" "$SHOT_DIR"; do [[ -z $d ]] || rm -rf -- "$d"; done
+}
+
+# The shot, before anything slow: grim starts as soon as nothing of ours is on screen, and the
+# rest (settings, names, node) runs while it writes the PNG in a private folder (SHOT_DIR).
+# cap_shoot <region|window|screen> <geometry> <output> <address>. Sets SHOT_PID, SHOT_START and
+# SHOT_GEOMETRY / SHOT_OUTPUT; SHOT_DIR/monitors.json is what Hyprland showed then.
+# A switch of workspace already running when it was asked for is waited for; so is one that began
+# before grim could start (there is no still image of the old one any more).
+cap_shoot() {
+  local mode=$1
+  SHOT_MODE=$1 SHOT_GEOMETRY=$2 SHOT_OUTPUT=$3
+  SHOT_DIR=$(cap_private)/shot-$$-$SRANDOM
+  trap cap_cleanup EXIT
+  (umask 077; mkdir -- "$SHOT_DIR") || cap_die "can't create $SHOT_DIR"
+  cap_wait_layers
+  cap_settle
+  if [[ $mode == window && -z $SHOT_GEOMETRY ]]; then
+    if [[ -n $4 ]]; then hyprctl -j clients | jq -c --arg a "${4,,}" 'first(.[] | select(.address == $a)) // {}' >"$SHOT_DIR/client.json"
+    else hyprctl -j activewindow >"$SHOT_DIR/client.json"; fi
+    # whether it can be captured is windowTarget's to say, after the shot
+    SHOT_GEOMETRY=$(jq -r 'if (.size[0]? // 0) > 0 and .size[1] > 0 then "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])" else empty end' "$SHOT_DIR/client.json") || SHOT_GEOMETRY=""
+  elif [[ $mode == screen && -z $SHOT_OUTPUT ]]; then
+    SHOT_OUTPUT=$(hyprctl -j monitors | jq -r 'first(.[] | select(.focused)) | .name') || SHOT_OUTPUT=""
+  fi
+  SHOT_START=$(now_ms)
+  local -a shot=(grim)
+  if [[ $mode == screen && -n $SHOT_OUTPUT ]]; then shot+=(-o "$SHOT_OUTPUT")
+  elif [[ $mode != screen && -n $SHOT_GEOMETRY ]]; then shot+=(-g "$SHOT_GEOMETRY")
+  else shot=(); fi
+  if ((${#shot[@]})); then
+    (umask 077; exec "${shot[@]}" "$SHOT_DIR/shot.png" 2>"$SHOT_DIR/grim.err") &
+    SHOT_PID=$!
+  fi
+  hyprctl -j monitors >"$SHOT_DIR/monitors.json" &
+  SHOT_MONITORS=$!
+  cap_own "$SHOT_DIR" "$$"
+}
+
+# whether a switch began before grim had the pixels: half a slide may be in them. Either Hyprland
+# already showed another workspace than the one it was confirmed on (SHOT_ON, "<monitor>:<ws>"), or
+# the shell wrote of a switch by then; it hears of one up to SHOT_LAG ms late (measured: 10-25)
+SHOT_LAG=27
+cap_shot_moved() {
+  local left=$((SHOT_END + SHOT_LAG + 2 - $(now_ms)))
+  ((left <= 0)) || sleep "$(printf '0.%03d' "$left")"
+  cap_switch
+  [[ -z $SHOT_ON || $(jq -r --arg n "${SHOT_ON%%:*}" '.[] | select(.name == $n) | .activeWorkspace.id' "$SHOT_DIR/monitors.json" 2>/dev/null) == "${SHOT_ON#*:}" ]] || return 0
+  [[ -n $SWITCH_BEGAN ]] && ((SWITCH_OVER > SHOT_START && SWITCH_BEGAN <= SHOT_END + SHOT_LAG))
+}
+
+# waits for cap_shoot's file; SHOT_END: when grim had the pixels (it makes the file then, and
+# compresses into it afterwards), epoch ms. One a switch got into is taken again, still, of where
+# the switch went
+cap_shot_done() {
+  local pid=$SHOT_PID old i
+  [[ -n $pid ]] || cap_die "nothing was captured"
+  wait "$pid" || { SHOT_PID=""; cap_die "grim failed: $(cat "$SHOT_DIR/grim.err" 2>/dev/null)"; }
+  SHOT_PID=""
+  wait "$SHOT_MONITORS" || true
+  SHOT_END=$(stat -c %.3W -- "$SHOT_DIR/shot.png" 2>/dev/null) || SHOT_END=""
+  SHOT_END=${SHOT_END//[!0-9]/}
+  # a filesystem without birth times
+  ((${SHOT_END:-0} >= SHOT_START - 50)) || SHOT_END=$(now_ms)
+  if [[ -z ${1:-} ]] && cap_shot_moved; then
+    # the shell may not have written the switch yet
+    for ((i = 0; i < 20; i++)); do
+      ((${SWITCH_OVER:-0} <= $(now_ms))) || break
+      sleep 0.005
+      cap_switch
+    done
+    old=$SHOT_DIR
+    cap_shoot "$SHOT_MODE" "$SHOT_GEOMETRY" "$SHOT_OUTPUT" ""
+    rm -rf -- "$old"
+    SHOT_AGAIN=true
+    cap_shot_done again
+  fi
+}
+
+# `capture region|window|screen` with all it needs in its arguments: the shot is taken before
+# they are really read (parseCapture, in node, says what is wrong with them; then it is dropped)
+cap_shoot_early() {
+  local mode=$1 geometry="" output="" address=""
+  shift
+  while (($#)); do
+    case $1 in
+      --geometry) geometry=${2:-} ;;
+      --output) output=${2:-} ;;
+      --address) address=${2:-} ;;
+      --confirmed) SHOT_ON=${2%@*} ;;
+      --delay | --frozen) return 0 ;;
+    esac
+    shift
+  done
+  [[ $mode != region || -n $geometry ]] || return 0
+  [[ -z $geometry || $geometry =~ ^-?[0-9]+,-?[0-9]+\ +[0-9]+x[0-9]+$ ]] || return 0
+  command -v grim >/dev/null && command -v hyprctl >/dev/null && command -v jq >/dev/null || return 0
+  cap_shoot "$mode" "$geometry" "$output" "$address"
+}
 
 # the frames of every monitor, for a frozen selection (the shell runs this before the layer
 # maps): PPMs and frames.json in a private folder; prints frames.json. The capture that uses
@@ -3063,10 +3237,10 @@ cap_freeze_root() { printf '%s' "${XDG_RUNTIME_DIR:?}/nagi/capture"; }
 cap_freeze() {
   cap_need grim hyprctl
   local base dir monitors clients at n pid
-  base=$(cap_freeze_root)
-  (umask 077; mkdir -p -- "$base")
-  rm -rf -- "$base"/freeze-*
+  base=$(cap_private)
   dir=$(umask 077; mktemp -d "$base/freeze-XXXXXX")
+  # the caller's (the shell): it holds the frames until the capture takes them over
+  cap_own "$dir" "$PPID"
   cap_wait_layers
   cap_settle
   at=$(date +%H:%M:%S.%3N)
@@ -3085,6 +3259,7 @@ cap_freeze() {
       h: ((if $side then .width else .height end) / .scale | round)}],
     monitors: $m, clients: $c}' >"$dir/frames.json")
   cat "$dir/frames.json"
+  cap_sweep
 }
 
 # the shell's selection layer (shell/capture): cap_ui <request, as parseUi gives it>
@@ -3105,11 +3280,16 @@ cap_select() {
 # logout); nothing without ffmpeg
 cap_thumb() {
   local file=$1 dir=${XDG_RUNTIME_DIR:-}/nagi/capture out
+  # it is only the notice's picture: nothing here fails the caller
   command -v ffmpeg >/dev/null && [[ -n ${XDG_RUNTIME_DIR:-} ]] || return 0
   (umask 077; mkdir -p -- "$dir")
   out=$dir/${file##*/}.png
-  timeout 5 ffmpeg -nostdin -loglevel error -y -i "$file" -frames:v 1 -vf "scale='min(640,iw)':-2" "$out" 2>/dev/null &&
-    [[ -s $out ]] && printf '%s' "$out"
+  if timeout 5 ffmpeg -nostdin -loglevel error -y -i "$file" -frames:v 1 -vf "scale='min(640,iw)':-2" "$out" 2>/dev/null && [[ -s $out ]]; then
+    printf '%s' "$out"
+  else
+    rm -f -- "$out"
+  fi
+  return 0
 }
 
 # the notification of a finished file: the Nagi toast shows the picture (hint
@@ -3119,7 +3299,7 @@ cap_thumb() {
 cap_notify_wait() {
   local kind=$1 file=$2 copied=${3:-false} action notice preview=""
   notice=$(cap_js doneNotice "$(jq -cn --arg k "$kind" --argjson c "$copied" --arg f "$file" --arg h "$HOME" '[$k, $c, $f, $h]')")
-  if [[ $kind == image ]]; then preview=$file; else preview=$(cap_thumb "$file"); fi
+  if [[ $kind == image ]]; then preview=$file; else preview=$(cap_thumb "$file") || preview=""; fi
   local -a opts=(-a "$(jq -r .app <<<"$notice")" -A "default=Open")
   if [[ -n $preview ]]; then
     opts+=(-i "$preview" -h "string:x-nagi-preview:$preview")
@@ -3131,7 +3311,7 @@ cap_notify_wait() {
   action=$(notify-send "${opts[@]}" "$(jq -r .title <<<"$notice")" "$(jq -r .body <<<"$notice")") || return 0
   case $action in
     default) cmd_open "$file" ;;
-    edit) cap_edit "$file" "$(cap_js editedName "$(json_args "$file")" | jq -r .)" ;;
+    edit) cap_edit "$file" "$(cap_edited "$file")" ;;
     folder) cmd_open --folder "$file" ;;
   esac
 }
@@ -3142,20 +3322,43 @@ cap_notify_wait() {
 cap_delay() {
   local delay=$1 kind=$2 out
   [[ -n $delay && $delay != 0 ]] || return 0
-  trap 'echo "nagi: $kind cancelled"; exit 0' TERM
+  local nap=""
+  # the sleep ends too: left behind it kept `record`'s lock until the delay was over
+  trap '[[ -z $nap ]] || kill "$nap" 2>/dev/null; echo "nagi: $kind cancelled"; exit 0' TERM
   if shell_running; then
     out=$(window_ipc captureCountdown "$delay" "$$" "$kind")
     [[ -z $out ]] || echo "nagi: no countdown: $out" >&2
   fi
   # `wait` is cut short by the trap, a plain sleep is not
-  sleep "$delay" &
-  wait $! || true
+  sleep "$delay" 9>&- &
+  nap=$!
+  wait "$nap" || true
   trap - TERM
 }
 
 cap_notify() {
   command -v notify-send >/dev/null || { echo "nagi: no notification: $(cap_js missingMessage '["notify-send"]' | jq -r .)" >&2; return 0; }
   setsid -f "$NAGI_PATH/bin/nagi" capture _notify "$@" >/dev/null 2>&1 </dev/null
+}
+
+# where an edit of this picture is saved: …-edited.png, …-edited-2.png… satty writes over what is
+# there, and saves long after this: a name once given isn't given again (until logout) even if
+# its file isn't there yet
+cap_edited() {
+  local given n=1 path name
+  given=$(cap_private)/edited
+  (umask 077; mkdir -p -- "$given")
+  while :; do
+    path=$(cap_js editedName "$(jq -cn --arg f "$1" --argjson n "$n" '[$f, $n]')" | jq -r .)
+    name=$(printf '%s' "$(realpath -m -- "$path")" | sha256sum | cut -c1-24)
+    if [[ ! -e $path ]]; then
+      (set -o noclobber; : >"$given/$name") 2>/dev/null && break
+      # not taken, only not writable: the name is good all the same
+      [[ -e $given/$name ]] || break
+    fi
+    n=$((n + 1))
+  done
+  printf '%s' "$path"
 }
 
 # satty on its own: cap_edit <file> [where it saves]
@@ -3206,7 +3409,7 @@ cam_device() {
 # nagi capture camera open [--area "X,Y WxH"]: the window, if it is not there. The area is where
 # the first corner is counted from (a region being recorded); a remembered position wins.
 cam_open() {
-  local area=${1:-} src dir
+  local area=${1:-} src dir dev
   cam_running && return 0
   cap_need mpv
   cap_need hyprctl
@@ -3215,7 +3418,9 @@ cam_open() {
   elif [[ ${NAGI_NESTED:-} == 1 ]]; then
     cap_die "nested: no real camera (NAGI_CAMERA_SOURCE='av://lavfi:testsrc2=size=640x480:rate=15' for a test one)"
   else
-    src=$(cap_js cameraSource "$(json_args "$(cam_device)")" | jq -r .)
+    # on its own line: cam_device has said what is wrong, and nothing goes on without one
+    dev=$(cam_device) || exit 1
+    src=$(cap_js cameraSource "$(json_args "$dev")" | jq -r .)
   fi
   dir=$(record_state_dir)
   mkdir -p -- "$dir"
@@ -3248,7 +3453,20 @@ cam_close() {
 
 # the window as Hyprland reports it: its JSON, or nothing
 cam_client() {
-  hyprctl -j clients 2>/dev/null | jq -c 'first(.[] | select(.class == "nagi-camera" and .mapped != false)) // empty' 2>/dev/null
+  hyprctl -j clients 2>/dev/null | jq -c 'first(.[] | select(.class == "nagi-camera" and .mapped != false)) // empty' 2>/dev/null || true
+}
+
+# remembers where the window is: only its monitor's place changes, in the file as it is now, and
+# only a whole map is ever put there. cam_save <the window's JSON>
+cam_save() {
+  local json saved='{}' next
+  json=$(cam_file json)
+  [[ -n $1 ]] || return 0
+  [[ ! -s $json ]] || saved=$(jq -ce 'objects' "$json" 2>/dev/null) || saved='{}'
+  next=$(cap_js cameraRemember "$(jq -cn --argjson m "$(hyprctl -j monitors)" --argjson s "$saved" --argjson w "$1" '[$m, $s, $w]')" |
+    jq -ce 'objects | select(length > 0)') || return 0
+  [[ $next != "$saved" ]] || return 0
+  printf '%s\n' "$next" >"$json.tmp" && mv -f -- "$json.tmp" "$json" || true
 }
 
 cam_run() {
@@ -3257,7 +3475,8 @@ cam_run() {
   mkdir -p -- "$dir"
   local log=$dir/camera.log conf=$dir/camera.input.conf json=$dir/camera.json
   printf '%s %s\n' "$$" "$(proc_start "$$")" >"$dir/camera.run"
-  cap_js cameraInputConf '[]' | jq -r . >"$conf"
+  # closing it from its own window goes through here too, so its place is read while it is there
+  cap_js cameraInputConf "$(json_args "$NAGI_PATH/bin/nagi")" | jq -r . >"$conf"
   local monitors saved='{}' focus width
   monitors=$(hyprctl -j monitors)
   [[ ! -s $json ]] || saved=$(jq -c . "$json" 2>/dev/null || echo '{}')
@@ -3295,7 +3514,7 @@ cam_run() {
     hyprctl dispatch "hl.dsp.window.alter_zorder({ mode = \"top\", window = \"address:$addr\" })" >/dev/null 2>&1 || true
     : >"$dir/camera.ready"
     # watch it: the position is saved once it stops moving (a drag), and at the end
-    local last="" cur="" mine
+    local last="" cur="" mine="" seen=""
     # where it is now counts as saved: a place chosen for this region only is not remembered
     sleep 0.3
     c=$(cam_client)
@@ -3305,20 +3524,21 @@ cam_run() {
       sleep 0.4 &
       wait $! || true
       c=$(cam_client)
+      # gone (closing): what counts is where it was last
       [[ -n $c ]] || continue
+      seen=$c
       cur=$(jq -c '[.at, .size]' <<<"$c")
       if [[ $cur == "$last" && $cur != "$mine" ]]; then
-        saved=$(cap_js cameraRemember "$(jq -cn --argjson m "$(hyprctl -j monitors)" --argjson s "$saved" --argjson w "$c" '[$m, $s, $w]')")
-        printf '%s\n' "$saved" >"$json.tmp" && mv -f -- "$json.tmp" "$json"
+        cam_save "$c"
         mine=$cur
       fi
       last=$cur
     done
-    # the window as it was last seen, if it moved since the last tick
-    [[ -z $cur || $cur == "$mine" ]] || {
-      saved=$(cap_js cameraRemember "$(jq -cn --argjson m "$(hyprctl -j monitors)" --argjson s "$saved" --argjson w "$c" '[$m, $s, $w]')")
-      printf '%s\n' "$saved" >"$json.tmp" && mv -f -- "$json.tmp" "$json"
-    }
+    # told to close: the window is still there, so this is where it was left. Ended by itself
+    # (its Esc is `camera close` too): as it was last seen
+    c=$(cam_client)
+    [[ -z $c ]] || { seen=$c; cur=$(jq -c '[.at, .size]' <<<"$c"); }
+    [[ -z $cur || $cur == "$mine" ]] || cam_save "$seen"
   fi
   kill -TERM "$mpid" 2>/dev/null || true
   wait "$mpid" 2>/dev/null || true
@@ -3364,7 +3584,7 @@ cmd_capture() {
       # the notification's "Edit": satty on a saved picture, saving to …-edited.png
       [[ $# -eq 2 && -f $2 ]] || die "usage: nagi capture edit <picture>"
       cap_need_node
-      cap_edit "$2" "$(cap_js editedName "$(json_args "$2")" | jq -r .)"
+      cap_edit "$2" "$(cap_edited "$2")"
       return ;;
     cancel)
       [[ $# -eq 1 ]] || die "usage: nagi capture cancel"
@@ -3372,6 +3592,8 @@ cmd_capture() {
       echo "nagi: $(window_ipc captureCancel)"
       return ;;
   esac
+  # the image first: what is on screen now, whatever happens to it while the rest is worked out
+  cap_shoot_early "$@"
   cap_need_node
   local o err mode geometry address output delay copy save edit
   o=$(cap_js parseCapture "[$(json_args "$@")]")
@@ -3391,13 +3613,16 @@ cmd_capture() {
   fi
   geometry=$(jq -r .geometry <<<"$o") address=$(jq -r .address <<<"$o") output=$(jq -r .output <<<"$o")
   delay=$(jq -r .delay <<<"$o") copy=$(jq -r .copy <<<"$o") save=$(jq -r .save <<<"$o") edit=$(jq -r .edit <<<"$o")
-  local frozen opened
-  frozen=$(jq -r .frozen <<<"$o") opened=$(jq -r .opened <<<"$o")
+  local frozen opened confirmed
+  frozen=$(jq -r .frozen <<<"$o") opened=$(jq -r .opened <<<"$o") confirmed=$(jq -r .confirmed <<<"$o")
+  # no selection layer: asked for when this command started, or when the delay is over
+  [[ -n $confirmed ]] || confirmed=${NAGI_T0%???}
   if [[ -n $frozen ]]; then
     # removed afterwards: only ever one of our own frame folders
     [[ $frozen == "$(cap_freeze_root)"/freeze-?????? && -r $frozen/frames.json ]] || cap_die "no frozen frames in $frozen"
     CAP_FROZEN=$frozen
-    trap 'rm -rf -- "$CAP_FROZEN"' EXIT
+    trap cap_cleanup EXIT
+    cap_own "$frozen" "$$"
   fi
   # not asked: only the clipboard was wanted (--no-save), else as configured
   if [[ $copy == null ]]; then
@@ -3406,7 +3631,8 @@ cmd_capture() {
   fi
 
   cap_need grim hyprctl
-  [[ $copy != true ]] || cap_need wl-copy
+  # the file is what counts when there is one: without wl-copy it is only not copied (below)
+  [[ $copy != true || $save == true ]] || cap_need wl-copy
   [[ $edit != true ]] || cap_need satty wl-copy
   if [[ $mode == region && -z $geometry ]]; then
     # the layer takes the rest from here and runs this command again with --geometry
@@ -3418,75 +3644,85 @@ cmd_capture() {
     fi
     cap_need slurp
   fi
-  if [[ -z $frozen ]]; then
-    cap_wait_layers
+  if [[ -z $frozen && -z $SHOT_DIR ]]; then
     if [[ $mode == region && -z $geometry ]]; then
+      cap_wait_layers
       geometry=$(cap_select) || { echo "nagi: capture cancelled"; return 0; }
+      confirmed=$(now_ms)
     fi
-    cap_delay "$delay" capture
-    cap_wait_layers
-    cap_settle
+    if [[ -n $delay && $delay != 0 ]]; then
+      cap_delay "$delay" capture
+      confirmed=$(now_ms)
+    fi
+    cap_shoot "$mode" "$geometry" "$output" "$address"
   fi
 
-  local t monitors client size=""
-  local -a shot=(grim)
-  case $mode in
-    region) shot+=(-g "$geometry") ;;
-    window)
-      monitors=$(hyprctl -j monitors)
-      if [[ -n $address ]]; then
-        client=$(hyprctl -j clients | jq -c --arg a "${address,,}" 'first(.[] | select(.address == $a)) // {}')
-      else
-        client=$(hyprctl -j activewindow)
-      fi
-      t=$(cap_js windowTarget "$(jq -cn --argjson c "$client" --argjson m "$monitors" '[$c, $m]')")
+  local t size="" shown private source=fresh frame_at="" frame_hash="" frame_dir="" file_hash=""
+  if [[ -n $frozen ]]; then
+    # the frame taken when the selection began: nothing is shot now
+    source=frozen private=$frozen frame_dir=${frozen##*/} SHOT_START="" SHOT_END=""
+    frame_at=$(jq -r .at "$frozen/frames.json") shown=$(jq -c .monitors "$frozen/frames.json")
+    cap_switch
+  else
+    if [[ $mode == window && -z $geometry ]]; then
+      wait "$SHOT_MONITORS" || true
+      t=$(cap_js windowTarget "$(jq -cs . "$SHOT_DIR/client.json" "$SHOT_DIR/monitors.json")")
       err=$(jq -r '.error // empty' <<<"$t")
       [[ -z $err ]] || cap_die "$err"
       geometry=$(jq -r .geometry <<<"$t")
-      shot+=(-g "$geometry") ;;
-    screen)
-      if [[ -n $frozen ]]; then monitors=$(jq -c .monitors "$frozen/frames.json")
-      else monitors=$(hyprctl -j monitors); fi
-      t=$(cap_js monitorTarget "$(jq -c --arg n "$output" '[., $n]' <<<"$monitors")")
+    fi
+    if [[ $mode == screen ]]; then
+      wait "$SHOT_MONITORS" || true
+      t=$(cap_js monitorTarget "$(jq -c --arg n "$SHOT_OUTPUT" '[., $n]' "$SHOT_DIR/monitors.json")")
       err=$(jq -r '.error // empty' <<<"$t")
       [[ -z $err ]] || cap_die "$err"
-      output=$(jq -r .output <<<"$t")
-      size=$(jq -r --arg n "$output" '.[] | select(.name == $n) | "\(.width / .scale | round) × \(.height / .scale | round)"' <<<"$monitors")
-      shot+=(-o "$output") ;;
-  esac
-  [[ -n $size ]] || size=$(cap_js sizeOfGeometry "$(json_args "$geometry")" | jq -r .)
+    fi
+    cap_shot_done
+    private=$SHOT_DIR
+    shown=$(cat "$SHOT_DIR/monitors.json")
+    [[ -n $shown ]] || shown='[]'
+  fi
+  if [[ $mode == screen ]]; then
+    t=$(cap_js monitorTarget "$(jq -c --arg n "${output:-$SHOT_OUTPUT}" '[., $n]' <<<"$shown")")
+    err=$(jq -r '.error // empty' <<<"$t")
+    [[ -z $err ]] || cap_die "$err"
+    output=$(jq -r .output <<<"$t")
+    size=$(cap_js monitorSize "$(jq -c --arg n "$output" '[., $n]' <<<"$shown")" | jq -r .)
+  else
+    size=$(cap_js sizeOfGeometry "$(json_args "$geometry")" | jq -r .)
+  fi
+  if [[ -n $frozen ]]; then
+    node "$NAGI_PATH/bin/nagi-capture.mjs" crop "$frozen" "${output:-$geometry}" "$frozen/shot.png" >/dev/null || cap_die "can't cut the frozen frame"
+  fi
 
   local file
   if [[ $save == true ]]; then
     file=$(cap_file "$(captures_dir)" capture)
   else
     # only for the clipboard or satty: a private file, gone at logout
-    local tmp=${XDG_RUNTIME_DIR:?}/nagi/capture
-    (umask 077; mkdir -p -- "$tmp")
-    file=$(cap_file "$tmp" capture)
+    file=$(cap_file "$(cap_private)" capture)
   fi
-  local source=fresh shown frame_at="" frame_hash="" frame_dir="" file_hash="" image_start="" image_end=""
-  if [[ -n $frozen ]]; then
-    # the frame taken when the selection began: nothing is shot now
-    node "$NAGI_PATH/bin/nagi-capture.mjs" crop "$frozen" "${output:-$geometry}" "$file" >/dev/null || cap_die "can't cut the frozen frame"
-    source=frozen shown=$(jq -c .monitors "$frozen/frames.json") frame_at=$(jq -r .at "$frozen/frames.json")
-    frame_hash=$(cat "$frozen"/*.ppm 2>/dev/null | sha256sum | cut -c1-12) frame_dir=${frozen##*/}
-  else
-    shown=$(hyprctl -j monitors)
-    image_start=$(date +%s%3N)
-    "${shot[@]}" "$file" || cap_die "grim failed"
-    image_end=$(date +%s%3N)
-  fi
+  [[ -n $file ]] || exit 1
+  # over the empty file that holds its name
+  cat -- "$private/shot.png" >"$file" || { rm -f -- "$file"; cap_die "can't write $file"; }
   # what this capture is, before anything can touch the file again
   file_hash=$(cap_hash "$file")
   if [[ $copy == true ]]; then
-    wl-copy --type image/png <"$file" >/dev/null 2>&1 || cap_die "wl-copy failed"
-    cap_clip_check "$file" "$file_hash"
+    cap_clip_flush "$file"
+    if command -v wl-copy >/dev/null && wl-copy --type image/png <"$file" >/dev/null 2>&1; then
+      cap_clip_check "$file" "$file_hash"
+    elif [[ $save == true ]]; then
+      # the picture is there: the notice says "saved", not "copied"
+      copy=false
+      echo "nagi: not copied to the clipboard (wl-copy: $(command -v wl-copy >/dev/null && echo failed || echo "not installed, package wl-clipboard"))" >&2
+    else
+      cap_die "wl-copy failed"
+    fi
   fi
 
   if [[ $edit == true ]]; then
     if [[ $save == true ]]; then
-      cap_edit "$file" "$(cap_js editedName "$(json_args "$file")" | jq -r .)"
+      cap_edit "$file" "$(cap_edited "$file")"
     else
       cap_edit "$file"
     fi
@@ -3506,11 +3742,13 @@ cmd_capture() {
     echo "nagi: copied to the clipboard"
   fi
   # last: nothing the user waits for
+  [[ -z $frozen ]] || frame_hash=$(cat "$frozen"/*.ppm 2>/dev/null | sha256sum | cut -c1-12) || frame_hash=""
   # a fresh shot is its own frame; the notice previews the file itself (a saved one)
   cap_log shot "$mode" "$geometry" "$output" "$source" "$shown" "$frame_at" "$(jq -cn --arg f "$file" --arg h "$file_hash" \
-    --arg fh "$frame_hash" --arg fd "$frame_dir" --arg s "$save" --arg op "$opened" --arg is "$image_start" --arg ie "$image_end" \
-    --arg st "$(cap_settled)" '{file: $f, fileHash: $h, frameHash: $fh, frameDir: $fd,
-    previewHash: (if $s == "true" then $h else "" end), opened: $op, imageStart: $is, imageEnd: $ie, settled: $st}')"
+    --arg fh "$frame_hash" --arg fd "$frame_dir" --arg s "$save" --arg op "$opened" --arg co "$confirmed" --arg ca "$(jq -r .confirmedAt <<<"$o")" --arg is "${SHOT_START:-}" --arg ie "${SHOT_END:-}" \
+    --arg st "$SWITCH_OVER" --arg sb "$SWITCH_BEGAN" --arg ag "$SHOT_AGAIN" '{file: $f, fileHash: $h, frameHash: $fh, frameDir: $fd,
+    previewHash: (if $s == "true" then $h else "" end), opened: $op, confirmed: $co, confirmedAt: $ca, imageStart: $is, imageEnd: $ie, settled: $st, switched: $sb, again: $ag}')"
+  cap_sweep
 }
 
 record_state_dir() { printf '%s' "${NAGI_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nagi}"; }
@@ -3519,11 +3757,12 @@ record_json() { printf '%s' "$(record_state_dir)/record.json"; }
 # a process's start time (field 22 of stat, counted after the "(name)"); empty: gone
 proc_start() {
   local stat
-  stat=$(cat "/proc/$1/stat" 2>/dev/null) || return 0
-  stat=${stat##*) }
+  local -a f
+  { stat=$(<"/proc/$1/stat"); } 2>/dev/null || return 0
+  read -ra f <<<"${stat##*) }"
   # a zombie is gone too
-  [[ $stat != Z* ]] || return 0
-  awk '{ print $20 }' <<<"$stat"
+  [[ ${f[0]:-Z} != Z ]] || return 0
+  printf '%s\n' "${f[19]:-}"
 }
 
 # the status object (as `record status --json`)
@@ -3594,6 +3833,13 @@ record_run() {
   fi
 }
 
+# a region over two monitors is refused: a recorder takes one. record_region_check <"X,Y WxH">
+record_region_check() {
+  local err
+  err=$(cap_js recordRegionError "$(jq -cn --arg g "$1" --argjson m "$(hyprctl -j monitors)" '[$g, $m]')" | jq -r .)
+  [[ -z $err ]] || cap_die "$err"
+}
+
 record_start() {
   local o=$1 mode geometry output audio mic camera dir delay
   delay=$(jq -r .delay <<<"$o")
@@ -3625,6 +3871,8 @@ record_start() {
     fi
     cap_need slurp
   fi
+  # said now, not after the countdown
+  if [[ $mode == region && -n $geometry ]]; then record_region_check "$geometry"; fi
   local sink="" source=""
   if [[ $recorder == wf-recorder && ($audio == true || $mic == true) ]]; then
     cap_need pactl
@@ -3633,6 +3881,7 @@ record_start() {
   cap_wait_layers
   if [[ $mode == region && -z $geometry ]]; then
     geometry=$(cap_select) || { echo "nagi: recording cancelled"; return 0; }
+    record_region_check "$geometry"
   fi
   cap_delay "$delay" record
   cap_wait_layers

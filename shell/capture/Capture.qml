@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import qs
+import qs.services
 import "../services/js/capture.js" as C
 
 // The selection layer's state (`nagi capture ui`; the view is CaptureWindow, one per
@@ -11,9 +12,10 @@ import "../services/js/capture.js" as C
 // frozen (settings.json capture.freeze, F in the layer): `nagi capture _freeze` takes a frame
 // of every monitor before the layer maps, the layer shows them still, and the capture is cut
 // out of them (`--frozen`). Not when recording or with a delay (live by nature).
-// Confirming turns the layer invisible, closes it motion.captureHide later (so a host that
-// fades layers fades nothing) and runs `nagi capture|record …`, which waits for the layer to
-// be gone before it shoots. NAGI_DRY_RUN=1: only logs "would run: …".
+// Confirming starts `nagi capture|record …` at once, turns the layer invisible and closes it when
+// that was drawn (so a host that fades layers fades nothing).
+// The command takes the image as soon as the layer is gone, before anything else (52b): what is
+// captured is the screen of this moment, whatever the user does next. NAGI_DRY_RUN=1: only logs "would run: …".
 // The mode bar's choices and the last region are remembered in $NAGI_STATE_DIR (default
 // ${XDG_STATE_HOME:-~/.local/state}/nagi) capture.json: the region opens selected again
 // (Enter repeats it) only when it lies on the focused monitor, where the bar is: one on
@@ -40,6 +42,7 @@ Singleton {
   property bool record: false
   property bool audio: false
   property bool mic: false
+  readonly property bool micAvailable: Audio.sources.length > 0
   // the camera in the video, for this recording only (the setting is the starting value)
   property bool camera: false
   property int delay: 0
@@ -173,6 +176,8 @@ Singleton {
   function cycleMode() { root.setMode(C.nextMode(root.mode)) }
   function setRecord(r) { root.record = r; root._save({ record: r }); root._refresh() }
   function toggleAudio() { if (root.record) { root.audio = !root.audio; root._save({ audio: root.audio }) } }
+  // M: the microphone, beside or without the system's sound; remembered as audio is
+  function toggleMic() { if (root.record && root.micAvailable) { root.mic = !root.mic; root._save({ mic: root.mic }) } }
   // B: this recording only, not remembered
   function toggleCamera() { if (root.record && !root.committing) root.camera = !root.camera }
   function cycleDelay() {
@@ -192,15 +197,44 @@ Singleton {
     if (t && root.mode === "region") chosen = { geometry: C.formatGeometry(t) }
     else if (t && root.mode === "window") chosen = { address: t.address, geometry: t.geometry }
     else if (t) chosen = { output: root.output }
-    const argv = C.uiArgv({ mode: root.mode, record: root.record, audio: root.audio, mic: root.mic, camera: root.camera, delay: root.delay, extra: root.extra,
-                           freeze: root.freeze, frozen: root.still ? root.frozen.dir : "", opened: root.opened }, chosen)
+    const argv = C.uiArgv({ mode: root.mode, record: root.record, audio: root.audio, mic: root.mic && root.micAvailable, camera: root.camera, delay: root.delay, extra: root.extra,
+                           freeze: root.freeze, frozen: root.still ? root.frozen.dir : "", opened: root.opened, confirmed: root._confirmedAt(t) }, chosen)
     if (!argv) return
     const change = { mode: root.mode, record: root.record }
     if (root.mode === "region") change.region = t
-    root._save(change)
-    root._argv = argv
+    root._hidden = []
     root.committing = true
     hide.start()
+    root._run(argv)
+    root._save(change)
+  }
+
+  // "<monitor>:<workspace>@<epoch ms>": now, on the monitor the target is on
+  function _confirmedAt(t) {
+    if (!t) return ""
+    const x = t.x + t.w / 2, y = t.y + t.h / 2
+    const s = Quickshell.screens.find(s => x >= s.x && x < s.x + s.width && y >= s.y && y < s.y + s.height)
+    const m = s ? Hyprland.monitorFor(s) : Hyprland.focusedMonitor
+    return m && m.activeWorkspace ? C.formatOpened(m.name, m.activeWorkspace.id, String(Date.now())) : ""
+  }
+
+  function _run(argv) {
+    root._argv = argv
+    const line = "nagi " + argv.join(" ")
+    if (Quickshell.env("NAGI_DRY_RUN") === "1") {
+      console.info("capture: would run: " + line)
+      return
+    }
+    Quickshell.execDetached([root.nagi].concat(argv))
+    console.info("capture: confirmed, run: " + line)
+  }
+
+  // a monitor's layer window drew its invisible frame (CaptureWindow); closed when all have
+  property var _hidden: []
+  function hidden(monitor) {
+    if (!root.committing) return
+    root._hidden = root._hidden.concat([monitor])
+    if (Quickshell.screens.every(s => root._hidden.indexOf(s.name) >= 0)) hide.finish()
   }
 
   // ------------------------------------------------------------ countdown
@@ -247,6 +281,8 @@ Singleton {
     repeat: true
     onTriggered: {
       root._countdownLeft = Math.max(0, (root._countdownEnd - Date.now()) / 1000)
+      // the last step ends with the countdown, not up to 50 ms after it: the shot waits for this
+      interval = Math.max(1, Math.min(50, Math.ceil(root._countdownLeft * 1000)))
       if (root._countdownLeft > 0) {
         root.countdown = Math.ceil(root._countdownLeft)
         return
@@ -264,20 +300,16 @@ Singleton {
 
   Timer {
     id: hide
-    interval: Theme.motion.captureHide
-    onTriggered: {
+    // only if a window never says it drew (hidden): before that the border would be in the picture
+    interval: Theme.motion.captureHide * 4
+    onTriggered: finish()
+    function finish() {
+      stop()
       root.open = false
       root.committing = false
       // handed to the command, which removes them; else (record, delay) gone now
       if (root._argv.indexOf("--frozen") >= 0 && Quickshell.env("NAGI_DRY_RUN") !== "1") root.frozen = null
       else root._drop()
-      const line = "nagi " + root._argv.join(" ")
-      if (Quickshell.env("NAGI_DRY_RUN") === "1") {
-        console.info("capture: would run: " + line)
-        return
-      }
-      console.info("capture: run: " + line)
-      Quickshell.execDetached([root.nagi].concat(root._argv))
     }
   }
 
@@ -306,7 +338,7 @@ Singleton {
   // ------------------------------------------------------------ the screen moving
 
   // a workspace (or the special one) sliding in: `nagi capture` waits until it is over
-  // before it shoots or freezes. When that is (epoch ms) goes to a file of this Hyprland
+  // before it shoots or freezes. When that is, and when it began (epoch ms), go to a file of this Hyprland
   readonly property string settleDir: Quickshell.env("XDG_RUNTIME_DIR") + "/nagi"
 
   Process {
@@ -326,7 +358,7 @@ Singleton {
     target: Hyprland
     function onRawEvent(event) {
       const n = event.name
-      if (n === "workspace" || n === "activespecial") settleFile.setText(Math.ceil(Date.now() + Theme.motion.captureSettle) + "\n")
+      if (n === "workspace" || n === "activespecial") settleFile.setText(Math.ceil(Date.now() + Theme.motion.captureSettle) + " " + Date.now() + "\n")
       // a live layer's windows follow the screen
       if (root.open && !root.still && !root.committing
           && (n === "workspace" || n === "activespecial" || n === "openwindow" || n === "closewindow" || n === "movewindow"))

@@ -3,8 +3,8 @@
 import "../env-guard.mjs"
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { spawn, spawnSync } from "node:child_process"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -324,5 +324,237 @@ while :; do sleep 0.1; done
   assert.match(r.stdout, /closed/)
   assert.ok(!existsSync(join(T, "state/camera.run")))
   assert.equal(run("capture", "camera", "close").status, 0, "closing nothing is fine")
+  rmSync(T, { recursive: true, force: true })
+})
+
+// ── 52b ─────────────────────────────────────────────────────────────────
+
+const shim = (T, name, body) => { writeFileSync(join(T, "bin", name), "#!/usr/bin/env bash\n" + body + "\n"); chmodSync(join(T, "bin", name), 0o755) }
+const start = (env, ...args) => {
+  const p = spawn(join(root, "bin/nagi"), args, { env })
+  const o = { out: "", err: "", pid: p.pid }
+  p.stdout.on("data", d => o.out += d)
+  p.stderr.on("data", d => o.err += d)
+  o.done = new Promise(r => p.on("close", code => r(Object.assign(o, { code }))))
+  return o
+}
+const wait = ms => new Promise(r => setTimeout(r, ms))
+async function until(check, what) {
+  for (let i = 0; i < 200; i++) { if (check()) return; await wait(25) }
+  assert.fail(what)
+}
+// a fake recorder: a file, and INT ends it
+const RECORDER = `echo "$@" >"$T/gsr.args"; echo video >"\${!#}"; trap 'exit 0' INT; while :; do sleep 0.1; done`
+const outside = (T, env) => { const e = Object.assign({}, env, { NAGI_RECORDINGS_DIR: join(T, "videos") }); delete e.NAGI_NESTED; return e }
+
+test("the image comes before the slow work, whatever the mode", () => {
+  const { T, env, nagi, read } = setup()
+  env.NAGI_CAPTURES_DIR = join(T, "shots")
+  writeFileSync(join(T, "clients.json"), JSON.stringify([{ address: "0xabc", mapped: true, at: [2, 3], size: [10, 8], workspace: { id: 3 } }]))
+  shim(T, "node", `echo node >>"$T/order"; exec "${process.execPath}" "$@"`)
+  shim(T, "grim", `echo grim >>"$T/order"; echo "$*" >>"$T/grim.log"; echo pixels >"\${!#}"`)
+  for (const args of [["region", "--geometry", "1,1 5x5"], ["screen"], ["screen", "--output", "B"], ["window", "--address", "0xabc"],
+    ["window", "--address", "0xabc", "--geometry", "2,3 10x8", "--confirmed", "A:3@" + Date.now()]]) {
+    rmSync(join(T, "order"), { force: true })
+    const r = nagi("capture", ...args)
+    assert.equal(r.status, 0, r.stderr)
+    assert.equal(read("order").split("\n")[0], "grim", args.join(" "))
+  }
+  assert.deepEqual(read("grim.log").trim().split("\n").map(l => l.replace(/ \S+$/, "")), ["-g 1,1 5x5", "-o A", "-o B", "-g 2,3 10x8", "-g 2,3 10x8"])
+  // the layer's rectangle is what is shot, even when the window is gone since
+  writeFileSync(join(T, "clients.json"), "[]")
+  assert.equal(nagi("capture", "window", "--address", "0xabc", "--geometry", "2,3 10x8").status, 0)
+  assert.match(nagi("capture", "window", "--address", "0xabc").stderr, /no window to capture/)
+  // refused arguments leave nothing: no file, no private folder
+  const files = readdirSync(join(T, "shots")).length
+  assert.notEqual(nagi("capture", "screen", "--output", "A", "--bogus").status, 0)
+  assert.equal(readdirSync(join(T, "shots")).length, files)
+  assert.deepEqual(readdirSync(join(T, "run/nagi/capture")).filter(f => f.startsWith("shot-")), [])
+  rmSync(T, { recursive: true, force: true })
+})
+
+test("a switch that got into the image: taken again, and the log says so", () => {
+  const { T, env, nagi, read } = setup()
+  env.NAGI_CAPTURES_DIR = join(T, "shots")
+  const at = Date.now()
+  // confirmed on workspace 3, Hyprland already shows 9
+  writeFileSync(join(T, "monitors.json"), MONITORS.replace('"id":3', '"id":9'))
+  let r = nagi("capture", "screen", "--output", "A", "--opened", "A:3@12:00:00.000", "--confirmed", "A:3@" + at)
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(read("grim.log").trim().split("\n").length, 2)
+  assert.match(read("state/capture.log"), /on A ws 9 .*\| opened A ws 3 at 12:00:00\.000 \| confirmed A ws 3 at [\d:.]+ \(\d+ ms later\) \| image [^|]*taken again/)
+  // where it was confirmed: once
+  rmSync(join(T, "grim.log"))
+  r = nagi("capture", "screen", "--output", "A", "--confirmed", "A:9@" + Date.now())
+  assert.equal(read("grim.log").trim().split("\n").length, 1)
+  assert.notEqual(nagi("capture", "screen", "--confirmed", "A:9").status, 0)
+  rmSync(T, { recursive: true, force: true })
+})
+
+test("captures that follow each other with freeze: each cuts its own frames", async () => {
+  const { T, env, nagi } = setup()
+  env.NAGI_CAPTURES_DIR = join(T, "shots")
+  const base = join(T, "run/nagi/capture")
+  const frames = () => readdirSync(base).filter(f => f.startsWith("freeze-"))
+  const first = JSON.parse(nagi("capture", "_freeze").stdout)
+  // one left by a command that died, and a selection open somewhere: only the first goes
+  mkdirSync(join(base, "freeze-dead00"))
+  writeFileSync(join(base, "freeze-dead00/owner"), "999999 1\n")
+  const runs = []
+  let meta = first
+  for (let i = 0; i < 3; i++) {
+    runs.push(start(env, "capture", "region", "--geometry", "44,4 8x4", "--frozen", meta.dir, "--confirmed", "B:2@" + Date.now()))
+    const next = JSON.parse(nagi("capture", "_freeze").stdout)
+    assert.notEqual(next.dir, meta.dir)
+    meta = next
+  }
+  const files = []
+  for (const r of runs) {
+    const o = await r.done
+    assert.equal(o.code, 0, o.err)
+    files.push(o.out.trim())
+  }
+  assert.equal(new Set(files).size, 3)
+  for (const f of files) assert.deepEqual(png(f), { w: 10, h: 5, first: [0, 0, 255] })
+  assert.deepEqual(frames(), [meta.dir.split("/").pop()], "only the one still open")
+  await wait(700)
+  rmSync(T, { recursive: true, force: true })
+})
+
+test("a cancelled countdown leaves nothing: the next recording starts at once", async () => {
+  const { T, env } = setup()
+  shim(T, "gpu-screen-recorder", RECORDER)
+  const e = outside(T, env)
+  const first = start(e, "record", "screen", "--output", "A", "--delay", "20")
+  await until(() => spawnSync("pgrep", ["-P", String(first.pid), "-x", "sleep"]).status === 0, "it counts")
+  process.kill(first.pid, "SIGTERM")
+  const o = await first.done
+  assert.match(o.out, /record cancelled/)
+  assert.equal(spawnSync("flock", ["-n", join(T, "state/record.lock"), "true"]).status, 0, "the lock is free")
+  const r = spawnSync(join(root, "bin/nagi"), ["record", "screen", "--output", "A"], { env: e, encoding: "utf8", timeout: 30000 })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(spawnSync(join(root, "bin/nagi"), ["record", "stop"], { env: e, encoding: "utf8", timeout: 30000 }).status, 0)
+  await until(() => existsSync(join(T, "notify.log")), "its notice")
+  rmSync(T, { recursive: true, force: true })
+})
+
+test("a recording says it was saved with no picture of it: ffmpeg fails, or isn't there", () => {
+  const { T, env, read } = setup()
+  shim(T, "ffmpeg", "exit 1")
+  const notify = () => spawnSync(join(root, "bin/nagi"), ["capture", "_notify", "video", join(T, "v.mp4"), "false"], { env, encoding: "utf8", timeout: 30000 })
+  let r = notify()
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(read("notify.log"), /-i video-x-generic .*Recording saved/)
+  // no ffmpeg in PATH at all: only what the command needs is there
+  rmSync(join(T, "bin/ffmpeg"))
+  rmSync(join(T, "notify.log"))
+  const few = join(T, "few")
+  mkdirSync(few)
+  for (const c of ["bash", "env", "node", "jq", "cat", "sed", "awk", "readlink", "dirname", "date", "mkdir", "rm", "timeout", "grep", "realpath", "basename", "id"]) {
+    const p = spawnSync("sh", ["-c", "command -v " + c], { encoding: "utf8" }).stdout.trim()
+    if (p) symlinkSync(p, join(few, c))
+  }
+  env.PATH = join(T, "bin") + ":" + few
+  assert.notEqual(spawnSync("/bin/sh", ["-c", "command -v ffmpeg"], { env }).status, 0)
+  r = notify()
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(read("notify.log"), /Recording saved/)
+  rmSync(T, { recursive: true, force: true })
+})
+
+test("a clipboard that can't be written costs only the copy", async () => {
+  const { T, env, nagi, read } = setup()
+  env.NAGI_CAPTURES_DIR = join(T, "shots")
+  shim(T, "wl-copy", "exit 1")
+  const r = nagi("capture", "screen", "--output", "A")
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stderr, /not copied to the clipboard/)
+  await until(() => existsSync(join(T, "notify.log")), "its notice")
+  assert.match(read("notify.log"), /Screenshot saved/)
+  // nothing else would be left of it: then it is an error
+  assert.notEqual(nagi("capture", "screen", "--output", "A", "--no-save").status, 0)
+  rmSync(T, { recursive: true, force: true })
+})
+
+test("the camera closed right after a drag: the places stay, and only its monitor's changes", async () => {
+  const { T, env } = setup()
+  shim(T, "mpv", `trap 'exit 0' TERM; while :; do sleep 0.05; done`)
+  env.NAGI_CAMERA_SOURCE = "av://lavfi:testsrc2"
+  const at = (x, y) => writeFileSync(join(T, "clients.json"), JSON.stringify([{ address: "0xabc", class: "nagi-camera", mapped: true, at: [x, y], size: [8, 6], pid: 1 }]))
+  const json = join(T, "state/camera.json")
+  const places = () => JSON.parse(readFileSync(json, "utf8"))
+  const run = (...a) => spawnSync(join(root, "bin/nagi"), a, { env, encoding: "utf8", timeout: 30000 })
+  const saved = { A: { x: 5, y: 5 }, B: { x: 7, y: 9 } }
+  writeFileSync(json, JSON.stringify(saved))
+  at(5, 5)
+  assert.equal(run("capture", "camera", "preview").status, 0)
+  await wait(700)
+  // dragged on A and closed at once
+  at(20, 11)
+  assert.equal(run("capture", "camera", "close").status, 0)
+  assert.deepEqual(places(), { A: { x: 20, y: 11 }, B: saved.B })
+  // the window gone before anyone could look: nothing is lost
+  at(20, 11)
+  assert.equal(run("capture", "camera", "preview").status, 0)
+  await wait(700)
+  writeFileSync(join(T, "clients.json"), "[]")
+  await wait(500)
+  assert.equal(run("capture", "camera", "close").status, 0)
+  assert.deepEqual(places(), { A: { x: 20, y: 11 }, B: saved.B })
+  rmSync(T, { recursive: true, force: true })
+})
+
+test("a preview with no camera: one message, no window", () => {
+  const { T, env, read } = setup()
+  const e = outside(T, env)
+  e.NAGI_V4L_DIR = join(T, "nothing")
+  shim(T, "mpv", `echo "$@" >"$T/mpv.args"`)
+  const r = spawnSync(join(root, "bin/nagi"), ["capture", "camera", "preview"], { env: e, encoding: "utf8", timeout: 30000 })
+  assert.notEqual(r.status, 0)
+  assert.equal(r.stderr.trim().split("\n").length, 1, r.stderr)
+  assert.match(r.stderr, /no camera found/)
+  assert.equal(read("notify.log").trim().split("\n").length, 1)
+  assert.ok(!existsSync(join(T, "mpv.args")))
+  rmSync(T, { recursive: true, force: true })
+})
+
+test("each edit of a picture is saved under a name of its own, saved yet or not", () => {
+  const { T, env, nagi, read } = setup()
+  shim(T, "satty", `echo "$*" >>"$T/satty.log"`)
+  const pic = join(T, "my shot.png")
+  writeFileSync(pic, "x")
+  const names = []
+  for (let i = 0; i < 3; i++) {
+    assert.equal(nagi("capture", "edit", pic).status, 0)
+    sleep(300)
+    names.push(/--output-filename (.*)$/.exec(read("satty.log").trim().split("\n")[i])[1])
+    // the second one is saved, the first never was
+    if (i === 1) writeFileSync(names[1], "edited")
+  }
+  assert.deepEqual(names, ["-edited", "-edited-2", "-edited-3"].map(e => join(T, "my shot" + e + ".png")))
+  // after a logout only the files count
+  rmSync(join(T, "run/nagi"), { recursive: true })
+  nagi("capture", "edit", pic)
+  sleep(300)
+  assert.ok(read("satty.log").trim().endsWith("my shot-edited.png"))
+  rmSync(T, { recursive: true, force: true })
+})
+
+test("a turned monitor: its size as it stands", () => {
+  const { T, nagi, read } = setup()
+  writeFileSync(join(T, "monitors.json"), JSON.stringify([{ name: "A", x: 0, y: 0, width: 1920, height: 1080, scale: 1, transform: 1, focused: true, activeWorkspace: { id: 3 } }]))
+  assert.equal(nagi("capture", "screen", "--no-save").status, 0)
+  assert.match(read("notify.log"), /Screenshot copied 1080 × 1920/)
+  rmSync(T, { recursive: true, force: true })
+})
+
+test("a region over two monitors isn't recorded, and says why", () => {
+  const { T, env, read } = setup()
+  shim(T, "gpu-screen-recorder", RECORDER)
+  const r = spawnSync(join(root, "bin/nagi"), ["record", "region", "--geometry", "30,2 20x10", "--delay", "5"], { env: outside(T, env), encoding: "utf8", timeout: 4000 })
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /two monitors \(A and B\)/)
+  assert.match(read("notify.log"), /two monitors/)
+  assert.ok(!existsSync(join(T, "gsr.args")))
   rmSync(T, { recursive: true, force: true })
 })

@@ -15,7 +15,7 @@ import "../services/js/capture.js" as C
 // Pointer: region: drag draws, a corner resizes, a drag inside moves, a double click inside
 // confirms; window: hover highlights, a click chooses; screen: a click on the monitor chooses.
 // Keys: Enter confirms; Esc cancels; arrows move the region 1 px (Shift: 10), Ctrl: resize
-// it; R / W / S region, window, screen; Space the next one; C capture, V record; A audio; B camera;
+// it; R / W / S region, window, screen; Space the next one; C capture, V record; A audio; M mic; B camera;
 // D delay; F freeze. Frozen: the monitor's still frame under it all.
 PanelWindow {
   id: win
@@ -54,6 +54,26 @@ PanelWindow {
     focus: true
     opacity: Capture.committing ? 0 : 1
 
+    // confirmed: gone as soon as the compositor shows the empty frame. Closed before that, Hyprland
+    // fades the last one it had, and its border was in the picture (1 in 60). So the empty frame
+    // is followed from its start, after opacity went to 0 (an older one may still be on its way here),
+    // and then a second one: its swap waits until the first was taken
+    property int emptied: 0
+    Connections {
+      target: Capture.committing ? root.Window.window : null
+      function onAfterAnimating() { if (root.emptied === 0) root.emptied = 1 }
+      function onAfterSynchronizing() { if (root.emptied === 1) root.emptied = 2 }
+      function onFrameSwapped() {
+        if (root.emptied === 2) {
+          root.emptied = 3
+          root.Window.window.requestUpdate()
+        } else if (root.emptied === 3) {
+          root.emptied = 4
+          Capture.hidden(win.modelData.name)
+        }
+      }
+    }
+
     Keys.onPressed: event => {
       const step = event.modifiers & Qt.ShiftModifier ? 10 : 1
       const resize = !!(event.modifiers & Qt.ControlModifier)
@@ -71,6 +91,7 @@ PanelWindow {
       else if (event.key === Qt.Key_C) Capture.setRecord(false)
       else if (event.key === Qt.Key_V) Capture.setRecord(true)
       else if (event.key === Qt.Key_A) Capture.toggleAudio()
+      else if (event.key === Qt.Key_M) Capture.toggleMic()
       else if (event.key === Qt.Key_B) Capture.toggleCamera()
       else if (event.key === Qt.Key_D) Capture.cycleDelay()
       else if (event.key === Qt.Key_F) Capture.toggleFreeze()

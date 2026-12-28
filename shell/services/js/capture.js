@@ -15,6 +15,7 @@ var PACKAGES = {
   "wf-recorder": "wf-recorder",
   "hyprctl": "hyprland",
   "jq": "jq",
+  "mpv": "mpv",
   "pactl": "libpulse"
 }
 
@@ -80,7 +81,7 @@ function onlyFor(o, key, flag, mode) {
   return o[key] !== "" && o.mode !== mode ? flag + " is only for " + mode : ""
 }
 
-const CAPTURE_USAGE = "usage: nagi capture region|window|screen [--geometry \"X,Y WxH\"] [--address 0x…] [--output <monitor>] [--delay <s>] [--copy|--no-copy] [--no-save] [--edit] [--frozen <dir>] [--opened <monitor>:<ws>@<time>] | ui [region|window|screen] [--record] [--audio] [--freeze|--no-freeze] | config get|set … | cancel | folder"
+const CAPTURE_USAGE = "usage: nagi capture region|window|screen [--geometry \"X,Y WxH\"] [--address 0x…] [--output <monitor>] [--delay <s>] [--copy|--no-copy] [--no-save] [--edit] [--frozen <dir>] [--opened <monitor>:<ws>@<time>] [--confirmed <monitor>:<ws>@<epoch ms>] | ui [region|window|screen] [--record] [--audio] [--mic] [--freeze|--no-freeze] | config get|set … | cancel | folder"
 
 function parseCapture(args) {
   const mode = args[0] || ""
@@ -88,11 +89,12 @@ function parseCapture(args) {
   if (mode === "ui") return parseUi(args.slice(1))
   if (CAPTURE_MODES.indexOf(mode) < 0) return { error: CAPTURE_USAGE }
   // copy null: as configured (settings.json capture.copy; with --no-save: yes)
-  const o = { mode: mode, geometry: "", address: "", output: "", delay: "", copy: null, save: true, edit: false, frozen: "", opened: "" }
+  const o = { mode: mode, geometry: "", address: "", output: "", delay: "", copy: null, save: true, edit: false, frozen: "", opened: "", confirmed: "", confirmedAt: "" }
   let err = readArgs(args.slice(1), o,
     { "--copy": ["copy", true], "--no-copy": ["copy", false], "--no-save": ["save", false], "--edit": ["edit", true] },
-    { "--geometry": "geometry", "--address": "address", "--output": "output", "--delay": "delay", "--frozen": "frozen", "--opened": "opened" })
-  err = err || onlyFor(o, "geometry", "--geometry", "region") || onlyFor(o, "address", "--address", "window") ||
+    { "--geometry": "geometry", "--address": "address", "--output": "output", "--delay": "delay", "--frozen": "frozen", "--opened": "opened", "--confirmed": "confirmedAt" })
+  // a window's rectangle, as the selection layer showed it: what is shot, even if the window goes
+  err = err || (o.mode === "window" && o.address !== "" ? "" : onlyFor(o, "geometry", "--geometry", "region")) || onlyFor(o, "address", "--address", "window") ||
     onlyFor(o, "output", "--output", "screen")
   if (!err && o.geometry !== "") {
     const g = parseGeometry(o.geometry)
@@ -106,6 +108,12 @@ function parseCapture(args) {
     err = "--frozen goes with region --geometry or screen, without --delay"
   // 43a: where the selection layer opened (only for the log)
   if (!err && o.opened !== "" && !parseOpened(o.opened)) err = "bad --opened '" + o.opened + "' (<monitor>:<ws>@HH:MM:SS.mmm)"
+  // when and where it was confirmed; the command goes on with the time alone
+  if (!err && o.confirmedAt !== "") {
+    const c = parseConfirmed(o.confirmedAt)
+    if (c) o.confirmed = String(c.at)
+    else err = "bad --confirmed '" + o.confirmedAt + "' (<monitor>:<ws>@<epoch ms>)"
+  }
   if (!err && o.copy === false && !o.save && !o.edit) err = "--no-copy with --no-save: nothing would be left of the capture"
   return err ? { error: err } : o
 }
@@ -114,6 +122,12 @@ function parseCapture(args) {
 function parseOpened(v) {
   const m = /^([A-Za-z0-9._-]+):(-?\d+)@(\d\d:\d\d:\d\d\.\d{3})$/.exec(v || "")
   return m ? { monitor: m[1], workspace: Number(m[2]), at: m[3] } : null
+}
+
+// the moment it was confirmed: "<monitor>:<ws id>@<epoch ms>"
+function parseConfirmed(v) {
+  const m = /^([A-Za-z0-9._-]+):(-?\d+)@(\d{13})$/.exec(v || "")
+  return m ? { monitor: m[1], workspace: Number(m[2]), at: Number(m[3]) } : null
 }
 
 function formatOpened(monitor, workspace, at) {
@@ -166,9 +180,10 @@ function fileName(kind, stamp, n) {
   return kind + "-" + stamp + (n > 1 ? "-" + n : "") + ext
 }
 
-// where satty writes: next to the capture, which stays as it was
-function editedName(path) {
-  return String(path).replace(/(\.[^./]*)?$/, ext => "-edited" + (ext || ".png"))
+// where satty writes: next to the capture, which stays as it was. n: the edit's number, 2… for
+// the ones after the first (satty writes over what is there)
+function editedName(path, n) {
+  return String(path).replace(/(\.[^./]*)?$/, ext => "-edited" + (n > 1 ? "-" + n : "") + (ext || ".png"))
 }
 
 // where files go: the override (NAGI_*_DIR, tests), else the configured folder (settings.json
@@ -231,16 +246,22 @@ function logLine(e, monitors) {
     "source " + e.source + (e.source === "frozen" ? " (frame of " + e.frameAt + ")" : "")].concat(logTiming(e), logTail(e)).join(" | ")
 }
 
-// 43a, "an image of another workspace": where the layer opened (monitor, workspace, when), when
-// grim took the image (fresh: its start and end) and when the last workspace switch of this
-// Hyprland was over (the settle file). An image older than the switch shows here. No window names
+// 43a, "an image of another workspace": where the layer opened (monitor, workspace, when), when it was
+// confirmed and on which workspace ("asked" for a command: no layer), when grim was started and had the
+// image (fresh), how long after, and when the last workspace switch before it was over (the settle
+// file). What the image shows is the "on" of the line. No window names
 function logTiming(e) {
   const t = []
   const o = parseOpened(e.opened)
   if (o) t.push("opened " + o.monitor + " ws " + o.workspace + " at " + o.at)
-  if (Number(e.imageStart) > 0) t.push("image " + clockOf(e.imageStart) + (Number(e.imageEnd) > 0 ? "-" + clockOf(e.imageEnd) : ""))
+  const c = parseConfirmed(e.confirmedAt)
+  if (Number(e.confirmed) > 0 && (c || Number(e.imageStart) > 0)) t.push((c ? "confirmed " + c.monitor + " ws " + c.workspace : "asked") + " at " + clockOf(e.confirmed) +
+    (Number(e.imageEnd) > 0 ? " (" + (Number(e.imageEnd) - Number(e.confirmed)) + " ms later)" : ""))
+  if (Number(e.imageStart) > 0) t.push("image " + clockOf(e.imageStart) + (Number(e.imageEnd) > 0 ? "-" + clockOf(e.imageEnd) : "") +
+    (e.again ? " (taken again: a switch got into the first)" : ""))
   if (Number(e.settled) > 0) t.push("switch over " + clockOf(e.settled) +
-    (Number(e.imageStart) > 0 && Number(e.imageStart) < Number(e.settled) ? " (AFTER the image)" : ""))
+    (Number(e.imageEnd) > 0 && Number(e.imageEnd) < Number(e.settled)
+      ? Number(e.switched) >= Number(e.imageEnd) ? " (it began after the image)" : " (AFTER the image)" : ""))
   return t
 }
 
@@ -257,11 +278,12 @@ function logTail(e) {
 }
 
 // the clipboard read back after wl-copy (a later line, same file): "match" when it holds what
-// was copied. A "DIFFERENT" there is the first thing to look at when a paste is the wrong picture
-function clipLine(time, file, copiedHash, readHash) {
+// was copied. A "DIFFERENT" there is the first thing to look at when a paste is the wrong picture.
+// newer: another capture was copied since, so something else there is right
+function clipLine(time, file, copiedHash, readHash, newer) {
   const same = !!readHash && readHash === copiedHash
   return [time, "clipboard", "file " + file, "copied " + copiedHash, "read back " + (readHash || "nothing"),
-    same ? "match" : "DIFFERENT"].join(" | ")
+    same ? "match" : newer ? "newer capture" : "DIFFERENT"].join(" | ")
 }
 
 // ── frozen frames ───────────────────────────────────────────────────────
@@ -358,9 +380,11 @@ function cameraMpvArgv(o) {
 }
 
 // mpv's input.conf: a left press is left alone so mpv's own window dragging takes it; Esc and q
-// close the window
-function cameraInputConf() {
-  return "MBTN_LEFT ignore\nESC quit\nq quit\nCLOSE_WIN quit\n"
+// close the window, through `nagi capture camera close` (nagi: its path), which first reads where
+// the window is
+function cameraInputConf(nagi) {
+  const close = nagi ? 'run "' + String(nagi).replace(/(["\\])/g, "\\$1") + '" capture camera close' : "quit"
+  return ["MBTN_LEFT ignore", "ESC " + close, "q " + close, "CLOSE_WIN " + close].join("\n") + "\n"
 }
 
 // the source mpv reads for a /dev/videoN
@@ -431,6 +455,17 @@ function cameraList(entries) {
     .map(e => ({ value: "/dev/" + e.node, label: (e.name || e.node).trim() + " (" + e.node + ")" }))
 }
 
+// why this region can't be recorded, or "". Both recorders take one monitor's picture: a region over
+// two would lose a part (gpu-screen-recorder) or not start (wf-recorder)
+function recordRegionError(geometry, monitors) {
+  const g = parseGeometry(geometry)
+  if (!g) return "no region to record"
+  const on = (monitors || []).filter(m => overlap(g, logicalRect(m)))
+  if (on.length === 0) return "the region is on no monitor"
+  if (on.length > 1) return "the region is on two monitors (" + on.map(m => m.name).join(" and ") + "): a recording takes one. Draw it inside one of them"
+  return ""
+}
+
 // o: { mode, geometry, output, audio, mic, file, sink, source } (sink / source: the default
 // PipeWire devices, only wf-recorder needs their names) → { argv } or { error }. The camera is
 // not here: it is a window of its own (38c)
@@ -447,6 +482,8 @@ function recorderArgv(recorder, o) {
   }
   if (o.audio && o.mic) return { error: "wf-recorder records one audio source: --audio or --mic (both need gpu-screen-recorder)" }
   const a = [recorder, "-x", "yuv420p"].concat(g ? ["-g", formatGeometry(g)] : ["-o", o.output])
+  // yuv420p has no odd sizes (the encoder refuses them): a last odd pixel is left out
+  a.push("-F", "crop=trunc(iw/2)*2:trunc(ih/2)*2")
   if (o.audio || o.mic) {
     const dev = o.audio ? (o.sink ? o.sink + ".monitor" : "") : o.source
     if (!dev) return { error: "no default audio " + (o.audio ? "output" : "input") }
@@ -519,6 +556,7 @@ function parsePrefs(text) {
     mode: CAPTURE_MODES.indexOf(s.mode) >= 0 ? s.mode : "region",
     record: s.record === true,
     audio: s.audio === true,
+    mic: s.mic === true,
     delay: UI_DELAYS.indexOf(s.delay) >= 0 ? s.delay : 0,
     region: validRect(s.region)
   }
@@ -546,7 +584,7 @@ function uiChoices(prefs, req, freeze, camera) {
     mode: req.target || prefs.mode,
     record: req.record === null || req.record === undefined ? prefs.record : req.record,
     audio: req.audio || prefs.audio,
-    mic: !!req.mic,
+    mic: req.mic === true || prefs.mic,
     camera: req.camera === true || camera === true,
     delay: req.delay !== "" && req.delay !== undefined ? Number(req.delay) : prefs.delay,
     freeze: req.freeze === true || req.freeze === false ? req.freeze : freeze === true,
@@ -587,11 +625,12 @@ function uiArgv(c, target) {
     a = a.concat(c.extra || [], ["--frozen", c.frozen])
   } else {
     a = c.mode === "region" ? ["capture", "region", "--geometry", target.geometry]
-      : c.mode === "window" ? ["capture", "window", "--address", target.address]
+      : c.mode === "window" ? ["capture", "window", "--address", target.address].concat(c.delay > 0 ? [] : ["--geometry", target.geometry])
       : ["capture", "screen", "--output", target.output]
     a = a.concat(c.extra || [])
   }
   if (!c.record && c.opened) a.push("--opened", c.opened)
+  if (!c.record && c.confirmed && !(c.delay > 0)) a.push("--confirmed", c.confirmed)
   if (c.delay > 0) a.push("--delay", String(c.delay))
   return a
 }
@@ -755,6 +794,14 @@ function homePath(path, home) {
 function doneNotice(kind, copied, file, home) {
   if (kind === "video") return { app: "Recording", title: copied ? "Recording copied" : "Recording saved", body: homePath(file, home) }
   return { app: "Capture", title: copied ? "Screenshot copied" : "Screenshot saved", body: homePath(file, home) }
+}
+
+// "1080 × 1920": a monitor of `hyprctl -j monitors` in logical px, as it is turned
+function monitorSize(monitors, name) {
+  const m = (monitors || []).find(x => x.name === name)
+  if (!m) return ""
+  const r = logicalRect(m)
+  return r.w + " × " + r.h
 }
 
 // "812 × 466" from "X,Y WxH" ("" when it isn't one)
