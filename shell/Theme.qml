@@ -551,6 +551,9 @@ Singleton {
     readonly property int minimizeFade: root._num("motion", "minimizeFade")
     // alt-tab open this long before it draws: a quick tap just switches (not an animation)
     readonly property int altTabDelay: root._num("motion", "altTabDelay")
+    // the overview: a window going to its new place; how long a refusal stays at the foot
+    readonly property int overviewMove: root._num("motion", "overviewMove")
+    readonly property int overviewNotice: root._num("motion", "overviewNotice")
     readonly property int layerCloseWait: root._num("motion", "layerCloseWait")
     readonly property int launcherCopied: root._num("motion", "launcherCopied")
     // after a drag that came back: the launcher takes its focus grab again this much later
@@ -891,7 +894,17 @@ Singleton {
     readonly property int stampPaddingX: root._num("overview", "stampPaddingX")
     readonly property int dash: root._num("overview", "dash")
     readonly property int sectionGap: root._num("overview", "sectionGap")
-    readonly property int windowGap: root._num("overview", "windowGap")
+    // the row of windows that can't be seen where they are, under the monitor's miniature: a
+    // cell, its two lines of text, the gap above the row, between cells
+    readonly property int asideWidth: root._num("overview", "asideWidth")
+    readonly property int asideHeight: root._num("overview", "asideHeight")
+    readonly property int asideLabel: root._num("overview", "asideLabel")
+    readonly property int asideGap: root._num("overview", "asideGap")
+    readonly property int asideSpacing: root._num("overview", "asideSpacing")
+    // how wide the strip that takes hold of an edge between two windows is
+    readonly property int edgeGrab: root._num("overview", "edgeGrab")
+    // a window's name, from its picture's edges
+    readonly property int labelInset: root._num("overview", "labelInset")
     readonly property int hintsGap: root._num("overview", "hintsGap")
     readonly property int hintGap: root._num("overview", "hintGap")
     readonly property real scrimOpacity: root._num("overview", "scrimOpacity")

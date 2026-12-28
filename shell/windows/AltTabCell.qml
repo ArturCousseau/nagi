@@ -72,6 +72,7 @@ Item {
         monitor: source ? source.monitor : ""
         active: root.capturing
         live: root.live && !root.minimized
+        paused: Windows.closing[root.address] === true
       }
     }
 

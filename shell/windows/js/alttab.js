@@ -77,14 +77,8 @@ function scrollFor(index, offset, s, gap) {
   return Math.max(0, Math.min(o, s.content - s.view))
 }
 
-// Releasing ALT also reaches the shell from Hyprland (`nagi alttab release`, written when its
-// watch sees the left ALT up), a process of its own: on a quick tap it can arrive before the one that opens.
-// A release with alt-tab closed is remembered unless it is the echo of a close just made
-// (`echo` ms); an open within `slack` ms of a remembered one commits at once.
-function releaseIsStray(now, closedAt, echo) {
-  return !(closedAt > 0 && now - closedAt < echo)
-}
-
-function releasedAlready(now, strayAt, slack) {
-  return strayAt > 0 && now - strayAt <= slack
+// the list with `address` first (it is about to take the focus), the rest as they were
+function withFirst(mru, address) {
+  const first = (mru || []).filter(w => w.address === address)
+  return first.length === 0 ? mru : first.concat(mru.filter(w => w.address !== address))
 }

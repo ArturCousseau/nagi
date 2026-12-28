@@ -111,6 +111,24 @@ function readUser() {
 
 const shortName = b => (b.name || b.description) + (isCommand(b.id) ? " (launcher)" : "")
 
+// A bind that follows another's key (the overview's, with Shift): its key now, "" when that one has
+// none, no modifier or Shift already, or something else is on it. As the end of bindings.lua
+function follow(list, eff) {
+  for (const b of list.filter(x => x.follows)) {
+    const front = eff.get(b.follows)
+    const c = front && front.on && front.keys && !front.holder ? readComb(front.keys) : null
+    b.keys = ""
+    if (!c || c.mods === 0 || c.mods & 1) continue
+    const back = { mods: c.mods | 1, key: c.key }
+    const busy = list.some(x => {
+      const now = x.id ? eff.get(x.id) : null
+      const keys = now ? (now.on && !now.holder ? now.keys : "") : x.keys
+      return x !== b && keys !== "" && same(readComb(keys), back)
+    })
+    if (!busy) b.keys = front.keys.replace(/([^+]+)$/, m => " SHIFT + " + m.trim())
+  }
+}
+
 // What applies, as bindings.lua does it. eff: id → { keys ("" none), on, own (the key is the
 // user's), holder ("" or who has its default key) }; held: the fixed binds left out, → the
 // holder; problems: [{ text, fix }]
@@ -164,6 +182,7 @@ function resolve(entries, list = every()) {
     say(b.id || b.name || b.description, `${b.keys} is used by ${holder}, left out`,
       b.id ? `nagi keys set ${b.id} <keys|none>` : `nagi keys set ${by.id} <another key>`)
   }
+  follow(list, eff)
   return { eff, held, problems }
 }
 

@@ -106,6 +106,7 @@ Singleton {
   }
 
   onActiveAddressChanged: {
+    root._pending = null
     if (!activeAddress) return
     const m = Object.assign({}, root.focusedAt)
     m[activeAddress] = ++root._focusTick
@@ -287,10 +288,21 @@ Singleton {
     return root.restore(w.address, "")
   }
 
+  // address → true: told to close just now, so its live picture asks for no more frames. One that
+  // is still there a while later (it asked something first) goes on.
+  property var closing: ({})
+  Timer {
+    id: stillThere
+    interval: 1500
+    onTriggered: root.closing = {}
+  }
+
   function close(address) {
     const a = W.normalizeAddress(address)
     if (!root.windows.some(x => x.address === a)) return "no window " + address
     console.info("windows: close " + a)
+    root.closing = Object.assign({ [a]: true }, root.closing)
+    stillThere.restart()
     Hyprland.dispatch('hl.dsp.window.close({ window = "address:' + W.luaString(a) + '" })')
     return ""
   }
@@ -312,24 +324,59 @@ Singleton {
   // activate() once the layer `namespace` (alt-tab, the overview: exclusive keyboard focus)
   // has closed: an exclusive layer that goes away gives the focus back to the window it took
   // it from, over a focus asked while it was there. Waits for Hyprland's closelayer, at most
-  // motion.layerCloseWait. "" or an error (checked now)
+  // motion.layerCloseWait; a layer Hyprland never showed (a quick tap) isn't waited for, but
+  // if it shows up late and closes, it is done again. "" or an error (checked now)
   property var _afterLayer: null
+  // namespace → how many of its layers Hyprland has open (its openlayer / closelayer events)
+  property var _layers: ({})
+  // the window about to take the focus this way (Hyprland hasn't said so yet), or "": the next
+  // alt-tab starts from it
+  property var _pending: null
+  function pendingFocus() {
+    const p = root._pending
+    return p && p.address !== root.activeAddress && Date.now() - p.at < 1000 ? p.address : ""
+  }
   function activateAfterLayer(namespace, address) {
     const a = W.normalizeAddress(address)
     if (!root.windows.some(x => x.address === a)) return "no window " + address
     if (root._isFading(a)) return "window " + a + " is being minimized"
-    root._afterLayer = { namespace: namespace, address: a }
-    afterLayerWait.restart()
+    root._pending = { address: a, at: Date.now() }
+    root._runLater(namespace, a, () => root.activate(a))
     return ""
   }
+
+  // a workspace instead of a window, the same way
+  function goToAfterLayer(namespace, workspace) {
+    const t = root._target(workspace)
+    if (t.error) return t.error
+    root._runLater(namespace, "workspace " + t.target, () => root.goTo(t.target))
+    return ""
+  }
+
+  function _runLater(namespace, what, run) {
+    root._afterLayer = { namespace: namespace, what: what, run: run, done: false }
+    afterLayerWait.restart()
+    if (!root._layers[namespace]) root._runAfterLayer("never shown")
+  }
+
   function _runAfterLayer(why) {
     const p = root._afterLayer
     if (!p) return
-    root._afterLayer = null
-    afterLayerWait.stop()
-    if (why !== "closelayer") console.info("windows: " + p.namespace + " didn't report closing; focus " + p.address + " anyway")
-    const e = root.activate(p.address)
-    if (e) console.info("windows: " + e)
+    if (why === "timeout" && !p.done) console.info("windows: " + p.namespace + " didn't report closing; " + p.what + " anyway")
+    if (why !== "timeout" || !p.done) {
+      const e = p.run()
+      if (e) console.info("windows: " + e)
+    }
+    p.done = true
+    if (why !== "never shown") {
+      root._afterLayer = null
+      afterLayerWait.stop()
+    }
+  }
+  function _layerEvent(name, opened) {
+    if (!name.startsWith("nagi-")) return
+    root._layers[name] = Math.max(0, (root._layers[name] || 0) + (opened ? 1 : -1))
+    if (!opened && root._afterLayer && root._afterLayer.namespace === name && root._layers[name] === 0) root._runAfterLayer("closelayer")
   }
   Timer {
     id: afterLayerWait
@@ -429,8 +476,8 @@ Singleton {
         root._heardFocus = true
         root._startActive = ""
       }
-      if (event.name === "closelayer" && root._afterLayer && event.data === root._afterLayer.namespace) {
-        root._runAfterLayer("closelayer")
+      if (event.name === "openlayer" || event.name === "closelayer") {
+        root._layerEvent(event.data, event.name === "openlayer")
       } else if (event.name === "openwindow" || event.name === "movewindow") {
         // sizes for the overview, which reads lastIpcObject
         Qt.callLater(Hyprland.refreshToplevels)
@@ -453,33 +500,10 @@ Singleton {
     }
   }
 
-  // `hyprctl eval` one chunk at a time, in order (each minimize / restore is one chunk:
-  // the move and the focus land in the same compositor frame)
-  property var _queue: []
+  // a Lua chunk on Hyprland's dispatch socket, no process (each minimize / restore is one
+  // chunk: the move and the focus land in the same compositor frame). Quickshell logs an error
   function _eval(lua) {
-    root._queue = root._queue.concat([lua])
-    if (!evalProc.running) root._next()
-  }
-  function _next() {
-    if (root._queue.length === 0) return
-    evalProc.command = ["hyprctl", "eval", root._queue[0]]
-    root._queue = root._queue.slice(1)
-    evalProc.running = true
-  }
-
-  Process {
-    id: evalProc
-    stdout: StdioCollector {
-      id: evalOut
-    }
-    stderr: StdioCollector {
-      id: evalErr
-    }
-    onExited: code => {
-      const out = (evalOut.text + evalErr.text).trim()
-      if (code !== 0 || (out !== "" && out !== "ok")) console.warn("windows: hyprctl eval failed (" + code + "): " + out)
-      root._next()
-    }
+    Hyprland.dispatch("function()\n" + lua + "end")
   }
 
   // ------------------------------------------------------------ focus history at start

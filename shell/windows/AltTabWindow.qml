@@ -74,7 +74,15 @@ LazyLoader {
         if (event.isAutoRepeat || (event.key !== Qt.Key_Alt && event.key !== Qt.Key_Meta
                                    && event.nativeScanCode !== 64)) return
         event.accepted = true
-        win.run("release")
+        AltTab.altUp()
+      }
+
+      // which change each frame has, and when it went out
+      Connections {
+        target: keys.Window.window
+        property int serial: 0
+        function onAfterAnimating() { serial = AltTab.timing.serial }
+        function onFrameSwapped() { if (AltTab.shown) AltTab.drawn(serial) }
       }
 
       Item {

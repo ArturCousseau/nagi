@@ -16,8 +16,8 @@ end
 
 local out = {}
 for _, b in ipairs(nagi_binds) do
-  out[#out + 1] = string.format('{"id":%s,"category":%s,"keys":%s,"description":%s,"locked":%s,"mouse":%s,"group":%s,"name":%s,"reason":%s}',
+  out[#out + 1] = string.format('{"id":%s,"category":%s,"keys":%s,"description":%s,"locked":%s,"mouse":%s,"group":%s,"name":%s,"reason":%s,"follows":%s}',
     str(b.id), str(b.category), str(b.keys), str(b.description), b.locked and "true" or "false",
-    b.mouse and "true" or "false", str(b.group), str(b.name), str(b.reason))
+    b.mouse and "true" or "false", str(b.group), str(b.name), str(b.reason), str(b.follows or ""))
 end
 io.write("[" .. table.concat(out, ",\n") .. "]\n")

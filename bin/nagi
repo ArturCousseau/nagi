@@ -139,12 +139,25 @@
 #   nagi overview [open|close|toggle|status]      the workspaces and windows overview
 #   nagi overview select left|right|up|down|next|prev|<address>
 #                                                 move the overview's selection
+#   nagi overview next | prev                     open it; open, show the next / previous
+#                                                 workspace without going there
+#   nagi overview release                         after next / prev: close and go to the
+#                                                 workspace shown (the modifier let go)
 #   nagi overview commit                          focus the selected window and close
 #   nagi overview workspace <ws>                  show another workspace (stays open);
 #                                                 ws: id, name:<name>, new, next, prev
 #   nagi overview move <ws>                       the selected window to <ws> (silent)
+#   nagi overview swap left|right|up|down|<address>
+#                                                 swap the selected window with its
+#                                                 neighbour that way, or with that one
+#   nagi overview resize narrower|wider|shorter|taller|<dx> <dy>
+#                                                 resize it, as SUPER + - and = do outside
+#   nagi overview edge left|right|top|bottom <px>
+#                                                 move that edge of it (right and down: > 0)
+#   nagi overview place <x> <y> [<width> <height>]
+#                                                 a floating one, on its monitor
 #   nagi overview close-window                    close the selected window
-#                                                 (default: toggle; status: JSON). No view yet
+#                                                 (default: toggle; status: JSON)
 #   nagi app launch <desktop-id>                  open an app: `uwsm app` when uwsm manages the
 #                                                 session (its own systemd scope), else the
 #                                                 shell runs the entry (DesktopEntry.execute)
@@ -410,21 +423,9 @@
 # default/nagi/dock.json); the order is worked out by the running shell (shell/dock/js/pins.js),
 # so they need it running. ~/.config/nagi is $NAGI_CONFIG_DIR when set.
 
-# `nagi alttab release` runs when ALT is let go after an alt-tab key (default/hypr/bindings.lua
-# watches it), so it
-# does no work: before bash reads the rest of this file, it writes the time (µs) to a file
-# per Hyprland instance and exits (written over, not truncated: the shell's watch never sees
-# it empty; the times are all 16 digits). The shell reads it when alt-tab opens (a release that came
-# first: a quick tap) and watches it while alt-tab is open (shell/windows/AltTab.qml); closed,
-# nothing wakes it.
-# NAGI_T0: when this command started (µs), for `alttab open|next|prev` (a release after it is
-# the same quick tap).
+# when this command started (µs): a recording's image is of this moment when nobody confirmed it on
+# the screen (cmd_record)
 NAGI_T0=${EPOCHREALTIME//[!0-9]/}
-if [[ ${1-} == alttab && ${2-} == release && $# == 2 ]]; then
-  printf '%s\n' "$NAGI_T0" \
-    2>/dev/null 1<>"${XDG_RUNTIME_DIR:-/tmp}/nagi-alttab-${HYPRLAND_INSTANCE_SIGNATURE:-none}.release"
-  exit 0
-fi
 
 set -euo pipefail
 
@@ -1768,23 +1769,24 @@ cmd_alttab() {
   case $action in
     status) out=$(window_ipc altTabStatus); printf '%s\n' "$out" ;;
     open | next | prev | commit | cancel | close | release)
-      out=$(window_ipc altTab "$action" "${filters[*]}" "$NAGI_T0")
+      out=$(window_ipc altTab "$action" "${filters[*]}")
       [[ -z $out ]] || die "$out" ;;
     *) die "usage: nagi alttab [open|next|prev|commit|cancel|close|release|status] [--workspace] [--app]" ;;
   esac
 }
 
 cmd_overview() {
-  local action=${1:-toggle} arg=${2:-} out
-  local usage="usage: nagi overview [open|close|toggle|status] | select <dir|address> | commit | workspace <ws> | move <ws> | close-window"
+  local action=${1:-toggle} out
+  local usage="usage: nagi overview [open|close|toggle|status] | next | prev | release | select <dir|address> | commit | workspace <ws> | move <ws> | swap <dir|address> | resize <narrower|wider|shorter|taller|dx dy> | edge <left|right|top|bottom> <px> | place <x> <y> [<width> <height>] | close-window"
+  shift || true
   case $action in
     status) out=$(window_ipc overviewStatus); printf '%s\n' "$out" ;;
-    open | close | toggle | commit | close-window)
+    open | close | toggle | next | prev | release | commit | close-window)
       out=$(window_ipc overview "$action" "")
       [[ -z $out ]] || die "$out" ;;
-    select | workspace | move)
-      [[ -n $arg ]] || die "$usage"
-      out=$(window_ipc overview "$action" "$arg")
+    select | workspace | move | swap | resize | edge | place)
+      [[ -n ${1:-} ]] || die "$usage"
+      out=$(window_ipc overview "$action" "$*")
       [[ -z $out ]] || die "$out" ;;
     *) die "$usage" ;;
   esac

@@ -15,21 +15,13 @@ local function run(command)
   return hl.dsp.exec_cmd(nagi .. command)
 end
 
--- The launcher's keys (47b2): the shell is told by an event on Hyprland's own socket, which it
--- reads already, so no process stands between the key and the window. A shell that isn't there
--- has none of its layers: then the command runs, and a notice of Hyprland's says why nothing
--- opened. A global. key: "" (the root), "ext" or "ext/cmd".
+-- What alt-tab, the overview and the keys that act on its windows run
+dofile(nagi_path .. "/default/hypr/switcher.lua")
+
+-- The launcher's keys (47b2): told by an event, as switcher.lua. A global. key: "" (the root),
+-- "ext" or "ext/cmd".
 function nagi_launcher(key)
-  return function()
-    for _, l in ipairs(hl.get_layers({})) do
-      if l.namespace:sub(1, 5) == "nagi-" then
-        hl.dispatch(hl.dsp.event("nagi-launcher,toggle," .. key))
-        return
-      end
-    end
-    hl.exec_cmd(nagi .. "launcher toggle " .. key .. " || hyprctl eval 'hl.notification.create({ text = "
-      .. '"Nagi: the shell is not running. In a terminal: nagi shell restart"' .. ", timeout = 8000 })'")
-  end
+  return function() nagi_tell("nagi-launcher,toggle," .. key, "launcher toggle " .. key) end
 end
 
 
@@ -116,6 +108,8 @@ nagi_binds = {}
 local category = ""
 local bound = {}      -- the ids on the key the user chose
 local left_out = {}   -- defaults on a key the user gave to another bind
+local taken = {}      -- every combination bound so far
+local keys_of = {}    -- id → the key it was bound on
 
 local function bind(id, keys, action, opts, group)
   nagi_binds[#nagi_binds + 1] = { id = id or "", category = category, keys = keys,
@@ -127,7 +121,7 @@ local function bind(id, keys, action, opts, group)
     if type(own.keys) == "string" then
       if own.keys == "" then return end
       if valid(own.keys) and pcall(hl.bind, own.keys, action, opts) then
-        bound[id] = true
+        bound[id], keys_of[id], taken[combo(own.keys)] = true, own.keys, true
         return
       end
       print("Nagi: keys of '" .. id .. "' are not a key, the default is used: " .. own.keys)
@@ -140,6 +134,8 @@ local function bind(id, keys, action, opts, group)
     return
   end
   hl.bind(keys, action, opts)
+  taken[combo(keys)] = true
+  if id then keys_of[id] = keys end
 end
 
 local MOUSE = { id = "", name = "", reason = "Mouse" }
@@ -198,7 +194,7 @@ end
 -- POWER, LOCK
 -- ───────────
 category = "Nagi"
-bind("power-menu", "SUPER + ESCAPE", run("power menu"), { description = "Power menu" })
+bind("power-menu", "SUPER + ESCAPE", nagi_power_menu, { description = "Power menu" })
 bind("power-button", "XF86PowerOff", run("power menu"), { description = "Power menu (power button)" })
 bind("lock", "SUPER + CTRL + L", run("system lock"), { description = "Lock the screen" })
 
@@ -239,10 +235,11 @@ bind("window.pseudo", "", hl.dsp.window.pseudo(), { description = "Pseudo-tile w
 
 -- FOCUS, SWAP, RESIZE
 -- ───────────────────
+-- With the overview open they act on its selected window (switcher.lua).
 for _, d in ipairs({ { "LEFT", "l", "left" }, { "RIGHT", "r", "right" }, { "UP", "u", "up" }, { "DOWN", "d", "down" } }) do
-  bind(false, "SUPER + " .. d[1], hl.dsp.focus({ direction = d[2] }), { description = "Focus " .. d[3] },
+  bind(false, "SUPER + " .. d[1], nagi_focus(d[2]), { description = "Focus " .. d[3] },
     { id = "focus-arrows", name = "Focus with arrows", reason = "One action, four keys" })
-  bind(false, "SUPER + SHIFT + " .. d[1], hl.dsp.window.swap({ direction = d[2] }), { description = "Swap window " .. d[3] },
+  bind(false, "SUPER + SHIFT + " .. d[1], nagi_swap(d[2]), { description = "Swap window " .. d[3] },
     { id = "swap-arrows", name = "Swap window with arrows", reason = "One action, four keys" })
 end
 
@@ -252,7 +249,7 @@ for _, r in ipairs({
   { "SUPER + SHIFT + minus", 0, -100, "Resize: shorter", "resize.shorter" },
   { "SUPER + SHIFT + equal", 0, 100, "Resize: taller", "resize.taller" },
 }) do
-  bind(r[5], r[1], hl.dsp.window.resize({ x = r[2], y = r[3], relative = true }),
+  bind(r[5], r[1], nagi_resize(r[2], r[3]),
     { description = r[4], repeating = true })
 end
 
@@ -313,39 +310,21 @@ bind(false, "SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true, descrip
 
 -- ALT-TAB AND OVERVIEW
 -- ────────────────────
--- ALT + the key left of 1 (code:49, whatever the layout): this app's windows only.
--- Releasing ALT switches. A release bind on ALT_L doesn't fire once Tab was pressed while
--- ALT was held, and the view only sees a release when it already has the keyboard (task
--- 41b). So each alt-tab key also watches the left ALT (keycode 64, whatever the layout)
--- every 20 ms while it is held; let go, `nagi alttab release` writes the time to a file the
--- shell reads (docs/agents/windows.md).
--- The timer is made at the first alt-tab, not here: one made while the config loads crashed
--- `Hyprland --verify-config` (0.57.2, core dump).
-local alt_watch
-local function watch_alt()
-  if alt_watch then
-    if not alt_watch:is_enabled() then alt_watch:set_enabled(true) end
-    return
-  end
-  alt_watch = hl.timer(function()
-    if hl.is_key_down(64) then return end
-    alt_watch:set_enabled(false)
-    hl.exec_cmd(nagi .. "alttab release")
-  end, { timeout = 20, type = "repeat" })
-end
-
-local function alttab(command)
-  return function()
-    hl.exec_cmd(nagi .. command)
-    watch_alt()
-  end
-end
-
-bind(false, "ALT + TAB", alttab("alttab next"), { description = "Next window" }, ALTTAB)
-bind(false, "ALT + SHIFT + TAB", alttab("alttab prev"), { description = "Previous window" }, ALTTAB)
-bind(false, "ALT + code:49", alttab("alttab next --app"), { description = "Next window of this app (key left of 1)" }, ALTTAB)
-bind(false, "ALT + SHIFT + code:49", alttab("alttab prev --app"), { description = "Previous window of this app (key left of 1)" }, ALTTAB)
-bind("overview", "SUPER + TAB", run("overview toggle"), { description = "Overview" })
+-- ALT + the key left of 1 (code:49, whatever the layout): this app's windows only. Held, they
+-- step through the windows; letting ALT go switches. The overview's key opens it; with its
+-- modifier held it steps through the workspaces, and with Shift added, back (switcher.lua).
+bind(false, "ALT + TAB", nagi_alttab(false, false), { description = "Next window" }, ALTTAB)
+bind(false, "ALT + SHIFT + TAB", nagi_alttab(true, false), { description = "Previous window" }, ALTTAB)
+bind(false, "ALT + code:49", nagi_alttab(false, true), { description = "Next window of this app (key left of 1)" }, ALTTAB)
+bind(false, "ALT + SHIFT + code:49", nagi_alttab(true, true), { description = "Previous window of this app (key left of 1)" }, ALTTAB)
+local OVERVIEW = "SUPER + TAB"
+local own_overview = type(overrides["overview"]) == "table" and overrides["overview"].keys
+bind("overview", OVERVIEW, nagi_overview(type(own_overview) == "string" and valid(own_overview) and own_overview or OVERVIEW, false),
+  { description = "Overview" })
+-- bound at the end of this file
+local BACK = { description = "Overview, previous workspace" }
+nagi_binds[#nagi_binds + 1] = { id = "", category = category, keys = "SUPER + SHIFT + TAB", description = BACK.description,
+  group = "", name = "", reason = "The overview's key with Shift", follows = "overview" }
 
 
 -- ════════════════════════════════════════════════════════════════════════
@@ -429,7 +408,18 @@ for _, id in ipairs(extension_commands) do
 end
 -- the bind that was to take the key is not there (an id Nagi no longer has): the default is
 for _, b in ipairs(left_out) do
-  if not bound[b.holder] then hl.bind(b.keys, b.action, b.opts) end
+  if not bound[b.holder] then
+    hl.bind(b.keys, b.action, b.opts)
+    taken[combo(b.keys)] = true
+  end
+end
+
+-- the overview's key with Shift, wherever the user put it, unless something else is on it
+-- (bin/nagi-keys.mjs `follow` says the same)
+local front = keys_of["overview"]
+if front and front:find("+", 1, true) and not combo(front):find("SHIFT", 1, true) then
+  local back = front:gsub("%s*([^+]+)$", " SHIFT + %1")
+  if not taken[combo(back)] then hl.bind(back, nagi_overview(back, true), BACK) end
 end
 
 

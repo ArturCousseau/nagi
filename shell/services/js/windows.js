@@ -114,7 +114,7 @@ function luaString(s) {
   return String(s).replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\n/g, "\\n").replace(/\r/g, "\\r")
 }
 
-// Lua for `hyprctl eval`: run `body` with cursor.no_warps on, then put the user's value
+// Lua for Hyprland: run `body` with cursor.no_warps on, then put the user's value
 // back. Focus dispatches warp the pointer to the window otherwise; the dispatches run
 // synchronously inside the chunk, so the old value is back before anything is drawn.
 function withoutWarp(body) {

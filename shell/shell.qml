@@ -113,9 +113,11 @@ ShellRoot {
       return Polkit.statusJson()
     }
 
-    // `nagi power menu`: open (or close) the power menu
+    // `nagi power menu`: open (or close) the power menu. Over the overview, whose Esc comes here
+    // when the menu's key is a modifier with Esc and that modifier is still held: closes it
     function powerMenu(): void {
-      Dialogs.toggleMenu()
+      if (Overview.open) Overview.close()
+      else Dialogs.toggleMenu()
     }
 
     // `nagi power confirm <poweroff|reboot|logout>`: "" on success, else an error
@@ -417,9 +419,7 @@ ShellRoot {
 
     // `nagi alttab open|next|prev|commit|cancel|close|release`; filters: "", "workspace", "app" or both.
     // "" or an error
-    // at: when the command started (µs; "" = now): a release after it is the same quick tap
-    function altTab(action: string, filters: string, at: string): string {
-      AltTab.invokedAt = Number(at) > 0 ? Number(at) / 1000 : 0
+    function altTab(action: string, filters: string): string {
       return AltTab.command(action, filters)
     }
 
@@ -427,8 +427,8 @@ ShellRoot {
       return AltTab.json()
     }
 
-    // `nagi overview open|close|toggle|select|commit|workspace|move|close-window [arg]`:
-    // "" or an error
+    // `nagi overview open|close|toggle|next|prev|release|select|commit|workspace|move|swap|resize|
+    // edge|place|close-window [arg]`: "" or an error
     function overview(action: string, arg: string): string {
       return Overview.command(action, arg)
     }

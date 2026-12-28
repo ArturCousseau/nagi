@@ -10,10 +10,10 @@ import qs.services
 import qs.windows
 
 // One workspace in the overview's strip: a miniature of its monitor with each window (not
-// minimized) where it sits, one frame each (no live capture: the budget is the current
+// minimized, seen in its group) where it sits, one frame each (no live capture: the budget is the current
 // workspace's), a plain block until the frame comes; a `border` frame, stamp red for the
-// current one, dashed while a dragged window is over it (`dropTarget`). Under it the label
-// (kanji), on a stamp for the current one. The "new" one is empty.
+// one shown under the strip (`current`: Overview.target), dashed while a dragged window is over
+// it (`dropTarget`). Under it the label (kanji), on a stamp for that one. The "new" one is empty.
 Item {
   id: root
 
@@ -24,7 +24,7 @@ Item {
   signal clicked()
 
   readonly property var entry: Overview.strip.find(e => e.target === root.target) || null
-  readonly property bool current: entry !== null && entry.current
+  readonly property bool current: entry !== null && target === Overview.target
   // the windows' addresses; replaced only when they change, so the frames stay
   property var addresses: []
   onEntryChanged: {
@@ -34,11 +34,10 @@ Item {
 
   readonly property var monitor: {
     const name = root.entry ? root.entry.monitor : ""
-    return Hyprland.monitors.values.find(m => m.name === name) || Hyprland.focusedMonitor
+    return Arrangement.monitor(name || (Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""))
   }
-  readonly property real _scale: monitor && monitor.scale > 0 ? monitor.scale : 1
-  readonly property real _mw: monitor && monitor.width > 0 ? monitor.width / _scale : 1
-  readonly property real _mh: monitor && monitor.height > 0 ? monitor.height / _scale : 1
+  readonly property real _mw: monitor && monitor.width > 0 ? monitor.width : 1
+  readonly property real _mh: monitor && monitor.height > 0 ? monitor.height : 1
 
   height: cellHeight + Theme.overview.stripLabelGap + stamp.height
 
@@ -63,11 +62,13 @@ Item {
         Item {
           id: mini
           required property string modelData
-          readonly property var win: Windows.windows.find(w => w.address === mini.modelData) || null
+          // Hyprland's report, else what Quickshell knows
+          readonly property var win: Arrangement.rows[mini.modelData] || Windows.windows.find(w => w.address === mini.modelData) || null
           readonly property real mx: root.monitor ? root.monitor.x : 0
           readonly property real my: root.monitor ? root.monitor.y : 0
 
-          visible: win !== null && win.width > 0
+          visible: win !== null && win.width > 0 && win.current !== false
+          z: win && win.z ? win.z + (win.floating ? 1000 : 0) : 0
           x: win ? inner.ox + (win.x - mx) * inner.k : 0
           y: win ? inner.oy + (win.y - my) * inner.k : 0
           width: win ? win.width * inner.k : 0
@@ -87,6 +88,7 @@ Item {
             monitor: source ? source.monitor : ""
             live: false
             active: Overview.open
+            paused: Windows.closing[mini.modelData] === true
           }
         }
       }

@@ -65,6 +65,7 @@ on the same one. `~/.config/hypr/user.lua` loads after these; the Settings pages
 | `ALT + code:49` | Next window of this app (key left of 1) |  |
 | `SHIFT + ALT + code:49` | Previous window of this app (key left of 1) |  |
 | `SUPER + TAB` | Overview |  |
+| `SUPER + SHIFT + TAB` | Overview, previous workspace |  |
 | `SUPER + 1` | Workspace 1 |  |
 | `SUPER + SHIFT + 1` | Move window to workspace 1 |  |
 | `SUPER + SHIFT + ALT + 1` | Send window to workspace 1 (stay here) |  |
