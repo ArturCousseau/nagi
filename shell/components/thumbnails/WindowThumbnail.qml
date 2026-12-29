@@ -23,6 +23,9 @@ import "js/gate.js" as Gate
 // The picture is the window fitted inside this item, aspect kept, centred (letterbox:
 // nothing drawn around it). Never starts a capture the gate refuses (ThumbnailGate: the
 // output is there and on), so Hyprland 0.56 can't abort on it.
+//   hold       true: when a capture ends (the window changed size: Hyprland refuses the frame that
+//              was waited for, and Quickshell drops the picture with it, without a word), the last
+//              picture stays until the next one comes
 //   refresh()                 a new frame (checks the gate again)
 //   grab(width, height, cb)   the picture as an image of that many px: cb(result) with a
 //                             QQuickItemGrabResult (its url shows in an Image while the
@@ -36,10 +39,11 @@ Item {
   property bool active: true
   property bool paused: false
   property bool fill: false
+  property bool hold: false
   property int retryInterval: 140
   property int retries: 6
 
-  readonly property bool ready: view.hasContent
+  readonly property bool ready: view.hasContent || root._held
   readonly property size sourceSize: view.sourceSize
 
   readonly property var _wayland: toplevel || null
@@ -48,14 +52,15 @@ Item {
   property bool _allowed: false
   property bool _liveHeld: false
   property int _tries: 0
-  property int _restarts: 0
+  // a picture is kept from before the capture ended
+  property bool _held: false
   property bool _pending: false
 
   signal refused(string reason)
 
   // several of these change together (a new toplevel): one check per tick
-  on_WantedChanged: root._schedule()
-  on_WaylandChanged: root._schedule()
+  on_WantedChanged: root._anew()
+  on_WaylandChanged: root._anew()
   // let go of a live slot at once, so a thumbnail that turns live in the same change (the
   // selection moved: ThumbnailGate.liveAround) finds it free when its check runs
   onLiveChanged: {
@@ -65,6 +70,12 @@ Item {
   onPausedChanged: if (!root.paused && !view.hasContent) root._schedule()
   Component.onCompleted: root._schedule()
   Component.onDestruction: root._releaseLive()
+
+  function _anew() {
+    root._held = false
+    root._tries = 0
+    root._schedule()
+  }
 
   function refresh() {
     root._tries = 0
@@ -105,12 +116,15 @@ Item {
       }
       if (root.live && !root._liveHeld) root._liveHeld = ThumbnailGate.acquireLive()
       if (!root.live) root._releaseLive()
-      root._allowed = true
-      if (!root._liveHeld) {
-        root._tries = 0
-        view.captureFrame()
-        retry.restart()
+      if (view.hasContent) {
+        root._allowed = true
+        if (!root._liveHeld) view.captureFrame()
+        return
       }
+      // no picture: a capture that ended has to be made again, which asks for a frame by itself
+      root._allowed = false
+      root._allowed = true
+      retry.restart()
     })
   }
 
@@ -126,18 +140,22 @@ Item {
     ThumbnailGate.releaseLive()
   }
 
-  // the capture context is set up asynchronously: a frame asked too early is lost
+  // no frame came, or the capture ended: made again
   Timer {
     id: retry
     interval: root.retryInterval
-    repeat: true
     onTriggered: {
-      if (view.hasContent || root._liveHeld || !root._allowed || root.paused || ++root._tries >= root.retries) {
-        stop()
-        return
-      }
-      view.captureFrame()
+      if (view.hasContent || !root._allowed || root.paused || ++root._tries >= root.retries) return
+      root._recheck()
     }
+  }
+
+  // the last picture, under the view: it stops following the view as soon as that has nothing
+  ShaderEffectSource {
+    anchors.fill: view
+    visible: root.hold && root.ready
+    sourceItem: root.hold ? view : null
+    live: view.hasContent
   }
 
   ScreencopyView {
@@ -149,15 +167,13 @@ Item {
     captureSource: root._allowed ? root._wayland : null
     live: root._allowed && root._liveHeld && !root.paused
     constraintSize: Qt.size(root.width, root.height)
-    // the export failed (the window went away, the output changed): try the source again,
-    // at most 3 times
-    onStopped: {
-      if (!root._allowed) return
-      if (root._restarts >= 3) return root._stop()
-      root._restarts++
-      console.info("thumbnails: capture stopped, again (" + root._restarts + ")")
-      root._allowed = false
-      root._schedule()
+    onHasContentChanged: {
+      if (view.hasContent) {
+        root._held = root.hold
+        root._tries = 0
+      } else if (root._allowed) {
+        retry.restart()
+      }
     }
   }
 }

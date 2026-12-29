@@ -64,7 +64,7 @@ Item {
   Timer {
     id: settled
     interval: 2 * Theme.motion.overviewMove
-    onTriggered: if (!capture.live && !root.minimized) capture.refresh()
+    onTriggered: if (!root.minimized) capture.refresh()
   }
 
   Rectangle {
@@ -93,6 +93,7 @@ Item {
       toplevel: source ? source.wayland : null
       monitor: source ? source.monitor : ""
       fill: !root.aside
+      hold: true
       live: root.live && !root.minimized
       paused: Windows.closing[root.address] === true
     }

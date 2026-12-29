@@ -183,6 +183,9 @@ overview, window thumbnails or captures, layer windows after a monitor scale cha
   buffer), through the same gate, 1 s after it shows up and again every 30 s while it has
   none (`windows: frame for … taken from special:minimized`). Until then: a plain tile.
   Log lines start with `thumbnails:`.
+- A window that changes size ends its capture: Hyprland refuses the frame waited for, and Quickshell drops the
+  context and the picture (`ScreencopyView` never emits its `stopped`: watch `hasContent`). `WindowThumbnail` makes it
+  again, and with `hold` (the overview) shows the last picture until the next one.
 - A capture asked for a window Hyprland has just closed ends the shell's connection, and the shell (0.57.2: it
   makes no frame object, then the frame's `destroy` is "invalid object"; found in 52c). So the
   gate answers from a turn of its own, after the waiting events were read, and a window told to

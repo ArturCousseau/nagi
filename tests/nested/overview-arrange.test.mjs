@@ -7,6 +7,9 @@ import "../env-guard.mjs"
 import { test, before, after } from "node:test"
 import assert from "node:assert/strict"
 import { spawn, spawnSync } from "node:child_process"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const dev = fileURLToPath(new URL("../../dev/bin/nagi-dev", import.meta.url))
@@ -85,6 +88,13 @@ async function agrees() {
     })
   })
   assert.ok(ok, "the overview shows them where Hyprland has them")
+}
+
+// how much of the overview's screen is of each colour (share of the pixels)
+function colours(file, ...list) {
+  nested(["run", "grim", file])
+  const h = spawnSync("magick", [file, "-format", "%c", "histogram:info:"], { encoding: "utf8", maxBuffer: 1 << 28 }).stdout
+  return list.map(c => { const m = [...h.matchAll(/^\s*(\d+):.*#([0-9A-F]{6})/gm)].filter(x => x[2] === c); return m.reduce((n, x) => n + Number(x[1]), 0) / (1280 * 720) })
 }
 
 let log = 0
@@ -285,6 +295,45 @@ test("nested: every window can be reached: minimized, behind a full one, in a gr
   assert.deepEqual([overview().windows, overview().selected], [[], ""])
   press("left", "return", "escape")
   assert.ok(await until(() => overview().open === false))
+})
+
+test("nested: the pictures stay while windows are resized, and go on afterwards", { skip, timeout: 90000 }, async t => {
+  const dir = mkdtempSync(join(tmpdir(), "nagi-arrange-")), file = join(dir, "shot.png")
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  await start(0)
+  const RED = "C02020", GREEN = "20C020", BLUE = "2020C0"
+  // each repaints all the time; the first turns blue when told
+  for (const [title, c] of [["ar-a", RED], ["ar-b", GREEN]]) {
+    writeFileSync(join(dir, title), `while :; do [ -e ${dir}/go ] && [ ${title} = ar-a ] && printf '\\033]11;#${BLUE}\\007'; printf .; printf '\\r'; sleep 0.03; done`)
+    hypr(`hl.dsp.exec_cmd("foot -o colors-dark.background=${c} -o colors-dark.foreground=${c} -T ${title} sh ${join(dir, title)}")`)
+    assert.ok(await until(() => id(title), 5000), title + " opened")
+    await sleep(120)
+  }
+  await show()
+  const there = why => { const [r, g] = colours(file, RED, GREEN); assert.ok(r > 0.01 && g > 0.01, `${why}: red ${r}, green ${g}`) }
+  await sleep(400)
+  there("open")
+  cmd("select", id("ar-a"))
+  const during = async (what, child) => {
+    let done = false, n = 0
+    child.on("exit", () => { done = true })
+    while (!done) { there(what); n++; await sleep(5) }
+    assert.ok(n > 3, what + ": looked at " + n)
+    await sleep(500)
+    there("after " + what)
+  }
+  const go = (...a) => spawn(dev, ["nested", ...a], { stdio: "ignore" })
+  const width = at("ar-a").w
+  await during("a key held", go("press", "--on", "layer:nagi-overview", "+super", "+minus", "sleep:1000", "-minus", "-super"))
+  assert.ok(at("ar-a").w < width - 100, "it was resized")
+  const o = overview(), p = o.placed[id("ar-a")]
+  const x = Math.round(o.area.x + p.x + p.width + 2), y = Math.round(o.area.y + p.y + p.height / 2), was = at("ar-a").w
+  await during("an edge dragged", go("pointer", "drag", String(x), String(y), String(x + 150), String(y), "60"))
+  assert.ok(at("ar-a").w > was + 50, "its edge moved")
+  // a picture that goes on, not the last one kept
+  writeFileSync(join(dir, "go"), "")
+  assert.ok(await until(() => colours(file, BLUE)[0] > 0.03, 4000), "still live")
+  cmd("close")
 })
 
 test("nested: a workspace of another monitor, at another scale, without going there", { skip, timeout: 90000 }, async t => {
