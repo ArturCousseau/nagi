@@ -123,7 +123,8 @@ hl.config({
     fullscreen_opacity = 1,
     shadow = { enabled = false },
     -- one number: how far it spreads, and from 4 on one pass more, or it would show as blocks
-    blur = { enabled = blur > 0, size = math.max(1, blur), passes = blur >= 7 and 3 or blur >= 4 and 2 or 1 },
+    -- (none: Hyprland's own size stays, for a user.lua that only turns it on)
+    blur = blur > 0 and { enabled = true, size = blur, passes = blur >= 7 and 3 or blur >= 4 and 2 or 1 } or { enabled = false },
   },
   dwindle = {
     -- a split keeps its direction (SUPER + J turns it), new windows go right / below

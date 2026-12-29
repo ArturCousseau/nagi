@@ -199,6 +199,7 @@ test("KILL, two in a row, the views open, both themes", { skip, timeout: 90000 }
     await sleep(700)
     await stillWithView(view + " open")
   }
+  // from one of Nagi's themes: Hyprland gives other gaps to a hidden workspace only when it is shown
   for (const theme of ["nagi-akane", "nagi-shizuka"]) {
     nagi("theme", "set", theme)
     await sleep(1500)
