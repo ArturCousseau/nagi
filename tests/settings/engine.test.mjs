@@ -35,6 +35,12 @@ test("optionsCommand: a select takes it instead of options; emptyLabel is text",
   assert.match(r.warnings[2], /emptyLabel must be text/)
 })
 
+test("hideEmpty: true or false, only with optionsCommand", () => {
+  const sel = extra => ({ id: "x", type: "select", label: "X", get: "nagi a", set: "nagi a {value}", hideEmpty: true, ...extra })
+  assert.deepEqual(build(one([sel({ optionsCommand: "nagi a list" })])).warnings, [])
+  assert.match(build(one([sel({ options: [{ value: 1, label: "1" }] })])).warnings[0], /hideEmpty is true or false/)
+})
+
 test("requires: on a row or a section (given to each row); refresh: seconds > 0", () => {
   const t = (id, extra = {}) => ({ id, type: "toggle", label: id, key: "dock." + id, ...extra })
   const { pages, warnings } = build([{ id: "p", title: "P", refresh: 2, sections: [

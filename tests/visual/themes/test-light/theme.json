@@ -1,0 +1,31 @@
+{
+  "name": "Test Light",
+  "base": "nagi-shizuka",
+  "scheme": "light",
+  "color": {
+    "bg": "#eceae4",
+    "bgAlt": "#f6f4ef",
+    "surface": "#e0ddd4",
+    "border": "#b9b4a7",
+    "line": "#cdc9bd",
+    "fg": "#23252d",
+    "active": "#c23b34"
+  },
+  "accents": [
+    {
+      "id": "stamp",
+      "name": "Stamp",
+      "active": "#c23b34"
+    },
+    {
+      "id": "blue",
+      "name": "Blue",
+      "active": "#2f6fd0"
+    },
+    {
+      "id": "grey",
+      "name": "Grey",
+      "active": "#5c6370"
+    }
+  ]
+}

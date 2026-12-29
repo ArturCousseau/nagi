@@ -210,7 +210,7 @@ function gsettingsStep(id, key, value, values) {
       set(value)
       return { id, before: edit && now === written(edit) ? edit.before : now, to: value }
     },
-    remove(edit) { if (edit && edit.before && get() === written(edit)) set(edit.before) },
+    remove(edit) { if (edit && typeof edit.before === "string" && get() === written(edit)) set(edit.before) },
   }
 }
 

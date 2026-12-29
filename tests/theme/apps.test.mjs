@@ -262,3 +262,103 @@ test("Vicinae: rewritten by its own window, and an import of that name that is t
   own.ok("--reset")
   assert.deepEqual(own.hashes(), before)
 })
+
+// ── the theme in use (53a) ──────────────────────────────────────────────
+
+const LIGHT = { scheme: "light", color: { bg: "#eceae4", bgAlt: "#f6f4ef", surface: "#e0ddd4", fg: "#23252d", border: "#b9b4a7", active: "#c23b34" },
+  accents: [{ id: "red", active: "#c23b34" }, { id: "blue", active: "#2f6fd0" }] }
+
+function themed(t, files, links) {
+  const s = setup(t, files, links)
+  const theme = (...a) => {
+    const r = spawnSync(join(repo, "bin/nagi"), ["theme", ...a], { env: s.env, encoding: "utf8" })
+    assert.equal(r.status, 0, r.stderr)
+    return r.stdout.trim()
+  }
+  mkdirSync(join(s.dir, "config/themes/day"), { recursive: true })
+  writeFileSync(join(s.dir, "config/themes/day/theme.json"), JSON.stringify(LIGHT))
+  const gsettings = key => spawnSync("gsettings", ["get", "org.gnome.desktop.interface", key], { env: s.env, encoding: "utf8" }).stdout.trim()
+  return { ...s, theme, gsettings }
+}
+
+test("the theme in use, its accent and its scheme; a switch writes them again", t => {
+  const s = themed(t)
+  s.theme("set", "nagi-akane")
+  s.ok()
+  const akane = JSON.parse(readFileSync(join(repo, "themes/nagi-akane/theme.json"), "utf8")).color
+  assert.ok(s.read("gtk-4.0/nagi.css").includes("@define-color view_bg_color " + akane.bg + ";"))
+  s.theme("set", "day")
+  assert.deepEqual(s.states(), { gtk3: "applied", gtk4: "applied", qt: "applied" })
+  assert.match(s.read("gtk-3.0/settings.ini"), /^gtk-theme-name=adw-gtk3$/m)
+  assert.deepEqual([s.gsettings("gtk-theme"), s.gsettings("color-scheme")], ["'adw-gtk3'", "'prefer-light'"])
+  s.theme("accent", "set", "blue")
+  const css = s.read("gtk-4.0/nagi.css")
+  assert.ok(css.includes("@define-color accent_bg_color #2f6fd0;"))
+  assert.ok(css.includes("@define-color destructive_bg_color #db4b4b;"), "danger is not the accent")
+  assert.match(s.read("qt6ct/colors/nagi.conf"), /#ff2f6fd0/)
+  s.theme("set", "nagi-shizuka")
+  assert.match(s.read("gtk-3.0/settings.ini"), /^gtk-theme-name=adw-gtk3-dark$/m)
+  assert.equal(s.gsettings("color-scheme"), "'prefer-dark'")
+})
+
+test("reset after many switches: byte for byte, links too, whatever was there", t => {
+  const cases = [[USER, []], [USER, ["qt6ct/qt6ct.conf", "gtk-3.0/settings.ini", "gtk-3.0/gtk.css"]],
+    // the key not there; no newline at the end; already Nagi's dark one
+    [{ "gtk-3.0/settings.ini": "[Settings]\ngtk-font-name=x" }, []], [{ "gtk-3.0/settings.ini": "" }, []],
+    [{ "gtk-3.0/settings.ini": "[Settings]\ngtk-theme-name=adw-gtk3-dark\n" }, []], [{ "gtk-3.0/settings.ini": "[Settings]\ngtk-theme-name=adw-gtk3\n" }, []]]
+  for (const [files, links] of cases) {
+    const s = themed(t, files, links)
+    const before = s.hashes(), was = [s.gsettings("gtk-theme"), s.gsettings("color-scheme")]
+    s.ok()
+    for (const id of ["day", "nagi-akane", "day", "day", "nagi-shizuka", "day"]) s.theme("set", id)
+    assert.deepEqual(s.states(), { gtk3: "applied", gtk4: "applied", qt: "applied" })
+    for (const l of links) assert.ok(lstatSync(join(s.xdg, l)).isSymbolicLink(), l)
+    s.ok("--reset")
+    assert.deepEqual(s.hashes(), before, JSON.stringify(files))
+    assert.deepEqual([s.gsettings("gtk-theme"), s.gsettings("color-scheme")], was)
+    // and it stays out
+    s.theme("set", "nagi-akane")
+    assert.deepEqual(s.hashes(), before)
+    assert.equal(s.states().gtk3, "off")
+  }
+})
+
+test("never applied: a switch writes nothing; what the user took out or changed stays so", t => {
+  const s = themed(t)
+  const before = s.hashes(), was = s.gsettings("color-scheme")
+  s.theme("set", "day")
+  s.theme("accent", "set", "blue")
+  assert.deepEqual(s.hashes(), before)
+  assert.equal(s.gsettings("color-scheme"), was)
+  assert.ok(!existsSync(join(s.xdg, "gtk-4.0")))
+  s.ok()
+  writeFileSync(join(s.xdg, "gtk-3.0/gtk.css"), "mine {}\n")
+  writeFileSync(join(s.xdg, "gtk-3.0/settings.ini"), "[Settings]\ngtk-theme-name=Mine\n")
+  s.theme("set", "nagi-shizuka")
+  assert.equal(s.read("gtk-3.0/gtk.css"), "mine {}\n")
+  assert.equal(s.read("gtk-3.0/settings.ini"), "[Settings]\ngtk-theme-name=Mine\n")
+})
+
+test("a record from before 53a (no `to`, always dark): switched and reset right", t => {
+  const s = themed(t)
+  const before = s.hashes(), was = s.gsettings("color-scheme")
+  s.ok()
+  const file = join(s.dir, "config/theme.json")
+  const old = JSON.parse(readFileSync(file, "utf8"))
+  for (const e of old.apps.edits) if (e.before !== undefined) delete e.to
+  writeFileSync(file, JSON.stringify(old))
+  s.theme("set", "day")
+  assert.equal(s.gsettings("color-scheme"), "'prefer-light'")
+  s.ok("--reset")
+  assert.deepEqual(s.hashes(), before)
+  assert.equal(s.gsettings("color-scheme"), was)
+})
+
+test("a color with alpha: what it looks like on the background; the light GTK theme is in the package", t => {
+  const s = themed(t)
+  writeFileSync(join(s.dir, "config/themes/day/theme.json"), JSON.stringify({ color: { bg: "#000000", surface: "#80ffffff" } }))
+  s.theme("set", "day")
+  s.ok()
+  assert.ok(s.read("gtk-4.0/nagi.css").includes("@define-color card_bg_color #808080;"))
+  assert.match(readFileSync(join(repo, "packages.txt"), "utf8"), /^adw-gtk-theme\b/m)
+})

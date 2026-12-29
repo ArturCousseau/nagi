@@ -156,6 +156,14 @@ test("a row or section with `when`: hidden, and search lands on the row that sho
   assert.equal(N.landing(page, "label1", v("on", "custom")), "label1")
 })
 
+test("hideEmpty: a select with no options isn't there", () => {
+  const accent = { id: "accent", type: "select", optionsCommand: "nagi a", hideEmpty: true }
+  assert.equal(N.shows(accent, null), false)
+  assert.equal(N.shows(accent, { accent: { value: "", options: [] } }), false)
+  assert.equal(N.shows(accent, { accent: { value: "red", options: [{ value: "red", label: "Red" }] } }), true)
+  assert.equal(N.landing({ id: "p", sections: [{ id: "s", rows: [accent] }] }, "accent", { accent: { options: [] } }), "accent")
+})
+
 test("a prompt's line names what is asked", () => {
   assert.equal(N.rowCommand({ id: "p" }, { type: "button", command: "nagi snapshot --terminal {value}", prompt: { placeholder: "Description" } }),
     "nagi snapshot --terminal <description>")
