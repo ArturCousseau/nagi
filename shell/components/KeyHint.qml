@@ -9,6 +9,7 @@ Column {
 
   property string key: ""
   property string text: ""
+  property bool onScrim: false   // written on the scrim (alt-tab), not on the theme's background
 
   spacing: Theme.space.xs
 
@@ -17,20 +18,20 @@ Column {
     height: Theme.alttab.keyHeight
     color: "transparent"
     border.width: Theme.alttab.keyBorder
-    border.color: Theme.color.border
+    border.color: root.onScrim ? Theme.color.scrimBorder : Theme.color.border
 
     Label {
       id: keyLabel
       anchors.centerIn: parent
       text: root.key
       font.pixelSize: Theme.size.textSmall
-      color: Theme.color.fgSubtle
+      color: root.onScrim ? Theme.color.scrimHint : Theme.color.fgSubtle
     }
   }
 
   Label {
     text: root.text
     font.pixelSize: Theme.size.textSmall
-    color: Theme.color.fgSubtle
+    color: root.onScrim ? Theme.color.scrimHint : Theme.color.fgSubtle
   }
 }

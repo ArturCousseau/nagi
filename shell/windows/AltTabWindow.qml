@@ -190,6 +190,7 @@ LazyLoader {
               required property var modelData
               key: modelData.key
               text: modelData.text
+              onScrim: true
             }
           }
 
@@ -198,7 +199,7 @@ LazyLoader {
             verticalAlignment: Text.AlignVCenter
             text: "release alt to switch"
             font.pixelSize: Theme.size.textSmall
-            color: Theme.color.fgSubtle
+            color: Theme.color.scrimHint
           }
         }
       }

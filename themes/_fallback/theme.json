@@ -31,6 +31,8 @@
     "dangerFg": "magenta",
     "backdrop": "black",
     "scrimText": "black",
+    "scrimHint": "black",
+    "scrimBorder": "black",
     "scrimValueTop": "black",
     "scrimValueBottom": "black",
     "valueBigTop": "black",

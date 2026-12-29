@@ -123,8 +123,8 @@ function lowest(color, on) {
 
 // `color`, made darker (on a light background; lighter on a dark one) only as far as it takes to
 // stand out from all of `on`: its hue stays
-function legible(color, on, ratio) {
-  var end = "#" + (light(on[0]) > MIDDLE ? "000000" : "ffffff")
+function legible(color, on, ratio, toward) {
+  var end = "#" + (toward || (light(on[0]) > MIDDLE ? "000000" : "ffffff"))
   var c = color
   for (var part = 0.04; lowest(c, on) < ratio && part <= 1; part += 0.04) c = mix(color, end, part)
   return c
@@ -160,7 +160,8 @@ function follow(colors, own, base) {
 // A theme of the other scheme than its base's (a light one over Nagi's dark ones): what the
 // user left out was made for the base's background. The colors that carry a meaning get
 // darker (or lighter) until they read on the new one; what covers the screen is the background.
-// What lies on the scrim stays: the scrim is dark in both.
+// What lies on the scrim stays light, as the scrim is dark in both, and gets lighter: a light
+// screen under the scrim is a grey, not a black.
 var MARKED = [["warning", 4.5], ["charging", 4.5], ["danger", 3], ["dangerText", 4.5], ["activeText", 4.5],
   ["fgSubtle", 4.5], ["off", 4.5], ["tintNeutral", 3], ["tintBlue", 3], ["tintCyan", 3], ["tintPurple", 3],
   ["tintGreen", 3], ["tintOrange", 3], ["tintYellow", 3]]
@@ -178,18 +179,34 @@ function turn(tokens, own, base) {
   if (!given("activeFg")) c.activeFg = ink(c.active, [c.activeFg, c.bg, c.fg])
   if (!given("dangerFg")) c.dangerFg = ink(c.danger, [c.dangerFg, c.bg, c.fg])
   if (!given("backdrop")) c.backdrop = c.bg
+  if (tokens.scheme === "light") {
+    // no less scrim where there is text on it, and legible over a white window
+    for (var g in SCRIMS) {
+      var o = SCRIMS[g], mineToo = isObject(own[g]) && typeof own[g][o] === "number"
+      if (isObject(tokens[g]) && !mineToo) tokens[g][o] = Math.max(tokens[g][o], SCRIM)
+    }
+    var under = [mix("#" + "ffffff", c.scrim, SCRIM)]
+    for (i = 0; i < SCRIMMED.length; i++)
+      if (!given(SCRIMMED[i][0])) c[SCRIMMED[i][0]] = legible(c[SCRIMMED[i][0]], under, SCRIMMED[i][1], "ffffff")
+  }
   if (!given("selection")) c.selection = c.active
   if (!given("sheen")) c.sheen = base.color.sheen
   // a picture behind text (the lock screen): as much of the background over it as the text needs
   if (isObject(tokens.lock) && !(isObject(own.lock) && typeof own.lock.veil === "number")) tokens.lock.veil = VEIL
 }
 var VEIL = 0.85
+// the least scrim with text on it in a light theme, where that is, and what is written there
+var SCRIM = 0.6
+var SCRIMS = { alttab: "scrimOpacity", capture: "dimOpacity" }
+var SCRIMMED = [["scrimText", 4.5], ["scrimHint", 4.5], ["scrimBorder", 3]]
 
 // the capture's words lie on the scrim, not on a surface: they follow the text of a theme
 // whose text is light, as the scrim is dark
 function overScrim(colors, set, base) {
   var lead = base.scrimText === base.fgMuted ? "fgMuted" : "fgSubtle"
   if (!set.scrimText && set[lead]) colors.scrimText = colors[lead]
+  if (!set.scrimHint && set.fgSubtle) colors.scrimHint = colors.fgSubtle
+  if (!set.scrimBorder && set.border) colors.scrimBorder = colors.border
   if (!set.scrimValueTop && set.valueTop) colors.scrimValueTop = colors.valueTop
   if (!set.scrimValueBottom && set.valueBottom) colors.scrimValueBottom = colors.valueBottom
 }
@@ -303,6 +320,8 @@ function combine(base, user, id, dir) {
   var over = {}
   for (var k in user || {}) if (["base", "name", "wallpaper", "scheme", "accents"].indexOf(k) < 0) over[k] = user[k]
   var tokens = overlay(base, over, "", problems)
+  // a group the user leaves out is the base's own object, and what follows writes in them
+  for (var g in tokens) if (isObject(tokens[g]) && tokens[g] === base[g]) tokens[g] = overlay(base[g], {}, g, problems)
   tokens.scheme = base.scheme || "dark"
   if (user && user.scheme !== undefined) {
     if (SCHEMES.indexOf(user.scheme) >= 0) tokens.scheme = user.scheme

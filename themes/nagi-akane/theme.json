@@ -33,6 +33,8 @@
     "dangerFg": "#0b0b11",
     "backdrop": "#000000",
     "scrimText": "#a9b1d6",
+    "scrimHint": "#9aa5ce",
+    "scrimBorder": "#343852",
     "scrimValueTop": "#f3f5ff",
     "scrimValueBottom": "#8d96c2",
     "valueBigTop": "#ffffff",

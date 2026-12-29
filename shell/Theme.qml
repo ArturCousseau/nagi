@@ -289,6 +289,9 @@ Singleton {
     readonly property color scrim: root._color("scrim")
     // what is written on the scrim itself (the capture's hints and its "W × H", top → bottom)
     readonly property color scrimText: root._color("scrimText")
+    // … and quieter: alt-tab's key hints, their text and their box
+    readonly property color scrimHint: root._color("scrimHint")
+    readonly property color scrimBorder: root._color("scrimBorder")
     readonly property color scrimValueTop: root._color("scrimValueTop")
     readonly property color scrimValueBottom: root._color("scrimValueBottom")
     // the overview's cover (overview.scrimOpacity): its text is the theme's, so in a light theme it is light

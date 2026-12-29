@@ -11,6 +11,9 @@
 #   FROM=nagi-akane tests/visual/shots.sh <out-dir>   (or: tests/visual/compare.sh --switch <out-dir>)
 #   ONLY=settings tests/visual/shots.sh <out-dir>     the settings window's pages alone
 #   ONLY=settings PAGES="bar dock" SETTLE=1 …          only those pages, a shorter wait before each shot
+#   THEME=test-light tests/visual/shots.sh <out-dir>  53a: every screen in that theme alone (one of
+#     tests/visual/themes or of Nagi's; ACCENT=<id>: with that accent), and what the comparison
+#     leaves out: the power menu, polkit, a folder open in the dock, a critical toast
 # Never touches the real session: every command goes through `nested run` / `nested shot`.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -29,7 +32,9 @@ cfg=$(mktemp -d); state=$(mktemp -d); # a fixed name: the launcher's detail show
 downloads=${XDG_RUNTIME_DIR:?}/nagi-dev/shots-downloads
 trap 'rm -rf "$cfg" "$state" "$downloads"' EXIT
 settings() { jq -n --arg t "$1" '{ wallpaper: "", appearance: { theme: $t }, capture: { freeze: false } }' > "$cfg/settings.json"; }
-settings "${FROM:-nagi-shizuka}"
+settings "${THEME:-${FROM:-nagi-shizuka}}"
+[[ -z ${THEME:-} ]] || cp -r "$repo/tests/visual/themes" "$cfg/themes" # never in a comparison: they'd show in Appearance
+[[ -z ${ACCENT:-} ]] || NAGI_CONFIG_DIR="$cfg" NAGI_HYPR='' NAGI_NESTED='' NAGI_PATH="$repo" "$repo/bin/nagi" theme accent set "$ACCENT" >/dev/null
 # a test dock: foot pinned (the solid windows below), a test folder, always shown
 mkdir -p "$cfg/files"
 jq -n --arg f "$cfg/files" '{ pinned: ["foot", "com.mitchellh.ghostty"], folders: [{ path: $f, sort: "name", view: "grid" }], autohide: "off", magnify: false }' > "$cfg/dock.json"
@@ -148,7 +153,18 @@ desktop_shots() {
   run nagi capture ui region --record; shot "capture-bar-record$1"; capture_esc
   close_solid
 }
-if [[ ${ONLY:-} != settings ]]; then
+# what a comparison leaves out (53a)
+more_shots() {
+  run nagi power menu; shot "power-menu$1"; "$nd" nested key --on layer:nagi-power Escape >/dev/null; sleep 0.5
+  "$nd" nested polkit one >/dev/null; shot "polkit$1"; "$nd" nested key --on layer:nagi-polkit Escape >/dev/null; sleep 0.5
+  touch "$cfg/files/notes.txt" "$cfg/files/report.pdf"; mkdir -p "$cfg/files/photos"; sleep 0.5
+  run nagi dock open-folder "$cfg/files" >/dev/null; shot "dock-folder$1"; run nagi dock open-folder >/dev/null; sleep 0.5
+  run nagi notify test critical >/dev/null; shot "toast-critical$1"; run nagi notify dismiss --all >/dev/null; run nagi notify clear >/dev/null; sleep 0.5
+}
+if [[ -n ${THEME:-} && ${ONLY:-} != settings ]]; then
+  desktop_shots ""
+  more_shots ""
+elif [[ ${ONLY:-} != settings ]]; then
   desktop_shots ""
   run env NAGI_CONFIG_DIR="$cfg" nagi theme set nagi-akane >/dev/null; sleep 3
   desktop_shots -akane
@@ -167,8 +183,9 @@ custom_labels() {
     run env NAGI_CONFIG_DIR="$cfg" nagi settings set "workspaces.${kv%%=*}" "${kv#*=}" >/dev/null
   done
 }
-for t in shizuka akane; do
-  run env NAGI_CONFIG_DIR="$cfg" nagi theme set "nagi-$t" >/dev/null; sleep 2
+for t in ${THEME:-shizuka akane}; do
+  [[ -n ${THEME:-} ]] || run env NAGI_CONFIG_DIR="$cfg" nagi theme set "nagi-$t" >/dev/null
+  sleep 2
   for p in ${PAGES:-general appearance shortcuts network bluetooth sound power displays input default-apps notifications bar workspaces dock capture advanced about}; do
     [[ $p != workspaces ]] || custom_labels
     run nagi settings open "$p" >/dev/null; shot "settings-$p-$t"

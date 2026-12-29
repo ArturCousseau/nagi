@@ -281,6 +281,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `color.backdrop` | `#000000` | the overview's cover, at `overview.scrimOpacity`; its text is the theme's, so a light theme's is light |
 | `color.scrim` | `#000000` | behind dialogs, alt-tab, the capture, the idle dim: dark in every scheme |
 | `color.scrimText` / `scrimValueTop` / `scrimValueBottom` | `#9aa5ce` / `#a9b1d6`; the gradient of `valueTop` / `valueBottom` | what is written on the scrim itself: the capture's hints, Akane's "W × H" |
+| `color.scrimHint` / `scrimBorder` | `fgSubtle` / `border` | alt-tab's key hints on the scrim, their text and box (`KeyHint.onScrim`). In a light theme over a dark base these get lighter and `alttab.scrimOpacity` / `capture.dimOpacity` are at least 0.6: legible over a white window |
 | `lock.veil` | 0 | how much of `color.bg` goes over the lock screen's picture (0–1) |
 | `window.border` / `radius` | 1 / 0 | Hyprland's border and corners, px (0–10, 0–30) |
 | `window.gapsIn` / `gapsOut` | 4 / 8 | on each side of a window (two side by side: twice), and to the screen's edge (0–50, 0–100) |

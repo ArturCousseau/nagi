@@ -144,7 +144,8 @@ test("light: said by the theme, else the base's; what it leaves out reads on its
     }
     for (const [fg, fill] of [["activeFg", "active"], ["dangerFg", "danger"]]) assert.ok(T.contrast(c[fg], c[fill]) >= 3, fg)
     // what lies on the dark scrim stays light; the overview's cover is the background
-    assert.ok(T.contrast(c.scrimText, "#000000") >= 7)
+    for (const text of ["scrimText", "scrimHint"]) for (const part of [r.alttab.scrimOpacity, r.capture.dimOpacity])
+      assert.ok(T.contrast(c[text], T.mix("#ffffff", c.scrim, part)) >= 4.5, `${id}: ${text} on the scrim over a white window`)
     assert.equal(c.backdrop, c.bg)
     // the text over the worst picture there can be
     const over = T.mix("#000000", c.bg, r.lock.veil)
@@ -198,4 +199,13 @@ test("new: short, valid, and it shows the active color, the scheme and the windo
     assert.equal(theme.accents?.length, from === "test-light" ? 3 : undefined)
   }
   assert.equal(s.nagi("check").stdout.trim(), "")
+})
+
+test("a theme made from a base leaves the base as it was (the shell keeps it: light → dark)", () => {
+  for (const id of ["nagi-shizuka", "nagi-akane"]) {
+    const base = tokens(id)
+    for (const own of [{ scheme: "light" }, { scheme: "light", color: { bg: "#eeeeee", fg: "#222222" } }, { window: { radius: 99 }, lock: { veil: 3 } }, null])
+      T.combine(base, own, "x", "")
+    assert.deepEqual(base, tokens(id))
+  }
 })
