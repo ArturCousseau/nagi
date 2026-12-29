@@ -12,7 +12,7 @@ import qs.windows
 import "../windows/js/arrange.js" as L
 
 // The overview's view (state in shell/windows/Overview): a layer over the whole focused
-// monitor with exclusive keyboard focus, the screen almost covered (color.scrim). At the
+// monitor with exclusive keyboard focus, the screen almost covered (color.backdrop). At the
 // top the workspace strip (OverviewWorkspace: miniatures, the one shown stamped, a "new"
 // one at the end); under it that workspace's windows where they are on their monitor
 // (OverviewCell; live captures: the selected one and its neighbours,
@@ -215,7 +215,7 @@ LazyLoader {
 
       Rectangle {
         anchors.fill: parent
-        color: Theme.color.scrim
+        color: Theme.color.backdrop
         opacity: Theme.overview.scrimOpacity
       }
 

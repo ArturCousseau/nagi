@@ -1,4 +1,5 @@
 {
+  "scheme": "dark",
   "color": {
     "bg": "magenta",
     "bgAlt": "magenta",
@@ -25,6 +26,13 @@
     "charging": "black",
     "scrim": "black",
     "activeText": "black",
+    "danger": "black",
+    "dangerText": "black",
+    "dangerFg": "magenta",
+    "backdrop": "black",
+    "scrimText": "black",
+    "scrimValueTop": "black",
+    "scrimValueBottom": "black",
     "valueBigTop": "black",
     "valueBigBottom": "black",
     "selection": "black",
@@ -429,6 +437,7 @@
     "statusBottom": 40,
     "markTop": 40,
     "markRight": 40,
+    "veil": 0,
     "wallpaper": ""
   },
   "launcher": {
@@ -750,6 +759,15 @@
     "gap": 20,
     "keepPoll": 1000,
     "reloadDelay": 300
+  },
+  "window": {
+    "border": 1,
+    "radius": 0,
+    "gapsIn": 4,
+    "gapsOut": 8,
+    "opacity": 1,
+    "inactiveOpacity": 1,
+    "blur": 0
   },
   "name": "Fallback"
 }

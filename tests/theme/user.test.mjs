@@ -123,7 +123,7 @@ test("Hyprland's colors are the shell's: look.lua against `nagi theme resolve`",
 hl = { config = function(c)
   if c.general then print(c.general.col.active_border); print(c.general.col.inactive_border) end
   if c.misc then print(c.misc.background_color) end
-end }
+end, window_rule = function() end }
 dofile(nagi_path .. "/default/hypr/look.lua")
 `)
   s.make("mine", { base: "nagi-akane", color: { bg: "#102030", active: "#40c060", border: "nonsense" } })

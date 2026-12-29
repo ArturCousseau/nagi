@@ -243,7 +243,7 @@ AppletPanel {
                   textFormat: Text.PlainText
                   font.pixelSize: root.theme.applet.itemSize
                   font.weight: root.theme.font.textMediumWeight
-                  color: item.critical ? root.theme.color.active : root.theme.color.fg
+                  color: item.critical ? root.theme.color.danger : root.theme.color.fg
                 }
 
                 Label {

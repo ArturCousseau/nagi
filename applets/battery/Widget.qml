@@ -8,7 +8,7 @@ import qs.services
 // names the space token between them (default bar.iconGap, "lg" on the lock screen). Both
 // only for the normal state: charging and low keep their color.
 // Charging (35b reference): the icon in color.charging with its bolt, the "82%" stays fg. Low (≤ settings.low
-// %, not charging): color.active for icon and text. No battery: the applet isn't shown.
+// %, not charging): color.danger for icon and text. No battery: the applet isn't shown.
 // settings.simulate: { "percent": 12, "charging": false } draws that state (tests, screenshots).
 AppletWidget {
   id: root
@@ -21,7 +21,7 @@ AppletWidget {
   readonly property real level: simulate ? percent / 100 : Battery.level
   readonly property bool charging: simulate ? simulate.charging === true : Battery.charging
   readonly property bool low: !charging && percent <= (settings.low || 15)
-  readonly property color tint: charging ? theme.color.charging : low ? theme.color.active : theme.color.fg
+  readonly property color tint: charging ? theme.color.charging : low ? theme.color.danger : theme.color.fg
   readonly property color percentTint: low ? tint : settings.muted === true ? theme.color.fgMuted : theme.color.fg
 
   implicitWidth: row.implicitWidth

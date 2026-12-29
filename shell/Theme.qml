@@ -37,11 +37,16 @@ Singleton {
   // Nagi's theme as last read well; the tokens: it, or the user's over it
   property var baseTokens: ({})
   readonly property var made: userActive ? Themes.combine(baseTokens, own ? own.theme : null, name, userDirOf) : null
-  readonly property var tokens: made ? made.tokens : baseTokens
+  // the accent chosen for this theme (appearance.accents of settings.json, `nagi theme accent`),
+  // over them; a theme with no list of accents: the tokens as they are
+  readonly property var accented: Themes.accented(made ? made.tokens : baseTokens, Themes.choiceOf(choiceJson.appearance, name))
+  readonly property var tokens: accented.tokens
   // the picture of the user's theme, once seen to be there (else: the base's wallpaper)
   property string foundImage: ""
   property int picks: 0          // bumped when the themes' folders change
   onMadeChanged: root._checkTheme()
+  readonly property string accentProblem: ok ? accented.problem : ""
+  onAccentProblemChanged: if (accentProblem !== "") console.warn("Theme: " + root.name + ": " + accentProblem)
   readonly property string fallbackPath: themesDir + "_fallback/theme.json"
 
   // true while the active theme failed at startup and the fallback is shown.
@@ -245,9 +250,14 @@ Singleton {
     readonly property color offDim: root._color("offDim")
     readonly property color active: root._color("active")
     readonly property color activeFg: root._color("activeFg")
-    // red text and outlines on a card (a critical notification's title, a destructive dialog
-    // button): Akane's is lighter than the stamp
+    // the active color as text on a card
     readonly property color activeText: root._color("activeText")
+    // danger, never the accent (53a): what deletes or ends, a refusal, an error, a critical
+    // notification, an urgent workspace, a low battery, a recording that runs. `dangerText`: as
+    // text on a card (Akane's is lighter); `dangerFg`: text on a fill of it
+    readonly property color danger: root._color("danger")
+    readonly property color dangerText: root._color("dangerText")
+    readonly property color dangerFg: root._color("dangerFg")
     // the big time on the lock screen (valueBigTop up to lock.timeStop of its width, then bottom)
     readonly property color valueBigTop: root._color("valueBigTop")
     readonly property color valueBigBottom: root._color("valueBigBottom")
@@ -275,9 +285,18 @@ Singleton {
     readonly property color tintYellow: root._color("tintYellow")
     readonly property color warning: root._color("warning")
     readonly property color charging: root._color("charging")
-    // behind system dialogs and the power menu, at dialog.scrimOpacity
+    // behind system dialogs and the power menu, at dialog.scrimOpacity; dark in a light theme too
     readonly property color scrim: root._color("scrim")
+    // what is written on the scrim itself (the capture's hints and its "W × H", top → bottom)
+    readonly property color scrimText: root._color("scrimText")
+    readonly property color scrimValueTop: root._color("scrimValueTop")
+    readonly property color scrimValueBottom: root._color("scrimValueBottom")
+    // the overview's cover (overview.scrimOpacity): its text is the theme's, so in a light theme it is light
+    readonly property color backdrop: root._color("backdrop")
   }
+
+  // "dark" or "light": which one the theme is (`nagi theme apps` gives GTK the same)
+  readonly property string scheme: root.tokens.scheme === "light" ? "light" : "dark"
 
   // Family names come from the FontLoaders (the name Qt actually registered),
   // not from the JSON. The JSON name is only used to check that they match.
@@ -724,6 +743,8 @@ Singleton {
   // left, and how often a lockout is re-checked (ms)
   readonly property QtObject lock: QtObject {
     readonly property int marginX: root._num("lock", "marginX")
+    // how much of color.bg goes over the picture, so dark text reads on a dark one (0: none)
+    readonly property real veil: root._num("lock", "veil")
     readonly property int offsetY: root._num("lock", "offsetY")
     // a name of Nagi's wallpapers (default/wallpapers/lock/<name>) drawn behind the lock screen; "": none
     readonly property string wallpaper: root._str("lock", "wallpaper")

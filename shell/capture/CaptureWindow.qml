@@ -258,6 +258,8 @@ PanelWindow {
         : null
       visible: win.shows && win.akane
       pixelSize: Theme.capture.sizeSize
+      topColor: Theme.color.scrimValueTop
+      bottomColor: Theme.color.scrimValueBottom
       text: win.local ? win.local.w + " × " + win.local.h : ""
       x: place ? win.px(place.x) : 0
       y: place ? win.px(place.y) : 0

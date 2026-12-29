@@ -4,7 +4,7 @@ import qs
 // A fixed column at the right of a panel item (35b): applet.columnWidth wide, the icon at
 // its right edge, so the same icon lines up from row to row (Wi-Fi: × · lock · signal).
 // Empty `icon`: the column keeps its room. `clickable`: a button (fgSubtle, hover fg;
-// `destructive` hover active); `color` overrides the resting color (the login, amber).
+// `destructive` hover danger); `color` overrides the resting color (the login, amber).
 // `size`: the icon's (the × is applet.closeSize).
 Item {
   id: root
@@ -26,7 +26,7 @@ Item {
     anchors.verticalCenter: parent.verticalCenter
     name: root.icon
     size: root.size
-    color: root.clickable && area.containsMouse ? (root.destructive ? Theme.color.active : Theme.color.fg)
+    color: root.clickable && area.containsMouse ? (root.destructive ? Theme.color.danger : Theme.color.fg)
                                                  : root.color
   }
 

@@ -1,6 +1,7 @@
 {
   "name": "Nagi Shizuka",
   "wallpaper": "nagi-horizon-ocean",
+  "scheme": "dark",
   "color": {
     "bg": "#16161e",
     "bgAlt": "#1a1b26",
@@ -27,6 +28,13 @@
     "charging": "#9ece6a",
     "scrim": "#000000",
     "activeText": "#db4b4b",
+    "danger": "#db4b4b",
+    "dangerText": "#db4b4b",
+    "dangerFg": "#16161e",
+    "backdrop": "#000000",
+    "scrimText": "#9aa5ce",
+    "scrimValueTop": "#c0caf5",
+    "scrimValueBottom": "#c0caf5",
     "valueBigTop": "#c0caf5",
     "valueBigBottom": "#c0caf5",
     "selection": "#db4b4b",
@@ -431,6 +439,7 @@
     "statusBottom": 40,
     "markTop": 40,
     "markRight": 40,
+    "veil": 0,
     "wallpaper": ""
   },
   "launcher": {
@@ -752,6 +761,15 @@
     "gap": 20,
     "keepPoll": 1000,
     "reloadDelay": 300
+  },
+  "window": {
+    "border": 1,
+    "radius": 0,
+    "gapsIn": 4,
+    "gapsOut": 8,
+    "opacity": 1,
+    "inactiveOpacity": 1,
+    "blur": 0
   },
   "layout": {
     "headline": "inline",

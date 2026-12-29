@@ -44,6 +44,8 @@ hl.window_rule({
   pin = true,
   no_initial_focus = true,
   no_shadow = true,
+  no_blur = true,
   border_size = 0,
+  rounding = 0,
   no_anim = true,
 })

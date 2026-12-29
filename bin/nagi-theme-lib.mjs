@@ -61,8 +61,12 @@ export function writeState(state) {
 
 // A net, as the trash's: a nested session's Settings page must not write the real apps'
 // files (they are the user's, not the nested one's). Test them with XDG_* of their own.
-export function refuseRealInNested() {
+export function realInNested() {
   const real = os.userInfo().homedir
-  if (process.env.NAGI_NESTED === "1" && [[xdgConfig, ".config"], [xdgData, ".local/share"]].some(([dir, sub]) => path.resolve(dir) === path.join(real, sub)))
+  return process.env.NAGI_NESTED === "1" && [[xdgConfig, ".config"], [xdgData, ".local/share"]].some(([dir, sub]) => path.resolve(dir) === path.join(real, sub))
+}
+
+export function refuseRealInNested() {
+  if (realInNested())
     fail("nested session: this would change the real " + xdgConfig + " (set XDG_CONFIG_HOME and XDG_DATA_HOME to test folders)")
 }

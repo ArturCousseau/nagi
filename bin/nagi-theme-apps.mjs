@@ -1,46 +1,60 @@
 // `nagi theme apps [--json] [--reset]` and `apps status [--json|--line]`: the toolkits (GTK
 // 3 and 4, Qt) in Nagi's colors, and NOTHING else: an app keeps its own theme
-// (docs/agents/theme.md). One source: themes/<name>/theme.json (what Theme reads). Each gets a generated file beside its config and ONE line (or value) in the user's own file that
+// (docs/agents/theme.md). One source: the theme in use, over its base and with its accent, as
+// the shell has it (nagi-theme-user.mjs); light or dark, its `scheme`. `nagi theme set` and
+// `accent set` write them again (refreshApps) where they were applied, nowhere else. Each gets a generated file beside its config and ONE line (or value) in the user's own file that
 // brings it in; <config>/theme.json `apps.edits` records exactly what was added or changed, so
 // --reset puts the user's files back byte for byte. Files are written through links (a config
 // kept in a dotfiles repo stays a link, and shows the line as a change there).
 // Env (tests): the ones of nagi-theme-lib.mjs, and NAGI_THEME_FILE (the tokens).
 import fs from "node:fs"
 import path from "node:path"
-import { root, xdgConfig, xdgData, fail, print, run, read, target, writeFile, readState, writeState, refuseRealInNested } from "./nagi-theme-lib.mjs"
+import { xdgConfig, xdgData, fail, print, run, read, target, writeFile, readState, writeState, refuseRealInNested, realInNested } from "./nagi-theme-lib.mjs"
+import { rules, load, activeTheme } from "./nagi-theme-user.mjs"
 
 export const HEADER = "gerado por nagi theme apps — não edite"
-const GTK_THEME = "adw-gtk3-dark"
+// both come with the package adw-gtk-theme
+const GTK_THEME = { dark: "adw-gtk3-dark", light: "adw-gtk3" }
+const GTK_SCHEME = { dark: "prefer-dark", light: "prefer-light" }
 
 // ── the palette ─────────────────────────────────────────────────────────
 
-const themeFile = () => process.env.NAGI_THEME_FILE || path.join(root, "themes/nagi-shizuka/theme.json")
+function tokens() {
+  const file = process.env.NAGI_THEME_FILE
+  if (!file) return (load(activeTheme()) || load(rules.DEFAULT)).tokens
+  try { return JSON.parse(fs.readFileSync(file, "utf8")) } catch (e) { return fail("can't read the tokens: " + file) }
+}
 
 function palette() {
-  let t
-  try { t = JSON.parse(fs.readFileSync(themeFile(), "utf8")) } catch (e) { fail("can't read the tokens: " + themeFile()) }
+  const t = tokens()
   const get = (group, key) => {
     const v = t[group] && t[group][key]
-    if (!/^#[0-9a-fA-F]{6}$/.test(v || "")) fail("the theme has no " + group + "." + key)
+    if (typeof v !== "string" || !rules.HEX.test(v)) fail("the theme has no " + group + "." + key)
+    // #aarrggbb: the toolkits' files take solid colors, so what it looks like on the background
+    if (v.length === 9) {
+      const under = key === "bg" ? v : get("color", "bg")
+      return rules.mix(under, v, parseInt(v.slice(1, 3), 16) / 255).toLowerCase()
+    }
     return v.toLowerCase()
   }
-  const c = {}
+  const c = { scheme: t.scheme === "light" ? "light" : "dark" }
   for (const k of ["bg", "bgAlt", "surface", "surfaceAlt", "border", "fg", "fgMuted", "fgSubtle", "off", "offMuted", "offDim",
-    "active", "activeFg", "warning", "charging", "scrim"]) c[k] = get("color", k)
+    "active", "activeFg", "danger", "dangerFg", "warning", "charging", "scrim"]) c[k] = get("color", k)
   for (const k of ["blue", "magenta"]) c[k] = get("ansi", k)
   return c
 }
 
 // ── the generated files ─────────────────────────────────────────────────
 
-// libadwaita's named colors (adw-gtk3 reads the same names). The accent is the stamp red,
-// Nagi's only "active" color, so destructive and error are the same red.
+// libadwaita's named colors (adw-gtk3 reads the same names). The accent is the theme's active
+// color; destructive and error are its danger
 function gtkColors(c) {
   const out = {}
   const pair = (name, bg, fg) => { out[name + "_bg_color"] = bg; out[name + "_fg_color"] = fg }
-  for (const [name, color] of [["accent", c.active], ["destructive", c.active], ["error", c.active], ["warning", c.warning], ["success", c.charging]]) {
+  for (const [name, color, fg] of [["accent", c.active, c.activeFg], ["destructive", c.danger, c.dangerFg], ["error", c.danger, c.dangerFg],
+    ["warning", c.warning, c.dangerFg], ["success", c.charging, c.dangerFg]]) {
     out[name + "_color"] = color
-    pair(name, color, c.activeFg)
+    pair(name, color, fg)
   }
   pair("window", c.bgAlt, c.fg)
   pair("view", c.bg, c.fg)
@@ -86,7 +100,9 @@ function qtScheme(c) {
 
 // ── the user's files ────────────────────────────────────────────────────
 // Each step says how to see it is there, how to put it in and how to take it out. `edits`
-// is the record: { id, file, insert, created } or { id, file, from, to } or { id, before }.
+// is the record: { id, file, insert, created } or { id, file, from, to } or { id, before, to }.
+// `ours(edit)`: the user's file still has what was put there, by this theme or by another, so
+// a new theme may write it again; `add(edit)` then keeps in the record what was the user's.
 
 // takes `insert` out; the line break it brought is kept when the user wrote after it
 function cut(text, insert, at) {
@@ -100,6 +116,7 @@ function lineStep(id, file, line, at) {
   return {
     id, file,
     present: () => has(read(file) || ""),
+    ours: () => has(read(file) || ""),
     add() {
       const before = read(file)
       const text = before || ""
@@ -120,8 +137,8 @@ function lineStep(id, file, line, at) {
   }
 }
 
-// one key of an ini group, every other byte as it was
-function iniStep(id, file, group, key, value) {
+// one key of an ini group, every other byte as it was. `values`: all it may be, theme by theme
+function iniStep(id, file, group, key, value, values = [value]) {
   const find = text => {
     let inGroup = false, header = null, at = 0
     for (const line of text.split("\n")) {
@@ -135,15 +152,24 @@ function iniStep(id, file, group, key, value) {
     return { header, at: -1, line: null }
   }
   const to = key + "=" + value
+  // the line a record put there
+  const written = edit => !edit ? null : edit.to !== undefined ? edit.to : (edit.insert || "").split("\n").find(l => l.startsWith(key + "=")) || null
   return {
     id, file,
     present: () => find(read(file) || "").line === to,
-    add() {
+    ours(edit) {
+      const { line } = find(read(file) || "")
+      return line !== null && (edit ? line === written(edit) : values.some(v => line === key + "=" + v))
+    },
+    add(edit) {
       const before = read(file)
       const text = before || ""
       const f = find(text)
       if (f.line !== null) {
         writeFile(file, text.slice(0, f.at) + to + text.slice(f.at + f.line.length))
+        // over our own line: the record keeps the user's
+        if (edit && f.line === written(edit))
+          return edit.from !== undefined ? { ...edit, to } : { ...edit, insert: edit.insert.replace(f.line, () => to) }
         return { id, file, from: f.line, to }
       }
       let pos = text.length, insert = (text && !text.endsWith("\n") ? "\n" : "") + "[" + group + "]\n" + to + "\n"
@@ -159,7 +185,7 @@ function iniStep(id, file, group, key, value) {
     remove(edit) {
       const text = read(file)
       // changed since by the user: theirs now
-      if (text === null || !edit || find(text).line !== to) return
+      if (text === null || !edit || find(text).line === null || find(text).line !== written(edit)) return
       let out = text
       if (edit.from !== undefined) { const f = find(text); out = text.slice(0, f.at) + edit.from + text.slice(f.at + f.line.length) }
       else if (text.includes(edit.insert)) out = cut(text, edit.insert, text.indexOf(edit.insert))
@@ -169,15 +195,22 @@ function iniStep(id, file, group, key, value) {
   }
 }
 
-function gsettingsStep(id, key, value) {
+function gsettingsStep(id, key, value, values) {
   const get = () => { const r = run("gsettings", ["get", "org.gnome.desktop.interface", key]); return r.code === 0 ? r.out.replace(/^'|'$/g, "") : null }
   const set = v => run("gsettings", ["set", "org.gnome.desktop.interface", key, v])
+  // a record from before 53a has no `to`: it was always the dark one
+  const written = edit => edit.to !== undefined ? edit.to : values[0]
   return {
     id, file: "",
     // no gsettings: nothing to do, not something missing
     present: () => { const v = get(); return v === null || v === value },
-    add() { const before = get(); set(value); return { id, before } },
-    remove(edit) { if (edit && edit.before && get() === value) set(edit.before) },
+    ours(edit) { const v = get(); return v !== null && (edit ? v === written(edit) : values.includes(v)) },
+    add(edit) {
+      const now = get()
+      set(value)
+      return { id, before: edit && now === written(edit) ? edit.before : now, to: value }
+    },
+    remove(edit) { if (edit && edit.before && get() === written(edit)) set(edit.before) },
   }
 }
 
@@ -199,9 +232,9 @@ function targets(c) {
       steps: [
         lineStep("gtk" + version + ".import", cfg(dir, "gtk.css"), "@import url(\"nagi.css\"); /* nagi theme apps */", "top"),
         ...(version === 3 ? [
-          iniStep("gtk3.theme", cfg(dir, "settings.ini"), "Settings", "gtk-theme-name", GTK_THEME),
-          gsettingsStep("gtk3.gsettings", "gtk-theme", GTK_THEME),
-        ] : [gsettingsStep("gtk4.scheme", "color-scheme", "prefer-dark")]),
+          iniStep("gtk3.theme", cfg(dir, "settings.ini"), "Settings", "gtk-theme-name", GTK_THEME[c.scheme], Object.values(GTK_THEME)),
+          gsettingsStep("gtk3.gsettings", "gtk-theme", GTK_THEME[c.scheme], Object.values(GTK_THEME)),
+        ] : [gsettingsStep("gtk4.scheme", "color-scheme", GTK_SCHEME[c.scheme], Object.values(GTK_SCHEME))]),
       ],
       hint: "apps take it when started again",
     }
@@ -359,10 +392,7 @@ function applyAll(list, json) {
       const touched = []
       for (const s of t.steps) {
         if (s.present()) continue
-        // the first record is the one that knows the user's original
-        const old = edits.get(s.id)
-        const edit = s.add()
-        edits.set(s.id, old && old.from !== undefined && edit.from !== undefined ? old : edit)
+        edits.set(s.id, s.add(edits.get(s.id)))
         if (s.file) touched.push(s.file + linked(s.file))
       }
       const after = stateOf(t)
@@ -377,6 +407,27 @@ function applyAll(list, json) {
   if (json) return print({ targets: report(list) })
   console.log("nagi: Nagi's colors for apps")
   for (const [k, v] of lines) console.log("  " + k.padEnd(9) + v)
+}
+
+// After `nagi theme set` or `accent set`: the new colors in what was applied and is still as we
+// left it. Never applied, reset, or a line the user took out or changed: left alone. Says nothing
+// but what failed, and never fails the switch
+export function refreshApps() {
+  const state = readState()
+  if (!state.apps || realInNested()) return
+  const edits = new Map((state.apps.edits || []).map(e => [e.id, e]))
+  try {
+    for (const t of targets(palette())) {
+      if (!t.present() || !t.files.every(([file]) => ours(read(file)))) continue
+      for (const [file, content] of t.files) if (read(file) !== content) writeFile(file, content)
+      for (const s of t.steps) {
+        if (s.present() || !s.ours(edits.get(s.id))) continue
+        edits.set(s.id, s.add(edits.get(s.id)))
+        state.apps = { edits: [...edits.values()] }
+        writeState(state)
+      }
+    }
+  } catch (e) { console.error("nagi: theme: the apps' colors: " + e.message + " (nagi theme apps)") }
 }
 
 function resetAll(list, json) {

@@ -191,8 +191,13 @@ function rowState(row, entry) {
 }
 
 // a row or a section with `when` shows only while the row it names has one of its values
-// (`values`: what `nagi settings values` gave; not read yet: hidden)
+// (`values`: what `nagi settings values` gave; not read yet: hidden). `hideEmpty`: a select
+// whose optionsCommand gave nothing isn't there (the accents of a theme that offers none)
 function shows(item, values) {
+  if (item && item.hideEmpty) {
+    const e = values ? values[item.id] : undefined
+    if (!e || !isList(e.options) || e.options.length === 0) return false
+  }
   const w = item ? item.when : undefined
   if (!w) return true
   const entry = values ? values[w.row] : undefined
@@ -206,7 +211,7 @@ function shows(item, values) {
 function landing(page, id, values) {
   for (const s of page.sections || [])
     for (const r of s.rows)
-      if (r.id === id) return !shows(s, values) ? s.when.row : !shows(r, values) ? r.when.row : id
+      if (r.id === id) return !shows(s, values) ? s.when.row : !shows(r, values) && r.when ? r.when.row : id
   return id
 }
 

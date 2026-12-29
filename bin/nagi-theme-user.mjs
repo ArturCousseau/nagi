@@ -4,7 +4,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import vm from "node:vm"
-import { root, configDir, read } from "./nagi-theme-lib.mjs"
+import { root, configDir, read, readJson } from "./nagi-theme-lib.mjs"
 
 export const rules = vm.createContext({})
 vm.runInContext(fs.readFileSync(path.join(root, "shell/js/themes.js"), "utf8"), rules, { filename: "themes.js" })
@@ -29,8 +29,25 @@ export const repoTheme = id => parse(path.join(repoDir, id, "theme.json"))
 // a user theme's folder: one with a theme.json that reads
 export const isUser = id => rules.validId(id) && !isRepo(id) && !RENAMED[id] && read(path.join(userDir, id, "theme.json")) !== null
 
-// id → { id, user, base, tokens, problems }, or null when no theme has that name
+export const settingsFile = path.join(configDir, "settings.json")
+const appearance = () => readJson(settingsFile).appearance || {}
+
+// the theme in use: appearance.theme (an old id converted), else the default
+export function activeTheme() {
+  const id = appearance().theme
+  return typeof id === "string" && id ? RENAMED[id] || id : rules.DEFAULT
+}
+
+// id → { id, user, base, tokens, problems, accents, accent }, or null when no theme has that
+// name. The tokens have the colors of the accent chosen for that theme (none: its default)
 export function load(id) {
+  const t = plain(id)
+  if (!t) return null
+  const made = rules.accented(t.tokens, rules.choiceOf(appearance(), id))
+  return { ...t, tokens: made.tokens, accents: made.list, accent: made.id, problems: made.problem ? [...t.problems, made.problem] : t.problems }
+}
+
+function plain(id) {
   if (isRepo(id)) {
     const tokens = repoTheme(id)
     return tokens && { id, user: false, base: id, tokens, problems: [] }

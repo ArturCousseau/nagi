@@ -1,6 +1,7 @@
 {
   "name": "Nagi Akane",
   "wallpaper": "nagi-sun-akane",
+  "scheme": "dark",
   "color": {
     "bg": "#0b0b11",
     "bgAlt": "#0f0f17",
@@ -27,6 +28,13 @@
     "charging": "#9ece6a",
     "scrim": "#000000",
     "activeText": "#ff8a84",
+    "danger": "#db4b4b",
+    "dangerText": "#ff8a84",
+    "dangerFg": "#0b0b11",
+    "backdrop": "#000000",
+    "scrimText": "#a9b1d6",
+    "scrimValueTop": "#f3f5ff",
+    "scrimValueBottom": "#8d96c2",
     "valueBigTop": "#ffffff",
     "valueBigBottom": "#a9b1d6",
     "selection": "#eef1ff",
@@ -431,6 +439,7 @@
     "statusBottom": 48,
     "markTop": 40,
     "markRight": 48,
+    "veil": 0,
     "wallpaper": "nagi-sun-akane"
   },
   "launcher": {
@@ -752,6 +761,15 @@
     "gap": 20,
     "keepPoll": 1000,
     "reloadDelay": 300
+  },
+  "window": {
+    "border": 1,
+    "radius": 0,
+    "gapsIn": 4,
+    "gapsOut": 8,
+    "opacity": 1,
+    "inactiveOpacity": 1,
+    "blur": 0
   },
   "layout": {
     "headline": "stacked",

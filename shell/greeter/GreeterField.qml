@@ -57,7 +57,7 @@ FocusScope {
     border.width: Theme.lock.fieldBorder
     border.color: root.busy ? Theme.color.border
                 : root.lockedOut ? Theme.color.surfaceAlt
-                : root.refused ? Theme.color.active
+                : root.refused ? Theme.color.danger
                 : Greeter.caps ? Theme.color.warning
                 : input.activeFocus ? (root.akane ? Theme.color.fieldLine : Theme.color.fgMuted) : Theme.color.border
   }
@@ -161,7 +161,7 @@ FocusScope {
       wrapMode: Text.Wrap
       visible: text !== ""
       font.pixelSize: Theme.size.textSmall
-      color: Theme.color.active
+      color: Theme.color.danger
       textFormat: Text.PlainText
       text: Greeter.auth.message
     }
@@ -172,7 +172,7 @@ FocusScope {
       wrapMode: Text.Wrap
       visible: text !== ""
       font.pixelSize: Theme.size.textSmall
-      color: Greeter.auth.infoIsError ? Theme.color.active : Theme.color.off
+      color: Greeter.auth.infoIsError ? Theme.color.danger : Theme.color.off
       textFormat: Text.PlainText
       text: Greeter.auth.message.indexOf(Greeter.auth.info) >= 0 && Greeter.auth.message !== "" ? "" : Greeter.auth.info
     }

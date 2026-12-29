@@ -273,7 +273,7 @@ LazyLoader {
           cursorShown: !readOnly && !win.refused && activeFocus
           placeholderShown: dots === 0 && !win.verifying
           accent: win.verifying || win.stopped ? Theme.color.border
-                : win.refused ? Theme.color.active
+                : win.refused ? Theme.color.danger
                 : win.capsOn ? Theme.color.warning
                 : activeFocus ? Theme.color.fg : Theme.color.border
           onSubmitted: text => {
@@ -295,9 +295,9 @@ LazyLoader {
               : said !== "" ? said
               : win.capsOn ? "Caps Lock on"
               : win.auth.note
-          color: said !== "" ? (win.auth.error !== "" || win.auth.noteError ? Theme.color.active : Theme.color.off)
+          color: said !== "" ? (win.auth.error !== "" || win.auth.noteError ? Theme.color.danger : Theme.color.off)
                : win.capsOn ? Theme.color.warning
-               : win.auth.noteError ? Theme.color.active : Theme.color.off
+               : win.auth.noteError ? Theme.color.danger : Theme.color.off
         }
 
         // ------------------------------------------------------ details (open)

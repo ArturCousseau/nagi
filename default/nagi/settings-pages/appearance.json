@@ -24,6 +24,19 @@
           ]
         },
         {
+          "id": "accent",
+          "type": "select",
+          "label": "Accent",
+          "get": "nagi theme accent get",
+          "set": "nagi theme accent set {value}",
+          "optionsCommand": "nagi theme accent list --json",
+          "detail": "Kept for each theme",
+          "hideEmpty": true,
+          "requires": [
+            "node"
+          ]
+        },
+        {
           "id": "appColors",
           "type": "button",
           "label": "Apply Nagi colors to apps",

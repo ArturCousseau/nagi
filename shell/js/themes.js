@@ -6,6 +6,14 @@
 var DEFAULT = "nagi-shizuka"
 var IMAGE = /\.(png|jpe?g|webp)$/i
 var HEX = /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/
+var SCHEMES = ["dark", "light"]
+
+// The `window` group (Hyprland's windows, default/hypr/look.lua): [least, most, whole number].
+// Below 0.5 / 0.3 a window is hard to find; the rest is where Hyprland still looks right
+var WINDOW = {
+  border: [0, 10, true], radius: [0, 30, true], gapsIn: [0, 50, true], gapsOut: [0, 100, true],
+  opacity: [0.5, 1, false], inactiveOpacity: [0.3, 1, false], blur: [0, 10, true]
+}
 
 function isObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v)
@@ -78,7 +86,8 @@ var FOLLOWS = [
   ["fgStrong", "fg"], ["item", "fg"], ["label", "fg"],
   ["valueTop", "fgStrong"], ["valueBottom", "fg"], ["valueBigTop", "fgStrong"], ["valueBigBottom", "fg"],
   ["valueMutedTop", "off"], ["valueMutedBottom", "offMuted"], ["keyTop", "surfaceAlt"], ["keyBottom", "surface"],
-  ["activeText", "active"], ["activeFg", "bg"]
+  ["activeText", "active"], ["activeFg", "bg"], ["dangerText", "danger"], ["dangerFg", "bg"],
+  ["backdrop", "scrim"]
 ]
 
 function mix(a, b, part) {
@@ -88,6 +97,49 @@ function mix(a, b, part) {
     out += ("0" + Math.round(x + (y - x) * part).toString(16)).slice(-2)
   }
   return out
+}
+
+// WCAG: how light a color is (0–1), and the contrast of two (1–21); alpha is left out
+function light(hex) {
+  var sum = 0
+  var part = [0.0722, 0.7152, 0.2126]
+  for (var i = 0; i < 3; i++) {
+    var v = parseInt(hex.substr(hex.length - 2 - 2 * i, 2), 16) / 255
+    sum += part[i] * (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))
+  }
+  return sum
+}
+
+function contrast(a, b) {
+  var x = light(a), y = light(b)
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
+
+function lowest(color, on) {
+  var least = 21
+  for (var i = 0; i < on.length; i++) least = Math.min(least, contrast(color, on[i]))
+  return least
+}
+
+// `color`, made darker (on a light background; lighter on a dark one) only as far as it takes to
+// stand out from all of `on`: its hue stays
+function legible(color, on, ratio) {
+  var end = "#" + (light(on[0]) > MIDDLE ? "000000" : "ffffff")
+  var c = color
+  for (var part = 0.04; lowest(c, on) < ratio && part <= 1; part += 0.04) c = mix(color, end, part)
+  return c
+}
+// where black and white read the same on a color
+var MIDDLE = 0.18
+
+// what is written on a fill: the first of `inks` that reads there, else the best of them
+function ink(fill, inks) {
+  var best = inks[0]
+  for (var i = 0; i < inks.length; i++) {
+    if (contrast(inks[i], fill) >= 4.5) return inks[i]
+    if (contrast(inks[i], fill) > contrast(best, fill)) best = inks[i]
+  }
+  return best
 }
 
 function follow(colors, own, base) {
@@ -102,18 +154,172 @@ function follow(colors, own, base) {
   // the capture's frame: the stamp's color where it is so in the base, else the strong text's
   var lead = base.selection === base.active ? "active" : "fgStrong"
   if (!set.selection && set[lead]) colors.selection = colors[lead]
+  return set
+}
+
+// A theme of the other scheme than its base's (a light one over Nagi's dark ones): what the
+// user left out was made for the base's background. The colors that carry a meaning get
+// darker (or lighter) until they read on the new one; what covers the screen is the background.
+// What lies on the scrim stays: the scrim is dark in both.
+var MARKED = [["warning", 4.5], ["charging", 4.5], ["danger", 3], ["dangerText", 4.5], ["activeText", 4.5],
+  ["fgSubtle", 4.5], ["off", 4.5], ["tintNeutral", 3], ["tintBlue", 3], ["tintCyan", 3], ["tintPurple", 3],
+  ["tintGreen", 3], ["tintOrange", 3], ["tintYellow", 3]]
+
+function turn(tokens, own, base) {
+  var c = tokens.color
+  var mine = isObject(own.color) ? own.color : {}
+  var given = function(k) { return typeof mine[k] === "string" && HEX.test(mine[k]) }
+  var on = [c.bg, c.bgAlt, c.surface]
+  // as text, from the color itself: Akane's are pale, made for a dark card
+  if (!given("activeText")) c.activeText = c.active
+  if (!given("dangerText")) c.dangerText = c.danger
+  for (var i = 0; i < MARKED.length; i++)
+    if (!given(MARKED[i][0])) c[MARKED[i][0]] = legible(c[MARKED[i][0]], on, MARKED[i][1])
+  if (!given("activeFg")) c.activeFg = ink(c.active, [c.activeFg, c.bg, c.fg])
+  if (!given("dangerFg")) c.dangerFg = ink(c.danger, [c.dangerFg, c.bg, c.fg])
+  if (!given("backdrop")) c.backdrop = c.bg
+  if (!given("selection")) c.selection = c.active
+  if (!given("sheen")) c.sheen = base.color.sheen
+  // a picture behind text (the lock screen): as much of the background over it as the text needs
+  if (isObject(tokens.lock) && !(isObject(own.lock) && typeof own.lock.veil === "number")) tokens.lock.veil = VEIL
+}
+var VEIL = 0.85
+
+// the capture's words lie on the scrim, not on a surface: they follow the text of a theme
+// whose text is light, as the scrim is dark
+function overScrim(colors, set, base) {
+  var lead = base.scrimText === base.fgMuted ? "fgMuted" : "fgSubtle"
+  if (!set.scrimText && set[lead]) colors.scrimText = colors[lead]
+  if (!set.scrimValueTop && set.valueTop) colors.scrimValueTop = colors.valueTop
+  if (!set.scrimValueBottom && set.valueBottom) colors.scrimValueBottom = colors.valueBottom
+}
+
+// the numbers that have a range: outside it, or a part where only whole ones go, the base's
+function ranges(tokens, base, problems) {
+  var w = tokens.window
+  if (isObject(w) && isObject(base.window)) for (var k in w) {
+    var r = WINDOW[k]
+    if (!r) problems.push("window." + k + " is not a token")
+    else if (w[k] < r[0] || w[k] > r[1]) problems.push("window." + k + " " + w[k] + " is outside " + r[0] + " to " + r[1])
+    else if (r[2] && w[k] % 1 !== 0) problems.push("window." + k + " " + w[k] + " is not a whole number")
+    else continue
+    if (base.window[k] === undefined) delete w[k]
+    else w[k] = base.window[k]
+  }
+  if (isObject(tokens.lock) && (tokens.lock.veil < 0 || tokens.lock.veil > 1)) {
+    problems.push("lock.veil " + tokens.lock.veil + " is outside 0 to 1")
+    tokens.lock.veil = base.lock.veil
+  }
+}
+
+// ── accents ─────────────────────────────────────────────────────────────
+// A theme may offer a list: `accents: [{ id, name, active, activeText, activeFg }]`, the first
+// one its default. No list: `color.active` is the only one, and nothing is offered.
+
+// → the entries that can be used; what is wrong with the others goes to `problems`
+function accentList(tokens, problems) {
+  var list = tokens ? tokens.accents : undefined
+  if (list === undefined) return []
+  if (!Array.isArray(list)) {
+    problems.push("accents is not a list")
+    return []
+  }
+  var out = [], seen = {}
+  for (var i = 0; i < list.length; i++) {
+    var a = list[i], at = "accents " + (i + 1), why = ""
+    if (!isObject(a)) why = " is not { id, name, active }"
+    else if (!validId(a.id)) why = " has no usable id (letters, digits, . _ -)"
+    else if (seen["#" + a.id]) why = ": \"" + a.id + "\" is there twice"
+    else for (var j = 0; j < 3 && !why; j++) {
+      var k = ["active", "activeText", "activeFg"][j]
+      if ((j === 0 || a[k] !== undefined) && (typeof a[k] !== "string" || !HEX.test(a[k]))) why = " (" + a.id + "): " + k + " is not a color (#rrggbb)"
+    }
+    if (why) {
+      problems.push(at + why)
+      continue
+    }
+    seen["#" + a.id] = true
+    out.push({ id: a.id, name: typeof a.name === "string" && a.name ? a.name : a.id, active: a.active, activeText: a.activeText, activeFg: a.activeFg })
+  }
+  return out
+}
+
+// the tokens with the chosen accent's colors: { tokens, list, id, problem }. `choice`: an id,
+// or "" for the default. A theme with no list comes back as it is
+function accented(tokens, choice) {
+  var list = accentList(tokens, [])
+  if (list.length === 0 || !isObject(tokens.color)) return { tokens: tokens, list: [], id: "", problem: "" }
+  var pick = null
+  for (var i = 0; i < list.length; i++) if (list[i].id === choice) pick = list[i]
+  var problem = choice && !pick ? "has no accent \"" + choice + "\": " + list[0].id + " is used" : ""
+  if (!pick) pick = list[0]
+  var out = {}, c = {}
+  for (var k in tokens) out[k] = tokens[k]
+  for (var n in tokens.color) c[n] = tokens.color[n]
+  if (c.selection === c.active) c.selection = pick.active
+  c.active = pick.active
+  c.activeText = pick.activeText || legible(pick.active, [c.bg, c.bgAlt, c.surface], 4.5)
+  c.activeFg = pick.activeFg || ink(pick.active, [c.activeFg, c.bg, c.fg])
+  out.color = c
+  return { tokens: out, list: list, id: pick.id, problem: problem }
+}
+
+// the accent chosen for a theme: `appearance.accents` of settings.json, { "<theme>": "<accent>" }
+function choiceOf(appearance, id) {
+  var all = isObject(appearance) ? appearance.accents : null
+  return isObject(all) && typeof all[id] === "string" ? all[id] : ""
+}
+
+// ── what reads badly ────────────────────────────────────────────────────
+// Text under 4.5:1, a colored word or mark under 3:1 (WCAG's two steps), and a scheme that is
+// not what the background looks like: said by `nagi theme check`, never refused
+var READS = [["fg", 4.5], ["fgMuted", 4.5], ["fgSubtle", 4.5], ["fgStrong", 4.5], ["item", 4.5], ["label", 4.5],
+  ["activeText", 3], ["dangerText", 3], ["warning", 3]]
+
+function warnings(tokens) {
+  var c = tokens.color, out = []
+  var on = ["bg", "bgAlt", "surface"]
+  function low(text, back, ratio) {
+    if (!HEX.test(c[text]) || !HEX.test(c[back])) return
+    var is = contrast(c[text], c[back])
+    if (is < ratio) out.push("color." + text + " on color." + back + " is hard to read (" + (Math.floor(is * 10) / 10).toFixed(1) + ":1, " + ratio + " is the least)")
+  }
+  for (var i = 0; i < READS.length; i++) for (var j = 0; j < on.length; j++) low(READS[i][0], on[j], READS[i][1])
+  low("activeFg", "active", 3)
+  low("dangerFg", "danger", 3)
+  if (HEX.test(c.bg)) {
+    var looks = light(c.bg) > MIDDLE ? "light" : "dark"
+    if (looks !== tokens.scheme) out.push("color.bg looks " + looks + ", but scheme is \"" + tokens.scheme + "\"")
+  }
+  return out
 }
 
 // base: the parsed theme.json of Nagi's; user: the user's (or null: broken); dir: the user
 // theme's folder → { tokens, image, problems }. `name` is the user's (none: the id).
 // `wallpaper`: a name of Nagi's, or a picture inside the folder (`image`: its full path, which
-// the caller checks exists; missing: the base's)
+// the caller checks exists; missing: the base's). `scheme` missing: the base's
 function combine(base, user, id, dir) {
   var problems = []
   var over = {}
-  for (var k in user || {}) if (k !== "base" && k !== "name" && k !== "wallpaper") over[k] = user[k]
+  for (var k in user || {}) if (["base", "name", "wallpaper", "scheme", "accents"].indexOf(k) < 0) over[k] = user[k]
   var tokens = overlay(base, over, "", problems)
-  if (user && isObject(user.color) && isObject(tokens.color)) follow(tokens.color, user.color, base.color)
+  tokens.scheme = base.scheme || "dark"
+  if (user && user.scheme !== undefined) {
+    if (SCHEMES.indexOf(user.scheme) >= 0) tokens.scheme = user.scheme
+    else problems.push("scheme " + JSON.stringify(user.scheme) + " is not \"dark\" or \"light\"")
+  }
+  ranges(tokens, base, problems)
+  if (user && isObject(tokens.color)) {
+    var set = follow(tokens.color, isObject(user.color) ? user.color : {}, base.color)
+    if (tokens.scheme !== (base.scheme || "dark")) turn(tokens, user, base)
+    if (tokens.scheme !== "light") overScrim(tokens.color, set, base.color)
+  }
+  // the user's list; without one the base's, unless the file sets its own active color
+  if (user && user.accents !== undefined) {
+    var list = accentList(user, problems)
+    if (list.length) tokens.accents = list
+    else delete tokens.accents
+  } else if (user && isObject(user.color) && user.color.active !== undefined) delete tokens.accents
   tokens.name = user && typeof user.name === "string" && user.name ? user.name : id
   var image = ""
   var w = user ? user.wallpaper : undefined

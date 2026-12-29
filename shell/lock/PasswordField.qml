@@ -10,7 +10,7 @@ import qs.components
 //   verifying  border color.border, the typed dots kept in color.off (no cursor); under it
 //              "verifying" with its dots lighting one by one (. → .. → ..., motion.ellipsis
 //              ms a step); motion off: "verifying…", still
-//   wrong      border color.active, field cleared, no cursor; the message in color.active
+//   wrong      border color.danger, field cleared, no cursor; the message in color.danger
 //   lockedout  border surfaceAlt, disabled, "Wait to try again" in offDim; message in active
 //   PAM text   info (off) / error (active) from the PAM conversation, and "Couldn't verify.
 //              Try again." after a cancel or timeout, on the line while idle or verifying
@@ -28,7 +28,7 @@ Column {
   readonly property int dots: input.length > 0 ? input.length : (demo ? Lock.demoDots : 0)
   readonly property bool cursorShown: phase === "idle"
   readonly property color accent: phase === "verifying" ? Theme.color.border
-                                : phase === "wrong" ? Theme.color.active
+                                : phase === "wrong" ? Theme.color.danger
                                 : phase === "lockedout" ? Theme.color.surfaceAlt
                                 : Lock.caps ? Theme.color.warning
                                 : akane ? Theme.color.border
@@ -84,8 +84,8 @@ Column {
         : root.phase === "verifying" ? ""
         : root.phase === "idle" ? (Lock.caps ? "Caps Lock on" : "")
         : Lock.message
-    color: notice ? (Lock.noticeIsError ? Theme.color.active : Theme.color.off)
+    color: notice ? (Lock.noticeIsError ? Theme.color.danger : Theme.color.off)
          : root.phase === "idle" ? Theme.color.warning
-         : Theme.color.active
+         : Theme.color.danger
   }
 }

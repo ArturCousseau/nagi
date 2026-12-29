@@ -5,11 +5,11 @@ import qs
 // text in size.textSmall. button.height tall, button.paddingX on each side.
 //   variant "normal":      border color.off, text fg; hover border fgSubtle
 //   variant "primary":     filled color.fg, text color.bg (a dialog's main action)
-//   variant "destructive": border and text color.active (Forget, Shut down now)
+//   variant "destructive": border and text color.danger (Forget, Shut down now)
 //   variant "warning":     border and text color.warning (Wi-Fi captive portal)
 // `link`: text with a line under it (button.border thick, at the bottom of the
 // button.height box), no frame, no side padding: notification actions. Text and line in
-// fg; with variant "destructive" in color.active.
+// fg; with variant "destructive" in color.danger.
 // `focused`: the keyboard focus ring, an outline in fgSubtle button.focusGap outside the
 // border (dialogs move it with Tab; panels never set it).
 // `enabled: false`: border color.border, text off, never filled; no clicks.
@@ -35,13 +35,13 @@ Item {
   signal clicked()
 
   readonly property color borderColor: !enabled || dim ? Theme.color.border
-                                     : variant === "destructive" ? Theme.color.active
+                                     : variant === "destructive" ? Theme.color.danger
                                      : variant === "warning" ? Theme.color.warning
                                      : variant === "primary" ? Theme.color.fg
                                      : area.containsMouse || focused ? Theme.color.fgSubtle
                                      : root.restColor
   readonly property color textColor: !enabled || dim ? Theme.color.off
-                                   : variant === "destructive" ? Theme.color.activeText
+                                   : variant === "destructive" ? Theme.color.dangerText
                                    : variant === "warning" ? Theme.color.warning
                                    : variant === "primary" ? Theme.color.bg
                                    : Theme.color.fg

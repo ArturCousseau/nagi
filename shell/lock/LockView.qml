@@ -55,6 +55,14 @@ Item {
     sourceSize: root.pixels
     asynchronous: true
     onStatusChanged: if (status === Image.Error) console.warn("lock: can't read " + Settings.lockWallpaper)
+
+    // a light theme's text over whatever the picture is (lock.veil; 0: nothing)
+    Rectangle {
+      anchors.fill: parent
+      visible: Theme.lock.veil > 0
+      color: Theme.color.bg
+      opacity: Theme.lock.veil
+    }
   }
 
   SystemClock {

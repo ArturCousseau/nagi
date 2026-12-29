@@ -36,6 +36,6 @@ Row {
     anchors.verticalCenter: parent.verticalCenter
     text: root.shown(root.text)
     font.pixelSize: Theme.capture.hintSize
-    color: root.akane ? Theme.color.fgMuted : Theme.color.fgSubtle
+    color: Theme.color.scrimText
   }
 }

@@ -97,7 +97,7 @@ Item {
     radius: Theme.radius.panel
 
     SurfaceBorder {
-      border.color: root.akane && root.critical ? Qt.alpha(Theme.color.active, Theme.notification.ringOpacity) : Theme.color.line
+      border.color: root.akane && root.critical ? Qt.alpha(Theme.color.danger, Theme.notification.ringOpacity) : Theme.color.line
     }
 
     layer.enabled: root.akane && root.critical && Theme.notification.glow > 0
@@ -105,7 +105,7 @@ Item {
       autoPaddingEnabled: true
       blurMax: Math.max(1, Theme.notification.glow)
       shadowEnabled: true
-      shadowColor: Theme.color.active
+      shadowColor: Theme.color.danger
       shadowOpacity: Theme.notification.glowOpacity
       shadowBlur: 1
     }
@@ -250,7 +250,7 @@ Item {
       textFormat: Text.PlainText
       font.pixelSize: Theme.notification.titleSize
       font.weight: Theme.font.textMediumWeight
-      color: root.critical ? Theme.color.activeText : Theme.color.fgStrong
+      color: root.critical ? Theme.color.dangerText : Theme.color.fgStrong
     }
 
     Label {
@@ -310,14 +310,14 @@ Item {
           width: Theme.notification.markSize
           height: width
           radius: Theme.radius.chip
-          color: Theme.color.active
+          color: Theme.color.danger
         }
 
         Label {
           anchors.verticalCenter: parent.verticalCenter
           text: "stays until dismissed"
           font.pixelSize: Theme.size.textSmall
-          color: Theme.color.activeText
+          color: Theme.color.dangerText
         }
       }
     }

@@ -288,6 +288,7 @@ function rowError(r) {
   if (r.search !== undefined && typeof r.search !== "boolean") return "search is not true or false"
   if (r.inView !== undefined && typeof r.inView !== "boolean") return "inView is not true or false"
   if (r.emptyLabel !== undefined && !isText(r.emptyLabel)) return "emptyLabel must be text"
+  if (r.hideEmpty !== undefined && !(typeof r.hideEmpty === "boolean" && r.optionsCommand !== undefined)) return "hideEmpty is true or false, on a select with optionsCommand"
   if (r.requires !== undefined && requiresError(r.requires)) return requiresError(r.requires)
   if (r.hardware !== undefined && hardwareError(r.hardware)) return hardwareError(r.hardware)
   if (r.when !== undefined && whenError(r.when)) return whenError(r.when)

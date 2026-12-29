@@ -23,7 +23,8 @@ local config = os.getenv("NAGI_CONFIG_DIR")
 
 local function theme_id()
   local settings = read(config .. "/settings.json") or ""
-  local appearance = settings:match('"appearance"%s*:%s*(%b{})') or ""
+  -- its own keys only: `accents` holds names of themes
+  local appearance = (settings:match('"appearance"%s*:%s*(%b{})') or ""):sub(2, -2):gsub("%b{}", "")
   local id = appearance:match('"theme"%s*:%s*"([^"]*)"') or ""
   local renamed = { ["nagi-dark"] = "nagi-shizuka" }
   id = renamed[id] or id
@@ -33,6 +34,16 @@ local function theme_id()
   end
   if id ~= "" then print("Nagi: theme '" .. id .. "' is not installed; using nagi-shizuka") end
   return "nagi-shizuka", false
+end
+
+-- the accent chosen for that theme (`nagi theme accent`): appearance.accents, { "<theme>": "<accent>" }
+local function accent_id(id)
+  local settings = read(config .. "/settings.json") or ""
+  local appearance = settings:match('"appearance"%s*:%s*(%b{})') or ""
+  local all = appearance:match('"accents"%s*:%s*(%b{})') or ""
+  for theme, accent in all:gmatch('"([^"]*)"%s*:%s*"([^"]*)"') do
+    if theme == id then return accent end
+  end
 end
 
 local function quote(s)
@@ -50,10 +61,22 @@ if own then
   if p then text = p:read("a"); p:close() end
   if not text or text == "" then theme = root .. "/themes/nagi-shizuka/theme.json"; text = nil end
 end
-local colors = (text or read(theme) or ""):match('"color"%s*:%s*(%b{})') or ""
+local tokens = text or read(theme) or ""
+local colors = tokens:match('"color"%s*:%s*(%b{})') or ""
+
+-- A theme of Nagi's with a list of accents: the chosen one's color, else the first's. Read here,
+-- so a login in one starts no node; `resolve` gives a user's theme with it already in
+local accent
+if not own then
+  local want, list = accent_id(id), tokens:match('"accents"%s*:%s*(%b[])') or ""
+  for entry in list:gmatch("%b{}") do
+    local active = entry:match('"active"%s*:%s*("#%x+")')
+    if active and (not accent or entry:match('"id"%s*:%s*"([^"]*)"') == want) then accent = '"active": ' .. active end
+  end
+end
 
 local function color(name)
-  local hex = colors:match('"' .. name .. '"%s*:%s*"#(%x+)"')
+  local hex = (name == "active" and accent or colors):match('"' .. name .. '"%s*:%s*"#(%x+)"')
   -- #aarrggbb, as Qt writes it: Hyprland takes rrggbbaa
   if hex and #hex == 8 then return "rgba(" .. hex:sub(3) .. hex:sub(1, 2) .. ")" end
   if not hex or #hex ~= 6 then
@@ -63,14 +86,21 @@ local function color(name)
   return "rgb(" .. hex .. ")"
 end
 
+-- The theme's `window` group. Nagi's two: a 1 px border, square, opaque, no blur
+local group = tokens:match('"window"%s*:%s*(%b{})') or ""
+local function window(name, fallback)
+  return tonumber(group:match('"' .. name .. '"%s*:%s*(-?[%d%.]+)')) or fallback
+end
+local blur = window("blur", 0)
+
 -- WINDOWS
 -- ───────
--- Native borders: the active window in stamp red. Square, flat, no blur, no shadow.
+-- Native borders: the active window in the theme's active color. No shadow.
 hl.config({
   general = {
-    gaps_in = 4,
-    gaps_out = 8,
-    border_size = 1,
+    gaps_in = window("gapsIn", 4),
+    gaps_out = window("gapsOut", 8),
+    border_size = window("border", 1),
     col = {
       active_border = color("active"),
       inactive_border = color("border"),
@@ -79,15 +109,28 @@ hl.config({
     resize_on_border = true,
   },
   decoration = {
-    rounding = 0,
+    rounding = window("radius", 0),
+    active_opacity = window("opacity", 1),
+    inactive_opacity = window("inactiveOpacity", 1),
+    -- a film, a game: nothing shows through a window that has the whole screen
+    fullscreen_opacity = 1,
     shadow = { enabled = false },
-    blur = { enabled = false },
+    -- one number: how far it spreads, and from 4 on one pass more, or it would show as blocks
+    blur = { enabled = blur > 0, size = math.max(1, blur), passes = blur >= 7 and 3 or blur >= 4 and 2 or 1 },
   },
   dwindle = {
     -- a split keeps its direction (SUPER + J turns it), new windows go right / below
     preserve_split = true,
     force_split = 2,
   },
+})
+
+-- Always whole: the settings window (text to read) and a recording's camera window. Here, before
+-- animations.lua: the last rule wins, and the minimize fade must
+hl.window_rule({
+  name = "nagi-opaque",
+  match = { class = "^nagi-(settings|camera)$" },
+  opacity = "1 override 1 override 1 override",
 })
 
 -- COMPOSITOR

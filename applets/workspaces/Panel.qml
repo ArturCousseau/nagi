@@ -20,7 +20,7 @@ import qs.services
 //                     in the bar.json entry); without one, the workspace's last focused
 //                     window (its class, short); no window either → "empty" in off
 //              meta   the monitor's name (applet.metaSize, off), only with 2+ monitors;
-//                     urgent: "urgent", and the whole item in color.active
+//                     urgent: "urgent", and the whole item in color.danger
 //            Click on the item: the window → `nagi window focus <addr>` (it takes Hyprland
 //            to its workspace too); an empty workspace → `nagi workspace go <id>`.
 //            Click on the cell: `nagi workspace go <id>`.
@@ -204,7 +204,7 @@ AppletPanel {
         readonly property bool urgent: !!ws && ws.urgent && !current
         readonly property var win: root.windowOf(modelData)
         readonly property string customName: ws ? root.customName(ws.id) : ""
-        readonly property color tint: urgent ? root.theme.color.active : root.theme.color.fg
+        readonly property color tint: urgent ? root.theme.color.danger : root.theme.color.fg
 
         width: parent.width
         height: Math.max(nameLabel.implicitHeight, root.theme.applet.cellSize)
@@ -283,7 +283,7 @@ AppletPanel {
             font.family: root.theme.font.display
             font.weight: root.theme.font.displayWeight
             color: wsRow.current ? root.theme.color.activeFg
-                 : wsRow.urgent ? root.theme.color.active
+                 : wsRow.urgent ? root.theme.color.danger
                  : wsRow.shownElsewhere ? root.theme.color.fg
                  : root.theme.color.fgSubtle
           }
@@ -366,7 +366,7 @@ AppletPanel {
           text: wsRow.urgent ? "urgent"
               : root.multiMonitor && wsRow.ws ? wsRow.ws.monitor : ""
           font.pixelSize: root.theme.applet.metaSize
-          color: wsRow.urgent ? root.theme.color.active : root.theme.color.off
+          color: wsRow.urgent ? root.theme.color.danger : root.theme.color.off
         }
       }
     }

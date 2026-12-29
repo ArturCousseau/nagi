@@ -4,7 +4,7 @@ import qs.services
 
 // The recording chip: only while a recording runs (services/Recording), first on the
 // bar's right, before the applets ("fixed": the bar draws it itself). A size.chip tall
-// color.surface chip: the stamp (color.active; paused: color.off) and the time recorded
+// color.surface chip: the stamp (color.danger; paused: color.off) and the time recorded
 // (font.display). A click opens the panel (Panel.qml).
 AppletWidget {
   id: root
@@ -31,7 +31,7 @@ AppletWidget {
         width: root.theme.recording.markSize
         height: width
         radius: root.theme.radius.chip
-        color: Recording.paused ? root.theme.color.off : root.theme.color.active
+        color: Recording.paused ? root.theme.color.off : root.theme.color.danger
       }
 
       Label {
