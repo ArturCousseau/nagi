@@ -91,6 +91,8 @@ ShellRoot {
   // minimize / restore (services/Windows.qml): created now, not on first use, so it hears
   // Hyprland's events and loads its origins from the start
   readonly property bool windowsReady: Windows.ready
+  // floating or tiling per app: learns the classes of the windows that open
+  readonly property bool appModesReady: AppModes.ready
 
   IpcHandler {
     target: "nagi"

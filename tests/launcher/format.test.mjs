@@ -172,6 +172,10 @@ test("commands and apps as items", () => {
   assert.deepEqual(plain(app.actions[0].argv), ["nagi", "app", "launch", "foot"])
   assert.deepEqual(plain(app.keywords), ["Terminal", "shell"])
   assert.equal(I.fromApp({ id: "x", name: "X" }, "").actions.length, 3)
+  // floating or tiling (services/AppModes): after Pin to Dock, only when it is offered
+  const mode = I.fromApp({ id: "x", name: "X" }, "", { target: "float", title: "Always Float", notice: "Opens floating", icon: "float" })
+  assert.deepEqual(Array.from(mode.actions, a => a.title), ["Open Application", "Pin to Dock", "Always Float", "Uninstall…"])
+  assert.equal(mode.actions[2].key, "ctrl t")
   const seen = I.visibleApps([{ id: "a", name: "A" }, { id: "b", noDisplay: true }, { id: "c", hidden: true }, { id: "a", name: "Second A" }, {}])
   assert.deepEqual(plain(seen.map(e => e.name || e.id)), ["A"])
 })

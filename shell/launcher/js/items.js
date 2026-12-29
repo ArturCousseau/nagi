@@ -143,12 +143,14 @@ function fromCommand(ext, cmd, keys) {
 
 // a desktop entry { id, name, genericName, keywords, icon } → the Apps item; path: its
 // .desktop file ("" unknown)
-function fromApp(app, path) {
+// mode: floating or tiling (services/AppModes actionFor; null for an app it isn't offered for)
+function fromApp(app, path, mode) {
   const actions = [
     action("open", "Open Application", "run", { argv: ["nagi", "app", "launch", app.id] })
   ]
   if (path !== "") actions.push(action("folder", "Show in Folder", "run", { argv: ["nagi", "open", "--folder", path], key: "ctrl return", icon: "folder" }))
   actions.push(action("pin", "Pin to Dock", "run", { argv: ["nagi", "dock", "pin", app.id], key: "ctrl p", icon: "pin" }))
+  if (mode) actions.push(action("window-mode", mode.title, "mode", { target: mode.target, notice: mode.notice, key: "ctrl t", icon: mode.icon }))
   if (path !== "") actions.push(action("copy-path", "Copy Desktop File Path", "copy", { text: path, key: "ctrl shift c", icon: "copy" }))
   // it asks in its own window (nagi remove app), not here too. last: under the launcher's own
   actions.push(action("uninstall", "Uninstall…", "run", { argv: ["nagi", "remove", "app", app.id, "--terminal"], key: "ctrl shift u", icon: "trash", last: true }))

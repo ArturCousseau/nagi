@@ -166,6 +166,8 @@ function plan(action, nagiPath) {
   }
   if (action.type === "open") return { type: "run", argv: [nagiPath, "open", action.target], line: "nagi open " + action.target }
   if (action.type === "copy") return { type: "copy", text: action.text }
+  // fromApp's "Always Float" / "Always Tile" only: never a backend's
+  if (action.type === "mode") return { type: "mode", target: action.target, notice: action.notice }
   if (action.type === "push") return { type: "push", items: action.items, title: action.listTitle }
   if (action.type === "command") return { type: "command", command: action.command }
   return { type: "backend", id: action.id }

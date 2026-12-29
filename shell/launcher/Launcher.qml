@@ -32,9 +32,10 @@ Singleton {
   // (read again by Quickshell when a file of theirs changes)
   readonly property var appEntries: Items.visibleApps(DesktopEntries.applications.values.map(d => ({
     id: d.id, name: d.name, genericName: d.genericName, keywords: Array.from(d.keywords || []),
-    icon: d.icon, noDisplay: d.noDisplay, hidden: root.hiddenApps[d.id] === true
+    icon: d.icon, noDisplay: d.noDisplay, hidden: root.hiddenApps[d.id] === true,
+    terminal: d.runInTerminal, startupClass: d.startupClass
   })))
-  readonly property var appItems: appEntries.map(a => Items.fromApp(a, root.appPaths[a.id] || ""))
+  readonly property var appItems: appEntries.map(a => Items.fromApp(a, root.appPaths[a.id] || "", AppModes.actionFor(a)))
 
   // desktop id → its .desktop file; ids whose entry says Hidden (`nagi app index`)
   property var appPaths: ({})
@@ -880,6 +881,9 @@ Singleton {
     } else if (p.type === "copy") {
       root._copy(p.text)
       root._say("Copied")
+    } else if (p.type === "mode") {
+      // stays open on the same item; said only once it is written
+      AppModes.set(item.id, p.target, why => root._say(why !== "" ? why : p.notice))
     } else if (p.type === "push") {
       root.enterList(p.title, p.items)
     } else if (p.type === "command") {
