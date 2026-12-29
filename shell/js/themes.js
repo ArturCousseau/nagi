@@ -15,6 +15,17 @@ var WINDOW = {
   opacity: [0.5, 1, false], inactiveOpacity: [0.3, 1, false], blur: [0, 10, true]
 }
 
+// The `meter` group (components/BlockMeter, 53b): the look of a level's bar, and the sizes of the
+// smooth ones: px, whole
+var METERS = ["blocks", "bar", "slider"]
+var METER = { height: [1, 24, true], radius: [0, 12, true], knob: [4, 32, true], knobRadius: [0, 16, true], hit: [16, 48, true] }
+
+// The four roles of `font`, their weights, and the families that come with Nagi (shell/fonts)
+var ROLES = ["display", "text", "mono", "monoSmall"]
+var WEIGHTS = { displayWeight: [100, 900, true], displayBoldWeight: [100, 900, true], textWeight: [100, 900, true], textMediumWeight: [100, 900, true] }
+var BUNDLED = ["Shippori Mincho", "Zen Kaku Gothic New", "Departure Mono", "JetBrains Mono"]
+var FONT = /\.(ttf|otf)$/i
+
 function isObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v)
 }
@@ -211,22 +222,69 @@ function overScrim(colors, set, base) {
   if (!set.scrimValueBottom && set.valueBottom) colors.scrimValueBottom = colors.valueBottom
 }
 
-// the numbers that have a range: outside it, or a part where only whole ones go, the base's
-function ranges(tokens, base, problems) {
-  var w = tokens.window
-  if (isObject(w) && isObject(base.window)) for (var k in w) {
-    var r = WINDOW[k]
-    if (!r) problems.push("window." + k + " is not a token")
-    else if (w[k] < r[0] || w[k] > r[1]) problems.push("window." + k + " " + w[k] + " is outside " + r[0] + " to " + r[1])
-    else if (r[2] && w[k] % 1 !== 0) problems.push("window." + k + " " + w[k] + " is not a whole number")
+// the numbers that have a range: outside it, or a part where only whole ones go, the base's.
+// `also`: the group's keys that aren't numbers
+function ranged(name, limits, tokens, base, also, problems) {
+  var w = tokens[name], was = base[name]
+  if (!isObject(w) || !isObject(was)) return
+  for (var k in w) {
+    if (also.indexOf(k) >= 0) continue
+    var r = limits[k]
+    if (!r) problems.push(name + "." + k + " is not a token")
+    else if (w[k] < r[0] || w[k] > r[1]) problems.push(name + "." + k + " " + w[k] + " is outside " + r[0] + " to " + r[1])
+    else if (r[2] && w[k] % 1 !== 0) problems.push(name + "." + k + " " + w[k] + " is not a whole number")
     else continue
-    if (base.window[k] === undefined) delete w[k]
-    else w[k] = base.window[k]
+    if (was[k] === undefined) delete w[k]
+    else w[k] = was[k]
+  }
+}
+
+function ranges(tokens, base, problems) {
+  ranged("window", WINDOW, tokens, base, [], problems)
+  ranged("meter", METER, tokens, base, ["style"], problems)
+  ranged("font", WEIGHTS, tokens, base, ROLES.concat("renderType"), problems)
+  if (isObject(tokens.meter) && isObject(base.meter) && METERS.indexOf(tokens.meter.style) < 0) {
+    problems.push("meter.style \"" + tokens.meter.style + "\" is not \"" + METERS.join("\", \"") + "\"")
+    tokens.meter.style = base.meter.style
+  }
+  if (isObject(tokens.font) && isObject(base.font) && ["native", "qt"].indexOf(tokens.font.renderType) < 0) {
+    problems.push("font.renderType \"" + tokens.font.renderType + "\" is not \"native\" or \"qt\"")
+    tokens.font.renderType = base.font.renderType
   }
   if (isObject(tokens.lock) && (tokens.lock.veil < 0 || tokens.lock.veil > 1)) {
     problems.push("lock.veil " + tokens.lock.veil + " is outside 0 to 1")
     tokens.lock.veil = base.lock.veil
   }
+}
+
+// a path that stays in the theme's folder as written (where a link leads: who reads the file sees)
+function inside(path) {
+  return typeof path === "string" && path !== "" && path.charAt(0) !== "/" && path.split("/").indexOf("..") < 0
+}
+
+// A role's font, as the user wrote it: a family (one of Nagi's, or installed), a ttf / otf of the
+// theme's folder, or a list of them (one family's weights) → { family } | { files: [path] },
+// null when it is none of these
+function fontOf(value, at, problems) {
+  if (typeof value === "string" && value.trim() !== "" && !FONT.test(value) && value.indexOf("/") < 0) return { family: value.trim() }
+  var list = Array.isArray(value) ? value : [value], files = []
+  for (var i = 0; i < list.length; i++) {
+    if (typeof list[i] !== "string" || !FONT.test(list[i])) {
+      problems.push(at + " is not a font's name or a ttf / otf file")
+      return null
+    }
+    if (inside(list[i])) files.push(list[i])
+    else problems.push(at + ": " + list[i] + " is outside the theme's folder")
+  }
+  if (!list.length) problems.push(at + " is an empty list")
+  return files.length ? { files: files } : null
+}
+
+// a picture's value: a name of Nagi's or a file of the folder → { name } | { image } | null
+function pictureOf(value, dir) {
+  if (typeof value !== "string") return null
+  if (IMAGE.test(value) && inside(value)) return { image: dir + "/" + value }
+  return /^[A-Za-z0-9_-]*$/.test(value) ? { name: value } : null
 }
 
 // ── accents ─────────────────────────────────────────────────────────────
@@ -312,13 +370,36 @@ function warnings(tokens) {
 }
 
 // base: the parsed theme.json of Nagi's; user: the user's (or null: broken); dir: the user
-// theme's folder → { tokens, image, problems }. `name` is the user's (none: the id).
+// theme's folder → { tokens, image, lockImage, fonts, problems }. `name` is the user's (none: the id).
 // `wallpaper`: a name of Nagi's, or a picture inside the folder (`image`: its full path, which
-// the caller checks exists; missing: the base's). `scheme` missing: the base's
+// the caller checks exists; missing: the base's); `lock.wallpaper` the same (`lockImage`).
+// `fonts`: { role: { family } | { files } } as asked for (fontOf); `tokens.font` keeps the base's
+// names, for the caller to replace once it sees that the font is there. `scheme` missing: the base's
 function combine(base, user, id, dir) {
   var problems = []
   var over = {}
   for (var k in user || {}) if (["base", "name", "wallpaper", "scheme", "accents"].indexOf(k) < 0) over[k] = user[k]
+  var fonts = {}, lockImage = ""
+  if (isObject(over.font)) {
+    var rest = {}
+    for (var f in over.font) {
+      if (ROLES.indexOf(f) < 0) rest[f] = over.font[f]
+      else {
+        var asked = fontOf(over.font[f], "font." + f, problems)
+        if (asked) fonts[f] = asked
+      }
+    }
+    over.font = rest
+  }
+  if (isObject(over.lock) && over.lock.wallpaper !== undefined) {
+    var lock = {}
+    for (var l in over.lock) if (l !== "wallpaper") lock[l] = over.lock[l]
+    var pic = pictureOf(over.lock.wallpaper, dir)
+    if (!pic) problems.push("lock.wallpaper is not a name of Nagi's or a picture inside the theme's folder")
+    else if (pic.image) lockImage = pic.image
+    else lock.wallpaper = pic.name
+    over.lock = lock
+  }
   var tokens = overlay(base, over, "", problems)
   // a group the user leaves out is the base's own object, and what follows writes in them
   for (var g in tokens) if (isObject(tokens[g]) && tokens[g] === base[g]) tokens[g] = overlay(base[g], {}, g, problems)
@@ -343,9 +424,10 @@ function combine(base, user, id, dir) {
   var image = ""
   var w = user ? user.wallpaper : undefined
   if (w !== undefined) {
-    if (typeof w === "string" && IMAGE.test(w) && w.charAt(0) !== "/" && w.split("/").indexOf("..") < 0) image = dir + "/" + w
-    else if (typeof w === "string" && /^[A-Za-z0-9_-]*$/.test(w)) tokens.wallpaper = w
+    var found = pictureOf(w, dir)
+    if (found && found.image) image = found.image
+    else if (found) tokens.wallpaper = found.name
     else problems.push("wallpaper is not a name of Nagi's or a picture inside the theme's folder")
   }
-  return { tokens: tokens, image: image, problems: problems }
+  return { tokens: tokens, image: image, lockImage: lockImage, fonts: fonts, problems: problems }
 }

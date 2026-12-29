@@ -729,6 +729,7 @@
     "miniCard": 100,
     "miniNumber": 22,
     "miniMeter": 8,
+    "miniMeterThin": 3,
     "miniLine": 4,
     "miniGap": 8,
     "offOpacity": 0.5,
@@ -763,6 +764,14 @@
     "gap": 20,
     "keepPoll": 1000,
     "reloadDelay": 300
+  },
+  "meter": {
+    "style": "blocks",
+    "height": 6,
+    "radius": 0,
+    "knob": 14,
+    "knobRadius": 0,
+    "hit": 28
   },
   "window": {
     "border": 1,

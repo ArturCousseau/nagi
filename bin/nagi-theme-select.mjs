@@ -76,7 +76,7 @@ function accent(words, json) {
 }
 
 // a new user theme: a folder with a short theme.json that works, its main colors to edit, and
-// where its scheme and its windows are said
+// where its scheme, its fonts, its level bars and its windows are said
 const MAIN = ["bg", "bgAlt", "surface", "border", "line", "fg", "fgMuted", "fgStrong", "item", "active"]
 function create(name, from) {
   const id = name.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9._]+/g, "-").replace(/^[-._]+|[-._]+$/g, "")
@@ -88,8 +88,11 @@ function create(name, from) {
   if (!source) fail("new: no theme \"" + from + "\" (nagi theme list)")
   const color = {}
   for (const k of MAIN) color[k] = source.tokens.color[k]
-  const { scheme, accents, window } = source.tokens
-  writeFile(path.join(dir, "theme.json"), JSON.stringify({ name: name.trim(), base: source.base, scheme, color, ...(accents ? { accents } : {}), window }, null, 2) + "\n")
+  const { scheme, accents, window, meter } = source.tokens
+  // a font file stays in the source's folder: the new theme starts with the base's font there
+  const font = {}
+  for (const role of rules.ROLES) font[role] = (source.fonts?.[role]?.files ? load(source.base) : source).tokens.font[role]
+  writeFile(path.join(dir, "theme.json"), JSON.stringify({ name: name.trim(), base: source.base, scheme, color, ...(accents ? { accents } : {}), font, meter: { style: meter.style }, window }, null, 2) + "\n")
   return { value: id, path: path.join(dir, "theme.json") }
 }
 

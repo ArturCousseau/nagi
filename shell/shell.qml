@@ -26,9 +26,10 @@ import qs.polkit
 ShellRoot {
   id: root
 
+  // Theme.ready: false only while the files of a user theme's fonts are looked at, at the start
   Variants {
     id: bars
-    model: Quickshell.screens
+    model: Theme.ready ? Quickshell.screens : []
     Bar {}
   }
 
@@ -83,7 +84,7 @@ ShellRoot {
 
   // the dock (shell/dock)
   LazyLoader {
-    active: true
+    active: Theme.ready
     Dock {}
   }
 

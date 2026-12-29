@@ -3,6 +3,7 @@
 // Env (tests): NAGI_PATH (the repo), NAGI_CONFIG_DIR.
 import fs from "node:fs"
 import path from "node:path"
+import { spawnSync } from "node:child_process"
 import vm from "node:vm"
 import { root, configDir, read, readJson } from "./nagi-theme-lib.mjs"
 
@@ -39,12 +40,53 @@ export function activeTheme() {
 }
 
 // id → { id, user, base, tokens, problems, accents, accent }, or null when no theme has that
-// name. The tokens have the colors of the accent chosen for that theme (none: its default)
+// name (a theme of the user's: `fonts` too, as its file asks for them). The tokens have the colors of the accent chosen for that theme (none: its default)
 export function load(id) {
   const t = plain(id)
   if (!t) return null
   const made = rules.accented(t.tokens, rules.choiceOf(appearance(), id))
   return { ...t, tokens: made.tokens, accents: made.list, accent: made.id, problems: made.problem ? [...t.problems, made.problem] : t.problems }
+}
+
+// one of Nagi's pictures (`kind`: "" the desktop's, "lock")
+const picture = (kind, name) => fs.existsSync(path.join(root, "default/wallpapers", kind, name, "1920x1080.png"))
+
+// fontconfig's own words on a font: null when it isn't there to ask
+const fontconfig = (...args) => {
+  const r = spawnSync(args[0], args.slice(1), { encoding: "utf8" })
+  return r.error ? null : r.stdout
+}
+let families = null
+function isInstalled(name) {
+  if (families === null) families = (fontconfig("fc-list", ":", "family") ?? "\0").toLowerCase().replaceAll("\\", "").split(/[,\n]/)
+  return families[0] === "\0" || families.includes(name.toLowerCase())
+}
+
+// the family of a role's font ({ family } | { files }), as the shell comes to it (Theme.qml
+// _familyOf); "" when it can't be had: the base's, and why goes to `problems`
+function fontFamily(asked, dir, at, problems) {
+  if (asked.family) {
+    const own = rules.BUNDLED.find(f => f.toLowerCase() === asked.family.toLowerCase())
+    if (own || isInstalled(asked.family)) return own || asked.family
+    problems.push(at + ": \"" + asked.family + "\" is not installed")
+    return ""
+  }
+  let family = ""
+  const home = fs.realpathSync(dir)
+  for (const f of asked.files) {
+    let real = ""
+    try { real = fs.realpathSync(path.join(dir, f)) } catch (e) { /* not there */ }
+    if (!real) problems.push(at + ": no such file in the theme's folder: " + f)
+    else if (!real.startsWith(home + path.sep)) problems.push(at + ": " + f + " is a link that leads out of the theme's folder")
+    else {
+      const found = fs.statSync(real).isFile() ? fontconfig("fc-scan", "--format", "%{family[0]}\n", real) : ""
+      const name = found === null ? path.basename(f) : found.split("\n")[0]
+      if (!name) problems.push(at + ": " + f + " is not a font that opens")
+      else if (!family) family = name
+      else if (family !== name) problems.push(at + ": " + f + " is of another family (" + name + ", not " + family + ")")
+    }
+  }
+  return family
 }
 
 function plain(id) {
@@ -62,8 +104,23 @@ function plain(id) {
   if (made.image) {
     if (fs.existsSync(made.image)) tokens.wallpaper = made.image
     else problems.push("wallpaper: no such file in the theme's folder: " + path.relative(dir, made.image))
+  } else if (tokens.wallpaper !== base.wallpaper && tokens.wallpaper && !picture("", tokens.wallpaper)) {
+    problems.push("wallpaper: Nagi has none called " + tokens.wallpaper)
+    tokens.wallpaper = base.wallpaper
   }
-  return { id, user: true, base: own.base, tokens, problems: [...problems] }
+  const lock = tokens.lock || {}, was = base.lock || {}
+  if (made.lockImage) {
+    if (fs.existsSync(made.lockImage)) lock.wallpaper = made.lockImage
+    else problems.push("lock.wallpaper: no such file in the theme's folder: " + path.relative(dir, made.lockImage))
+  } else if (lock.wallpaper !== was.wallpaper && lock.wallpaper && !picture("lock", lock.wallpaper)) {
+    problems.push("lock.wallpaper: Nagi has none called " + lock.wallpaper)
+    lock.wallpaper = was.wallpaper
+  }
+  for (const role of rules.ROLES) if (made.fonts[role]) {
+    const family = fontFamily(made.fonts[role], dir, "font." + role, problems)
+    if (family) tokens.font[role] = family
+  }
+  return { id, user: true, base: own.base, tokens, fonts: made.fonts, problems: [...problems] }
 }
 
 // Nagi's first, then the user's: [{ value, label, user }]; and what is wrong with the folders

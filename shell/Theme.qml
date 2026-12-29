@@ -40,9 +40,18 @@ Singleton {
   // the accent chosen for this theme (appearance.accents of settings.json, `nagi theme accent`),
   // over them; a theme with no list of accents: the tokens as they are
   readonly property var accented: Themes.accented(made ? made.tokens : baseTokens, Themes.choiceOf(choiceJson.appearance, name))
-  readonly property var tokens: accented.tokens
-  // the picture of the user's theme, once seen to be there (else: the base's wallpaper)
+  // what is drawn: the tokens and the four roles' font families, always changed together
+  // (_draw), so no frame has one theme's colors with the other's fonts
+  property var drawn: ({ tokens: {}, fonts: {}, real: false })   // real: read from a file
+  readonly property var tokens: drawn.tokens
+  onAccentedChanged: Qt.callLater(root._draw)   // once, when every file it comes from is read
+  // font files are used only once seen to be inside the theme's folder (fontProbe): until the
+  // answer comes the theme before stays on the screen. false only at a start, for those few ms:
+  // the bar and the dock wait for it (shell.qml)
+  property bool ready: true
+  // the pictures of the user's theme, once seen to be there (else: the base's)
   property string foundImage: ""
+  property string foundLock: ""
   property int picks: 0          // bumped when the themes' folders change
   onMadeChanged: root._checkTheme()
   readonly property string accentProblem: ok ? accented.problem : ""
@@ -65,6 +74,7 @@ Singleton {
     root._repick()
     root.usingFallback = !root._activeParses()
     file.text()
+    root._draw()
   }
   onPicksChanged: root._repick()
 
@@ -146,12 +156,132 @@ Singleton {
     if (!root.made) return
     const problems = (root.own ? root.own.problems : []).concat(root.made.problems)
     if (problems.length) console.warn("Theme: " + root.name + ": " + problems.join("; "))
-    if (root.made.image !== "") Qt.callLater(() => {
-      if (root.made && root.made.image !== "" && !imageProbe.running) {
-        imageProbe.picture = root.made.image
-        imageProbe.running = true
+    Qt.callLater(root._lookForPictures)
+  }
+
+  // the lock screen's picture the user's theme asks for: a file of its folder, or one of Nagi's
+  // by a name that isn't the base's; "": the base's
+  readonly property string wantedLock: {
+    if (!root.made) return ""
+    if (root.made.lockImage !== "") return root.made.lockImage
+    const name = root.made.tokens.lock ? root.made.tokens.lock.wallpaper : ""
+    return !name || (root.baseTokens.lock && name === root.baseTokens.lock.wallpaper) ? ""
+           : root.themesDir + "../default/wallpapers/lock/" + name + "/1920x1080.png"
+  }
+
+  function _lookForPictures() {
+    if (!root.made || imageProbe.running) return
+    const asked = [root.made.image, root.wantedLock]
+    if (asked[0] === "" && asked[1] === "") return
+    imageProbe.asked = asked
+    imageProbe.running = true
+  }
+
+  // ---------------------------------------------------------------- fonts
+
+  // the font files the user's theme wants, as it writes them
+  function _fontFiles() {
+    const out = []
+    const fonts = root.made ? root.made.fonts : {}
+    for (const role in fonts) for (const f of fonts[role].files || []) if (out.indexOf(f) < 0) out.push(f)
+    return out
+  }
+  // what fontProbe said of them: { made, found: { "<file>": "ok <stamp>" | "missing" | "outside" } }
+  property var _fontsSeen: null
+
+  // Puts the theme read on the screen. With font files not looked at yet: asks, and draws when
+  // the answer comes; the very first time, at once with the base's fonts (every token needs a
+  // value from the start), and `ready` holds the windows
+  function _draw() {
+    const files = root._fontFiles()
+    const seen = root._fontsSeen
+    // an answer is for one reading of the theme: a file may have come or gone since
+    const known = files.length === 0 || (seen !== null && seen.made === root.made)
+    if (!known) {
+      if (!fontProbe.running) {
+        fontProbe.made = root.made
+        fontProbe.command = ["sh", "-c", fontProbe.script, "nagi-fonts", root.userDirOf].concat(files)
+        fontProbe.running = true
       }
-    })
+      if (root.drawn.real) return
+      root.ready = false
+    }
+    const names = {}
+    const base = root.baseTokens.font || {}
+    const asked = root.made ? root.made.fonts : {}
+    for (const role of Themes.ROLES) {
+      const own = known && asked[role] ? root._familyOf(asked[role], "font." + role) : ""
+      names[role] = own !== "" ? own : typeof base[role] === "string" ? base[role] : ""
+    }
+    root.drawn = { tokens: root.accented.tokens, fonts: names, real: root.ok }
+    if (known) root.ready = true
+  }
+
+  // the family of a font asked for ({ family } | { files }), "" (and a warning) when it can't be had
+  function _familyOf(asked, at) {
+    const says = text => console.warn("Theme: " + root.name + ": " + at + ": " + text)
+    if (asked.family) {
+      const found = root.installedFamily(asked.family)
+      if (found === "") says("\"" + asked.family + "\" is not installed: the base's font")
+      return found
+    }
+    let family = ""
+    for (const f of asked.files) {
+      const state = root._fontsSeen.found[f] || "missing"
+      if (state.indexOf("ok ") !== 0) {
+        says(f + (state === "outside" ? " leads out of the theme's folder" : ": no such file") + ": not used")
+        continue
+      }
+      const name = root._load(root.userDirOf + "/" + f, state.slice(3))
+      if (name === "") says(f + " is not a font that opens: not used")
+      else if (family === "") family = name
+      else if (family !== name) says(f + " is of another family (" + name + ", not " + family + "): not used")
+    }
+    if (family === "") says("the base's font")
+    return family
+  }
+
+  // Nagi's own fonts, by the name a theme.json gives them
+  readonly property var _bundled: ({ "Shippori Mincho": displayMedium, "Zen Kaku Gothic New": textRegular,
+                                     "Departure Mono": monoRegular, "JetBrains Mono": smallMono })
+
+  // a family as Qt has it (Nagi's, or installed), whatever the case it is written in; "": none
+  function installedFamily(name) {
+    const want = String(name).toLowerCase()
+    for (const own in root._bundled) if (own.toLowerCase() === want) return own
+    return Qt.fontFamilies().find(f => f.toLowerCase() === want || f.toLowerCase().indexOf(want + " [") === 0) || ""
+  }
+
+  // a font file → its family, now (a FontLoader reads a local file at once); "": it doesn't open.
+  // `stamp` (its time and size) makes a file that was changed another one. Once in, it stays: Qt
+  // has no way to take one out
+  property var _loaded: ({})
+  function _load(path, stamp) {
+    const url = "file://" + path.split("/").map(encodeURIComponent).join("/") + "?" + stamp
+    if (!root._loaded[url]) root._loaded[url] = ownFont.createObject(root, { source: url })
+    const loader = root._loaded[url]
+    return loader.status === FontLoader.Ready ? loader.name : ""
+  }
+  Component {
+    id: ownFont
+    FontLoader {}
+  }
+
+  Process {
+    id: fontProbe
+    property var made: null
+    // for each file, one line: where it leads must be inside the folder, wherever that one is
+    readonly property string script: 'dir=$(realpath -- "$1") || dir=/nowhere; root=$1; shift; for f; do '
+      + 'r=$(realpath -e -- "$root/$f" 2>/dev/null) || { echo missing; continue; }; '
+      + 'case $r in "$dir"/*) [ -f "$r" ] && [ -r "$r" ] && echo "ok $(stat -Lc %Y-%s -- "$r")" || echo missing ;; *) echo outside ;; esac; done'
+    stdout: StdioCollector { id: fontAnswer }
+    onExited: {
+      const lines = fontAnswer.text.split("\n")
+      const found = {}
+      fontProbe.command.slice(5).forEach((f, i) => found[f] = lines[i] || "missing")
+      root._fontsSeen = { made: fontProbe.made, found: found }
+      root._draw()   // asks again when the theme changed meanwhile
+    }
   }
 
   function reload() {
@@ -195,7 +325,7 @@ Singleton {
   function _color(key) {
     const color = root.tokens.color
     if (!root.ok || !color || typeof color[key] !== "string") {
-      if (root.ok) console.warn("Theme: missing color." + key + ", using magenta")
+      if (root.ok && root.drawn.real) console.warn("Theme: missing color." + key + ", using magenta")
       return "magenta"
     }
     return color[key]
@@ -204,7 +334,7 @@ Singleton {
   function _num(group, key) {
     const g = root.tokens[group]
     if (!g || typeof g[key] !== "number") {
-      if (root.ok) console.warn("Theme: missing " + group + "." + key)
+      if (root.ok && root.drawn.real) console.warn("Theme: missing " + group + "." + key)
       return 0
     }
     return g[key]
@@ -301,18 +431,21 @@ Singleton {
   // "dark" or "light": which one the theme is (`nagi theme apps` gives GTK the same)
   readonly property string scheme: root.tokens.scheme === "light" ? "light" : "dark"
 
-  // Family names come from the FontLoaders (the name Qt actually registered),
-  // not from the JSON. The JSON name is only used to check that they match.
+  // The four roles: a font of Nagi's (its name as Qt registered it), or, in a theme of the
+  // user's, one installed or a file of its folder (see _draw). A glyph the font hasn't
+  // (kanji, arrows) comes from the others: Nagi's own are always loaded
   readonly property QtObject font: QtObject {
-    readonly property string display: root._family(displayMedium, displayBold, "display")
+    readonly property string display: root._family("display")
     readonly property int displayWeight: root._num("font", "displayWeight")
     readonly property int displayBoldWeight: root._num("font", "displayBoldWeight")
-    readonly property string text: root._family(textRegular, textMedium, "text")
+    readonly property string text: root._family("text")
     readonly property int textWeight: root._num("font", "textWeight")
     readonly property int textMediumWeight: root._num("font", "textMediumWeight")
-    readonly property string mono: root._family(monoRegular, monoRegular, "mono")
+    readonly property string mono: root._family("mono")
     // small mono text (the menu's commands, section labels, key caps)
-    readonly property string monoSmall: root._family(smallMono, smallMono, "monoSmall")
+    readonly property string monoSmall: root._family("monoSmall")
+    // the block bars (BlockMeter): always Departure Mono, their drawing depends on it
+    readonly property string blocks: monoRegular.status === FontLoader.Ready ? monoRegular.name : "Departure Mono"
     // font.renderType "native" → Text.NativeRendering, "qt" → Text.QtRendering
     readonly property int renderType: root._renderType()
   }
@@ -321,7 +454,7 @@ Singleton {
   function _renderType() {
     const v = root._str("font", "renderType")
     if (v === "qt") return Text.QtRendering
-    if (v !== "native" && root.ok) console.warn("Theme: font.renderType \"" + v + "\" is not \"native\" or \"qt\", using native")
+    if (v !== "native" && root.ok && root.drawn.real) console.warn("Theme: font.renderType \"" + v + "\" is not \"native\" or \"qt\", using native")
     return Text.NativeRendering
   }
 
@@ -353,6 +486,18 @@ Singleton {
     readonly property int md: root._num("space", "md")
     readonly property int lg: root._num("space", "lg")
     readonly property int xl: root._num("space", "xl")
+  }
+
+  // a level's bar (components/BlockMeter): blocks | bar | slider; of the last two, how thick the
+  // line is and its corners, the knob's side and corners, and how tall the area that takes the
+  // pointer is
+  readonly property QtObject meter: QtObject {
+    readonly property string style: Themes.METERS.indexOf(root._str("meter", "style")) >= 0 ? root._str("meter", "style") : "blocks"
+    readonly property int height: root._num("meter", "height")
+    readonly property int radius: root._num("meter", "radius")
+    readonly property int knob: root._num("meter", "knob")
+    readonly property int knobRadius: root._num("meter", "knobRadius")
+    readonly property int hit: root._num("meter", "hit")
   }
 
   // popup panels under the bar (host + PanelBody)
@@ -749,8 +894,11 @@ Singleton {
     // how much of color.bg goes over the picture, so dark text reads on a dark one (0: none)
     readonly property real veil: root._num("lock", "veil")
     readonly property int offsetY: root._num("lock", "offsetY")
-    // a name of Nagi's wallpapers (default/wallpapers/lock/<name>) drawn behind the lock screen; "": none
-    readonly property string wallpaper: root._str("lock", "wallpaper")
+    // drawn behind the lock screen (layout.lock akane): a name of Nagi's (default/wallpapers/lock/<name>),
+    // or the full path of a picture of the user's theme, once seen to be there; "": none
+    readonly property string wallpaper: root.wantedLock === "" ? root._str("lock", "wallpaper")
+      : root.foundLock === root.wantedLock ? root.wantedLock
+      : root.baseTokens.lock && typeof root.baseTokens.lock.wallpaper === "string" ? root.baseTokens.lock.wallpaper : ""
     readonly property int timeSize: root._num("lock", "timeSize")
     readonly property int dateSize: root._num("lock", "dateSize")
     readonly property int dateGap: root._num("lock", "dateGap")
@@ -1069,13 +1217,20 @@ Singleton {
 
   Process {
     id: imageProbe
-    property string picture: ""
-    command: ["test", "-f", picture]
-    onExited: code => {
-      root.foundImage = code === 0 ? picture : ""
-      if (code !== 0) console.warn("Theme: " + root.name + ": no picture " + picture + ": the base's wallpaper")
+    property var asked: ["", ""]     // the wallpaper's, the lock screen's ("": none wanted)
+    command: ["sh", "-c", 'for f; do [ -f "$f" ] && echo yes || echo no; done', "nagi-pictures"].concat(asked)
+    stdout: StdioCollector { id: imageAnswer }
+    onExited: {
+      const there = imageAnswer.text.split("\n")
+      const what = ["wallpaper", "lock picture"]
+      const found = asked.map((f, i) => {
+        if (f !== "" && there[i] !== "yes") console.warn("Theme: " + root.name + ": no picture " + f + ": the base's " + what[i])
+        return there[i] === "yes" ? f : ""
+      })
+      root.foundImage = found[0]
+      root.foundLock = found[1]
       // the theme changed while it was asked
-      if (root.made && root.made.image !== "" && root.made.image !== picture) root._checkTheme()
+      if (root.made && (root.made.image !== asked[0] || root.wantedLock !== asked[1])) root._lookForPictures()
     }
   }
 
@@ -1134,12 +1289,10 @@ Singleton {
 
   // ---------------------------------------------------------------- fonts
 
-  function _family(a, b, key) {
-    const wanted = root._str("font", key)
-    if (a.status !== FontLoader.Ready || b.status !== FontLoader.Ready) return wanted
-    if (a.name !== b.name) console.warn("Theme: font." + key + " files register different families: " + a.name + " / " + b.name)
-    if (wanted !== "" && a.name !== wanted) console.warn("Theme: font." + key + " is \"" + wanted + "\" but the bundled file registers \"" + a.name + "\"")
-    return a.name
+  function _family(role) {
+    const family = root.drawn.fonts[role] || ""
+    const file = root._bundled[family]
+    return file && file.status === FontLoader.Ready ? file.name : family
   }
 
   // the capture selection layer (shell/capture, task 26b)
@@ -1308,6 +1461,7 @@ Singleton {
     readonly property int miniCard: root._num("settings", "miniCard")
     readonly property int miniNumber: root._num("settings", "miniNumber")
     readonly property int miniMeter: root._num("settings", "miniMeter")
+    readonly property int miniMeterThin: root._num("settings", "miniMeterThin")
     readonly property int miniLine: root._num("settings", "miniLine")
     readonly property int miniGap: root._num("settings", "miniGap")
   }
