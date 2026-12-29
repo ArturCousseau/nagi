@@ -2,7 +2,14 @@ import QtQuick
 import Quickshell
 import qs
 
-// Fixed-width block bar: ▓▓▓▓▓▓▓▓▒░░░░░. Never stretches.
+// A level, in the theme's style (Theme.meter.style, 53b):
+//   blocks  ▓▓▓▓▓▓▓▓▒░░░░░, drawn with the bundled Departure Mono whatever the theme's fonts are
+//   bar     a smooth line, meter.height thick with meter.radius corners
+//   slider  the bar with a knob (meter.knob, meter.knobRadius) where it can be set (`settable`);
+//           what only shows a level (battery, countdowns, the OSD) has none
+// The width is the same rule in the three (Theme.layout.meter): what the blocks take, or all of
+// maxWidth. bar and slider show the value as it is; blocks lands on whole ones:
+//
 // The shown value animates to `value`: duration grows with the jump size,
 // from motion.blockMin to motion.blockMax, cubic ease-in-out.
 // At rest it always lands on whole blocks (see target).
@@ -13,6 +20,26 @@ import qs
 // made the gaps between blocks irregular.
 Item {
   id: root
+
+  property string style: Theme.meter.style
+  readonly property bool smooth: style !== "blocks"
+  property bool settable: false
+  // being dragged: a smooth one follows the pointer, with no animation behind it
+  property bool held: false
+  // smooth: this wide, whatever layout.meter says (0: by the rule); blocks: the owner's `blocks`
+  property real span: 0
+  readonly property bool knobbed: style === "slider" && settable
+  readonly property real knobSize: knobbed ? px(Theme.meter.knob) : 0
+
+  function px(v) { return Math.max(1, Math.round(v * screenScale)) / screenScale }
+
+  // the level asked for by a click or a drag at `x`: smooth, in steps of 1 %, 0 included (the
+  // knob's centre goes under the pointer); blocks, the whole block under it, one at least
+  function fractionAt(x) {
+    if (!root.smooth) return Math.max(1, Math.min(root.count, Math.ceil(x / root.width * root.count))) / root.count
+    const run = root.width - root.knobSize
+    return run > 0 ? Math.round(Math.max(0, Math.min(1, (x - root.knobSize / 2) / run)) * 100) / 100 : 0
+  }
 
   // arrangement (Theme.layout.meter): fixed (`blocks`, at most) | full (as many as maxWidth
   // holds: the meter spans the panel; with no maxWidth, `blocks`)
@@ -53,6 +80,7 @@ Item {
   // 100 %). Fractional blocks exist only while animating.
   readonly property real target: {
     const v = Math.max(0, Math.min(1, value))
+    if (root.smooth) return v
     if (v >= 1) return 1
     if (v <= 0) return 0
     return Math.max(1, Math.min(count - 1, Math.round(v * count))) / count
@@ -67,8 +95,11 @@ Item {
 
   // Sizes snapped to whole physical px (height to an even count, so a centered
   // meter lands on whole px too): the glyph grid then starts on a pixel boundary.
-  implicitWidth: Math.round(label.implicitWidth * label.scale * screenScale) / screenScale
-  implicitHeight: 2 * Math.round(label.implicitHeight * label.scale * screenScale / 2) / screenScale
+  readonly property real smoothWidth: span > 0 ? span : layout === "full" && maxWidth > 0 ? maxWidth : count * blockAdvance
+  implicitWidth: smooth ? Math.floor(smoothWidth * screenScale + 0.001) / screenScale
+               : Math.round(label.implicitWidth * label.scale * screenScale) / screenScale
+  implicitHeight: smooth ? Math.max(px(Theme.meter.height), knobSize)
+                : 2 * Math.round(label.implicitHeight * label.scale * screenScale / 2) / screenScale
   width: implicitWidth
   height: implicitHeight
 
@@ -79,7 +110,7 @@ Item {
   onTargetChanged: {
     const retarget = anim.running
     anim.stop()
-    if (!root.animated) {
+    if (!root.animated || (root.held && root.smooth)) {
       root.shown = root.target
       return
     }
@@ -97,6 +128,8 @@ Item {
     anim.stop()
     shown = target
   }
+
+  onStyleChanged: root.snap()
 
   onAnimatedChanged: {
     if (!animated) {
@@ -132,13 +165,71 @@ Item {
     font: label.font
   }
 
+  // smooth: whole physical pixels on every edge, wherever the owner's layout puts the item
+  // (reading every ancestor's x / y keeps it a live binding, as Divider's)
+  function _offset(axis) {
+    let v = 0
+    for (let p = root; p; p = p.parent) v += p[axis]
+    return Math.round(v * root.screenScale) / root.screenScale - v
+  }
+
+  Item {
+    id: line
+    visible: root.smooth
+    x: visible ? root._offset("x") : 0
+    y: visible ? root._offset("y") : 0
+    width: root.width
+    height: root.height
+
+    readonly property real run: width - root.knobSize
+    // the filled part: a pixel at least when there is a level, one short of the end under 100 %;
+    // with a knob, up to its centre
+    readonly property real fill: {
+      if (root.shown <= 0 && !root.knobbed) return 0
+      const w = Math.round((root.knobSize / 2 + root.shown * run) * root.screenScale)
+      const all = Math.round(width * root.screenScale)
+      return (root.shown >= 1 && !root.knobbed ? all : Math.max(1, Math.min(all - 1, w))) / root.screenScale
+    }
+    readonly property real part: width > 0 ? fill / width : 0
+
+    // one rectangle, cut in two colors by a gradient with no fade: its corners stay whole
+    // however short the filled part is. The two stops of the cut are a hair apart (far under a
+    // pixel): at the same place Qt takes them in any order
+    readonly property real hair: 0.00005
+    Rectangle {
+      id: track
+      width: parent.width
+      height: root.px(Theme.meter.height)
+      y: Math.floor((parent.height - height) / 2 * root.screenScale) / root.screenScale
+      radius: Math.min(Theme.meter.radius, height / 2)
+      gradient: Gradient {
+        orientation: Gradient.Horizontal
+        GradientStop { position: 0; color: line.part > 0 ? root.fillColor : Theme.color.border }
+        GradientStop { position: Math.max(0, line.part - line.hair); color: line.part > 0 ? root.fillColor : Theme.color.border }
+        GradientStop { position: Math.min(1, line.part + line.hair); color: line.part < 1 ? Theme.color.border : root.fillColor }
+        GradientStop { position: 1; color: line.part < 1 ? Theme.color.border : root.fillColor }
+      }
+    }
+
+    Rectangle {
+      visible: root.knobbed
+      width: root.knobSize
+      height: width
+      x: Math.round(root.shown * line.run * root.screenScale) / root.screenScale
+      y: Math.floor((parent.height - height) / 2 * root.screenScale) / root.screenScale
+      radius: Math.min(Theme.meter.knobRadius, height / 2)
+      color: root.fillColor
+    }
+  }
+
   Label {
     id: label
+    visible: !root.smooth
     textFormat: Text.StyledText
-    text: root._markup()
+    text: root.smooth ? "" : root._markup()
     // pixel font: always native, whatever font.renderType says (crisp only on whole px)
     renderType: Text.NativeRendering
-    font.family: Theme.font.mono
+    font.family: Theme.font.blocks
     // Qt rounds font sizes to whole logical px (14.67 → 15 = 22.5 physical,
     // so glyph pixels and advances land on fractions and the gaps between
     // blocks go irregular). Ask for a whole size that is also crisp

@@ -66,7 +66,7 @@ Item {
   // least osd.meterMin tall
   FontMetrics {
     id: mono
-    font.family: Theme.font.mono
+    font.family: Theme.font.blocks
     font.pixelSize: 100
   }
   readonly property real meterRoom: frameSize - ascent - Theme.osd.rowGap
@@ -149,6 +149,7 @@ Item {
     BlockMeter {
       id: meter
       screenScale: root.dpr
+      span: root.colWidth
       targetSize: root.meterTarget
       blocks: blockAdvance > 0 ? Math.ceil(root.colWidth / blockAdvance - 0.001) : 14
       value: Osd.muted ? 0 : Osd.value

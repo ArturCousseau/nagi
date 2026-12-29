@@ -62,6 +62,7 @@ AppletPanel {
       divider: input && Audio.sinks.length > 0
 
       VolumeRow {
+        id: level
         visible: section.input ? Audio.sourceReady : (root.simulate !== null || Audio.ready)
         value: section.input ? Audio.sourceVolume
              : root.simulate && root.simulate.volume !== undefined ? Number(root.simulate.volume) : Audio.volume
@@ -73,8 +74,9 @@ AppletPanel {
         interactive: root.simulate === null
         onSetRequested: fraction => {
           Audio.fromPanel()
-          if (section.input) Audio.setSourceVolume(fraction, root.step)
-          else Audio.setVolume(fraction, root.step)
+          const grid = level.fine ? 0 : root.step   // 0: 1 %
+          if (section.input) Audio.setSourceVolume(fraction, grid)
+          else Audio.setVolume(fraction, grid)
         }
         onStepRequested: direction => {
           Audio.fromPanel()

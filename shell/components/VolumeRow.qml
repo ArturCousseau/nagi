@@ -5,7 +5,8 @@ import qs
 // Volume line for the applet panels: number (font.display, applet.valueSize) in a fixed-width
 // column that fits "100", then a BlockMeter. The column is snapped to whole physical
 // px, so every VolumeRow puts its meter at the same x whatever the number of digits.
-// Click or drag on block k (1-based) asks for k/blocks; scroll asks for ±1 step
+// Click or drag asks for what BlockMeter.fractionAt says: whole blocks, or with a smooth style
+// (`fine`) steps of 1 % from 0; scroll asks for ±1 step
 // (natural scrolling aware, touchpad deltas add up to a notch). The owner applies it:
 //   onSetRequested: fraction => …      onStepRequested: direction => …  (+1 / -1)
 // Muted: number color.offMuted, meter color.offDim.
@@ -48,6 +49,8 @@ Item {
   property string unit: ""
   property bool aligned: true
   property color meterColor: Theme.color.fg
+  // a smooth meter (Theme.meter.style bar | slider): what is asked for isn't to be rounded to a step
+  readonly property alias fine: meter.smooth
   signal setRequested(real fraction)
   signal released()
   signal stepRequested(int direction)
@@ -158,9 +161,16 @@ Item {
     maxWidth: root.meterWidth > 0 ? root.meterWidth : !root.parent ? 0 : root.stacked ? root.parent.width
             : root.parent.width - Math.ceil((widest.advanceWidth + (root.unit !== "" ? unitLabel.implicitWidth : 0)) * root.dpr) / root.dpr - root.gap
     fillColor: root.muted ? Theme.color.offDim : root.meterColor
+    settable: root.interactive
+    held: area.pressed
 
     MouseArea {
+      id: area
+      // a thin line is as easy to hit as the blocks (meter.hit; it takes no room in the layout)
+      readonly property real more: meter.smooth ? Math.max(0, Theme.meter.hit - meter.height) / 2 : 0
       anchors.fill: parent
+      anchors.topMargin: -more
+      anchors.bottomMargin: -more
       enabled: root.interactive
       visible: root.interactive
       cursorShape: Qt.PointingHandCursor
@@ -168,10 +178,7 @@ Item {
       onReleased: root.released()
       onCanceled: root.released()
       property real acc: 0
-      function setFrom(x) {
-        const k = Math.max(1, Math.min(meter.count, Math.ceil(x / width * meter.count)))
-        root.setRequested(k / meter.count)
-      }
+      function setFrom(x) { root.setRequested(meter.fractionAt(x)) }
       onPressed: mouse => setFrom(mouse.x)
       onPositionChanged: mouse => { if (pressed) setFrom(mouse.x) }
       onWheel: wheel => {

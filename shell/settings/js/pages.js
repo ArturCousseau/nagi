@@ -297,6 +297,7 @@ function rowError(r) {
   if (r.type === "slider") {
     if (![r.min, r.max, r.step].every(v => typeof v === "number" && isFinite(v))) return "needs min, max and step"
     if (!(r.min < r.max) || !(r.step > 0)) return "needs min < max and step > 0"
+    if (r.fine !== undefined && !(typeof r.fine === "number" && r.fine > 0)) return "fine is a number above 0"
   }
   if ((r.type === "text" || r.type === "folder") && r.pattern !== undefined) {
     try { new RegExp(r.pattern) } catch (e) { return "pattern is not a regular expression" }

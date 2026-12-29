@@ -84,7 +84,7 @@ Item {
       onSetRequested: fraction => {
         root.forceActiveFocus()
         writeLater.stop()
-        root.shown = Nav.snap(root.row, fraction * 100)
+        root.shown = line.fine ? String(Math.round(fraction * 100)) : Nav.snap(root.row, fraction * 100)
       }
       onReleased: root.commit()
       onStepRequested: direction => root.stepBy(direction)

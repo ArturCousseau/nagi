@@ -32,6 +32,7 @@
           "min": 0,
           "max": 100,
           "step": 5,
+          "fine": 1,
           "get": "nagi volume get",
           "set": "nagi volume set {value}",
           "requires": [
@@ -77,6 +78,7 @@
           "min": 0,
           "max": 100,
           "step": 5,
+          "fine": 1,
           "get": "nagi volume get --input",
           "set": "nagi volume set {value} --input",
           "requires": [

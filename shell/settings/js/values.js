@@ -23,8 +23,10 @@ function parseValue(row, text) {
     const n = s.trim() === "" ? NaN : Number(s)
     if (!isFinite(n)) return { error: "'" + s + "' is not a number" }
     if (n < row.min || n > row.max) return { error: s + " is outside " + row.min + " to " + row.max }
-    const steps = (n - row.min) / row.step
-    if (Math.abs(steps - Math.round(steps)) > 1e-6) return { error: s + " is not a step of " + row.step + " from " + row.min }
+    // `fine` (53b): the least a drag sets; the keys and the wheel go by `step`
+    const step = row.fine || row.step
+    const steps = (n - row.min) / step
+    if (Math.abs(steps - Math.round(steps)) > 1e-6) return { error: s + " is not a step of " + step + " from " + row.min }
     return { value: n }
   }
   if (row.type === "text" || row.type === "folder") {
