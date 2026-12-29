@@ -119,8 +119,8 @@ systemd user manager are the real ones.
   again at the new scale (`ScaleFix`): crisp without a shell restart. `nested
   shot` waits `NAGI_NESTED_SHOT_SETTLE` (0.8 s) for it.
 - Animations (task 21): on by default; the nested config loads `default/hypr/animations.lua`
-  (curves, windows, fade, workspaces, the special workspace, no Hyprland animation on
-  `nagi-*` layers, the `nagi-minimizing` rule). `NAGI_NESTED_ANIMATIONS=0 nagi-dev nested
+  (curves, windows, fade, workspaces, the special workspace, the shell's layers
+  fading in and out, the `nagi-minimizing` rule). `NAGI_NESTED_ANIMATIONS=0 nagi-dev nested
   start`: off. `nested shot` turns them off for the capture and back after (EXIT trap; the
   old value in a Lua global of the nested Hyprland). The click / shot modes and the 12c
   timer don't depend on them.

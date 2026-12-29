@@ -44,7 +44,7 @@ that alone). `hyprland.lua` notes when it was read (`nagi_loaded`); `nagi doctor
 | `displays.lua` | where workspaces go (tasks 41b, 47c, `monitors.md`): keeps the main ones on the main display and the others with a monitor on theirs, else on the next monitor; keeps the focus through a monitor change; the first focus at login |
 | `input.lua` | neutral defaults (layout `us`) of the options the Input page shows; `misc.middle_click_paste = false` (35b: the middle button pastes nothing, selecting still fills the primary selection; Settings › Input turns it on; `nagi doctor` says so when it is on) |
 | `look.lua` | gaps, native borders (active = theme `color.active`, read from the active theme's `theme.json`, `appearance.theme` of settings.json; `nagi theme set` reloads; missing: magenta), layout, `decoration`, `misc`, `ecosystem` |
-| `animations.lua` | animations, `nagi-*` and `selection` layers without them, the minimize fade rule (`windows.md`); nested's default mode loads it too |
+| `animations.lua` | animations (the shell's layers fade in and out with them, some 200 ms; the `selection` layer doesn't), the minimize fade rule (`windows.md`); nested's default mode loads it too |
 | `windows.lua` | window rules (the settings window, the installers' terminal and the floating TUIs float); nested's default mode loads it too |
 | `bindings.lua` | every bind, each with a `description`; each action Nagi has is a `nagi` command |
 | `autostart.lua` | the session's environment, the polkit agent, the shell, the clipboard, a check that `hyprmoncfgd` runs ("Session", below). Lock before sleep: `bin/nagi-logind`, a child of the shell |

@@ -55,9 +55,9 @@ hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 2.5, bezier = 
 
 -- LAYERS
 -- ──────
--- The shell animates its own surfaces (the dock's slide, the OSD and toast fades) and maps
--- some again after a scale change (ScaleFix): Hyprland must not fade them on top.
-hl.layer_rule({ name = "nagi-layers", match = { namespace = "^nagi-" }, no_anim = true })
+-- The shell's layers (bar, dock, wallpaper, OSD…) fade in and out with the `fade` leaf above,
+-- some 200 ms, over what the shell animates itself. A restart of the shell leaves and comes
+-- back that way.
 
 -- slurp's selection layer (`nagi capture region` without --geometry): faded out, its
 -- border would still be on screen when grim takes the shot.
