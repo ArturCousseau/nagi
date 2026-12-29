@@ -162,6 +162,36 @@ hl.on("layer.closed", function(layer)
   write()
 end)
 
+-- A shell that ends with a view open (the launcher, the overview) had the keyboard: Hyprland
+-- then gives the focus to the window under the pointer, not to the one that had it
+local focused         -- the window with the focus when the first of its layers closed
+local forget
+
+hl.on("layer.closed", function(layer)
+  if focused or not layer or layer.namespace:sub(1, 5) ~= "nagi-" then return end
+  local w = hl.get_active_window()
+  focused = w and w.address
+  -- a view closed by hand: nothing comes after it
+  if forget then
+    forget:set_timeout(50)
+    forget:set_enabled(true)
+  else
+    forget = hl.timer(function()
+      focused = nil
+      forget:set_enabled(false)
+    end, { timeout = 50, type = "repeat" })
+  end
+end)
+
+local function focus_back()
+  local w = hl.get_active_window()
+  if not focused or (w and w.address == focused) or not hl.get_window("address:" .. focused) then return end
+  local warps = hl.get_config("cursor.no_warps")
+  hl.config({ cursor = { no_warps = true } })
+  hl.dispatch(hl.dsp.focus({ window = "address:" .. focused }))
+  hl.config({ cursor = { no_warps = warps } })
+end
+
 -- the end of the round (Hyprland's refresh after `write`)
 hl.on("config.props_refreshed", function()
   if busy or not next(closing) then return end
@@ -185,6 +215,7 @@ hl.on("config.props_refreshed", function()
     layout()
   end
   if not waiting then return end
+  focus_back()
   if limit then
     limit:set_timeout(LIMIT * 1000)
     limit:set_enabled(true)

@@ -181,6 +181,8 @@ test("KILL, two in a row, the views open, both themes", { skip, timeout: 90000 }
     await ready()
   })
   for (const view of ["launcher", "overview"]) {
+    // the pointer over another window than the one with the focus
+    await dispatch("hl.dsp.cursor.move({ x = 300, y = 300 })")
     nagi(view, "open")
     await sleep(700)
     await still(view + " open")
