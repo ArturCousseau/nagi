@@ -14,7 +14,7 @@ panel, the countdown, the preview toast and the OSD (task 26c).
 - With `NAGI_NESTED=1`, `nagi record` **always refuses**, unless `NAGI_ALLOW_NESTED_RECORD=1`;
   even then only wf-recorder (the nested output), never gpu-screen-recorder. Don't set it
   without being asked: recording tests use the fake recorder (below). The hidden
-  `record _run` refuses an installed (`/usr`) recorder in nested.
+  `record _run` follows the same rule for an installed (`/usr`) recorder.
 - `nested start` / `nested run` set `NAGI_CAPTURES_DIR` and `NAGI_RECORDINGS_DIR` to
   `$XDG_RUNTIME_DIR/nagi-dev/nested/captures` (gone with `nested stop`).
 

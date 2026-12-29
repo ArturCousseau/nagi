@@ -111,6 +111,12 @@ with SIGTERM (never `quickshell kill`), `KillMode=process` so apps and recording
 shell started survive a restart. `autostart.lua` hands the session's environment to D-Bus
 and the user's systemd (`hypr.md`) and restarts it; no unit or no user systemd: it execs the shell.
 
+From one shell to the next no window moves, for up to 10 s (`hypr.md`, "The shell restarts"); a `stop` gives the space
+back at once. A shell that comes after another in the session (`shell/services/Startup.qml`, the marker
+`$XDG_RUNTIME_DIR/nagi/shell-<Hyprland instance>`) shows its dock and the right of the bar whole, `motion.shellSettle` after
+the bar, and fades the wallpaper in; the first of a login does neither. The launcher, the overview, alt-tab and the
+dialogs are read after the bar is on the screen.
+
 `nagi shell status` (exit 3: not running) · `restart` · `stop`. `restart` sends TERM itself
 (this repo's shells on this display, and the unit's main process), waits 5 s
 (`NAGI_SHELL_STOP_TIMEOUT`) and never KILLs: one that stays is said and nothing is

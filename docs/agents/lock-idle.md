@@ -11,7 +11,8 @@
   refused while really locked; Esc closes it). PAM service: `/etc/pam.d/nagi-lock` when
   installed (repo: `default/pam/nagi-lock`), else `login`. Restart while
   locked: a marker `$XDG_RUNTIME_DIR/nagi/lock-<Hyprland instance>` makes a new shell lock
-  again (needs `misc.allow_session_lock_restore`, set in the nested config).
+  again (needs `misc.allow_session_lock_restore`, set in `look.lua` and the nested config), and no window shows in
+  between (`hypr.md`, "The shell restarts").
   The PAM conversation is logged (`lock: pam: <kind> "<text>"`, the result), never the
   response: `grep 'lock:' $XDG_RUNTIME_DIR/nagi-dev/nested/shell.log` in nested.
 - Lock tests that need a PAM verdict use a test service, never the real stack:
@@ -25,7 +26,8 @@
   `idle.battery`. dim = `Dim.qml` (`color.scrim` at `idle.dimOpacity`, the real backlight is
   never touched; any activity removes it); lock = `Lock.lock()` (activity doesn't unlock);
   screen off = `hl.dsp.dpms({ action = "off" })`, activity turns the screens back on (still
-  locked); suspend = `nagi system suspend` (nested: only logged). A session locked by hand keeps
+  locked): input, not the stage's end, which Hyprland also gives at any change of focus (a lock is one), nor
+  a video that starts; a shell that finds them off (it restarted) turns them on the same way; suspend = `nagi system suspend` (nested: only logged). A session locked by hand keeps
   the later stages. A new time (power source, settings) restarts that stage's count and
   leaves a stage reached under the old one (dim goes, screens on; a lock stays).
   `nagi idle lock-after` (the lock times in words, for Settings › General), `nagi idle status [--json]` (power source, times, seconds idle, stage, inhibited and by

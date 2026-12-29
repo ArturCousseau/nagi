@@ -201,6 +201,8 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `capture.hintsGap` / `hintGap` | 13 / 32 | key hints under the bar, one line each (`CaptureHint`; the key box takes `alttab.key*`) |
 | `motion.captureHide` | 60 | ms the confirmed selection layer stays up invisible before it closes (a host that fades layers fades nothing); the countdown's last ms are drawn invisible too |
 | `motion.captureSettle` | 400 | ms after a workspace switch before a capture shoots or freezes (the slide, `default/hypr/animations.lua`, is 350) |
+| `motion.shellSettle` | 150 | ms after a restarted shell's first bar (`Startup`): then the dock and the right of the bar show, whole, and the launcher, the overview… are read |
+| `motion.wallpaperIn` | 200 | a restarted shell's wallpaper fading in over `bg`. `motion.enabled` false: at once |
 | `recording.chipPaddingX` / `chipGap` / `markSize` | 6 / 7 / 7 | the recording chip on the bar (26c): `size.chip` tall, `surface` (panel open: `surfaceAlt`), the stamp square (`active`; paused `off`) and the time (`font.display` `size.text`) |
 | `recording.panelWidth` / `timeSize` / `timeGap` | 360 / 44 / 10 | its panel: wider than `panel.width` (the canvas); the time (`font.display`), the file's size (`textSmall` `fgSubtle`) this far after it, on its baseline |
 | `recording.poll` | 1000 | ms between reads of `record.json` and checks of the recorder (also the clock's tick) |

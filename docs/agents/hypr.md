@@ -38,6 +38,7 @@ that alone). `hyprland.lua` notes when it was read (`nagi_loaded`); `nagi doctor
 | File | What |
 |---|---|
 | `hyprland.lua` | entry point: finds the repo (global `nagi_path`), the load order |
+| `space.lua` | keeps the bar's and dock's space while the shell restarts ("The shell restarts", below); first, as it notes the config's workspace rules |
 | `env.lua` | session variables: `NAGI_PATH`, `NAGI_HYPR=1`, `bin/` in `PATH`, `default/share` in `XDG_DATA_DIRS`, cursor, Wayland for Qt / GTK / SDL / Mozilla / Electron; XWayland unscaled; the graphics card's ("Graphics card", below) |
 | `monitors.lua` | any screen preferred / auto; then `hyprmoncfg-monitors.lua` if there |
 | `displays.lua` | where workspaces go (tasks 41b, 47c, `monitors.md`): keeps the main ones on the main display and the others with a monitor on theirs, else on the next monitor; keeps the focus through a monitor change; the first focus at login |
@@ -49,6 +50,27 @@ that alone). `hyprland.lua` notes when it was read (`nagi_loaded`); `nagi doctor
 | `autostart.lua` | the session's environment, the polkit agent, the shell, the clipboard, a check that `hyprmoncfgd` runs ("Session", below). Lock before sleep: `bin/nagi-logind`, a child of the shell |
 | `fallback.lua` | emergency config for the TTY, depends on nothing else: terminal, close, leave, workspaces 1–4 |
 | `user-template.lua` | the commented model of `user.lua` |
+
+## The shell restarts
+
+`space.lua` (52d): from the end of one shell to the next one on the screen, no window moves, on any monitor. It is on
+Hyprland's side, so it is the same for `nagi shell restart`, a crash and a KILL.
+
+- A `nagi-bar` or `nagi-dock` layer closes: `layer.closed` comes before Hyprland takes the space back, and what that monitor
+  had there becomes wider outer gaps (a workspace rule per monitor, selector `m[X]m[X]`, and one more for each rule of the
+  config that has gaps of its own). No monitor rule is touched.
+- The new one opens: its edge is let go in the same round of events (the dock's on every monitor), so the two never add up.
+  Another size or mode: the windows adjust once, then.
+- **The shell's half**: the bar and the dock ask for their space with their first picture (`exclusiveZone` is 0 until
+  Hyprland gives the window its width). Asked for before, Hyprland reserves it at once and with no event. A new layer that
+  reserves space on those edges does the same, and goes into `EDGE`.
+- Let go: the new bar and dock, 10 s with no shell (`LIMIT`), `nagi shell stop` (`nagi_space_release()`), a reload (Hyprland
+  drops the rules), a monitor that goes, the end of the session. `systemctl --user stop nagi-shell` by hand: after the 10 s.
+- The focus: a shell that ended with a view open (launcher, overview) had the keyboard; the window that had the focus gets it back.
+- Locked: `misc.lockdead_screen_delay` is 0 from the shell's end to 2 s after the new bar. With Hyprland's 1 s, the windows
+  showed for some 200 ms between the new shell asking for the lock and its first picture.
+- Not covered: the config's gap rules for named workspaces; a hidden workspace with a fullscreen window is laid out when shown.
+- `tests/nested/restart.test.mjs` (opt-in) reads the windows every few ms through restarts, kills, stops and reloads.
 
 ## Graphics card
 

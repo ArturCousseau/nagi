@@ -141,6 +141,19 @@ test("a finished recording: copied as a file only when configured", () => {
   }
 })
 
+// 52d: as pickRecorder. `--version`: nothing would be recorded even if it ran
+test("nested: record _run runs an installed wf-recorder only when allowed, gpu-screen-recorder never", () => {
+  const { T, env } = setup()
+  const run = (bin, allow) => spawnSync(join(root, "bin/nagi"), ["record", "_run", join(T, "a.mp4"), "screen", "false", "false", "", "A", bin, "--version"],
+    { env: { ...env, NAGI_NESTED: "1", NAGI_ALLOW_NESTED_RECORD: allow }, encoding: "utf8", timeout: 30000 }).stderr
+  for (const [bin, allow, refused] of [["wf-recorder", "", true], ["wf-recorder", "1", false], ["gpu-screen-recorder", "", true], ["gpu-screen-recorder", "1", true]]) {
+    if (!existsSync("/usr/bin/" + bin)) continue
+    assert.equal(/record _run refuses/.test(run("/usr/bin/" + bin, allow)), refused, bin + " " + allow)
+  }
+  spawnSync("sleep", ["0.5"])
+  rmSync(T, { recursive: true, force: true })
+})
+
 // ── 38b ─────────────────────────────────────────────────────────────────
 
 const sleep = ms => spawnSync("sleep", [String(ms / 1000)])

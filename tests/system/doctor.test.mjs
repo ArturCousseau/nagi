@@ -83,6 +83,8 @@ test("nagi shell: the service when there is one; outside systemd only status", a
   assert.equal(s.run(nagi, ["shell", "stop"]).status, 0)
   assert.ok(s.calls().includes("systemctl --user restart nagi-shell.service"))
   assert.ok(s.calls().includes("systemctl --user stop nagi-shell.service"))
+  // no shell is coming: Hyprland gives the bar's and dock's space to the windows (space.lua)
+  assert.ok(s.calls().some(c => c.startsWith("hyprctl eval") && c.includes("nagi_space_release")))
 
   // nested: the user's systemd is the real one, so it is never asked
   s.forget()
