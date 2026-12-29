@@ -1880,7 +1880,7 @@ app_paths() {
 }
 
 # floating or tiling per app (bin/nagi-app-mode.mjs). One writer at a time: each call reads the
-# file, writes it and reloads Hyprland
+# file, writes it and hands Hyprland the rules
 cmd_app_mode() {
   need node
   mkdir -p "$CONFIG_DIR"

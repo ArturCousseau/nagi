@@ -43,7 +43,7 @@ test("the rules: whole class, escaped, dialogs out, nothing becomes code", () =>
   // the size the app asks for, between 360×240 and the monitor less 80×120
   assert.ok(lua.includes('"max(min(window_w,monitor_w-80),360)", "max(min(window_h,monitor_h-120),240)"'), lua)
   assert.ok(lua.includes("(?i)^(x)$"), lua)
-  assert.equal(lua.split("\n").filter(l => l.startsWith("hl.window_rule(")).length, 3)
+  assert.equal(lua.split("\n").filter(l => l.startsWith("rule(")).length, 3)
   // the class is inside one Lua string: what runs is three calls and nothing else
   const calls = spawnSync("lua", ["-e", `local n=0 hl={window_rule=function(t) n=n+1 end} os.exit=function() error("ran") end load(io.read("a"))() print(n)`], { input: lua, encoding: "utf8" })
   assert.equal(calls.stdout.trim(), "3", calls.stderr)
@@ -87,7 +87,7 @@ test("nagi app mode: float, tile, auto leaves nothing; refusals", () => {
   assert.ok(w.lua().includes("tile = true"))
   assert.equal(w.nagi(["mode", "plain", "auto"]).status, 0)
   assert.deepEqual(w.choices(), {})
-  assert.ok(!w.lua().includes("hl.window_rule"))
+  assert.ok(!w.lua().includes("rule({"))
   assert.match(w.nagi(["mode", "term", "float"]).stderr, /nagi install tui/)
   assert.match(w.nagi(["mode", "nope", "float"]).stderr, /no app/)
   assert.match(w.nagi(["mode", "nagi-settings", "tile"]).stderr, /own windows/)
@@ -125,7 +125,8 @@ test("open windows: changed, but not full screen, minimized, pinned or a dialog"
   w.nagi(["mode", "plain", "tile"], { NAGI_HYPR: "1" })
   const calls = readFileSync(join(w.dir, "calls"), "utf8")
   assert.deepEqual(calls.match(/address:0x\d/g), ["address:0x1"])
-  assert.ok(calls.includes("reload"))
+  assert.ok(calls.includes("eval dofile("))
+  assert.ok(!calls.includes("reload"))
   w.done()
 })
 

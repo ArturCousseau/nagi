@@ -13,7 +13,7 @@
 // ╚══════════════════════════════════════════════════════════════════════╝
 // Env (tests): NAGI_CONFIG_DIR, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_DATA_DIRS, NAGI_PATH.
 // Written: <config>/app-modes.json and <config>/hypr/app-modes.lua. Hyprland is asked
-// (clients, the focused window) and told (reload, float) only in a session that runs
+// (clients, the focused window) and told (the new rules, float) only in a session that runs
 // Nagi's config (NAGI_HYPR, or nested).
 import { readFileSync, writeFileSync, mkdirSync, renameSync, realpathSync, readdirSync, statSync } from "node:fs"
 import { spawnSync } from "node:child_process"
@@ -202,7 +202,7 @@ function apply(data) {
   try { before = readFileSync(LUA_FILE, "utf8") } catch {}
   if (text === before || (!before && !Object.keys(data.apps).length && !Object.keys(data.classes).length)) return false
   write(LUA_FILE, text)
-  if (inSession()) spawnSync("hyprctl", ["reload"], { stdio: "ignore", timeout: 5000 })
+  if (inSession()) spawnSync("hyprctl", ["eval", `dofile(${M.luaString(LUA_FILE)})`], { stdio: "ignore", timeout: 5000 })
   return true
 }
 

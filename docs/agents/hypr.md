@@ -166,7 +166,8 @@ rejects it (`HYPR_UNSET_WHEN_EMPTY`, `shell/settings/js/values.js`).
 ```
 
 `bin/nagi-app-mode.mjs` (`nagi app mode|modes`, one writer at a time) writes `<config>/hypr/app-modes.lua`
-from it and reloads Hyprland. A hand edit: `nagi app modes apply` (the shell runs it when the file
+from it and runs it in the running Hyprland (`hyprctl eval`): **never a reload**, which
+redraws every window. The file turns its earlier rules off before registering the new ones. A hand edit: `nagi app modes apply` (the shell runs it when the file
 changes). A broken file changes nothing and nothing can be chosen until it is fixed; it and an
 unknown mode are a `nagi doctor` warning (`app-modes`).
 

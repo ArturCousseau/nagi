@@ -146,30 +146,35 @@ function classRegex(classes) {
 
 // `float = false` in every match: it is asked before the rules act, so a window Hyprland
 // floats by itself (a dialog with a parent, a fixed size) is not touched
-function rules(n, e, classes) {
+function rules(e, classes) {
   const match = "match = { class = " + luaString(classRegex(classes)) + ", float = false }"
-  const name = suffix => "name = " + luaString("nagi-app-mode-" + n + suffix)
-  if (e.mode === "tile") return ["hl.window_rule({ " + name("") + ", " + match + ", tile = true })"]
+  if (e.mode === "tile") return ["rule({ " + match + ", tile = true })"]
   const s = parseSize(e.size)
   const fit = (want, margin, monitor) => "min(" + want + "," + monitor + "-" + margin + ")"
   const width = s ? fit(s.width, MARGIN_WIDTH, "monitor_w") : "max(" + fit("window_w", MARGIN_WIDTH, "monitor_w") + "," + MIN_WIDTH + ")"
   const height = s ? fit(s.height, MARGIN_HEIGHT, "monitor_h") : "max(" + fit("window_h", MARGIN_HEIGHT, "monitor_h") + "," + MIN_HEIGHT + ")"
-  const out = ["hl.window_rule({ " + name("") + ", " + match + ", float = true, center = true, size = { "
+  const out = ["rule({ " + match + ", float = true, center = true, size = { "
     + luaString(width) + ", " + luaString(height) + " } })"]
   // a rule of its own: the one above stops matching once the window floats. A size given
   // in the file wins over the one remembered
-  if (!s) out.push("hl.window_rule({ " + name("-size") + ", match = { class = " + luaString(classRegex(classes)) + " }, persistent_size = true })")
+  if (!s) out.push("rule({ match = { class = " + luaString(classRegex(classes)) + " }, persistent_size = true })")
   return out
 }
+
+// Run again in the same Hyprland (`hyprctl eval`), the file turns its earlier rules off and
+// registers the new ones: no reload, which would redraw every window. The rules have no name:
+// a named one is reused by Hyprland with its older effects
+var HEAD = "for _, old in ipairs(nagi_app_rules or {}) do old:set_enabled(false) end\n"
+  + "nagi_app_rules = {}\n"
+  + "local function rule(spec) nagi_app_rules[#nagi_app_rules + 1] = hl.window_rule(spec) end\n"
 
 // list: [{ mode, size, classes }] in the order they are registered (the last one wins)
 function lua(list, source) {
   const lines = []
-  let n = 0
   for (const e of list) {
     const classes = unique(e.classes)
-    if (classes.length > 0) lines.push.apply(lines, rules(++n, e, classes))
+    if (classes.length > 0) lines.push.apply(lines, rules(e, classes))
   }
   return "-- Written by `nagi app mode` from " + String(source).replace(/[\x00-\x1f]/g, "?") + ". Don't edit: change that\n"
-    + "-- file, then `nagi app modes apply`.\n" + lines.map(l => l + "\n").join("")
+    + "-- file, then `nagi app modes apply`.\n" + HEAD + lines.map(l => l + "\n").join("")
 }
