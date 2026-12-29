@@ -63,10 +63,21 @@ AppletPanel {
     divider: true
     label: "power profile"
 
+    // space.xl between the profiles; a wide font takes from the gaps first, down to space.sm,
+    // and only then the names elide (53b)
     Row {
-      spacing: root.theme.space.xl
+      id: profiles
+      readonly property int gaps: Math.max(1, names.count - 1)
+      readonly property real wanted: {
+        let sum = 0
+        for (let i = 0; i < names.count; i++) sum += names.itemAt(i)?.wanted ?? 0
+        return sum
+      }
+      readonly property real shrink: wanted > 0 ? Math.min(1, (root.contentWidth - gaps * root.theme.space.sm) / wanted) : 1
+      spacing: Math.max(root.theme.space.sm, Math.min(root.theme.space.xl, Math.floor((root.contentWidth - wanted) / gaps)))
 
       Repeater {
+        id: names
         model: [
           { name: "Saver", profile: PowerProfile.PowerSaver },
           { name: "Balanced", profile: PowerProfile.Balanced },
@@ -77,8 +88,8 @@ AppletPanel {
         PanelItem {
           id: item
           required property var modelData
-          width: implicitNameWidth + root.theme.applet.markGap + root.theme.applet.markSize
-          readonly property real implicitNameWidth: Math.ceil(nameMetrics.advanceWidth) + 1
+          width: profiles.shrink < 1 ? Math.floor(wanted * profiles.shrink) : wanted
+          readonly property real wanted: Math.ceil(nameMetrics.advanceWidth) + 1 + root.theme.applet.markGap + root.theme.applet.markSize
           text: modelData.name
           chosen: Battery.profile === modelData.profile
           clickable: !chosen
@@ -88,6 +99,7 @@ AppletPanel {
             id: nameMetrics
             text: item.modelData.name
             font.family: root.theme.font.text
+            font.weight: root.theme.font.textWeight
             font.pixelSize: root.theme.applet.itemSize
           }
         }
