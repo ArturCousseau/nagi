@@ -210,3 +210,39 @@ hl.on("layer.opened", function(layer)
     layout()
   end
 end)
+
+
+-- STILL LOCKED
+-- ────────────
+-- The shell is the lock screen too. When it ends locked, Hyprland covers everything, until the next
+-- shell asks for the lock again: then it draws the windows until that lock's first picture is
+-- there (some 200 ms), or for `lockdead_screen_delay` at most. So that is 0 from one shell's
+-- end to a moment after the next one's bar. Not always: each lock would begin with
+-- Hyprland's "the lockscreen app died"
+local delay           -- the config's own, while it is 0
+local back
+
+local function restore()
+  if delay then hl.config({ misc = { lockdead_screen_delay = delay } }) end
+  delay = nil
+  back:set_enabled(false)
+end
+
+hl.on("layer.closed", function(layer)
+  if not layer or layer.namespace ~= "nagi-bar" then return end
+  if back then back:set_enabled(false) end
+  if not delay then
+    delay = hl.get_config("misc.lockdead_screen_delay")
+    hl.config({ misc = { lockdead_screen_delay = 0 } })
+  end
+end)
+
+hl.on("layer.opened", function(layer)
+  if not delay or not layer or layer.namespace ~= "nagi-bar" then return end
+  if back then
+    back:set_timeout(2000)
+    back:set_enabled(true)
+  else
+    back = hl.timer(restore, { timeout = 2000, type = "repeat" })
+  end
+end)
