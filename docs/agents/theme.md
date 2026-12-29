@@ -20,7 +20,7 @@ nagi theme set my-green                       # or Settings › Appearance, or S
 }
 ```
 
-- `new` writes the main colors, `scheme`, `window` and the source's `accents`: a short file that shows where each is.
+- `new` writes the main colors, `scheme`, `font`, the level bar's `style`, `window` and the source's `accents`: a short file that shows where each is.
 - Saving the file changes the shell at once (Hyprland's borders and windows, GTK and Qt: at the next `nagi theme set` or
   Hyprland reload, as with Nagi's themes).
 - `base` missing: `nagi-shizuka`. `name` missing: the folder's name. Any token of `theme.json`
@@ -42,12 +42,50 @@ nagi theme set my-green                       # or Settings › Appearance, or S
   or mark under 3:1, a background that isn't what `scheme` says). `nagi doctor` repeats both.
 - `wallpaper`: a name of Nagi's (`nagi-sun-akane`) or a png / jpg / webp inside the theme's
   folder.
+- **`font`** (53b), below. **`meter`** (53b): `style` `blocks` | `bar` | `slider`, and the smooth ones' sizes (`tokens.md`).
+- **`lock.wallpaper`** (53b): the lock screen's picture, by the same rule: a name in `default/wallpapers/lock/` or a picture
+  of the folder; `""`: none. It shows **only with `layout.lock` `akane`**: the `plain` one has no picture, so a theme over
+  Shizuka also sets `"layout": { "lock": "akane" }`. A wallpaper the user chose wins over it, as before. Text over a busy or
+  pale picture: `lock.veil` (0–1).
 - A folder named as a theme of Nagi's is ignored. Broken (not JSON, a bad color, a value of the
   wrong kind, an unknown base, a missing picture, the folder deleted while in use): the base's
   value, or `nagi-shizuka`, with a warning in the log, `nagi theme check` and `nagi doctor`.
 - The login screen never reads the home folder: with a theme of yours it takes the base.
 - The rule is `shell/js/themes.js`, run by the shell and by `nagi theme resolve <id>` (which
   Hyprland's `look.lua` reads); the greeter only needs the base (`install/greeter-files.sh`).
+
+## A theme's fonts (53b)
+
+Four roles in `font`: `display` (numbers, kanji, the time), `text`, `mono`, `monoSmall` (key caps, commands). Each is one of:
+
+| Written | Is |
+|---|---|
+| `"Shippori Mincho"`, `"Zen Kaku Gothic New"`, `"Departure Mono"`, `"JetBrains Mono"` | Nagi's own, always there |
+| `"Cantarell"` | a family installed on this machine (`fc-list : family`), in any case |
+| `"fonts/Inter.ttf"` | a ttf / otf of the theme's folder |
+| `["fonts/Inter-Regular.ttf", "fonts/Inter-Bold.ttf"]` | the files of one family: its weights |
+
+```json
+{ "base": "nagi-shizuka", "font": { "display": "Cantarell", "displayWeight": 600, "text": ["fonts/Inter-Regular.ttf", "fonts/Inter-Medium.ttf"] } }
+```
+
+- **A theme made before 53b that has `font.*` now gets it:** until then the shell ignored it. Not wanted: take the line out.
+- Weights: `displayWeight`, `displayBoldWeight`, `textWeight`, `textMediumWeight` (100–900). A font without that weight draws
+  the nearest it has. `renderType`: `native` | `qt`.
+- **Never outside the folder:** an absolute path, a `..` or a link that leads out is refused. The folder itself may be a link
+  (a dotfiles repo): link the folder, not the files.
+- Can't be had (not installed, missing, broken, refused): the base's font, a warning in the log and in `check`. In a list, the
+  good files are used.
+- A glyph the font hasn't (kanji, arrows) comes from another: Nagi's four are always loaded, so kanji never needs one installed.
+- `mono` draws nothing today: the block bars are always Departure Mono (`Theme.font.blocks`), whatever the theme says.
+- Sizes are the theme's: a wide font may want smaller ones (`size.text`, `applet.*Size`…). Text too long for its place elides.
+- Give a theme only fonts whose license lets you (OFL, for one), with the license beside them.
+- A file changed in place (same name) needs a shell restart to be sure: Qt keeps the old one too. So does a font installed
+  while the shell runs. A width of an installed family (a Condensed file of one you also have) may give the installed one.
+
+How (`Theme.qml` `_draw`): `themes.js` `combine` says what is asked for (`fonts`), `fontProbe` where each file really leads, a
+`FontLoader` reads it at once, and tokens and families change together (`drawn`): until the answer comes the theme before
+stays, so no frame has the wrong font. At a start, `Theme.ready` holds the bar and the dock those few ms; only with font files.
 
 # Icon theme
 
@@ -161,7 +199,7 @@ and never copies, moves or deletes a picture.
 
 ## Tests
 
-`tests/theme/icons.test.mjs` (a small fake Gruvbox), `tests/theme/accent.test.mjs` (accents, scheme, windows, check, new; the light themes of `tests/visual/themes`), `tests/theme/apps.test.mjs` (hashes there and back, through many switches; 40b's
+`tests/theme/icons.test.mjs` (a small fake Gruvbox), `tests/theme/fonts.test.mjs` (fonts, `meter`, the lock's picture), `tests/theme/accent.test.mjs` (accents, scheme, windows, check, new; the light themes of `tests/visual/themes`), `tests/theme/apps.test.mjs` (hashes there and back, through many switches; 40b's
 Ghostty theme taken out), `tests/system/wallpaper.test.mjs`, `tests/theme/wallpapers.test.mjs` (the renderer). Fake gsettings
 (`tests/fake-bin`), `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `NAGI_CONFIG_DIR` and `HOME` temporary;
 `NAGI_THEME_FILE` for other tokens. Never the real gsettings, qt6ct, gtk.css, Ghostty or Vicinae.

@@ -14,6 +14,7 @@
 #   THEME=test-light tests/visual/shots.sh <out-dir>  53a: every screen in that theme alone (one of
 #     tests/visual/themes or of Nagi's; ACCENT=<id>: with that accent), and what the comparison
 #     leaves out: the power menu, polkit, a folder open in the dock, a critical toast
+#     THEMES=<dir>: the test themes are that folder's (53b: other fonts)
 # Never touches the real session: every command goes through `nested run` / `nested shot`.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -33,7 +34,7 @@ downloads=${XDG_RUNTIME_DIR:?}/nagi-dev/shots-downloads
 trap 'rm -rf "$cfg" "$state" "$downloads"' EXIT
 settings() { jq -n --arg t "$1" '{ wallpaper: "", appearance: { theme: $t }, capture: { freeze: false } }' > "$cfg/settings.json"; }
 settings "${THEME:-${FROM:-nagi-shizuka}}"
-[[ -z ${THEME:-} ]] || cp -r "$repo/tests/visual/themes" "$cfg/themes" # never in a comparison: they'd show in Appearance
+[[ -z ${THEME:-} ]] || cp -r "${THEMES:-$repo/tests/visual/themes}" "$cfg/themes" # never in a comparison: they'd show in Appearance
 [[ -z ${ACCENT:-} ]] || NAGI_CONFIG_DIR="$cfg" NAGI_HYPR='' NAGI_NESTED='' NAGI_PATH="$repo" "$repo/bin/nagi" theme accent set "$ACCENT" >/dev/null
 # a test dock: foot pinned (the solid windows below), a test folder, always shown
 mkdir -p "$cfg/files"

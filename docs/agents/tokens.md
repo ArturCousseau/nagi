@@ -28,7 +28,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `settings.thumbWidth` / `thumbHeight` / `thumbGap` | 151 / 85 / 12 | the wallpaper grid (Appearance): four across, the current one with the stamp in its corner |
 | `font.display` | Shippori Mincho 500/700 | numbers, kanji, date/time |
 | `font.text` | Zen Kaku Gothic New 400/500 | text |
-| `font.mono` | Departure Mono, `NativeRendering` | block bars, terminal. Pixel font: crisp only when the *physical* size is a multiple of 11 px (see `size.monoTarget`) |
+| `font.mono` | Departure Mono, `NativeRendering` | nothing yet: the block bars take `Theme.font.blocks`, always the bundled Departure Mono (53b; a theme may change the four roles, `theme.md`). Pixel font: crisp only when the *physical* size is a multiple of 11 px (see `size.monoTarget`) |
 | `font.monoSmall` | JetBrains Mono (bundled, `shell/fonts/jetbrains-mono/`) | small mono (the menu: commands, section labels, key caps), `size.monoSmall` |
 | `size.monoSmall` | 11 | its size |
 | `motion.launcherCopied` / `launcherRegrab` / `launcherUndo` | 1500 / 300 / 5000 | ms: the launcher's footer notice ("Copied", an action's); after a drag that came back, its focus grab returns this late; a notice with an Undo ("Moved to trash · Undo") stays this long (`launcher-extensions.md`) |
@@ -288,7 +288,12 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `window.opacity` / `inactiveOpacity` | 1 / 1 | the focused window, the others (0.5–1, 0.3–1); never in fullscreen, Settings or the camera window |
 | `window.blur` | 0 | behind a see-through window: 0 none, 1–10 |
 
-Limits: `WINDOW` in `shell/js/themes.js`; the reader: `default/hypr/look.lua` (`hypr.md`).
+| `meter.style` | `blocks` | a level's bar (53b): `blocks` ▓▓▒░ \| `bar`, a smooth line \| `slider`, the line with a knob where it can be set (panels, Settings › Sound); read only (battery, countdowns, OSD): no knob |
+| `meter.height` / `radius` | 6 / 0 | the smooth ones' thickness and corners, px (1–24, 0–12) |
+| `meter.knob` / `knobRadius` | 14 / 0 | the knob's side and corners, px (4–32, 0–16) |
+| `meter.hit` | 28 | how tall the area that takes the pointer is at least; it takes no room (16–48) |
+
+Limits: `WINDOW` and `METER` in `shell/js/themes.js`; the reader: `default/hypr/look.lua` (`hypr.md`).
 A piece that writes on a picture or a scrim uses these, never `fg*` (dark in a light theme).
 
 ## Themes and layout tokens
@@ -323,7 +328,7 @@ top-level `name` (shown), `wallpaper` and `layout`. Every theme has the same tok
 | Token | Values (Shizuka first) | Piece that reads it |
 |---|---|---|
 | `layout.headline` | `inline` (number beside the blocks) \| `stacked` (big number on top in `ValueText`, the section's label / battery's status at its right on its baseline, the meter under it) | `VolumeRow` (+ `PanelSection.labelInHeadline`), the calendar's day |
-| `layout.meter` | `fixed` (at most 14 blocks) \| `full` (as many as the width holds) | `BlockMeter` (with a `maxWidth`) |
+| `layout.meter` | `fixed` (at most 14 blocks) \| `full` (as many as the width holds) | `BlockMeter` (with a `maxWidth`), whatever `meter.style`: a smooth one is as wide as the 14 blocks, or the whole width |
 | `layout.divider` | `space` (the line inside the padding) \| `line` (edge to edge, `color.line`) | `Divider` (`bleed`: `PanelSection`, the notifications' day groups) |
 | `layout.connection` | `row` \| `headline` (44c: the connected Wi-Fi network / Bluetooth device on top: name big, state, Disconnect · Forget, a divider; out of the list. Bluetooth: one only, the one playing audio, else the last that connected; the others "also connected". Nothing connected: "Not connected", "No device in use". The height only grows while the panel is open) | `components/ConnectionHeadline`, the Wi-Fi and Bluetooth panels (`applets/*/js/rows.js`); Settings keeps the list |
 | `layout.focus` | `marker` (stamp after the chosen; hover: `surfaceAlt` band) \| `square` (the stamp only after the chosen one's name; it and the hovered / focused one in `fgStrong`, no band; the power menu: selected tile with the stamp, lines between the tiles) | `PanelItem`, `dialogs/PowerMenu` |
@@ -378,7 +383,7 @@ Shizuka keeps its plain card.
 | `lock.fieldWidth` / `fieldHeight` / `fieldPadding` / `dotSize` / `dotGap` / `cursorHeight` | Akane 400 / 52 / 18 / 8 (squares) / 9 / 20 | the field |
 | `lock.userSize` / `hintSize` / `fieldFill` / `timeStop` / `timeSpacing` | 12 / 12 / 0 / 0.25 / 0 → Akane 14 / 13 / 0.86 / 0.35 / -3.5 | the name above the field, the hint in it, how much of `bgAlt` fills it, the time's gradient start, its letter spacing |
 | `lock.statusSize` / `statusGap` / `statusIcon` / `statusBottom` / `markTop` / `markRight` | Akane 15 / 22 / 16 / 48 / 40 / 48 | the status line (`LockStatus`) and the 凪 at the top right (`markSize` 26) |
-| `lock.wallpaper` | `""` / `nagi-sun-akane` | a name in `default/wallpapers/lock/`: the lock screen's picture; `Settings.lockWallpaper` is the user's own wallpaper when they chose one (as on the desktop), else this; Shizuka's lock is flat |
+| `lock.wallpaper` | `""` / `nagi-sun-akane` | a name in `default/wallpapers/lock/` (a user theme: also a picture of its folder, 53b): the lock screen's picture; `Settings.lockWallpaper` is the user's own wallpaper when they chose one (as on the desktop), else this; Shizuka's lock is flat |
 
 ### 44e: tokens of alt-tab, the overview, the dock and the capture
 
@@ -444,7 +449,9 @@ arrangement still Shizuka's (to be redone): the launcher (Nagi menu) and Setting
   disconnect / go); × on the right forgets (asks first); state actions are icon buttons;
   outline buttons only where there is no item to click. No keyboard shortcuts shown in the
   applets. Off (the header's switch) = the whole panel cools to grey.
-- **Block bar**: 14 fixed blocks `▓▓▓▓▓▓▓▓▓░░░░░`, never stretches. The displayed value animates
+- **Level bars** (`BlockMeter`, 53b): `meter.style` says how they look. Smooth ones: a drag follows the pointer in steps of
+  1 %, 0 included; edges on whole physical pixels. The wheel and the keys step as ever. Muted: greyed, in all.
+- **Block bar** (`meter.style` `blocks`): 14 fixed blocks `▓▓▓▓▓▓▓▓▓░░░░░`, never stretches. The displayed value animates
   continuously to the new value: duration from `blockMin` to `blockMax` by jump size, cubic
   ease-in-out. Each block has a fractional fill: char `░ → ▒ → ▓`, color mixes `border → fg`.
 
