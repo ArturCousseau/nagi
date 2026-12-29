@@ -5,8 +5,8 @@
 -- ║  line that loads this file by its full path:                         ║
 -- ║      dofile("/path/to/nagi/default/hypr/hyprland.lua")               ║
 -- ║  Load order: the defaults below, then ~/.config/hypr/user.lua        ║
--- ║  (personal), then ~/.config/nagi/hypr/settings.lua (written by       ║
--- ║  `nagi settings`: the Settings pages win). Plain hl.* calls.         ║
+-- ║  (personal), then ~/.config/nagi/hypr/app-modes.lua (`nagi app mode`),║
+-- ║  then hypr/settings.lua (`nagi settings`: the Settings pages win).   ║
 -- ║  See docs/agents/hypr.md.                                            ║
 -- ╚══════════════════════════════════════════════════════════════════════╝
 
@@ -61,6 +61,12 @@ local config_home = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.con
 -- it (install.sh only copies user-template.lua there when there is none).
 -- NAGI_HYPR_USER_DIR: another folder, for tests (the nested session).
 load_user((os.getenv("NAGI_HYPR_USER_DIR") or (config_home .. "/hypr")) .. "/user.lua")
+
+-- APP MODES
+-- ─────────
+-- Floating or tiling per app (`nagi app mode`, the launcher): after user.lua, so a choice
+-- isn't undone by an older rule there. Absent with no choice.
+load_user((os.getenv("NAGI_CONFIG_DIR") or (config_home .. "/nagi")) .. "/hypr/app-modes.lua")
 
 -- SETTINGS
 -- ────────

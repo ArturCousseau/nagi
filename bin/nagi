@@ -161,6 +161,10 @@
 #   nagi app launch <desktop-id>                  open an app: `uwsm app` when uwsm manages the
 #                                                 session (its own systemd scope), else the
 #                                                 shell runs the entry (DesktopEntry.execute)
+#   nagi app mode <id> [float|tile|auto]          open an app's windows floating or tiled
+#       [--size 1000x700]                         (no mode: the choice and the window classes)
+#   nagi app mode --active float|tile|auto        the same, for the focused window's app
+#   nagi app modes [--json|apply]                 every choice; apply: after editing app-modes.json
 #   nagi app path <desktop-id>                    its .desktop file
 #   nagi app paths [--json]                       every desktop id and its file
 #   nagi dock list [--json]                       the dock's apps: pinned, then open (windows,
@@ -1875,9 +1879,19 @@ app_paths() {
   done | jq -R -s -c 'split("\u0000") | .[:-1] | [range(0; length; 2) as $i | {key: .[$i], value: .[$i + 1]}] | from_entries'
 }
 
+# floating or tiling per app (bin/nagi-app-mode.mjs). One writer at a time: each call reads the
+# file, writes it and reloads Hyprland
+cmd_app_mode() {
+  need node
+  mkdir -p "$CONFIG_DIR"
+  NAGI_PATH="$NAGI_PATH" exec flock "$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-app-mode.mjs" "$@"
+}
+
 cmd_app() {
   local action=${1:-} id=${2:-} qs out json
   case $action in
+    mode | modes) cmd_app_mode "$@" ;;
+    _learn) shift; cmd_app_mode learn "$@" ;;
     index)
       # the launcher's Apps: { paths, hidden: [ids whose entry says Hidden=true] }
       need jq
@@ -4372,7 +4386,7 @@ main() {
     workspace | workspaces) shift; cmd_workspace "$@" ;;
     keyboard) shift; cmd_keyboard "$@" ;;
     window) shift; cmd_window "$@" ;;
-    app) cmd_app "${2:-}" "${3:-}" ;;
+    app) shift; cmd_app "$@" ;;
     dock) shift; cmd_dock "$@" ;;
     open) cmd_open "${2:-}" "${3:-}" ;;
     trash) cmd_trash "${2:-}" "${3:-}" ;;

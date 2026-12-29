@@ -332,6 +332,16 @@ check_keys() {
   check keys warn "keys: $(jq -r '.problems | join("; ")' <<<"$out")" "$(jq -r '.fix' <<<"$out")"
 }
 
+# floating or tiling per app (app-modes.json): only a broken file or an unknown mode
+check_app_modes() {
+  command -v node >/dev/null || return 0
+  command -v jq >/dev/null || return 0
+  local out
+  out=$("$REPO/bin/nagi" app modes check --json 2>/dev/null) || true
+  [[ -n $out && $(jq -r '.ok' <<<"$out") == false ]] || return 0
+  check app-modes warn "app modes: $(jq -r '.problems | join("; ")' <<<"$out")" "$(jq -r '.fix' <<<"$out")"
+}
+
 # Super + Space opens the launcher (or whatever `nagi keys` has on it) and also switches the
 # keyboard layout: the page doesn't offer that switch while the key is taken, but it may have
 # been chosen before, or in user.lua
@@ -764,6 +774,7 @@ check_theme_apps
 check_user_themes
 check_wallpaper
 check_keys
+check_app_modes
 check_space_key
 check_hypr_loaded
 check_clipboard

@@ -49,3 +49,32 @@ hl.window_rule({
   rounding = 0,
   no_anim = true,
 })
+
+-- Floating or tiling per app (`nagi app mode`; its rules are <config>/hypr/app-modes.lua).
+-- A window Hyprland floats by itself (a dialog, a fixed size) is tagged nagi-dialog as it
+-- opens, so a "tile" chosen later leaves it where it is. The rule's own tag can't say that
+-- alone: it also lands on a window floated afterwards.
+hl.window_rule({ name = "nagi-float-probe", match = { float = true }, tag = "+nagi-float-probe" })
+hl.on("window.open_early", function(w)
+  for _, tag in ipairs(w.tags or {}) do
+    if tag:match("^nagi%-float%-probe%*?$") then
+      hl.dispatch(hl.dsp.window.tag({ window = "address:" .. w.address, tag = "+nagi-dialog" }))
+    end
+  end
+end)
+
+-- global: `nagi app mode` floats an open window with it. width, height 0: most of the
+-- monitor (Hyprland would give it the tile's size, partly off the screen)
+function nagi_app_float(address, width, height)
+  local selector = "address:" .. address
+  local window = hl.get_window(selector)
+  if not window or not window.monitor then return end
+  local monitor = window.monitor
+  local scale = monitor.scale or 1
+  local w, h = monitor.width / scale, monitor.height / scale
+  if width > 0 then width, height = math.min(width, w - 80), math.min(height, h - 120)
+  else width, height = w * 0.6, h * 0.7 end
+  hl.dispatch(hl.dsp.window.float({ window = selector, action = "enable" }))
+  hl.dispatch(hl.dsp.window.resize({ window = selector, x = math.floor(width), y = math.floor(height) }))
+  hl.dispatch(hl.dsp.window.center({ window = selector }))
+end
