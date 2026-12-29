@@ -348,7 +348,9 @@
 #   nagi launch apps                              the launcher's root (SUPER + SPACE)
 #   nagi shell status                             is the shell running, as nagi-shell.service or
 #                                                 outside systemd (exit 3: not running)
-#   nagi shell restart | stop                     the nagi-shell.service (it ends with TERM)
+#   nagi shell restart | stop                     the nagi-shell.service (it ends with TERM).
+#                                                 restart: the windows stay where they are, for up
+#                                                 to 10 s; stop: they take the bar's and dock's space
 #   nagi shell restart --settings <page>          then opens the settings window on that page
 #   nagi shell log [--terminal]                   follow the shell's log (in a new terminal)
 #   nagi shell run                                run the shell here (what the service runs)
@@ -796,13 +798,13 @@ shell_term() {
   local pid i limit=${NAGI_SHELL_STOP_TIMEOUT:-5}
   local -a left=()
   for pid in "$@"; do kill -TERM "$pid" 2>/dev/null || true; done
-  for ((i = 0; i <= limit * 10; i++)); do
+  for ((i = 0; i <= limit * 100; i++)); do
     left=()
     for pid in "$@"; do
       if pid_alive "$pid"; then left+=("$pid"); fi
     done
     ((${#left[@]})) || return 0
-    sleep 0.1
+    sleep 0.01  # it leaves in a few ms, and until the next one is up the screen is without a bar
   done
   die "shell restart: pid ${left[*]} didn't exit ${limit}s after TERM; not killing it, not starting another"
 }
@@ -915,6 +917,9 @@ cmd_shell() {
       shell_has_unit \
         || die "shell stop: no $SHELL_UNIT here, the shell runs outside systemd"
       systemctl --user stop "$SHELL_UNIT" || die "shell stop: systemctl failed (journalctl --user -u $SHELL_UNIT)"
+      # Hyprland keeps the bar's and dock's space for the next shell (default/hypr/space.lua):
+      # none is coming
+      timeout 2 hyprctl eval 'if nagi_space_release then nagi_space_release() end' >/dev/null 2>&1 || true
       echo "nagi: shell: stop done" ;;
     *) die "$usage_line" ;;
   esac
@@ -3784,13 +3789,15 @@ record_status() {
 record_run() {
   local file=$1 mode=$2 audio=$3 mic=$4 geometry=$5 output=$6 dir pid rc=0
   shift 6
-  # nested: this hidden entry is for the fake recorder of the tests, never a real one
+  # nested: this hidden entry is for the fake recorder of the tests; an installed one only when
+  # it is wf-recorder and NAGI_ALLOW_NESTED_RECORD=1 (as pickRecorder), never gpu-screen-recorder
   if [[ ${NAGI_NESTED:-} == 1 ]]; then
     local bin
     bin=$(readlink -f -- "$(command -v -- "$1" || echo "$1")")
     case ${bin##*/} in
       gpu-screen-recorder | wf-recorder)
-        [[ $bin != /usr/* ]] || die "nested: record _run refuses the installed ${bin##*/}" ;;
+        [[ $bin != /usr/* || (${bin##*/} == wf-recorder && ${NAGI_ALLOW_NESTED_RECORD:-} == 1) ]] \
+          || die "nested: record _run refuses the installed ${bin##*/}" ;;
     esac
   fi
   dir=$(record_state_dir)
