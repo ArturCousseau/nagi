@@ -6,7 +6,8 @@ import "../wallpaper/js/source.js" as Source
 import "../js/themes.js" as Themes
 
 // A small drawing of a theme's desktop: its wallpaper, the bar, and a card with a number, a
-// meter and a line, in the colors and the arrangement (layout.headline) of its own
+// meter and a line, in the colors, the arrangement (layout.headline) and the meter's style
+// (meter.style: a full bar for the blocks, a thin line, a thin line with a knob) of its own
 // theme.json: a new theme needs nothing here. A user's theme is drawn over its base, as the
 // shell does (js/themes.js). A theme.json that can't be read: only the frame.
 Item {
@@ -51,6 +52,8 @@ Item {
       if (asked !== root.picture) Qt.callLater(root.look)
     }
   }
+  readonly property var meter: spec && spec.meter ? spec.meter : ({})
+  readonly property bool smooth: meter.style === "bar" || meter.style === "slider"
   readonly property bool stacked: !!spec && !!spec.layout && spec.layout.headline === "stacked"
 
   function tone(name) {
@@ -136,15 +139,31 @@ Item {
             color: root.tone("valueTop")
           }
 
-          Rectangle {
+          Item {
             x: root.stacked ? 0 : number.width + Theme.settings.miniGap
             y: root.stacked ? number.height + Theme.settings.miniGap / 2 : (number.height - height) / 2
             width: parent.width - x
             height: Theme.settings.miniMeter
-            color: root.tone("border")
             Rectangle {
-              width: parent.width * 0.64
-              height: parent.height
+              id: bar
+              width: parent.width
+              height: root.smooth ? Theme.settings.miniMeterThin : parent.height
+              y: Math.floor((parent.height - height) / 2)
+              radius: root.smooth && root.meter.radius > 0 ? height / 2 : 0
+              color: root.tone("border")
+              Rectangle {
+                width: parent.width * 0.64
+                height: parent.height
+                radius: parent.radius
+                color: root.tone("fg")
+              }
+            }
+            Rectangle {
+              visible: root.meter.style === "slider"
+              x: Math.round(parent.width * 0.64 - width / 2)
+              width: parent.height
+              height: width
+              radius: root.meter.knobRadius > 0 ? width / 2 : 0
               color: root.tone("fg")
             }
           }
