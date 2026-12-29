@@ -59,14 +59,13 @@ Singleton {
   // the user chose a wallpaper (or the plain color); false: the theme's own shows
   readonly property bool wallpaperChosen: root._themeWallpaper !== null || root._userWallpaper !== null
 
-  // the lock screen's picture (44d), when the theme draws one (theme.json lock.wallpaper): the
-  // user's own wallpaper if they chose one, as on the desktop, else the theme's lock variant
-  // (default/wallpapers/lock/<name>, or a picture of the user's theme). "": none (Shizuka's lock is flat).
-  readonly property string lockWallpaper: Theme.lock.wallpaper === "" ? ""
-                                        : (root._themeWallpaper !== null || root._userWallpaper !== null)
-                                          ? root.wallpaper
-                                        : Theme.lock.wallpaper.charAt(0) === "/" ? Theme.lock.wallpaper
-                                        : Quickshell.shellDir + "/../default/wallpapers/lock/" + Theme.lock.wallpaper + "/1920x1080.png"
+  // the lock screen's picture (44d), when the theme draws one (theme.json lock.wallpaper): a
+  // picture of the user theme's own folder, else the user's own wallpaper if they chose one, as
+  // on the desktop, else the theme's lock variant (default/wallpapers/lock/<name>). "": none
+  // (Shizuka's lock is flat).
+  readonly property string lockWallpaper: Wallpapers.lockPicture(Theme.lock.wallpaper, Theme.lock.ownPicture,
+                                            root.wallpaperChosen ? root.wallpaper : null,
+                                            Quickshell.shellDir + "/../default/wallpapers/lock")
 
   property var _themeWallpaper: null
   // the user's settings.json's, or null when it has none

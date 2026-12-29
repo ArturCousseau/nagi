@@ -29,6 +29,17 @@ function sized(path, width, height) {
   return m[1] + pick[0] + "x" + pick[1] + ".png"
 }
 
+// The lock screen's picture. theme: the theme's lock.wallpaper as in use ("": it draws none), a
+// name of Nagi's in `dir` or a full path; own: that is a picture of the user theme's own folder,
+// seen to be there; chosen: the wallpaper the user picked, or null when they picked none. The
+// theme's own picture wins over it; one of Nagi's gives way to it
+function lockPicture(theme, own, chosen, dir) {
+  if (theme === "") return ""
+  if (own) return theme
+  if (chosen !== null) return chosen
+  return theme.charAt(0) === "/" ? theme : resolve(theme, dir)
+}
+
 // a file dialog's URL as a path
 function path(url) {
   return decodeURIComponent(String(url).replace(/^file:\/\//, ""))

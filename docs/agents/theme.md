@@ -45,7 +45,8 @@ nagi theme set my-green                       # or Settings › Appearance, or S
 - **`font`** (53b), below. **`meter`** (53b): `style` `blocks` | `bar` | `slider`, and the smooth ones' sizes (`tokens.md`).
 - **`lock.wallpaper`** (53b): the lock screen's picture, by the same rule: a name in `default/wallpapers/lock/` or a picture
   of the folder; `""`: none. It shows **only with `layout.lock` `akane`**: the `plain` one has no picture, so a theme over
-  Shizuka also sets `"layout": { "lock": "akane" }`. A wallpaper the user chose wins over it, as before. Text over a busy or
+  Shizuka also sets `"layout": { "lock": "akane" }`. A picture of the folder wins over the wallpaper the
+  user chose, on the lock screen only; a name of Nagi's, or a picture that is missing, gives way to it. Text over a busy or
   pale picture: `lock.veil` (0–1).
 - A folder named as a theme of Nagi's is ignored. Broken (not JSON, a bad color, a value of the
   wrong kind, an unknown base, a missing picture, the folder deleted while in use): the base's

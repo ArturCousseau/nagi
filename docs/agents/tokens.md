@@ -383,7 +383,7 @@ Shizuka keeps its plain card.
 | `lock.fieldWidth` / `fieldHeight` / `fieldPadding` / `dotSize` / `dotGap` / `cursorHeight` | Akane 400 / 52 / 18 / 8 (squares) / 9 / 20 | the field |
 | `lock.userSize` / `hintSize` / `fieldFill` / `timeStop` / `timeSpacing` | 12 / 12 / 0 / 0.25 / 0 → Akane 14 / 13 / 0.86 / 0.35 / -3.5 | the name above the field, the hint in it, how much of `bgAlt` fills it, the time's gradient start, its letter spacing |
 | `lock.statusSize` / `statusGap` / `statusIcon` / `statusBottom` / `markTop` / `markRight` | Akane 15 / 22 / 16 / 48 / 40 / 48 | the status line (`LockStatus`) and the 凪 at the top right (`markSize` 26) |
-| `lock.wallpaper` | `""` / `nagi-sun-akane` | a name in `default/wallpapers/lock/` (a user theme: also a picture of its folder, 53b): the lock screen's picture; `Settings.lockWallpaper` is the user's own wallpaper when they chose one (as on the desktop), else this; Shizuka's lock is flat |
+| `lock.wallpaper` | `""` / `nagi-sun-akane` | a name in `default/wallpapers/lock/` (a user theme: also a picture of its folder, 53b): the lock screen's picture; `Settings.lockWallpaper` is that picture of the folder, else the user's own wallpaper when they chose one (as on the desktop), else this; Shizuka's lock is flat |
 
 ### 44e: tokens of alt-tab, the overview, the dock and the capture
 

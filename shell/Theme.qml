@@ -899,6 +899,8 @@ Singleton {
     readonly property string wallpaper: root.wantedLock === "" ? root._str("lock", "wallpaper")
       : root.foundLock === root.wantedLock ? root.wantedLock
       : root.baseTokens.lock && typeof root.baseTokens.lock.wallpaper === "string" ? root.baseTokens.lock.wallpaper : ""
+    // it is a picture of the user theme's own folder: it wins over the wallpaper the user chose
+    readonly property bool ownPicture: !!root.made && root.made.lockImage !== "" && root.foundLock === root.made.lockImage
     readonly property int timeSize: root._num("lock", "timeSize")
     readonly property int dateSize: root._num("lock", "dateSize")
     readonly property int dateGap: root._num("lock", "dateGap")

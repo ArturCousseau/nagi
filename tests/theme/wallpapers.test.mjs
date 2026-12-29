@@ -15,7 +15,7 @@ const dir = join(repo, "default/wallpapers")
 const source = name => readFileSync(join(dir, "src", name + ".svg"), "utf8")
 const names = readdirSync(join(dir, "src")).map(f => f.replace(/\.(svg|mjs)$/, ""))
 const svgNames = readdirSync(join(dir, "src")).filter(f => f.endsWith(".svg")).map(f => f.replace(/\.svg$/, ""))
-const { resolve, sized, SIZES: shellSizes } = new Function(readFileSync(join(repo, "shell/wallpaper/js/source.js"), "utf8") + "\nreturn { resolve, sized, SIZES }")()
+const { resolve, sized, lockPicture, SIZES: shellSizes } = new Function(readFileSync(join(repo, "shell/wallpaper/js/source.js"), "utf8") + "\nreturn { resolve, sized, lockPicture, SIZES }")()
 
 test("every source has its three PNGs, at their sizes", () => {
   assert.equal(names.length, 14)
@@ -123,4 +123,19 @@ test("the shell takes the lock and greeter variants' size for a screen like Nagi
     assert.equal(sized(at("1920x1080"), 3440, 1440), at("3440x1440"))
     assert.equal(sized(at("1920x1080"), 1280, 720), at("1920x1080"))
   }
+})
+
+test("the lock's picture: a user theme's own, then the wallpaper chosen, then Nagi's by name", () => {
+  const dir = "/n/default/wallpapers/lock"
+  const own = "/home/me/.config/nagi/themes/mine/lock.png", chosen = "/home/me/chosen.png"
+  assert.equal(lockPicture(own, true, chosen, dir), own)
+  assert.equal(lockPicture(own, true, null, dir), own)
+  // Nagi's, by its name or as the shell found it, gives way
+  for (const nagis of ["nagi-sun-akane", dir + "/nagi-sun-akane/1920x1080.png"]) {
+    assert.equal(lockPicture(nagis, false, chosen, dir), chosen)
+    assert.equal(lockPicture(nagis, false, null, dir), dir + "/nagi-sun-akane/1920x1080.png")
+  }
+  // the plain color chosen: no picture; a theme that draws none: none, whatever was chosen
+  assert.equal(lockPicture("nagi-sun-akane", false, "", dir), "")
+  assert.equal(lockPicture("", false, chosen, dir), "")
 })

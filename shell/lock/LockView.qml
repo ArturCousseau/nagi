@@ -15,7 +15,7 @@ import "../wallpaper/js/source.js" as Source
 // The clock group sits lock.marginX from the left, its centre lock.offsetY from the
 // screen's centre.
 // layout.lock "akane" (44d, the canvas's Lock): the picture behind (Settings.lockWallpaper:
-// the user's own wallpaper if they chose one, else the theme's lock variant), the time in
+// a user theme's own picture, the wallpaper the user chose, or the theme's lock variant), the time in
 // ValueText with its own gradient, the user's name above the field (no icon), the field
 // with its hint inside; at the bottom left the status (battery, Wi-Fi, "N new"), the 凪 top
 // right.
