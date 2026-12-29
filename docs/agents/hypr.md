@@ -67,6 +67,7 @@ Hyprland's side, so it is the same for `nagi shell restart`, a crash and a KILL.
 - Let go: the new bar and dock, 10 s with no shell (`LIMIT`), `nagi shell stop` (`nagi_space_release()`), a reload (Hyprland
   drops the rules), a monitor that goes, the end of the session. `systemctl --user stop nagi-shell` by hand: after the 10 s.
 - The focus: a shell that ended with a view open (launcher, overview) had the keyboard; the window that had the focus gets it back.
+  Only then, the window under the pointer may end up next in the Alt+Tab order (Hyprland focused it for a moment).
 - Locked: `misc.lockdead_screen_delay` is 0 from the shell's end to 2 s after the new bar. With Hyprland's 1 s, the windows
   showed for some 200 ms between the new shell asking for the lock and its first picture.
 - Not covered: the config's gap rules for named workspaces; a hidden workspace with a fullscreen window is laid out when shown.

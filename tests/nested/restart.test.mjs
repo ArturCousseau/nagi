@@ -90,11 +90,23 @@ async function watch(work) {
   return changes
 }
 
-async function still(name, work = async () => { await end(); start(); await ready() }) {
+const again = async () => { await end(); start(); await ready() }
+async function still(name, work = again) {
   const first = await place()
   const changes = await watch(work)
   assert.deepEqual(changes, [], name + ": no window moves")
   assert.deepEqual(await place(), first, name + ": everything as it was")
+}
+
+// A view had the keyboard: Hyprland may give the focus to the window under the pointer for a moment,
+// and space.lua gives it back. So the focus counts at the end, and the order behind it doesn't
+async function stillWithView(name) {
+  const at = w => w.split(" ").slice(0, -1).join(" ")
+  const focus = async () => (await json("clients")).find(c => c.focusHistoryID === 0)?.address
+  const first = await focus()
+  const changes = await watch(again)
+  assert.deepEqual(changes.filter(([, , a, b]) => at(a) !== at(b)), [], name + ": no window moves")
+  assert.equal(await focus(), first, name + ": the focus")
 }
 
 async function open(n) {
@@ -185,7 +197,7 @@ test("KILL, two in a row, the views open, both themes", { skip, timeout: 90000 }
     await dispatch("hl.dsp.cursor.move({ x = 300, y = 300 })")
     nagi(view, "open")
     await sleep(700)
-    await still(view + " open")
+    await stillWithView(view + " open")
   }
   for (const theme of ["nagi-akane", "nagi-shizuka"]) {
     nagi("theme", "set", theme)
