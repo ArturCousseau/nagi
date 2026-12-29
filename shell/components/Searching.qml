@@ -25,7 +25,8 @@ Item {
       size: Theme.applet.metaSize
       color: text.color
 
-      RotationAnimator on rotation {
+      // not an Animator: starting one held the shell for some 0.3 s
+      RotationAnimation on rotation {
         running: root.active && Theme.motion.enabled
         from: 0
         to: 360

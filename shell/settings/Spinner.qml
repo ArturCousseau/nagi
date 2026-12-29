@@ -19,7 +19,8 @@ Row {
     size: Theme.size.textSmall
     color: Theme.color.off
 
-    RotationAnimator on rotation {
+    // not an Animator: starting one held the shell for some 0.3 s
+    RotationAnimation on rotation {
       running: root.visible && Theme.motion.enabled
       from: 0
       to: 360
