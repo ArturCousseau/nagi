@@ -31,7 +31,7 @@ CONF
   echo "$pid" >"$dir/pid"
   for ((i = 0; i < 30; i++)); do [[ -S $dir/pipewire-0 ]] && break; sleep 0.1; done
   [[ -S $dir/pipewire-0 ]] || { kill "$pid" 2>/dev/null; echo "test pipewire: no socket in $dir" >&2; return 1; }
-  PIPEWIRE_RUNTIME_DIR=$dir pw-metadata -n default 0 default.audio.sink '{"name":"nagi-test-sink"}' >/dev/null 2>&1 || true
+  PIPEWIRE_RUNTIME_DIR=$dir pw-metadata -n default 0 default.audio.sink '{"name":"nagi-test-sink"}' Spa:String:JSON >/dev/null 2>&1 || true
   echo "$pid"
 }
 
