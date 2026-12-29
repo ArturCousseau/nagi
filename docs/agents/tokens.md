@@ -288,7 +288,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `window.opacity` / `inactiveOpacity` | 1 / 1 | the focused window, the others (0.5–1, 0.3–1); never in fullscreen, Settings or the camera window |
 | `window.blur` | 0 | behind a see-through window: 0 none, 1–10 |
 
-| `meter.style` | `blocks` | a level's bar (53b): `blocks` ▓▓▒░ \| `bar`, a smooth line \| `slider`, the line with a knob where it can be set (panels, Settings › Sound); read only (battery, countdowns, OSD): no knob |
+| `meter.style` | `blocks` | a level's bar (53b): `blocks` ▓▓▒░ \| `bar`, a smooth line \| `slider`, the line with a knob where it can be set (panels, Settings › Sound); read only (battery, countdowns, OSD): no knob. Muted: `offDim`, a smooth one `offMuted` (told from its track) |
 | `meter.height` / `radius` | 6 / 0 | the smooth ones' thickness and corners, px (1–24, 0–12) |
 | `meter.knob` / `knobRadius` | 14 / 0 | the knob's side and corners, px (4–32, 0–16) |
 | `meter.hit` | 28 | how tall the area that takes the pointer is at least; it takes no room (16–48) |

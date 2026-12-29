@@ -9,7 +9,7 @@ import qs
 // (`fine`) steps of 1 % from 0; scroll asks for ±1 step
 // (natural scrolling aware, touchpad deltas add up to a notch). The owner applies it:
 //   onSetRequested: fraction => …      onStepRequested: direction => …  (+1 / -1)
-// Muted: number color.offMuted, meter color.offDim.
+// Muted: number color.offMuted, meter BlockMeter.mutedColor.
 // Read-only use (battery): interactive: false (no click, drag or scroll), a unit after
 // the number ("%", applet.unitSize, on the number's baseline), meterColor for the fill,
 // and aligned: false: no fixed column. The meter (applet.blockSize) is applet.valueGap after
@@ -160,7 +160,7 @@ Item {
     // doesn't change with the value); stacked: the whole width
     maxWidth: root.meterWidth > 0 ? root.meterWidth : !root.parent ? 0 : root.stacked ? root.parent.width
             : root.parent.width - Math.ceil((widest.advanceWidth + (root.unit !== "" ? unitLabel.implicitWidth : 0)) * root.dpr) / root.dpr - root.gap
-    fillColor: root.muted ? Theme.color.offDim : root.meterColor
+    fillColor: root.muted ? mutedColor : root.meterColor
     settable: root.interactive
     held: area.pressed
 

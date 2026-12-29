@@ -115,7 +115,7 @@ PanelWindow {
         x: win.px(icon.x + icon.width + card.gap)
         y: win.px((card.height - height) / 2)
         value: Osd.value
-        fillColor: Osd.muted ? Theme.color.offDim : Theme.color.fg
+        fillColor: Osd.muted ? mutedColor : Theme.color.fg
       }
 
       Label {

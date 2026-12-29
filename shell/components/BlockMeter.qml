@@ -55,6 +55,9 @@ Item {
   property bool animated: Theme.motion.enabled
   // color of a full block (empty is always color.border); muted panels pass fgSubtle
   property color fillColor: Theme.color.fg
+  // the fillColor of a muted one: a smooth fill needs more distance from the track than the blocks'
+  // two patterns do
+  readonly property color mutedColor: smooth ? Theme.color.offMuted : Theme.color.offDim
   // scale of the window this meter is on. The window's devicePixelRatio is the real
   // (fractional) one; Screen.devicePixelRatio is the rounded output scale (2 at 1.5).
   property real screenScale: QsWindow.window ? QsWindow.window.devicePixelRatio : Screen.devicePixelRatio
