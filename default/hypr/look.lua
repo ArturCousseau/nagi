@@ -62,13 +62,20 @@ if own then
   if not text or text == "" then theme = root .. "/themes/nagi-shizuka/theme.json"; text = nil end
 end
 local tokens = text or read(theme) or ""
+
+-- the text from a top-level key on ("": not there): a plain search, so a pattern never runs over
+-- the whole theme (it took ten times longer)
+local function from(key)
+  local at = tokens:find('\n  "' .. key .. '"', 1, true) or tokens:find('"' .. key .. '"', 1, true)
+  return at and tokens:sub(at) or ""
+end
 local colors = tokens:match('"color"%s*:%s*(%b{})') or ""
 
 -- A theme of Nagi's with a list of accents: the chosen one's color, else the first's. Read here,
 -- so a login in one starts no node; `resolve` gives a user's theme with it already in
 local accent
 if not own then
-  local want, list = accent_id(id), tokens:match('"accents"%s*:%s*(%b[])') or ""
+  local want, list = accent_id(id), from("accents"):match('^%s*"accents"%s*:%s*(%b[])') or ""
   for entry in list:gmatch("%b{}") do
     local active = entry:match('"active"%s*:%s*("#%x+")')
     if active and (not accent or entry:match('"id"%s*:%s*"([^"]*)"') == want) then accent = '"active": ' .. active end
@@ -87,7 +94,7 @@ local function color(name)
 end
 
 -- The theme's `window` group. Nagi's two: a 1 px border, square, opaque, no blur
-local group = tokens:match('"window"%s*:%s*(%b{})') or ""
+local group = from("window"):match('^%s*"window"%s*:%s*(%b{})') or ""
 local function window(name, fallback)
   return tonumber(group:match('"' .. name .. '"%s*:%s*(-?[%d%.]+)')) or fallback
 end
