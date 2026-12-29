@@ -116,7 +116,9 @@
     "launcherRegrab": 300,
     "launcherUndo": 5000,
     "captureHide": 60,
-    "captureSettle": 400
+    "captureSettle": 400,
+    "shellSettle": 150,
+    "wallpaperIn": 200
   },
   "panel": {
     "width": 280,

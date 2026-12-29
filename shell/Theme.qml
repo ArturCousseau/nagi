@@ -561,6 +561,9 @@ Singleton {
     readonly property int launcherUndo: root._num("motion", "launcherUndo")
     readonly property int captureHide: root._num("motion", "captureHide")
     readonly property int captureSettle: root._num("motion", "captureSettle")
+    // a restarted shell (services/Startup.qml): what it holds to show whole, its wallpaper
+    readonly property int shellSettle: root._num("motion", "shellSettle")
+    readonly property int wallpaperIn: root._num("motion", "wallpaperIn")
   }
 
   // idle (shell/idle): how dark the dim layer makes the screens (color.scrim)

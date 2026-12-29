@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import qs
 import qs.applets
 import qs.components
+import qs.services
 
 // Top bar, one per screen. Applets come from BarConfig (bar.json):
 //   left:   凪 (the system applet) │ <left applets>
@@ -34,6 +35,12 @@ PanelWindow {
     right: true
   }
   implicitHeight: Theme.size.bar
+  // The space is asked for together with the first picture: once Hyprland has given the window
+  // its width, before anything is drawn. Asked for when the window is made, it would be given
+  // at once and with no event, on top of what is kept for a shell that restarted
+  // (default/hypr/space.lua), and the windows would shrink twice. The dock does the same
+  exclusionMode: ExclusionMode.Normal
+  exclusiveZone: width !== implicitWidth ? Theme.size.bar : 0
   color: Theme.color.bgAlt
 
   WlrLayershell.namespace: "nagi-bar"
@@ -174,6 +181,8 @@ PanelWindow {
   // ------------------------------------------------------------ right
 
   Row {
+    // after a restart: shown whole, the system's state read (Startup)
+    opacity: Startup.holding ? 0 : 1
     anchors.right: parent.right
     anchors.rightMargin: Theme.bar.edge
     anchors.verticalCenter: parent.verticalCenter

@@ -27,8 +27,15 @@ ShellRoot {
   id: root
 
   Variants {
+    id: bars
     model: Quickshell.screens
     Bar {}
+  }
+
+  Binding {
+    target: Startup
+    property: "barShown"
+    value: bars.instances.some(b => b.backingWindowVisible)
   }
 
   // the wallpaper (shell/wallpaper), one per screen. Only in a session of Nagi's own
@@ -45,11 +52,14 @@ ShellRoot {
     model: Identify.ports.length ? Quickshell.screens : []
     IdentifyWindow {}
   }
-  ConfirmDialog {}
-  PowerMenu {}
-  LauncherWindow {}
-  AltTabWindow {}
-  OverviewWindow {}
+  // The windows that only open when asked for are read after the bar is on the screen: a start
+  // is then some 90 ms shorter. Their state (Launcher, AltTab…) is there from the start, so one
+  // asked for in between opens as soon as it is read
+  LazyLoader { loading: Startup.settled; source: "dialogs/ConfirmDialog.qml" }
+  LazyLoader { loading: Startup.settled; source: "dialogs/PowerMenu.qml" }
+  LazyLoader { loading: Startup.settled; source: "launcher/LauncherWindow.qml" }
+  LazyLoader { loading: Startup.settled; source: "windows/AltTabWindow.qml" }
+  LazyLoader { loading: Startup.settled; source: "overview/OverviewWindow.qml" }
   // the capture selection layer (shell/capture), one per monitor while open
   Variants {
     model: Capture.open ? Quickshell.screens : []

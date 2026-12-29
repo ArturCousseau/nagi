@@ -26,7 +26,7 @@ nagi_path = here:match("^(.*)/default/hypr$") or (here .. "/../..")
 -- DEFAULTS
 -- ════════════════════════════════════════════════════════════════════════
 
-for _, name in ipairs({ "env", "monitors", "displays", "input", "look", "animations", "windows", "bindings", "autostart" }) do
+for _, name in ipairs({ "space", "env", "monitors", "displays", "input", "look", "animations", "windows", "bindings", "autostart" }) do
   dofile(nagi_path .. "/default/hypr/" .. name .. ".lua")
 end
 

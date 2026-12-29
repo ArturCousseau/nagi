@@ -124,7 +124,8 @@ PanelWindow {
   anchors.right: true
   implicitHeight: headroom + restHeight
   exclusionMode: mode === "off" ? ExclusionMode.Normal : ExclusionMode.Ignore
-  exclusiveZone: Autohide.exclusiveZone(mode, restHeight)
+  // with the first picture (Bar.qml says why)
+  exclusiveZone: width !== implicitWidth ? Autohide.exclusiveZone(mode, restHeight) : 0
   // the card while shown (magnify: and what grows above it); only the reveal strip while
   // hidden (clicks go through the rest)
   mask: Region {
@@ -190,6 +191,8 @@ PanelWindow {
   Item {
     id: whole
     anchors.fill: parent
+    // after a restart: shown whole, its icons read (Startup)
+    opacity: Startup.holding ? 0 : 1
 
     HoverHandler { id: windowHover }
 

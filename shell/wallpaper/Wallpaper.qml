@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs
 import qs.components
+import qs.services
 import "js/source.js" as Source
 
 // What is behind the windows on one screen: color.bg, and over it Settings.wallpaper
@@ -36,13 +37,30 @@ PanelWindow {
   readonly property string source: Source.url(Source.sized(Settings.wallpaper, pixels.width, pixels.height),
                                               Quickshell.env("HOME"))
 
+  // the shell came back (Startup): the first picture fades in over the colour that stood in
+  // for it
+  property bool drawn: false
+  NumberAnimation {
+    id: fadeIn
+    target: picture
+    property: "opacity"
+    from: 0
+    to: 1
+    duration: Theme.motion.wallpaperIn
+  }
+
   Image {
+    id: picture
     anchors.fill: parent
     source: win.source
     fillMode: Image.PreserveAspectCrop
     // decoded at the screen's pixels, not the file's
     sourceSize: win.pixels
     asynchronous: true
-    onStatusChanged: if (status === Image.Error) console.warn("wallpaper: can't read " + Settings.wallpaper)
+    onStatusChanged: {
+      if (status === Image.Error) console.warn("wallpaper: can't read " + Settings.wallpaper)
+      else if (status === Image.Ready && Startup.again && !win.drawn && Theme.motion.enabled) fadeIn.start()
+      if (status === Image.Ready) win.drawn = true
+    }
   }
 }
