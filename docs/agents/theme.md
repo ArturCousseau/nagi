@@ -20,13 +20,26 @@ nagi theme set my-green                       # or Settings › Appearance, or S
 }
 ```
 
-- Saving the file changes the shell at once (window borders: at the next `nagi theme set` or
+- `new` writes the main colors, `scheme`, `window` and the source's `accents`: a short file that shows where each is.
+- Saving the file changes the shell at once (Hyprland's borders and windows, GTK and Qt: at the next `nagi theme set` or
   Hyprland reload, as with Nagi's themes).
 - `base` missing: `nagi-shizuka`. `name` missing: the folder's name. Any token of `theme.json`
   (`tokens.md`) can be changed, group by group. Colors are `#rrggbb` or `#aarrggbb`.
 - A color left out follows the one it belongs to when that one is set (47d, `FOLLOWS` in `themes.js`): `raised`
   the `surface`, `item` and `label` the `fg`, the greys (`fgMuted`, `fgSubtle`, `off`…) between `fg` and
   `bgAlt`, `line` the `border`, `activeText` the `active`… So a file with only the main colors, light or dark, is legible.
+- **`scheme`** (53a): `"dark"` or `"light"`; missing, the base's. A light theme over a dark base: `themes.js` `turn` makes what
+  the file leaves out read on its background (`warning`, `charging`, `danger*`, `off`, `tint*`: darker, same hue), the overview's
+  cover light and puts `lock.veil` over the lock's picture. GTK and Qt go light with it.
+- **`accents`** (53a): `[{ "id", "name", "active", "activeText"?, "activeFg"? }]`, the first the default. What is left out is made
+  legible. `nagi theme accent list|get|set`, Settings › Appearance › Accent; kept per theme in `settings.json`
+  `appearance.accents`. One that is gone: the default, with a warning. No list (Nagi's two): nothing is offered. A file that
+  sets `color.active` and no list drops its base's.
+- **`window`** (53a): Hyprland's windows, with limits (`tokens.md`); outside them, the base's value. After an edit: `nagi theme
+  set <id>` again (it reloads Hyprland and writes GTK and Qt).
+- **Danger isn't the accent**: a file that changes only `active` keeps the base's `danger`.
+- `nagi theme check`: errors (a value not used) and warnings (`level` in `--json`: it works, but text under 4.5:1, a colored word
+  or mark under 3:1, a background that isn't what `scheme` says). `nagi doctor` repeats both.
 - `wallpaper`: a name of Nagi's (`nagi-sun-akane`) or a png / jpg / webp inside the theme's
   folder.
 - A folder named as a theme of Nagi's is ignored. Broken (not JSON, a bad color, a value of the
@@ -87,25 +100,27 @@ Gruvbox Plus only, with no root and no script: a user theme **`Nagi-Gruvbox`** i
 **What Nagi themes (rule, 40b2):** the toolkits (GTK 3 and 4, Qt). **Never an individual app**
 (Ghostty, Vicinae, a browser, an editor, any other): each keeps its own theme. No target, token or Settings row for one.
 
-`bin/nagi-theme-apps.mjs`. One source: `themes/nagi-shizuka/theme.json` (`color.*` and `ansi.*`). No color is written
-in the code. `nagi theme apps` generates and applies; `--reset` takes out; `status [--json|--line]` reads.
+`bin/nagi-theme-apps.mjs`. One source: the theme in use, over its base and with its accent (`color.*`, `ansi.*`, `scheme`; 53a, before
+it was always Shizuka). No color is written in the code. **`nagi theme set` and `accent set` write it again** (`refreshApps`) only
+where it was applied and is still as we left it; never applied, `--reset`, or a line the user changed or took out: left alone. `nagi theme apps` generates and applies; `--reset` takes out; `status [--json|--line]` reads.
 
 | Target | Generated | The user's file gets |
 |---|---|---|
-| GTK 3 | `~/.config/gtk-3.0/nagi.css` | `@import` at the top of `gtk.css`; `gtk-theme(-name)=adw-gtk3-dark` |
-| GTK 4 | `~/.config/gtk-4.0/nagi.css` (named colors and libadwaita's variables) | `@import` at the top of `gtk.css`; `color-scheme prefer-dark` |
+| GTK 3 | `~/.config/gtk-3.0/nagi.css` | `@import` at the top of `gtk.css`; `gtk-theme(-name)=adw-gtk3-dark`, or `adw-gtk3` (light; the same package) |
+| GTK 4 | `~/.config/gtk-4.0/nagi.css` (named colors and libadwaita's variables) | `@import` at the top of `gtk.css`; `color-scheme prefer-dark` or `prefer-light` |
 | Qt | `~/.config/qt6ct/colors/nagi.conf` | `color_scheme_path`, `custom_palette=true` in `qt6ct.conf` |
 
 - Beside each app on purpose: the include is relative, so a config kept in a dotfiles repo gets no machine path.
 - Every generated file starts with `gerado por nagi theme apps — não edite`; a file without it is never replaced
   (`blocked`).
 - `theme.json` `apps.edits` records exactly what was inserted or replaced: `--reset` gives the user's files back
-  byte for byte. What the user changed since stays.
+  byte for byte, however many themes came between: a new value over our own keeps the record of the user's. What the user
+  changed since stays.
 - Writes go **through links**: a config kept in `~/dotfiles` stays a link, the line shows there as a change.
 - **40b's Ghostty theme is taken out** by `apps` and `apps --reset`: `~/.config/ghostty/nagi-theme` (only with
   Nagi's header) and the `config-file = ?nagi-theme` line, byte for byte with the record. A `nagi-theme` of the
   user's own (no header, no record) stays, and so does its line.
-- Accent, destructive and error are `color.active` (the stamp red, the only one).
+- Accent and selection are `color.active`; destructive and error `color.danger`. A color with alpha is laid over `bg`.
 - **Vicinae's theme is taken out** the same way (47a; Nagi themed it until then): `vicinae/themes/nagi.toml`,
   `vicinae/nagi-theme.json` and the entry in `imports` of its `settings.json`. A `settings.json` that is a
   link isn't written: the command names the entry to take out by hand.
@@ -146,7 +161,7 @@ and never copies, moves or deletes a picture.
 
 ## Tests
 
-`tests/theme/icons.test.mjs` (a small fake Gruvbox), `tests/theme/apps.test.mjs` (hashes there and back; 40b's
+`tests/theme/icons.test.mjs` (a small fake Gruvbox), `tests/theme/accent.test.mjs` (accents, scheme, windows, check, new; the light themes of `tests/visual/themes`), `tests/theme/apps.test.mjs` (hashes there and back, through many switches; 40b's
 Ghostty theme taken out), `tests/system/wallpaper.test.mjs`, `tests/theme/wallpapers.test.mjs` (the renderer). Fake gsettings
 (`tests/fake-bin`), `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `NAGI_CONFIG_DIR` and `HOME` temporary;
 `NAGI_THEME_FILE` for other tokens. Never the real gsettings, qt6ct, gtk.css, Ghostty or Vicinae.

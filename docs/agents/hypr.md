@@ -43,7 +43,7 @@ that alone). `hyprland.lua` notes when it was read (`nagi_loaded`); `nagi doctor
 | `monitors.lua` | any screen preferred / auto; then `hyprmoncfg-monitors.lua` if there |
 | `displays.lua` | where workspaces go (tasks 41b, 47c, `monitors.md`): keeps the main ones on the main display and the others with a monitor on theirs, else on the next monitor; keeps the focus through a monitor change; the first focus at login |
 | `input.lua` | neutral defaults (layout `us`) of the options the Input page shows; `misc.middle_click_paste = false` (35b: the middle button pastes nothing, selecting still fills the primary selection; Settings › Input turns it on; `nagi doctor` says so when it is on) |
-| `look.lua` | gaps, native borders (active = theme `color.active`, read from the active theme's `theme.json`, `appearance.theme` of settings.json; `nagi theme set` reloads; missing: magenta), layout, `decoration`, `misc`, `ecosystem` |
+| `look.lua` | the theme's windows ("The theme's windows", below), native borders (active = theme `color.active` or its accent, read from the active theme's `theme.json`, `appearance.theme` of settings.json; `nagi theme set` reloads; missing: magenta), layout, `decoration`, `misc`, `ecosystem` |
 | `animations.lua` | animations (the shell's layers fade in and out with them, some 200 ms; the `selection` layer doesn't), the minimize fade rule (`windows.md`); nested's default mode loads it too |
 | `windows.lua` | window rules (the settings window, the installers' terminal and the floating TUIs float); nested's default mode loads it too |
 | `bindings.lua` | every bind, each with a `description`; each action Nagi has is a `nagi` command |
@@ -126,6 +126,18 @@ keysym (`SUPER + 1`) so they show.
 
 Commands the binds use that exist for them: `nagi launch terminal|browser|files|editor|apps`,
 `nagi media play-pause|next|previous` (MPRIS over `busctl`), `nagi record toggle`.
+
+## The theme's windows (53a)
+
+`look.lua` reads the `window` group of the theme in use (`tokens.md`); `nagi theme set` and `accent set` reload.
+
+- A theme of Nagi's: read in Lua (its accents too), no process, so the login waits for nothing. A user's: `nagi theme resolve`
+  (one node, some 60 ms). Broken, gone or without the group: Nagi's values.
+- `user.lua` and the Settings pages load later and win: a `rounding` in `user.lua` hides the theme's.
+- `blur` is one number: `size` is it, `passes` 1, 2 from 4, 3 from 7.
+- `fullscreen_opacity` is 1, and the settings and camera windows are always whole (`nagi-opaque`). That rule is in `look.lua`,
+  before `animations.lua`: the last opacity rule wins, and the minimize fade (`0 override`) must.
+- `space.lua` reads the gaps from Hyprland, so any `gapsOut` is kept through a shell restart.
 
 ## Testing
 

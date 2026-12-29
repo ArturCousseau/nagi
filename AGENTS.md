@@ -82,12 +82,14 @@ Full wording and reasons: `docs/agents/safety.md`.
 ## Code rules (always)
 
 - Colors, fonts, sizes, radius, spacing and durations: only in `themes/<name>/theme.json`,
-  through `Theme`. No literals in QML. Missing theme value: `magenta` and a warning.
+  through `Theme`. No literals in QML, and nothing that takes a dark background for granted (`scheme`). Missing theme value: `magenta` and a warning.
 - All text uses `components/Label.qml`, never a bare `Text`.
 - UI text in English; the bar's and greeter's date capitalized (`Sat 5 Dec  14:00`, `en_US`).
 - Keybinds: the defaults use SUPER. **HYPR** (`CTRL + ALT + SUPER` on one key) is only the
   optional scheme, `nagi keys scheme hyper`: no default may need it.
-- Stamp red (`color.active`) is the only "active" color; nothing else is red.
+- One "active" color per theme (`color.active`, or the accent chosen; stamp red in Nagi's two): selected, on, today, unread,
+  focus. **Danger is always apart** (`color.danger*`): deletes or ends, refused, error, critical, urgent, low battery, recording.
+  Never one for the other, even where a theme gives both the same red.
 - Kanji is decoration only, with one exception: the workspace labels, kanji by default (一, 二…;
   `workspaces.style`: `numbers` and `custom` are the others). "Empty" style: no borders on panels.
 - Nagi themes the toolkits (GTK 3/4, Qt), nothing else: an individual app

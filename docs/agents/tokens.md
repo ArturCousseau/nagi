@@ -133,7 +133,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `notification.bodyLines` | 3 | body lines before it elides (markup kept: b, i, a) |
 | `notification.closeSize` | 10 | the × icon (`fgMuted`, hover `fg`) |
 | `notification.progressHeight` | 2 | time bar at the card's bottom edge: track `border`, fill `fg` that shrinks; hover pauses it. Not on critical |
-| `notification.markSize` | 7 | critical: stamp square before "stays until dismissed" (`active`, `size.textSmall`) |
+| `notification.markSize` | 7 | critical: stamp square before "stays until dismissed" (`danger`, `size.textSmall`) |
 | `notification.moreHeight` | 28 | the "+N" row under the stack (`bgAlt`, `font.display`, `fgMuted`): N waiting |
 | `notification.maxVisible` | 3 | cards shown at once, newest on top; the rest wait (first in, first out). A critical one jumps the queue: it comes in on top at once and the oldest shown non-critical card goes back to the front of the queue, its time frozen. All shown critical: it waits ahead of the non-critical ones |
 | `notification.timeout` | 6000 ms | a normal/low toast's time; the app's own expire timeout wins when > 0. Critical: no timeout |
@@ -203,7 +203,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `motion.captureSettle` | 400 | ms after a workspace switch before a capture shoots or freezes (the slide, `default/hypr/animations.lua`, is 350) |
 | `motion.shellSettle` | 150 | ms after a restarted shell's first bar (`Startup`): then the dock and the right of the bar show, whole, and the launcher, the overview… are read |
 | `motion.wallpaperIn` | 200 | a restarted shell's wallpaper fading in over `bg`. `motion.enabled` false: at once |
-| `recording.chipPaddingX` / `chipGap` / `markSize` | 6 / 7 / 7 | the recording chip on the bar (26c): `size.chip` tall, `surface` (panel open: `surfaceAlt`), the stamp square (`active`; paused `off`) and the time (`font.display` `size.text`) |
+| `recording.chipPaddingX` / `chipGap` / `markSize` | 6 / 7 / 7 | the recording chip on the bar (26c): `size.chip` tall, `surface` (panel open: `surfaceAlt`), the stamp square (`danger`; paused `off`) and the time (`font.display` `size.text`) |
 | `recording.panelWidth` / `timeSize` / `timeGap` | 360 / 44 / 10 | its panel: wider than `panel.width` (the canvas); the time (`font.display`), the file's size (`textSmall` `fgSubtle`) this far after it, on its baseline |
 | `recording.poll` | 1000 | ms between reads of `record.json` and checks of the recorder (also the clock's tick) |
 | `settings.width` / `height` / `minWidth` / `minHeight` / `screenMargin` | 1040 / 820 / 760 / 480 / 12 | the settings window (46a; `a` · `b` below: Shizuka · Akane): the size it opens at, smallest it can be made, least space to the free area's edges. Background `bg` |
@@ -270,6 +270,25 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `launcher.heroInset` / `heroHeight` / `heroSize` / `heroMinSize` / `heroLabelSize` / `heroNoteSize` / `heroArrowSize` | 18 → 0 / 132 → 150 / 28 → 40 / 18 / 13 / 12 / 14 | a `hero` row (Math's answer, `LauncherHero`): the box (`bg`, a `line` down its middle), the value in the display font (`fgStrong`, its unit `fgMuted`), smaller when long down to `heroMinSize`, then wrapped, the label under it and the note under the box (`off`), the arrow |
 | `color.raised` | `#24283b` / `#171823` | the launcher's ctrl K panel |
 | `color.keyTop` / `keyBottom` / `sheen` | Akane `#2c2e40` / `#1a1b27` / `#38c0caf5` (Shizuka: not drawn) | layout.launcher akane: a key cap (gradient top → bottom) and its light top edge |
+
+## Danger, scheme, accents and windows (53a)
+
+| Token | Shizuka / Akane | Use |
+|---|---|---|
+| `color.danger` / `dangerText` / `dangerFg` | = `active` / `activeText` / `activeFg` | a button that deletes or ends (border, text), × that forgets (hover), a wrong password and an error of PAM, a critical notification (ring, glow, title, stamp), an urgent workspace, a low battery, the recording chip's mark. `dangerFg`: text on a fill of it (GTK) |
+| `scheme` (top level) | `dark` | `dark` or `light`. `Theme.scheme` |
+| `accents` (top level) | none | the accents a theme offers (`theme.md`); `Theme.accented` puts the chosen one over `color.active*` |
+| `color.backdrop` | `#000000` | the overview's cover, at `overview.scrimOpacity`; its text is the theme's, so a light theme's is light |
+| `color.scrim` | `#000000` | behind dialogs, alt-tab, the capture, the idle dim: dark in every scheme |
+| `color.scrimText` / `scrimValueTop` / `scrimValueBottom` | `#9aa5ce` / `#a9b1d6`; the gradient of `valueTop` / `valueBottom` | what is written on the scrim itself: the capture's hints, Akane's "W × H" |
+| `lock.veil` | 0 | how much of `color.bg` goes over the lock screen's picture (0–1) |
+| `window.border` / `radius` | 1 / 0 | Hyprland's border and corners, px (0–10, 0–30) |
+| `window.gapsIn` / `gapsOut` | 4 / 8 | on each side of a window (two side by side: twice), and to the screen's edge (0–50, 0–100) |
+| `window.opacity` / `inactiveOpacity` | 1 / 1 | the focused window, the others (0.5–1, 0.3–1); never in fullscreen, Settings or the camera window |
+| `window.blur` | 0 | behind a see-through window: 0 none, 1–10 |
+
+Limits: `WINDOW` in `shell/js/themes.js`; the reader: `default/hypr/look.lua` (`hypr.md`).
+A piece that writes on a picture or a scrim uses these, never `fg*` (dark in a light theme).
 
 ## Themes and layout tokens
 
@@ -408,8 +427,8 @@ arrangement still Shizuka's (to be redone): the launcher (Nagi menu) and Setting
 
 - **All text uses the Label component; never a bare Text.** (`shell/components/Label.qml`;
   check: `rg -n '\bText\s*\{' shell/ applets/` finds only `Label.qml`.)
-- **Stamp red is the only "active" color**: current workspace, selected item, dock focus,
-  new notification, critical, low battery, active window border. Nothing else is red.
+- **One "active" color per theme** (`color.active`; stamp red in Nagi's two, or the accent chosen): current workspace, selected
+  item, on, today, unread, focus, active window border. **Danger is apart** (53a, `color.danger*`), whatever the accent.
 - **UI text is in English.** The date is capitalized: `Sat 5 Dec  14:00` on the bar, the
   greeter and the lock screen (force `en_US` locale).
 - **Kanji is decoration only** (but the workspace labels, `workspaces.style`), never the only way to understand something. Panel titles
