@@ -124,7 +124,8 @@ Singleton {
 
   // DesktopEntries scans the application folders on first use, in the background: touch it
   // at startup so the lookups below find the entries when the dialog opens
-  readonly property int _desktopEntries: DesktopEntries.applications.values.length
+  // (var: at a live reload the old generation reads it once more and gets undefined)
+  readonly property var _desktopEntries: DesktopEntries.applications.values.length
 
   // unique apps of the open windows, named from their desktop entry when there is one
   function _openApps() {
