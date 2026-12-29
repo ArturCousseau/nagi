@@ -173,7 +173,7 @@ unknown mode are a `nagi doctor` warning (`app-modes`).
 **The rules.** The whole class, any capitals, escaped. `match.float = false` in each: it is asked
 before the rules act, so a window Hyprland floats by itself (a parent, a fixed size) matches neither
 `float` nor `tile`: dialogs keep their size and place, and **an app of fixed size can't be tiled**.
-`float`: centred, the size the app asks for, at least 480×320, at most the monitor less 80×120
+`float`: centred, the size the app asks for, at least 360×240, at most the monitor less 80×120
 (`size` in the file instead, under the same cap), with `persistent_size` (Hyprland remembers the size by
 class and title, **in memory**: until the session ends).
 

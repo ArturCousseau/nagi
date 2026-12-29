@@ -11,8 +11,8 @@ var MODES = ["float", "tile"]
 var OWN = ["nagi-settings", "org.nagi.terminal", "nagi-camera"]
 var TUI_FLOAT = "org.nagi.tui.float."
 // floating, in logical pixels: never under this, and this much of the monitor left free
-var MIN_WIDTH = 480
-var MIN_HEIGHT = 320
+var MIN_WIDTH = 360
+var MIN_HEIGHT = 240
 var MARGIN_WIDTH = 80
 var MARGIN_HEIGHT = 120
 

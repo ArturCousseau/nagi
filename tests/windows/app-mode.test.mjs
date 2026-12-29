@@ -40,6 +40,8 @@ test("the rules: whole class, escaped, dialogs out, nothing becomes code", () =>
   const odd = 'a.b "c" ]]) os.exit() --\\'
   const lua = M.lua([{ mode: "float", size: "", classes: [odd] }, { mode: "tile", size: "", classes: ["x", "X"] }], "f\n.json")
   assert.ok(lua.includes("float = false"))
+  // the size the app asks for, between 360×240 and the monitor less 80×120
+  assert.ok(lua.includes('"max(min(window_w,monitor_w-80),360)", "max(min(window_h,monitor_h-120),240)"'), lua)
   assert.ok(lua.includes("(?i)^(x)$"), lua)
   assert.equal(lua.split("\n").filter(l => l.startsWith("hl.window_rule(")).length, 3)
   // the class is inside one Lua string: what runs is three calls and nothing else
