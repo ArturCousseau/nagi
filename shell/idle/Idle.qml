@@ -146,6 +146,7 @@ Singleton {
     respectInhibitors: false
     onIsIdleChanged: {
       root.idleSince = isIdle ? Date.now() - 1000 : 0
+      root._screensOn()
       root._updateWaylandInhibited()
     }
   }
@@ -221,15 +222,41 @@ Singleton {
         console.info(tag + ": screens off (" + root.idleSeconds() + " s idle)")
         root._dpms("off")
         root.screenOff = true
-      } else if (root.screenOff) {
-        console.info(tag + ": screens on")
-        root._dpms("on")
-        root.screenOff = false
+      } else {
+        root._screensOn()
       }
     } else if (name === "suspend") {
       if (!idle) return
       console.info(tag + ": nagi system suspend (" + root.idleSeconds() + " s idle)")
       if (!suspendProc.running) suspendProc.running = true
+    }
+  }
+
+  // The screens come back with the person (`activity`), or when no stage counts any more. The
+  // stage's own end isn't enough: Hyprland starts every notification that obeys inhibitors
+  // again when the focus changes, and locking changes it, so a lock in the same second as the
+  // screens going off turned them on
+  function _screensOn() {
+    if (!root.screenOff || offStage.isIdle) return
+    if (activity.isIdle && !root.manual && !root.recording) return
+    console.info("idle: screenOff off: screens on")
+    root.screenOff = false
+    root._dpms("on")
+  }
+
+  // a shell that came back while the screens were off finds them so: it is the one that turns
+  // them on again
+  Process {
+    running: Startup.again
+    command: ["hyprctl", "monitors", "-j"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        let off = false
+        try { off = JSON.parse(text).some(m => m.dpmsStatus === false) } catch (e) { return }
+        if (!off) return
+        console.info("idle: the screens were off already")
+        root.screenOff = true
+      }
     }
   }
 
