@@ -197,3 +197,10 @@ overview, window thumbnails or captures, layer windows after a monitor scale cha
   monitor's scale differ from the window's (`scale:` log line). `nagi monitor scale-changed`
   (IPC `scaleRefresh`) reads at once: call it after changing a scale. A panel or menu open
   on the bar or dock closes when it maps again.
+
+## Floating or tiling per app
+
+The choice of how an app opens (`nagi app mode`, the launcher's ctrl T) is Hyprland window rules:
+`hypr.md`, "Floating or tiling per app". `SUPER + T` stays for the open window only and is not
+remembered. The shell (`services/AppModes.qml`) reads the choices for the launcher and records a
+chosen app's new window class; the rules work with the shell stopped.

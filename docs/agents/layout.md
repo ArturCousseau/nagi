@@ -73,6 +73,7 @@ bin/                     # nagi-* (the real product); nagi-logind: Idle's logind
                          #   nagi-extra-applets.mjs: the extra applets' commands (extra-applets.md)
                          #   nagi-theme*.mjs: `nagi theme icons|apps|wallpaper` (theme.md); default/wallpapers/
                          #   nagi-keys.mjs: `nagi keys` (services/js/keys.js)
+                         #   nagi-app-mode.mjs: `nagi app mode` (services/js/appmodes.js, hypr.md)
                          #   nagi-launcher.mjs: `nagi launcher ext|shortcuts|config`; nagi-launcher-run: an
                          #   extension's secrets into its backend's env (launcher-extensions.md)
                          #   nagi-system.mjs: wifi, network, bluetooth, audio devices, power profile,

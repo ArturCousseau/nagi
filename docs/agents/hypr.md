@@ -19,9 +19,11 @@ Order:
 1. `env`, `monitors`, `displays`, `input`, `look`, `animations`, `windows`, `bindings`, `autostart`
 2. `~/.config/hypr/user.lua` (personal), if there: what the Settings pages don't cover
    (binds, rules)
-3. `<config>/hypr/settings.lua` (`nagi settings`), if there: **last, the pages always win**
+3. `<config>/hypr/app-modes.lua` (`nagi app mode`, "Floating or tiling per app" below), if there:
+   after `user.lua`, so a choice isn't undone by an older rule there
+4. `<config>/hypr/settings.lua` (`nagi settings`), if there: **last, the pages always win**
 
-2 and 3 run under `pcall`: an error prints a line, shows a Hyprland notification and stops
+2 to 4 run under `pcall`: an error prints a line, shows a Hyprland notification and stops
 only the rest of that file. `<config>` is `$NAGI_CONFIG_DIR`, else `~/.config/nagi`.
 `$NAGI_HYPR_USER_DIR` replaces `~/.config/hypr` (for `user.lua` and
 `hyprmoncfg-monitors.lua`): tests only.
@@ -45,7 +47,7 @@ that alone). `hyprland.lua` notes when it was read (`nagi_loaded`); `nagi doctor
 | `input.lua` | neutral defaults (layout `us`) of the options the Input page shows; `misc.middle_click_paste = false` (35b: the middle button pastes nothing, selecting still fills the primary selection; Settings › Input turns it on; `nagi doctor` says so when it is on) |
 | `look.lua` | the theme's windows ("The theme's windows", below), native borders (active = theme `color.active` or its accent, read from the active theme's `theme.json`, `appearance.theme` of settings.json; `nagi theme set` reloads; missing: magenta), layout, `decoration`, `misc`, `ecosystem` |
 | `animations.lua` | animations (the shell's layers fade in and out with them, some 200 ms; the `selection` layer doesn't), the minimize fade rule (`windows.md`); nested's default mode loads it too |
-| `windows.lua` | window rules (the settings window, the installers' terminal and the floating TUIs float); nested's default mode loads it too |
+| `windows.lua` | window rules (the settings window, the installers' terminal and the floating TUIs float), the dialog tag and `nagi_app_float` ("Floating or tiling per app"); nested's default mode loads it too |
 | `bindings.lua` | every bind, each with a `description`; each action Nagi has is a `nagi` command |
 | `autostart.lua` | the session's environment, the polkit agent, the shell, the clipboard, a check that `hyprmoncfgd` runs ("Session", below). Lock before sleep: `bin/nagi-logind`, a child of the shell |
 | `fallback.lua` | emergency config for the TTY, depends on nothing else: terminal, close, leave, workspaces 1–4 |
@@ -152,6 +154,41 @@ Dark by default (task 31): `env.lua` sets `QT_QPA_PLATFORMTHEME=qt6ct` (passed t
 systemd by `autostart.lua`, and set by `nagi shell run` without it); GTK comes from gsettings
 and `~/.config/gtk-*` (`install.md`). `input.accel_profile` is never set to `""`: Hyprland
 rejects it (`HYPR_UNSET_WHEN_EMPTY`, `shell/settings/js/values.js`).
+
+## Floating or tiling per app
+
+`auto` (no entry: the app, Hyprland or Nagi's rules decide), `float` or `tile`, per desktop id, in
+`<config>/app-modes.json`; format and logic in `shell/services/js/appmodes.js`:
+
+```json
+{ "apps": { "org.example.App": "float", "other": { "mode": "float", "size": "1000x700", "classes": ["Odd"] } },
+  "classes": { "a-window-with-no-desktop-file": "tile" } }
+```
+
+`bin/nagi-app-mode.mjs` (`nagi app mode|modes`, one writer at a time) writes `<config>/hypr/app-modes.lua`
+from it and reloads Hyprland. A hand edit: `nagi app modes apply` (the shell runs it when the file
+changes). A broken file changes nothing and nothing can be chosen until it is fixed; it and an
+unknown mode are a `nagi doctor` warning (`app-modes`).
+
+**The rules.** The whole class, any capitals, escaped. `match.float = false` in each: it is asked
+before the rules act, so a window Hyprland floats by itself (a parent, a fixed size) matches neither
+`float` nor `tile`: dialogs keep their size and place, and **an app of fixed size can't be tiled**.
+`float`: centred, the size the app asks for, at least 480×320, at most the monitor less 80×120
+(`size` in the file instead, under the same cap), with `persistent_size` (Hyprland remembers the size by
+class and title, **in memory**: until the session ends).
+
+**Which classes.** Open windows the entry owns, the learned ones, `StartupWMClass`, the desktop id; a web
+app with no `StartupWMClass`: the class Chromium gives its `--app` URL, and never a browser's. An entry
+owns a window only by its whole id or `StartupWMClass` (never a part of a name). Another listed app with
+one of the classes gets the same choice, and the command names it. `nagi app mode --active` takes the
+focused window's app and stores its class; no entry owns it: the id in the process's uwsm scope
+(`app-Hyprland-<id>-<hex>.scope`), if that app has no window under its own class; else the class alone.
+
+**Not offered:** `Terminal=true` (its window is the terminal's: `nagi install tui`) and Nagi's own
+windows. Nagi's floating TUIs are normally `float`, so their choice is `tile`.
+
+**Open windows** change at once, except full screen, maximized, minimized, pinned and, for `tile`, the
+dialogs (`windows.lua` tags them `nagi-dialog` as they open). Focus and workspace stay.
 
 ## The user's keys (46c)
 

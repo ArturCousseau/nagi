@@ -15,7 +15,8 @@ use or need Omarchy.
 - **nagi-shell**: everything Nagi needs to work. The interface (top bar and its applets,
   dock, launcher menu, alt-tab, overview, OSD, lock screen, settings, greeter, polkit agent),
   the theme and wallpapers, and the base: the installer, the Hyprland config, `nagi doctor`,
-  `nagi-update`, snapshots and the `nagi` CLI.
+  `nagi-update`, snapshots and the `nagi` CLI. Each app can be set to always open floating or tiled
+  (ctrl T on it in the launcher, or `nagi app mode`).
 - **nagi-extras**: everything optional, in [`extras/`](extras/README.md). The shell works
   without any extra; an extra may use the shell's commands, never the reverse.
   The extra bar applets (Docker, Tailscale, GitHub, LocalSend, Agents, Removable media) are

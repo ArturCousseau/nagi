@@ -86,6 +86,12 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
 `nagi greeter demo`: the login screen with a pretend greetd; `nagi greeter
 install|uninstall` only print the sudo command (`greeter.md`).
 
+## `nagi app mode`
+
+`nagi app mode <id> [float|tile|auto] [--size 1000x700]` (no mode: the choice and the classes used),
+`nagi app mode --active float|tile|auto` (the focused window's app), `nagi app modes [--json|apply]`
+(an uninstalled app's choice is kept and marked). `hypr.md`, "Floating or tiling per app".
+
 ## `nagi keys` (46c)
 
 `nagi keys [--json|--markdown [--defaults]|--caps <description>]` (the described binds) ·

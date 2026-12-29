@@ -231,6 +231,11 @@ Alias… `ctrl shift A` (commands and apps), Configure… `ctrl shift O`, Remove
 `ctrl shift X` (when it is kept). An action of the shell's own items with `last: true` comes after them, below a line
 of its own: an app's Uninstall… `ctrl shift U` (48b; `nagi remove app <id> --terminal`, which asks in its window, so no `confirm`). "Search for actions…" filters them all.
 
+An app also has **Always Float** / **Always Tile** (`ctrl T`, under Pin to Dock), named by what it will
+do (`services/AppModes.qml`, `hypr.md` "Floating or tiling per app"); not on `Terminal=true` apps or
+Nagi's own. The launcher stays open on the item and the footer says "Opens floating" / "Opens tiled"
+once `nagi app mode` has written it, else why it failed.
+
 **Keys**: ↑ ↓ move (round the ends; a grid: a row, and ← → a tile with an empty search) · ↵
 the first action · an action's key · ctrl K the panel (↑ ↓ ↵ and its search inside) · Tab or → at the end of the
 search goes into an item with `enter`, else Tab / shift Tab the filter · Backspace with an empty search, back · Esc: the panel, else back one
