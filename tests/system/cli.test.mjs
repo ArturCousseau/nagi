@@ -354,7 +354,8 @@ test("nagi settings set through the rows reaches the fake system", t => {
   ok(["settings", "set", "sound.outputVolume", "65"])
   ok(["settings", "set", "sound.inputMute", "on"])
   assert.deepEqual([state().audio.defaultSink, state().audio.sinks[1].volume, state().audio.sources[0].mute], ["test.sink.hdmi", 0.65, true])
-  no(["settings", "set", "sound.outputVolume", "63"], /not a step of 5/)
+  ok(["settings", "set", "sound.outputVolume", "63"])   // 53b: 1 % steps, as a smooth bar is dragged
+  no(["settings", "set", "sound.outputVolume", "63.5"], /not a step of 1 /)
   ok(["settings", "set", "power.profile", "performance"])
   assert.equal(state().power.active, "performance")
   ok(["settings", "set", "language.timezone", "UTC"])
