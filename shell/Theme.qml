@@ -53,7 +53,7 @@ Singleton {
   property string foundImage: ""
   property string foundLock: ""
   property int picks: 0          // bumped when the themes' folders change
-  onMadeChanged: root._checkTheme()
+  onMadeChanged: Qt.callLater(root._checkTheme)   // once: base, name and theme.json change one after the other
   readonly property string accentProblem: ok ? accented.problem : ""
   onAccentProblemChanged: if (accentProblem !== "") console.warn("Theme: " + root.name + ": " + accentProblem)
   readonly property string fallbackPath: themesDir + "_fallback/theme.json"
