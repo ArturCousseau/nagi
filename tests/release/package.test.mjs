@@ -77,6 +77,9 @@ test("nothing in it points at what stayed out", () => {
   const ref = /docs\/agents|nagi-dev\b|(?<![\w/.-])(\.\/)?(tests|dev)\/|AGENTS\.md|CLAUDE\.md|CONTRIBUTING\.md|wallpapers\/src|(?<![\w/.-])src\//
   // the full clone's own file, named by `nagi dev setup`
   const fine = l => l.includes("How to work on it: $dir/CONTRIBUTING.md")
+  // 54a: the kit's own AGENTS.md (and the clone's, where Oki starts), and the two files `nagi kit setup` writes for the user
+  const kit = (f, l) => f.startsWith("kit/") ? l.replaceAll("AGENTS.md", "")
+    : f === "bin/nagi" ? l.replace(/(\$NAGI_PATH\/kit|\$kit)\/AGENTS\.md|\$CONFIG_DIR\/(AGENTS|CLAUDE)\.md|"@AGENTS\.md"/g, "") : l
   const bad = []
   for (const f of walk(pkg)) {
     if (/\.(png|jpg|ttf|otf)$/.test(f) || f.endsWith("data.json")) continue
@@ -85,7 +88,7 @@ test("nothing in it points at what stayed out", () => {
       // Markdown: links to the repo on GitHub, whole; code: comments may stay
       const text = md ? line.replace(/\[[^\]]*\]\(https:\/\/github\.com\/ArturCousseau\/nagi\/(blob|tree)\/main\/[^)]*\)/g, "")
         : line.replace(/https:\/\/github\.com\/ArturCousseau\/nagi\/\S*/g, "")
-      if (ref.test(text) && (md || !/^\s*(#|\/\/|--|\*|\/\*)/.test(line)) && !fine(line)) bad.push(`${f}:${i + 1}: ${line.trim()}`)
+      if (ref.test(kit(f, text)) && (md || !/^\s*(#|\/\/|--|\*|\/\*)/.test(line)) && !fine(line)) bad.push(`${f}:${i + 1}: ${line.trim()}`)
     })
   }
   assert.deepEqual(bad, [])

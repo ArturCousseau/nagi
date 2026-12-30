@@ -66,6 +66,8 @@ default/wallpapers/README.md
 extras/README.md
 
 # the kit: how a person or an agent makes a theme (`nagi kit`)
+kit/AGENTS.md
+kit/themes.md
 
 # the brand
 branding/LICENSE

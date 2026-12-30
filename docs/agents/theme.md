@@ -1,4 +1,17 @@
-**Read when** the task touches the icon theme or folder color (`nagi theme icons`), the apps' colors (`nagi theme apps`), the wallpaper (`nagi theme wallpaper`), `theme.json`, or those rows of the Appearance page.
+**Read when** the task touches the kit (`kit/`, `nagi kit`), `nagi theme preview`, the icon theme or folder color (`nagi theme icons`), the apps' colors (`nagi theme apps`), the wallpaper (`nagi theme wallpaper`), `theme.json`, or those rows of the Appearance page.
+
+# The kit and the preview (54a)
+
+- `kit/` ships in the release: `kit/AGENTS.md` (for an agent, ≤ 80 lines) and `kit/themes.md` (the one guide, for both). Hama
+  (a theme in `~/.config/nagi/themes`) and Oki (code in `shell/`, guide still to come) are its names. **A new token, arrangement
+  value or screen a theme changes goes into `kit/themes.md` too**; `tests/kit/` checks its examples, names and commands.
+- `nagi kit` (where it is, a line for an agent) · `nagi kit setup` (`<config>/AGENTS.md` and `CLAUDE.md`, asks, never
+  overwrites; nothing on install) · `nagi kit preview [on|off|ask]` (`settings.json` `kit.preview`: only guides an agent).
+- `nagi theme preview <theme|folder|file.json>… [--out f.html] [--open]` (`bin/nagi-theme-preview.mjs`): one HTML file, no
+  network or script, each theme as `themes.js` resolves it with its accent. It draws in its own code, not QML: **a change to
+  how a drawn piece looks, or a new arrangement value (`LAYOUTS`), is made there too**; compare with nested shots
+  (`tests/visual/shots.sh`). Fonts are cut to the characters used (`bin/nagi-theme-font.mjs`; CFF and variable ones whole, up
+  to 4 MB). A theme's text is escaped; a font or picture that leads out of the theme's folder is not embedded.
 
 # Your own theme (task 47c)
 

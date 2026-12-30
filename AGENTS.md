@@ -119,6 +119,7 @@ themes/        theme.json: nagi-shizuka, nagi-akane, _fallback
 dev/           dev tooling: nagi-dev (the nested session, check, release build), test PAM and logind
 tests/         Node tests; fake-bin/, fake-system.mjs, fake-apps/: the fake system
 docs/          agents/ (area instructions), keys.md
+kit/           how a user or their agent makes a theme (shipped; docs/agents/theme.md)
 ```
 
 ## Testing
