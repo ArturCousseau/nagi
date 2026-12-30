@@ -280,6 +280,14 @@
 #   nagi theme set <id> [--json]                  switch the shell's theme live (appearance.theme of settings.json),
 #                                                 Hyprland's colors and windows, GTK and Qt if they have
 #                                                 Nagi's colors and, unless you chose one, the wallpaper
+#   nagi theme preview <theme|folder|file.json>… [--out <file.html>] [--open]
+#                                                 one HTML file that draws them side by side; a draft in
+#                                                 any folder will do, nothing is installed
+#   nagi kit                                      the kit for making your own theme, by hand or with an
+#                                                 agent: where it is and a line to paste into one
+#   nagi kit setup                                write ~/.config/nagi/AGENTS.md (and CLAUDE.md), which
+#                                                 point an agent at the kit; asks first, keeps what is there
+#   nagi kit preview [on|off|ask]                 whether an agent shows previews before making a theme
 #   nagi theme accent list|get [--json] | set <id> [--json]
 #                                                 the accent colors the theme in use offers (none: it has
 #                                                 one only); the choice is kept for each theme
@@ -4303,6 +4311,120 @@ cmd_dev() {
   echo "  How to work on it: $dir/CONTRIBUTING.md"
 }
 
+# ── the kit (kit/): how a person or an agent makes a theme ──
+# `preview` (settings.json kit.preview) only guides an agent: `nagi theme preview` always works.
+kit_preview() {
+  local v="" f
+  for f in "$NAGI_PATH/default/nagi/settings.json" "$CONFIG_DIR/settings.json"; do
+    [[ -f $f ]] || continue
+    v=$(jq -r --arg v "$v" '.kit.preview // $v' "$f" 2>/dev/null) || echo "nagi: kit: $f is not valid JSON: ignored" >&2
+  done
+  case $v in
+    on | off | ask) echo "$v" ;;
+    *) echo on ;;
+  esac
+}
+
+kit_preview_set() {
+  local file=$CONFIG_DIR/settings.json to tmp
+  settings_lock
+  mkdir -p "$CONFIG_DIR"
+  # through a link (a config kept in a dotfiles repo stays a link)
+  to=$(realpath -m -- "$file")
+  tmp=$(mktemp "${to%/*}/.settings.XXXXXX") || die "kit: can't write in ${to%/*}"
+  if ! jq --arg v "$1" '.kit.preview = $v' <<<"$(cat -- "$to" 2>/dev/null || echo '{}')" >"$tmp" 2>/dev/null || [[ ! -s $tmp ]]; then
+    rm -f -- "$tmp"
+    die "kit: $file is not valid JSON: fix it first"
+  fi
+  chmod 644 "$tmp"
+  [[ ! -e $to ]] || chmod --reference="$to" "$tmp"
+  mv -- "$tmp" "$to"
+}
+
+# the two files `nagi kit setup` writes
+kit_agents_text() {
+  cat <<TEXT
+# Nagi: instructions for agents
+
+This folder is the user's Nagi configuration. To change how Nagi looks, read
+$NAGI_PATH/kit/AGENTS.md first and follow it.
+
+## Never
+
+- Never edit Nagi's own files ($NAGI_PATH): a theme goes in $CONFIG_DIR/themes/.
+- Never run sudo or a package manager: give the user the command.
+- Never lock the screen, log out, restart, shut down or change monitors, Wi-Fi,
+  Bluetooth or audio.
+- Never ask for, type or store a password.
+- Never delete the user's files. Back up a file before you change it.
+TEXT
+}
+
+kit_setup() {
+  local agents=$CONFIG_DIR/AGENTS.md claude=$CONFIG_DIR/CLAUDE.md status=0 f
+  local -a make=()
+  for f in "$agents" "$claude"; do
+    if [[ -e $f || -L $f ]]; then echo "Kept as it is: $f"; else make+=("$f"); fi
+  done
+  ((${#make[@]})) || return 0
+  echo "To create:"
+  for f in "${make[@]}"; do
+    echo
+    echo "── $f"
+    if [[ $f == "$agents" ]]; then kit_agents_text; else echo "@AGENTS.md"; fi
+  done
+  echo
+  . "$NAGI_PATH/bin/nagi-ui.sh"
+  ui_confirm "Create?" Create || status=$?
+  if ((status)); then
+    ((status != UI_CANCELLED)) || echo "Nothing was done."
+    return "$status"
+  fi
+  mkdir -p "$CONFIG_DIR"
+  # noclobber: one that appeared while the question was open stays
+  for f in "${make[@]}"; do
+    (
+      set -o noclobber
+      if [[ $f == "$agents" ]]; then kit_agents_text >"$f"; else echo "@AGENTS.md" >"$f"; fi
+    ) || die "kit setup: can't create $f"
+    echo "Created $f"
+  done
+}
+
+cmd_kit() {
+  local usage_line="usage: nagi kit [setup] | preview [on|off|ask]" kit=$NAGI_PATH/kit
+  case ${1:-} in
+    '')
+      [[ -f $kit/AGENTS.md ]] || die "kit: no $kit"
+      cat <<TEXT
+The Nagi kit: $kit
+Covers themes: colors, fonts, the bar, windows, wallpaper and lock screen.
+  For you            $kit/themes.md
+  For an agent       $kit/AGENTS.md
+  Previews           $(kit_preview)   (nagi kit preview on|off|ask)
+
+Paste this into an agent:
+  Read $kit/AGENTS.md and follow it. I want to change how my Nagi looks.
+
+So that an agent started in $CONFIG_DIR finds it by itself: nagi kit setup
+TEXT
+      ;;
+    setup)
+      (($# == 1)) || die "$usage_line"
+      kit_setup ;;
+    preview)
+      need jq
+      case $#:${2:-} in
+        1:) kit_preview ;;
+        2:on | 2:off | 2:ask)
+          kit_preview_set "$2"
+          echo "$2" ;;
+        *) die "$usage_line" ;;
+      esac ;;
+    *) die "$usage_line" ;;
+  esac
+}
+
 cmd_about() {
   # tests, in the nested session only: a value that is the same in every checkout and machine
   if [[ ${NAGI_NESTED:-} == 1 && -n ${NAGI_TEST_ABOUT:-} && ${1:-} =~ ^(commit|quickshell|os|kernel|hyprland)$ ]]; then
@@ -4358,6 +4480,7 @@ main() {
     doctor) shift; exec "$NAGI_PATH/bin/nagi-doctor" "$@" ;;
     about) cmd_about "${2:-}" ;;
     dev) shift; cmd_dev "$@" ;;
+    kit) shift; cmd_kit "$@" ;;
     settings) shift; cmd_settings "$@" ;;
     launch) shift; cmd_launch "$@" ;;
     media) shift; cmd_media_any "$@" ;;

@@ -56,5 +56,8 @@
   },
   "update": {
     "dotfiles": ""
+  },
+  "kit": {
+    "preview": "on"
   }
 }
