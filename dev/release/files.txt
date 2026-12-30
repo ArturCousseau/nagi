@@ -40,7 +40,9 @@ bin/nagi-source.sh
 bin/nagi-steps.mjs
 bin/nagi-system.mjs
 bin/nagi-theme-apps.mjs
+bin/nagi-theme-font.mjs
 bin/nagi-theme-lib.mjs
+bin/nagi-theme-preview.mjs
 bin/nagi-theme-select.mjs
 bin/nagi-theme-user.mjs
 bin/nagi-theme-wallpaper.mjs
@@ -62,6 +64,8 @@ applets/README.md
 branding/README.md
 default/wallpapers/README.md
 extras/README.md
+
+# the kit: how a person or an agent makes a theme (`nagi kit`)
 
 # the brand
 branding/LICENSE

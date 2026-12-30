@@ -13,6 +13,7 @@ import { home, xdgConfig, xdgData, fail, print, run, readState, writeState, refu
 import { apps } from "./nagi-theme-apps.mjs"
 import { wallpaper } from "./nagi-theme-wallpaper.mjs"
 import { select } from "./nagi-theme-select.mjs"
+import { preview } from "./nagi-theme-preview.mjs"
 
 const GTK_FILES = ["gtk-3.0/settings.ini", "gtk-4.0/settings.ini"].map(f => path.join(xdgConfig, f))
 const QT_FILE = path.join(xdgConfig, "qt6ct/qt6ct.conf")
@@ -310,5 +311,6 @@ const [area, ...rest] = process.argv.slice(2)
 if (area === "icons") icons(rest)
 else if (area === "apps") apps(rest)
 else if (area === "wallpaper") await wallpaper(rest)
+else if (area === "preview") preview(rest)
 else if (["list", "get", "set", "new", "check", "resolve", "accent"].includes(area)) select([area, ...rest])
-else fail("usage: nagi theme list|get|set|new|check|accent | icons|apps|wallpaper …")
+else fail("usage: nagi theme list|get|set|new|check|accent|preview | icons|apps|wallpaper …")

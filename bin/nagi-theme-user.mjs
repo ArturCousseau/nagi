@@ -43,8 +43,12 @@ export function activeTheme() {
 // name (a theme of the user's: `fonts` too, as its file asks for them). The tokens have the colors of the accent chosen for that theme (none: its default)
 export function load(id) {
   const t = plain(id)
-  if (!t) return null
-  const made = rules.accented(t.tokens, rules.choiceOf(appearance(), id))
+  return t && withAccent(t)
+}
+
+// the tokens with the colors of the accent chosen for that theme's id (none: its default)
+export function withAccent(t) {
+  const made = rules.accented(t.tokens, rules.choiceOf(appearance(), t.id))
   return { ...t, tokens: made.tokens, accents: made.list, accent: made.id, problems: made.problem ? [...t.problems, made.problem] : t.problems }
 }
 
@@ -96,7 +100,13 @@ function plain(id) {
   }
   if (!isUser(id)) return null
   const dir = path.join(userDir, id)
-  const own = rules.readUser(read(path.join(dir, "theme.json")), isRepo)
+  return fromFile(id, dir, path.join(dir, "theme.json"))
+}
+
+// a theme of the user's from any folder over its base: the one in <config>/themes, or a draft
+// elsewhere (`nagi theme preview`). `broken`: the file gave no theme at all (the base alone)
+export function fromFile(id, dir, file) {
+  const own = rules.readUser(read(file), isRepo)
   const base = repoTheme(own.base) || repoTheme(rules.DEFAULT)
   const made = rules.combine(base, own.theme, id, dir)
   const tokens = made.tokens
@@ -120,7 +130,7 @@ function plain(id) {
     const family = fontFamily(made.fonts[role], dir, "font." + role, problems)
     if (family) tokens.font[role] = family
   }
-  return { id, user: true, base: own.base, tokens, fonts: made.fonts, problems: [...problems] }
+  return { id, user: true, base: own.base, tokens, fonts: made.fonts, dir, broken: !own.theme, problems: [...problems] }
 }
 
 // Nagi's first, then the user's: [{ value, label, user }]; and what is wrong with the folders
