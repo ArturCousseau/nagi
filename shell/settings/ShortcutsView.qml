@@ -17,12 +17,12 @@ FocusScope {
   id: root
 
   property string query: ""
-  property string at: "top:apps"       // the cursor's line, by its key: it stays when the list changes
+  property string at: "top:launcher"       // the cursor's line, by its key: it stays when the list changes
   property string cell: "keys"
 
   readonly property bool akane: Theme.layout.settings === "akane"
   readonly property bool narrow: width < Theme.settings.tableStackBelow
-  readonly property var groups: Table.tree(Shortcuts.rows, Shortcuts.inUse)
+  readonly property var groups: Shortcuts.loaded ? Table.tree(Shortcuts.rows, Shortcuts.inUse) : []   // all at once: the cursor starts at the top
   readonly property var shown: Table.lines(groups, Shortcuts.groups, query)
   readonly property var byKey: {
     const m = ({})
@@ -38,6 +38,7 @@ FocusScope {
 
   // the cursor stays on its line; one that is gone leaves it to the line that took its place
   onShownChanged: {
+    if (shown.length === 0) return
     const i = shown.findIndex(l => l.key === root.at)
     root.current = i >= 0 ? i : Math.max(0, Math.min(shown.length - 1, root.current))
     root._landed()

@@ -7,10 +7,6 @@
 // group per value of that field; `last`: gets what no other group took; `open`: open when the page
 // is first shown; `closing`: a line at the end that isn't a shortcut
 var GROUPS = [
-  { id: "apps", title: "Apps", icon: "apps", tint: "orange", open: true, groups: [
-    { id: "app-list", title: "", origin: "app",
-      ids: ["terminal", "browser", "browser-alt", "files", "editor"] }
-  ] },
   { id: "launcher", title: "Launcher", icon: "magnify", tint: "purple", groups: [
     { id: "launcher-open", title: "Open", ids: ["launcher", "nagi-menu", "capture-menu"] },
     { id: "launcher-commands", title: "Commands", origin: "launcher", each: "extension" }
@@ -40,6 +36,10 @@ var GROUPS = [
   ] },
   { id: "user", title: "Your user.lua", icon: "file", tint: "neutral", groups: [
     { id: "user-binds", title: "", origin: "user", closing: "file" }
+  ] },
+  { id: "apps", title: "Apps", icon: "apps", tint: "orange", open: true, groups: [
+    { id: "app-list", title: "", origin: "app",
+      ids: ["terminal", "browser", "browser-alt", "files", "editor"] }
   ] }
 ]
 

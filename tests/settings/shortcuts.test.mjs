@@ -32,17 +32,17 @@ test("a bind no group names goes to Other; an empty group isn't there", () => {
   assert.deepEqual(groups.map(t => [t.id, t.groups.map(g => g.id)]), [["system", ["other"]]])
 })
 
-test("Apps: one list, open at first; the default apps first and marked, then every installed one by name", () => {
+test("Apps: one list, the last group, open at first; the default apps first and marked, then every installed one by name", () => {
   const rows = T.withApps([row({ id: "terminal", name: "Terminal" }), row({ id: "browser", name: "Browser" }),
     row({ id: "app/b", name: "Beta", origin: "app", icon: "b", enabled: false }), row({ id: "window.close", name: "Close" })],
     [{ id: "z", name: "Zed", icon: "z" }, { id: "g", name: "Ghostty", icon: "gt" }, { id: "b", name: "Beta", icon: "b" }, { id: "a", name: "Alpha", icon: "a" }])
   const using = { terminal: { id: "g.desktop", name: "Ghostty", icon: "gt" } }
   const l = plain(T.lines(T.tree(rows, using), T.openAtFirst(), ""))
-  assert.deepEqual(l.map(x => x.key), ["top:apps", "row:terminal", "row:browser", "row:app/a", "row:app/b", "row:app/z", "top:tiling"])
-  assert.deepEqual([l[1].row.name, l[1].row.uses, l[1].row.appIcon], ["Ghostty", "Default terminal", "gt"])
-  assert.deepEqual([l[2].row.name, l[2].row.uses], ["Browser", ""], "nothing in use: the role's own name")
-  assert.equal(l[0].off, 1, "an app with no key isn't off")
-  assert.deepEqual(plain(T.cells(l[3])), ["keys"])
+  assert.deepEqual(l.map(x => x.key), ["top:tiling", "top:apps", "row:terminal", "row:browser", "row:app/a", "row:app/b", "row:app/z"])
+  assert.deepEqual([l[2].row.name, l[2].row.uses, l[2].row.appIcon], ["Ghostty", "Default terminal", "gt"])
+  assert.deepEqual([l[3].row.name, l[3].row.uses], ["Browser", ""], "nothing in use: the role's own name")
+  assert.equal(l[1].off, 1, "an app with no key isn't off")
+  assert.deepEqual(plain(T.cells(l[4])), ["keys"])
   assert.equal(new Set(l.map(x => x.key)).size, l.length)
   // a default app with a key of its own too has both rows
   const both = T.tree(T.withApps([row({ id: "terminal" }), row({ id: "app/g", name: "Ghostty", origin: "app", icon: "gt" })], []), using)

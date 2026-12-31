@@ -362,7 +362,7 @@ rules in `js/xkb.js`; commands in `system.md`).
     `tableGap` before the box, on a line without one too; the box (`CheckSquare`; off keeps the key). ↺ is at the left of the
     key, on the line under the cursor or the pointer; its place is always kept, and the name is cut before it. Why a change
     was refused is under the name. Read only, no box: series, mouse, alt-tab, `user.lua`'s binds.
-  - Apps is one list (no small groups): the default apps' keys first (`DEFAULTS`: the app in use, its icon, and a mark,
+  - Apps is the last group, one list (no small groups): the default apps' keys first (`DEFAULTS`: the app in use, its icon, and a mark,
     "Default terminal"), then every installed app by name (`withApps`: the launcher's `appEntries`), with a key or
     "Add hotkey"; `app/<id>`, `hypr.md` "Apps". A default app has its own row only with a key of its own. An app that is gone but
     has a key: marked, × takes it out.
