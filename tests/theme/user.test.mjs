@@ -35,7 +35,7 @@ test("only colors: the rest comes from the base; the name is its own", t => {
   assert.deepEqual(r.layout, tokens("nagi-akane").layout)
   assert.equal(r.wallpaper, tokens("nagi-akane").wallpaper)
   assert.equal(r.name, "green")
-  assert.deepEqual(JSON.parse(s.nagi("list", "--json").stdout).map(t => t.value), ["nagi-akane", "nagi-shizuka", "green"])
+  assert.deepEqual(JSON.parse(s.nagi("list", "--json").stdout).map(t => t.value), ["nagi-akane", "nagi-akane-light", "nagi-shizuka", "nagi-shizuka-light", "green"])
 })
 
 test("a color left out follows the one it belongs to; what the user set stays", t => {

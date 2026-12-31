@@ -298,12 +298,14 @@ A piece that writes on a picture or a scrim uses these, never `fg*` (dark in a l
 
 ## Themes and layout tokens
 
-Two themes: `themes/nagi-shizuka/` (the first; id `nagi-dark` until 44a, still accepted and
+Four themes: `themes/nagi-shizuka/` (the first; id `nagi-dark` until 44a, still accepted and
 converted in silence) and `themes/nagi-akane/` (44b: its palette, its wallpaper, the new
-layouts). No QML per theme: a theme picks colors, fonts and the **arrangement** of the common
+layouts), and their light ones `nagi-shizuka-light` (cool greys) and `nagi-akane-light` (warm) (55a): the dark one's
+arrangement and sizes, other colors, no glow on marks, a denser scrim (`alttab.scrimOpacity`, `capture.dimOpacity`) and
+`alttab.frame` 1 in both. No QML per theme: a theme picks colors, fonts and the **arrangement** of the common
 pieces, never content, order of items, actions or commands. `themes/<id>/theme.json` has a
 top-level `name` (shown), `wallpaper` and `layout`. Every theme has the same tokens
-(`tests/theme/select.test.mjs`); the tables above give Shizuka's values, Akane's where it differs.
+(`tests/theme/select.test.mjs`); the tables above give Shizuka's values, Akane's where it differs, not the light ones'.
 
 - **Which theme:** `appearance.theme` of `settings.json` (default `nagi-shizuka`), written by
   `nagi theme set <id>`; `nagi theme list|get [--json]`. `Theme.qml` reads that file itself
@@ -318,7 +320,7 @@ top-level `name` (shown), `wallpaper` and `layout`. Every theme has the same tok
   written by `install/greeter.sh` from `appearance.theme`; it changes only on the next install
   (`nagi theme set` says so, `nagi doctor` `greeter-theme` warns). `greeter.md`.
 - **Wallpaper:** each theme's `wallpaper` (a name of Nagi's: Shizuka `nagi-horizon-ocean`,
-  Akane `nagi-sun-akane`) shows while the user has chosen none. The user's own: `<config>/theme.json`
+  Akane `nagi-sun-akane`, the light ones `nagi-horizon-day` and `nagi-sun-dawn`) shows while the user has chosen none. The user's own: `<config>/theme.json`
   `wallpaper` (`nagi theme wallpaper <file>|none`, Settings > Appearance) or the user's
   `settings.json` `wallpaper`; it stays when the theme changes. `nagi theme wallpaper default`
   removes it (back to the theme's).

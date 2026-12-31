@@ -80,7 +80,13 @@ Intel, laptops with two graphics cards and installing over Wi-Fi are not tested 
 
 ## Themes
 
-Two themes: **Nagi Shizuka** (`nagi-shizuka`, the default) and **Nagi Akane** (`nagi-akane`).
+Four themes, two arrangements, each dark and light:
+
+| | Dark | Light |
+|---|---|---|
+| **Shizuka**, quiet and compact | `nagi-shizuka` (the default) | `nagi-shizuka-light`: a day at sea |
+| **Akane**, big numbers and the red sun | `nagi-akane` | `nagi-akane-light`: the same sun at dawn |
+
 A theme changes colors, fonts, the wallpaper and the arrangement of the pieces, never what
 they say or do.
 
@@ -101,7 +107,6 @@ they say or do.
   Middle-click paste.
 - On battery the computer suspends after 10 minutes without use; plugged in, never. Change
   it in Settings > Power.
-- There are only dark themes.
 - The interface and its dates are in English. The clock's format and the week's first day
   follow your system's locale (Settings > Date & time).
 - `Print` captures the screen.

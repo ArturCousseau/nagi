@@ -20,13 +20,15 @@ function setup(t, settings) {
   return { dir, nagi, saved: () => JSON.parse(readFileSync(join(dir, "settings.json"), "utf8")) }
 }
 
-test("list: both themes, Shizuka the one in use by default", t => {
+test("list: the four themes, Shizuka the one in use by default", t => {
   const s = setup(t)
   const r = s.nagi("list", "--json")
   assert.equal(r.status, 0, r.stderr)
   assert.deepEqual(JSON.parse(r.stdout), [
     { value: "nagi-akane", label: "Nagi Akane", current: false },
-    { value: "nagi-shizuka", label: "Nagi Shizuka", current: true }])
+    { value: "nagi-akane-light", label: "Nagi Akane Light", current: false },
+    { value: "nagi-shizuka", label: "Nagi Shizuka", current: true },
+    { value: "nagi-shizuka-light", label: "Nagi Shizuka Light", current: false }])
   assert.equal(s.nagi("get").stdout.trim(), "nagi-shizuka")
 })
 
@@ -71,7 +73,7 @@ test("the themes carry the layout tokens; Shizuka draws today's arrangement", ()
   assert.equal(read("nagi-shizuka").name, "Nagi Shizuka")
   // every theme has the same tokens (Theme.qml warns on a missing one), each its own values
   const shape = v => v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shape(x)])) : typeof v
-  for (const id of ["nagi-akane", "_fallback"]) {
+  for (const id of ["nagi-akane", "nagi-shizuka-light", "nagi-akane-light", "_fallback"]) {
     const { wallpaper, layout, ...rest } = read(id)
     const { wallpaper: _w, layout: _l, ...shizuka } = read("nagi-shizuka")
     assert.deepEqual(shape(rest), shape(shizuka), id + " has Shizuka's tokens")
@@ -103,6 +105,33 @@ test("the themes carry the layout tokens; Shizuka draws today's arrangement", ()
   assert.equal(s.capture.hintSize, s.size.textSmall)
   assert.equal(s.capture.keySize, s.size.textSmall)
   // each theme's own wallpaper, one of Nagi's
-  for (const id of ["nagi-shizuka", "nagi-akane"])
+  for (const id of ["nagi-shizuka", "nagi-akane", "nagi-shizuka-light", "nagi-akane-light"])
     assert.ok(existsSync(join(repo, "default/wallpapers", read(id).wallpaper, "1920x1080.png")), id + ": its wallpaper is rendered")
+})
+
+test("the light themes (55a): their dark one's arrangement and sizes, legible, one red, no accents", () => {
+  const read = id => JSON.parse(readFileSync(join(repo, "themes", id, "theme.json"), "utf8"))
+  const rules = new Function(readFileSync(join(repo, "shell/js/themes.js"), "utf8") + "\nreturn { warnings, contrast }")()
+  // what light changes: the colors, the glows (made for a dark card), how dark a scrim is, a frame round what isn't chosen
+  const light = /^(name|wallpaper|scheme|color|ansi|.*\.(\w*[gG]low(Opacity)?|ringOpacity|wallpaper)|alttab\.(scrimOpacity|frame)|capture\.dimOpacity)$/
+  for (const id of ["nagi-shizuka", "nagi-akane"]) {
+    const dark = read(id), t = read(id + "-light")
+    assert.equal(t.scheme, "light")
+    assert.equal(t.accents, undefined)
+    const differ = Object.keys(dark).flatMap(g => typeof dark[g] !== "object" || g === "color" || g === "ansi" ? dark[g] === t[g] ? [] : [g]
+      : Object.keys(dark[g]).filter(k => dark[g][k] !== t[g][k]).map(k => g + "." + k))
+    assert.deepEqual(differ.filter(k => !light.test(k)), [])
+    assert.deepEqual(rules.warnings(t), [])
+    const c = t.color
+    for (const back of ["bg", "bgAlt", "surface"]) {
+      for (const text of ["fg", "fgMuted", "fgSubtle", "off", "item", "label", "activeText", "dangerText", "warning"])
+        assert.ok(rules.contrast(c[text], c[back]) >= 4.4, id + ": " + text + " on " + back)
+      for (const tint of Object.keys(c).filter(k => /^tint/.test(k))) assert.ok(rules.contrast(c[tint], c[back]) >= 3, id + ": " + tint)
+    }
+    assert.ok(rules.contrast(c.activeFg, c.active) >= 4.5 && rules.contrast(c.dangerFg, c.danger) >= 4.5)
+    assert.notEqual(c.danger, c.active)
+    // the picture of each screen that has one is rendered
+    for (const [group, folder] of [["lock", "lock/"], ["greeter", "greeter/"]]) if (dark[group].wallpaper)
+      for (const size of ["1920x1080", "2560x1440", "3440x1440"]) assert.ok(existsSync(join(repo, "default/wallpapers", folder + t[group].wallpaper, size + ".png")))
+  }
 })
