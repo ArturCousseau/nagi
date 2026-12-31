@@ -135,7 +135,7 @@ There is no System page. Since 27e-a every page has rows; their commands are in 
 | Sound (refresh 2) | Output / Input (view audio, `AudioView`): Volume 0–100 step 5, then Device as a list (optionsCommand, pactl), then Mute (wpctl) |
 | Keyboard & input (`input`) | Layouts (view layouts, `LayoutsView`; "Keyboard layouts" below): Layouts and Layout variants (text, `kb_layout` / `kb_variant`), Keyboard options (`kb_options`; not drawn), Switch layout (`nagi keyboard switch-key`) · Keyboard: Repeat rate 10–100/5, Repeat delay 150–1000/50 · Touchpad: Natural scroll, Tap to click, Disable while typing · Pointer: Sensitivity −1–1/0.1, Acceleration (Default "" / Adaptive / Flat), Middle-click paste. All `hypr.input.*` but the last (`hypr.misc.*`) |
 | Power (refresh 10) | Battery (requires upower; view battery, `BatteryView`): Level, State, Health drawn as one row · Profile: Power profile (optionsCommand, powerprofilesctl) · On power / On battery: Dim, Lock, Screen off, Suspend (`settings.idle.ac\|battery.*`: Never, 1, 2, 3, 4, 5, 6, 10, 15, 30 min) |
-| Shortcuts (`view: "shortcuts"`) | the table of every shortcut (below) |
+| Shortcuts (`view: "shortcuts"`) | every shortcut, in groups that open and close (below) |
 | General | Hotkeys: Launcher, Nagi menu, Settings (`keys` with `bind`: record, ↺), All shortcuts (link) · Language: Language (LANG) · Session: Lock screen after (link to Power, detail `nagi idle lock-after`) |
 | Appearance | Theme: the themes, Nagi's and the user's (`style: "themes"`, `theme.md`), Accent (only with a theme that offers a list), Apply Nagi colors to apps, Icon theme, Folder color, Surface borders · Wallpaper: WallpaperView |
 | Date & time (`datetime`) | Time zone (optionsCommand, timedatectl), Clock, First day of week (`settings.clock.*`; Automatic first, the detail says what it is here: `nagi locale clock\|week-start`) |
@@ -352,14 +352,21 @@ rules in `js/xkb.js`; commands in `system.md`).
 - **Wallpaper** (section `view: "wallpaper"`, 40b, `WallpaperView`): the row (the picture in use, its name,
   "Add image…" / "Add folder…"), then the grid: "Theme default" (`nagi theme wallpaper default`),
   "Plain color" (`none`), the pictures, the referenced folders (`theme.md`). One stamp: on the choice in use.
-- **Shortcuts** (46c, `ShortcutsView`, `Shortcuts.qml`, `js/shortcuts.js`): search and category
-  filter, a fixed head, then the rows of `nagi keys list --json` scrolled under it, "Reset to
-  defaults" last (`nagi keys reset --all`, after the dialog: the launcher's commands too). Alias on launcher
-  commands (`nagi launcher config alias`); the key (`HotkeyControl`: click / Enter records,
-  Backspace removes, Esc cancels, ↺ when changed); the square turns it on or off (the key is
-  kept). Read only, with the reason: `user.lua`'s binds, the mouse, alt-tab, the grouped
-  workspace and arrow binds. One Tab stop: ↑↓ rows, ←→ cells, Enter / Space use one. Recording
-  (`services/KeyRecorder`) ends on a key, Esc, focus lost, another page or the window closed.
+- **Shortcuts** (46c, 56b; `ShortcutsView`, `ShortcutLine`, `Shortcuts.qml`, `js/shortcuts.js`): a search field, then one
+  list of two levels. Which bind is in which group is data, `GROUPS` in `js/shortcuts.js`, nowhere else: a new bind
+  gets its place there (else it shows in System › Other, and a test fails). Apps is open at first; what is opened or closed
+  lasts until the window closes. A big group says "2 off"; a small one has a box of three states: ✓ turns all off,
+  – or empty turns on what is off, in one `nagi keys on|off <id>…`; what a conflict left off is named under it.
+  - Three columns on the whole page: icon and name (the app in use beside a default app's, `nagi default-app in-use`; under
+    it when narrow), the key (`HotkeyControl`: click / Enter records, Backspace removes, Esc cancels), the
+    box (`CheckSquare`; off keeps the key). ↺ has its own place between the last two, on the line under the cursor or the
+    pointer. Why a change was refused is under the name. Read only, no box: series, mouse, alt-tab, `user.lua`'s binds.
+  - Your apps: `app/<id>` (`hypr.md` "Apps"). "Add app…" opens `AppPicker` and records at once; the line is
+    `Shortcuts.pending` until a key is saved, so a cancel leaves none. An app that is gone: marked, × takes it out.
+  - Search: names, apps, groups, keys ("super shift"); it opens what it finds and clearing it brings back what was open.
+  - One Tab stop: ↑↓ lines (the cursor holds on to its line by `key` when the list is read again), ←→ close and open a group
+    or go between cells, Enter / Space use one (a small group: its box), / the search. Recording (`services/KeyRecorder`)
+    ends on a key, Esc, focus lost, another page or the window closed. "Reset to defaults…" last (apps' keys go too).
 - **Focus ring**: a button (a row's, a device's) and a toggle show it only when reached with
   the keyboard (Tab); a click doesn't give them focus (27e-c: after a click the ring looked like a
   double border).
@@ -409,7 +416,7 @@ rules in `js/xkb.js`; commands in `system.md`).
 - **Keyboard & input** (`view: "layouts"`, `LayoutsView`): the layouts by name, the first
   "Default", with Move up / Move down / Remove (none on the only one left; no dialog); the
   keyboard focus follows the layout moved. "Add layout…" opens `LayoutPicker` in the window's overlay
-  (search, ↑↓, Enter, Esc; the ones in use left out). The list is the `layout` row's
+  (search, ↑↓, Enter, Esc; the ones in use left out; `ListPicker` is the list, `AppPicker` its other use). The list is the `layout` row's
   `detailCommand` (`nagi keyboard list --json`), so it comes with the page's values.
 - **Power** battery (`BatteryView`): a "Level" row: the charge at the right, the rest ("3 h 40 min left · health 91%")
   under it, from `nagi battery info --json`, the battery panel's words, only what there is.

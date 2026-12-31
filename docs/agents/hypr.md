@@ -223,6 +223,22 @@ and arrows). Keys `""`: no key until the user gives it one. SUPER + left button 
 - Conflicts look at all three sources; combinations are `shell/js/combo.js` (one rule: a letter,
   digit or common key needs Ctrl, Alt or Super; F1–F24, Print, XF86 may stand alone).
 - The repo never writes `user.lua`.
+- `on` / `off` take several ids: one write, one reload; a key taken meanwhile stays off and is named (exit 1;
+  `--json`: `{ ok, changed, refused: [{ id, name, reason }] }`).
+
+**Apps (56b)**: id `app/<desktop id>` (`nagi keys set app/obsidian 'HYPR + O'`), only for an app that is installed (a
+hidden entry isn't). `keys.lua` has its `name` and `file` (the .desktop), and the bind is made while that file is there.
+- The bind is `nagi_app(id)`: Hyprland's event `nagi-app,<id, percent-escaped>`, read by `shell/services/AppKeys.qml`:
+  no process on the way to a window. Shell stopped: `nagi app launch '<id>'`, which only opens. Id and name are
+  data everywhere: `%q` in `keys.lua`, escaped in the event, quoted in the command (`tests/keys/apps.test.mjs`).
+- What it does (`js/appmodes.js` `keyTarget`): no window, open; else its last used one, on any workspace, minimized too; one
+  of its windows already focused, the next, in a steady order. `Terminal=true`: always opens.
+- Whose window it is (`owns`): the class is the entry's id, its StartupWMClass, a class the "Floating or tiling" choices
+  learned, a web app's own (`webClass`), or the entries' lookup gives that id. Never part of a name; a web app never takes its
+  browser's window. An app whose class matches none always opens another window.
+- An app removed: no bind, the row marked "Not installed" with a way out (`reset`), `nagi doctor` says so. `AppKeys` runs
+  `nagi keys apply --changed` (writes and reloads only when `keys.lua` would differ) 3 s after a keyed app comes or goes.
+- No key left: no entry, no row. An extension can't be called `app` (`js/manifest.js` `RESERVED_IDS`).
 
 ### Schemes (49a)
 

@@ -33,7 +33,7 @@ Read at shell start and when something in these folders changes (`nagi launcher 
 | Key | Default | |
 |---|---|---|
 | `name` | required | shown as the commands' subtitle and in the footer |
-| `id` | folder name | if given, must equal it |
+| `id` | folder name | if given, must equal it; not `app` (the apps' keys) |
 | `icon` | `apps` | an icon (below) |
 | `tint` | `neutral` | the color of its icons' square (below) |
 | `version`, `description` | `0.0.0`, `""` | |
@@ -227,7 +227,7 @@ order, ties keep the backend's), below apps and commands unless `rootTop`.
 
 **ctrl K**: the item's title; the first action, the extension's others, a line, then the engine's,
 for every item alike: Add to / Remove from Favorites `ctrl shift F`, Move Up / Down, Set / Change
-Alias… `ctrl shift A` (commands and apps), Configure… `ctrl shift O`, Remove from Recent
+Alias… `ctrl shift A` (commands and apps), Set / Change Hotkey… `ctrl shift H` (apps, below), Configure… `ctrl shift O`, Remove from Recent
 `ctrl shift X` (when it is kept). An action of the shell's own items with `last: true` comes after them, below a line
 of its own: an app's Uninstall… `ctrl shift U` (48b; `nagi remove app <id> --terminal`, which asks in its window, so no `confirm`). "Search for actions…" filters them all.
 
@@ -268,7 +268,9 @@ A command's key is a bind like any other (49b, hypr.md "The user's keys"): id `e
 `SUPER + V`, Downloads `SUPER + D`, Screenshots `SUPER + SHIFT + S` (on HYPR with `nagi keys scheme hyper`); every other
 command, a user's extension's too, has none until it is given one. A new command of a native extension needs its line in
 `bindings.lua` (a test says so). The root is not a command: `launcher`, `nagi-menu`, `capture-menu` are its binds.
-The root shows a command's caps (`nagi keys caps`, read again when `keys.json` changes). `nagi launcher commands` (JSON): every
+An app's key is `app/<desktop id>` (56b, hypr.md "Apps"): ctrl K → Set Hotkey… records in the launcher as Configure does,
+with the answer in the footer. No extension may be called `app`.
+The root shows a command's and an app's caps (`nagi keys caps`, read again when `keys.json` changes). `nagi launcher commands` (JSON): every
 command with its name, icon, alias and manifest, for `nagi keys`. The older `nagi launcher shortcuts …` only names the new command.
 
 `launcher.json` (`default/nagi/launcher.json`, then `<config>/launcher.json`): `aliases`, `extensions.<id>.preferences`, `recent`.

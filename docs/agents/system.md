@@ -68,6 +68,7 @@ to it (`sys_js`). `nagi volume` and `nagi audio mute|volume|mic-mute` stay in ba
 | `nagi default-app roles [--json]` | | browser, files, editor, image, video, audio, pdf, mail, terminal |
 | `nagi default-app list <role> [--json]` | desktop entries | the apps that can take the role (below); `value` = desktop id, `label` = Name, `icon` = Icon ("" when none) |
 | `nagi default-app <role>` | xdg-mime / xdg-settings / settings.json | the desktop id ("" when none) |
+| `nagi default-app in-use [--json]` | the same | terminal, browser, files, editor: `{ id, name, icon }` of what their keys open now (Settings > Shortcuts) |
 | `nagi default-app set <role> <desktop-id>` | the same | only an app of `list <role>` |
 
 ## Default apps

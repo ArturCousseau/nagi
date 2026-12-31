@@ -41,6 +41,8 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
   `DesktopEntry.execute()`); an id with spaces or other unusual characters (web apps) always
   goes through the shell. The dock launches through it. In nested the check fails (private
   session bus), so nested launches use the shell's path.
+- `nagi app focus <desktop-id>`: what an app's key does (hypr.md "Apps"): its last used window, the next one
+  when it has the focus, else opens it. Shell stopped: `app launch`.
 
 - The installed session (`install.md`): `nagi shell status|restart|stop|run`
   (`nagi-shell.service`), `nagi doctor [--json]`. `nagi shell restart --settings <page>`: then opens the
