@@ -35,15 +35,15 @@ test("the default without theme.json; a choice, the plain color too, is kept", t
   writeFileSync(join(s.dir, "config/theme.json"), JSON.stringify({ iconTheme: "x" }))
   assert.equal(s.theme().stdout, standard + "\n")
   const nagi = s.list().filter(p => p.origin === "nagi")
-  assert.equal(nagi.length, 14)
-  assert.deepEqual(s.list().slice(0, 14), nagi)
+  assert.equal(nagi.length, 16)
+  assert.deepEqual(s.list().slice(0, 16), nagi)
   assert.deepEqual(nagi.filter(p => p.default).map(p => [p.name, p.current, p.path]), [["Horizon · Ocean", true, standard]])
   assert.equal(s.theme("none").status, 0)
   assert.equal(s.theme().stdout, "\n")
   // another size of Nagi's is still its one entry
   assert.equal(s.theme(join(repo, "default/wallpapers/nagi-quiet-dusk/3440x1440.png")).status, 0)
   assert.deepEqual(s.list().filter(p => p.current).map(p => p.name), ["Quiet · Dusk"])
-  assert.equal(s.list().length, 14)
+  assert.equal(s.list().length, 16)
 })
 
 test("set writes a full path into theme.json; none empties it", t => {
@@ -164,7 +164,7 @@ test("a reference that is gone is marked, can be removed, and never breaks the l
   assert.deepEqual(mine(s).map(p => [p.name, p.folder, p.missing, p.current, p.thumb]),
     [["one", false, true, true, ""], ["album", true, true, false, ""]])
   // only Nagi's own get one
-  assert.equal(ok(s.theme("thumbs")).trim(), "14")
+  assert.equal(ok(s.theme("thumbs")).trim(), "16")
   assert.match(s.theme("--list").stdout, /one\.png  \(missing\)$/m)
   ok(s.theme("--remove", file))
   ok(s.theme("--remove", join(s.dir, "album")))

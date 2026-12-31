@@ -18,7 +18,7 @@ const svgNames = readdirSync(join(dir, "src")).filter(f => f.endsWith(".svg")).m
 const { resolve, sized, lockPicture, SIZES: shellSizes } = new Function(readFileSync(join(repo, "shell/wallpaper/js/source.js"), "utf8") + "\nreturn { resolve, sized, lockPicture, SIZES }")()
 
 test("every source has its three PNGs, at their sizes", () => {
-  assert.equal(names.length, 14)
+  assert.equal(names.length, 16)
   for (const name of names)
     for (const [w, h] of SIZES) {
       const png = readFileSync(join(dir, name, w + "x" + h + ".png"))
@@ -115,6 +115,24 @@ test("a wallpaper's variants (the lock screen's and the greeter's sun) are drawn
       assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [w, h])
     }
   }
+})
+
+test("the dawn: the same sun in another light, its gradient dithered by one level at most", async () => {
+  const akane = await import(join(dir, "src", "nagi-sun-akane.mjs"))
+  const dawn = await import(join(dir, "src", "nagi-sun-dawn.mjs"))
+  assert.deepEqual(Object.keys(dawn.variants), ["lock/nagi-sun-dawn", "greeter/nagi-sun-dawn"])
+  const a = dawn.draw(192, 108)
+  assert.ok(a.equals(dawn.draw(192, 108)), "deterministic")
+  assert.ok(!a.equals(akane.draw(192, 108)))
+  for (const name of Object.keys(dawn.variants)) {
+    assert.ok(!dawn.variants[name](192, 108).equals(a), name)
+    for (const [w, h] of SIZES) assert.equal(readFileSync(join(dir, name, w + "x" + h + ".png")).readUInt32BE(16), w)
+  }
+  // a flat light, dithered or not: the two never differ by more than one level
+  const flat = Object.fromEntries(["NIGHT", "DUSK", "WATER", "CORE", "RIM", "PEACH", "GOLD", "FRINGE", "GLINT"].map((k, i) => [k, [200.4 + i, 180.6, 160.5]]))
+  const plain = akane.draw(192, 108, undefined, { ...flat, dither: false }), dithered = akane.draw(192, 108, undefined, { ...flat, dither: true })
+  assert.ok(!plain.equals(dithered))
+  assert.ok(plain.every((v, i) => Math.abs(v - dithered[i]) <= 1))
 })
 
 test("the shell takes the lock and greeter variants' size for a screen like Nagi's other wallpapers", () => {

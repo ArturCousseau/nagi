@@ -7,6 +7,7 @@
 // Scene in units of the 1080 height; the canvas is as wide as the ratio asks (nothing is
 // stretched) and the sun keeps its fraction of the width, as the SVG wallpapers' anchors.
 //   draw(width, height) → Buffer of width × height × 3 bytes (RGB)
+// The same drawing in another light: nagi-sun-dawn.mjs (`scenes`, and `draw`'s last argument).
 
 const SEED = 44
 // the desktop's sun; the lock screen's (44d) is bigger, lower and further right; the greeter's
@@ -28,7 +29,7 @@ function prng(seed) {
   }
 }
 
-const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
+export const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
 const NIGHT = hex("#0a0a10")      // the sky far from the sun (the theme's bg is #0b0b11)
 const DUSK = hex("#2a1846")       // the violet haze round the sun
 const WATER = hex("#0b0a12")
@@ -43,7 +44,19 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
 const mix = (c, d, t) => [c[0] + (d[0] - c[0]) * t, c[1] + (d[1] - c[1]) * t, c[2] + (d[2] - c[2]) * t]
 
-export function draw(width, height, scene = DESKTOP) {
+// where the sun is, and the colors of its light
+export const scenes = { desktop: DESKTOP, lock: LOCK, greeter: GREETER }
+const NIGHTFALL = { NIGHT, DUSK, WATER, CORE, RIM, PEACH, GOLD, FRINGE, GLINT, dither: false }
+
+// `light.dither`: a wide, pale gradient changes by one level at a time and its steps show as arcs.
+// A fixed 4x4 pattern (Bayer's), shifted for each channel, decides which pixels round up: one
+// level at most, no noise, and it repeats, so the PNG still compresses
+const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+const SHIFT = [[0, 0], [2, 1], [1, 2]]
+const step = (x, y, channel) => (BAYER[(y + SHIFT[channel][1]) % 4][(x + SHIFT[channel][0]) % 4] + 0.5) / 16
+
+export function draw(width, height, scene = DESKTOP, light = NIGHTFALL) {
+  const { NIGHT, DUSK, WATER, CORE, RIM, PEACH, GOLD, FRINGE, GLINT } = light
   const HORIZON = scene.horizon, SUN_X = scene.sunX, SUN_R = scene.sunR
   const out = Buffer.alloc(width * height * 3)
   const rand = prng(SEED)
@@ -103,9 +116,8 @@ export function draw(width, height, scene = DESKTOP) {
 
       if (dot > 0 && rand() < dot) c = mix(c, dotColor, 0.55 + 0.45 * rand())
       const i = (py * width + px) * 3
-      out[i] = clamp(Math.round(c[0]), 0, 255)
-      out[i + 1] = clamp(Math.round(c[1]), 0, 255)
-      out[i + 2] = clamp(Math.round(c[2]), 0, 255)
+      for (let n = 0; n < 3; n++)
+        out[i + n] = clamp(light.dither ? Math.floor(c[n] + step(px, py, n)) : Math.round(c[n]), 0, 255)
     }
   }
   return out
