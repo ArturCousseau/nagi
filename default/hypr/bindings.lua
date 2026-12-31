@@ -24,6 +24,15 @@ function nagi_launcher(key)
   return function() nagi_tell("nagi-launcher,toggle," .. key, "launcher toggle " .. key) end
 end
 
+-- An app's key (`nagi keys set app/<desktop id> …`): the shell goes to its last used window, wherever
+-- it is, or opens it (shell/services/AppKeys.qml). No shell: it is opened. A global. The id is only
+-- data: escaped in the event, one quoted word in the command.
+function nagi_app(id)
+  local event = "nagi-app," .. id:gsub("[^%w._-]", function(c) return string.format("%%%02X", c:byte()) end)
+  local command = "app launch '" .. id:gsub("'", "'\\''") .. "'"
+  return function() nagi_tell(event, command) end
+end
+
 
 -- ════════════════════════════════════════════════════════════════════════
 -- THE USER'S KEYS
@@ -33,7 +42,8 @@ end
 -- never takes a bind away: the default is bound. A key the user chose wins over a default on the
 -- same key, also one that comes with an update: the default is left out (`nagi doctor` says so).
 -- A command of an extension that isn't Nagi's has { keys, name, file } (its manifest): bound at
--- the end of this file while the manifest is there.
+-- the end of this file while the manifest is there. An app's ("app/<desktop id>") the same way: file
+-- is its .desktop, so an app that was removed leaves no bind.
 
 local overrides = {}
 local function load_overrides()
@@ -95,7 +105,8 @@ for id, own in pairs(overrides) do
   if type(id) == "string" and type(own) == "table" and own.off ~= true and type(own.keys) == "string" and own.keys ~= "" and valid(own.keys) then
     local command = type(own.file) == "string" and type(own.name) == "string"
     if not command then claimed[combo(own.keys)] = id
-    elseif id:match("^[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*$") and exists(own.file) then
+    elseif (id:match("^app/[^/%c-][^/%c]*$") or (id:match("^[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*$") and id:sub(1, 4) ~= "app/"))
+      and exists(own.file) then
       claimed[combo(own.keys)] = id
       extension_commands[#extension_commands + 1] = id
     end
@@ -399,12 +410,12 @@ end
 
 
 -- ════════════════════════════════════════════════════════════════════════
--- THE USER'S EXTENSIONS, AND WHAT WAS LEFT OUT
+-- THE USER'S EXTENSIONS AND APPS, AND WHAT WAS LEFT OUT
 -- ════════════════════════════════════════════════════════════════════════
 
 for _, id in ipairs(extension_commands) do
   local own = overrides[id]
-  if pcall(hl.bind, own.keys, nagi_launcher(id), { description = own.name }) then bound[id] = true end
+  if pcall(hl.bind, own.keys, id:sub(1, 4) == "app/" and nagi_app(id:sub(5)) or nagi_launcher(id), { description = own.name }) then bound[id] = true end
 end
 -- the bind that was to take the key is not there (an id Nagi no longer has): the default is
 for _, b in ipairs(left_out) do

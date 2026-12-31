@@ -8,6 +8,8 @@ var MODES = ["list", "grid", "detail", "action"]
 var SEARCH = ["local", "backend"]
 var PREF_TYPES = ["text", "number", "toggle", "select", "button"]
 var BUILTINS = ["apps"]
+// "app/<desktop id>" is an app's key in keys.json (nagi keys)
+var RESERVED_IDS = ["app"]
 // the color of an icon's square (47b): the settings pages' names (theme.json color.tint*), never red
 var TINTS = ["neutral", "blue", "cyan", "purple", "green", "orange", "yellow"]
 var FITS = ["cover", "contain"]
@@ -157,6 +159,7 @@ function parse(entry) {
   if (!isObject(m)) return { error: "manifest.json is not an object" }
   if (!ID.test(entry.id) || (m.id !== undefined && m.id !== entry.id))
     return { error: "the id is the folder's name: lowercase letters, digits and -" }
+  if (RESERVED_IDS.indexOf(entry.id) >= 0) return { error: "\"" + entry.id + "\" can't be an extension's id: rename its folder (nagi keys uses app/<id> for apps)" }
   if (str(m.name) === "") return { error: "the manifest has no name" }
   if (Array.isArray(entry.missing) && entry.missing.length > 0) return { error: "requires " + entry.missing.join(", ") }
   const warnings = []

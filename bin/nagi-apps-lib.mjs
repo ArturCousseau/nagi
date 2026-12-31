@@ -45,7 +45,8 @@ function parseDesktop(file, id) {
   }
   const list = s => (s || "").split(";").map(x => x.trim()).filter(Boolean)
   return { id, name: kv.Name || id.replace(/\.desktop$/, ""), type: kv.Type, hidden: kv.Hidden === "true",
-    mime: list(kv.MimeType), categories: list(kv.Categories), exec: kv.Exec || "", icon: kv.Icon || "", comment: kv.Comment || "" }
+    mime: list(kv.MimeType), categories: list(kv.Categories), exec: kv.Exec || "", icon: kv.Icon || "", comment: kv.Comment || "",
+    file, terminal: kv.Terminal === "true" }
 }
 
 export const appList = root => JSON.parse(fs.readFileSync(path.join(root, "default/nagi/apps.json"), "utf8"))

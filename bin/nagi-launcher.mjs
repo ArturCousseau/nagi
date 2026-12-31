@@ -202,6 +202,7 @@ function extNew(name) {
   const id = name.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
   if (!id) die("the name needs a letter or a digit")
+  if (Manifest.RESERVED_IDS.includes(id)) die(`"${id}" can't be an extension's id: another name`)
   if (!onPath("jq")) die("the skeleton's backend needs jq")
   const dest = join(USER, id)
   if (existsSync(dest)) die(dest + " already exists")

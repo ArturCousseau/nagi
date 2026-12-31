@@ -161,6 +161,8 @@
 #   nagi app launch <desktop-id>                  open an app: `uwsm app` when uwsm manages the
 #                                                 session (its own systemd scope), else the
 #                                                 shell runs the entry (DesktopEntry.execute)
+#   nagi app focus <desktop-id>                   what an app's key does: to its last used window,
+#                                                 wherever it is (again: the next one); none: open it
 #   nagi app mode <id> [float|tile|auto]          open an app's windows floating or tiled
 #       [--size 1000x700]                         (no mode: the choice and the window classes)
 #   nagi app mode --active float|tile|auto        the same, for the focused window's app
@@ -385,15 +387,18 @@
 #   nagi keys [--json|--markdown [--defaults]|--caps <name>]
 #                                                 the running Hyprland's binds that have a
 #                                                 description (--defaults: Nagi's, docs/keys.md)
-#   nagi keys list [--json]                       every shortcut: Nagi's, the launcher's, user.lua's
+#   nagi keys list [--json]                       every shortcut: Nagi's, the launcher's, the apps',
+#                                                 user.lua's. An id: window.close, a launcher command's
+#                                                 ext/cmd, or app/<desktop-id> for any app
 #   nagi keys set <id> <keys|none> [--json]       change a key (a taken one is refused); a
 #                                                 launcher command's id is "ext/cmd" (apps/apps)
-#   nagi keys on|off <id> | reset <id|--all>      turn a shortcut on or off, back to the default
+#   nagi keys on|off <id>… [--json]               turn shortcuts on or off (the key is kept)
+#   nagi keys reset <id|--all>                    back to the default (an app's: no key)
 #   nagi keys scheme [super|hyper]                the launcher's six keys on SUPER (the default)
 #                                                 or HYPR; alone: super, hyper or custom
 #   nagi keys who <keys>                          what uses a combination (nothing: it is free)
 #   nagi keys opens <id>…                         "Opens with <keys>", the ones that are on
-#   nagi keys apply | check [--json]              write <config>/hypr/keys.lua / what doctor says
+#   nagi keys apply [--changed] | check [--json]  write <config>/hypr/keys.lua / what doctor says
 #   nagi keys migrate [--dry-run]                 move an older launcher.json's shortcuts to
 #                                                 keys.json (install.sh and nagi update do it)
 #   nagi apps setup [--terminal]                  choose the terminal, browser, files, editor and
@@ -1915,6 +1920,16 @@ cmd_app() {
       need jq
       if [[ $id == --json ]]; then app_paths; else app_paths | jq -r 'to_entries | sort_by(.key) | .[] | [.key, .value] | @tsv'; fi
       return ;;
+    focus)
+      # what an app's key does: its last used window, or a new one
+      [[ -n $id && $# == 2 ]] || die "usage: nagi app focus <desktop-id>"
+      qs=$(qs_bin)
+      if [[ -z $qs ]] || ! out=$(qs_ipc "$qs" call nagi appFocus "${id%.desktop}" 2>&1); then
+        cmd_app launch "$id"
+        return
+      fi
+      [[ -z $out ]] || die "$out"
+      return ;;
     path)
       need jq
       [[ -n $id ]] || die "usage: nagi app path <desktop-id>"
@@ -1923,7 +1938,7 @@ cmd_app() {
       printf '%s\n' "$out"
       return ;;
   esac
-  [[ $action == launch && -n $id ]] || die "usage: nagi app launch <desktop-id> | path <desktop-id> | paths [--json] | index"
+  [[ $action == launch && -n $id ]] || die "usage: nagi app launch <desktop-id> | focus <desktop-id> | path <desktop-id> | paths [--json] | index"
   id=${id%.desktop}
   [[ $id != -* && $id != */* && $id != *[[:cntrl:]]* ]] || die "bad desktop id '$id'"
   # an id with spaces or other characters (web apps: "Google Maps") isn't a valid unit
@@ -1945,7 +1960,15 @@ cmd_app() {
   fi
   qs=$(qs_bin)
   [[ -n $qs ]] || die "needs qs or quickshell"
-  out=$(qs_ipc "$qs" call nagi appExecute "$id" 2>&1) || die "shell not running? ($out)"
+  if ! out=$(qs_ipc "$qs" call nagi appExecute "$id" 2>&1); then
+    # no shell to run it (an app's key works without one)
+    json=$(app_paths | jq -r --arg id "$id" '.[$id] // empty')
+    [[ -n $json ]] || die "no desktop entry '$id'"
+    command -v gio >/dev/null || die "shell not running? ($out)"
+    setsid -f gio launch "$json" >/dev/null 2>&1 </dev/null
+    echo "nagi: launched $id (gio)"
+    return
+  fi
   [[ -z $out ]] || die "$out"
   echo "nagi: launched $id"
 }

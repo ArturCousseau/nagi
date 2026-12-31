@@ -93,6 +93,7 @@ ShellRoot {
   readonly property bool windowsReady: Windows.ready
   // floating or tiling per app: learns the classes of the windows that open
   readonly property bool appModesReady: AppModes.ready
+  readonly property bool appKeysReady: AppKeys.ready
 
   IpcHandler {
     target: "nagi"
@@ -295,6 +296,11 @@ ShellRoot {
       console.info("app: execute " + d.id)
       d.execute()
       return ""
+    }
+
+    // `nagi app focus`: what an app's key does. "" on success, else an error
+    function appFocus(id: string): string {
+      return AppKeys.use(id)
     }
 
     // dock (`nagi dock …`): JSON { pinned, open, config }; "" on success, else an error

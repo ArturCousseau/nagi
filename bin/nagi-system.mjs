@@ -861,6 +861,16 @@ function defaultApp(words) {
     const bin = app ? (app.exec.match(/^\s*("([^"]+)"|\S+)/) || [])[2] || (app.exec.match(/^\s*(\S+)/) || [])[1] : ""
     return print(bin || "")
   }
+  // the apps in use by the roles with a key of their own, as { id, name, icon } (Settings > Shortcuts)
+  if (verb === "in-use" && args.length === 0) {
+    const all = {}
+    for (const r of ["terminal", "browser", "files", "editor"]) {
+      const id = defaultOf(r) || (r === "terminal" ? automaticTerminal() : "")
+      const app = id && desktopEntries().find(e => e.id === id)
+      all[r] = { id: id || "", name: app ? app.name : String(id || "").replace(/\.desktop$/, ""), icon: app ? app.icon : "" }
+    }
+    return print(json ? all : Object.keys(all).map(r => r + "  " + (all[r].name || "-")).join("\n"))
+  }
   // every role's app at once, as JSON; the terminal's is the one in use when none is chosen (nagi apps)
   if (verb === "_all" && args.length === 0) {
     const all = {}
@@ -871,7 +881,7 @@ function defaultApp(words) {
   // the terminal in use while none is chosen: its desktop id (else its program's name), empty: none
   if (verb === "automatic" && args.length === 1 && args[0] === "terminal") return print(automaticTerminal())
   if (verb && args.length === 0 && Object.prototype.hasOwnProperty.call(ROLES, verb)) return print(defaultOf(verb))
-  fail("usage: nagi default-app roles | list <role> [--json] | <role> | set <role> <desktop-id> | automatic terminal")
+  fail("usage: nagi default-app roles | list <role> [--json] | <role> | set <role> <desktop-id> | automatic terminal | in-use [--json]")
 }
 
 function automaticTerminal() {

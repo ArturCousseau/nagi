@@ -5,12 +5,15 @@
 // ║  [--json|--markdown [--defaults]|--caps <description>]               ║
 // ║      the described binds of the running Hyprland (or the defaults)   ║
 // ║  list [--json]      every shortcut: Nagi's, the launcher's, user.lua ║
-// ║  set <id> <keys|none> [--json] · on|off <id> · reset <id|--all>      ║
+// ║  set <id> <keys|none> [--json] · reset <id|--all>                    ║
+// ║  on|off <id>… [--json]   several at once: one write, one reload      ║
 // ║  scheme [super|hyper]   the launcher's six keys: SUPER, or HYPR      ║
 // ║  who <keys>         what uses a combination ("": free)               ║
 // ║  opens <id>…        "Opens with <keys>" of the ones that are on      ║
-// ║  caps               the launcher commands' key caps (the shell)      ║
-// ║  apply              writes <config>/hypr/keys.lua from keys.json     ║
+// ║  caps               the launcher's and the apps' key caps (the shell)║
+// ║  An id: a bind's (window.close), a launcher command's (ext/cmd) or   ║
+// ║  an app's (app/<desktop id>).                                        ║
+// ║  apply [--changed]  writes <config>/hypr/keys.lua from keys.json     ║
 // ║  migrate [--dry-run]  launcher.json's older shortcuts → keys.json    ║
 // ║  check [--json]     what `nagi doctor` says                          ║
 // ║  Format: docs/agents/hypr.md, "The user's keys".                     ║
@@ -26,6 +29,7 @@ import { fileURLToPath } from "node:url"
 import { homedir } from "node:os"
 import vm from "node:vm"
 import { stateRoot } from "../shell/launcher/lib/paths.mjs"
+import { desktopEntries } from "./nagi-apps-lib.mjs"
 
 const REPO = process.env.NAGI_PATH || join(dirname(fileURLToPath(import.meta.url)), "..")
 const HOME = process.env.HOME || homedir()
@@ -47,8 +51,9 @@ const HYPER = {
 }
 
 let answerJson = false   // `set … --json`: a refusal is an answer too
+let about = ""           // the id being changed: the answer's reason goes without it
 function fail(text, code = 1) {
-  if (answerJson) console.log(JSON.stringify({ ok: false, keys: "", caps: [], reason: text.replace(/^[a-z0-9-]+\/[a-z0-9-]+: /, "") }))
+  if (answerJson) console.log(JSON.stringify({ ok: false, keys: "", caps: [], reason: text.startsWith(about + ": ") ? text.slice(about.length + 2) : text }))
   else console.error("nagi: keys: " + text)
   process.exit(code)
 }
@@ -58,6 +63,8 @@ for (const f of ["js/combo.js", "services/js/keys.js"])
   vm.runInContext(readFileSync(join(REPO, "shell", f), "utf8"), ctx, { filename: f })
 
 const isObject = v => v !== null && typeof v === "object" && !Array.isArray(v)
+// an id as a word of a command line to copy
+const word = id => /^[\w./-]+$/.test(id) ? id : "'" + id.replace(/'/g, "'\\''") + "'"
 const plain = v => JSON.parse(JSON.stringify(v))
 const readComb = spec => ctx.read(spec)
 // CTRL + ALT + SUPER is drawn as one key only for who uses the hyper scheme (usesHyper)
@@ -65,7 +72,8 @@ let hyper = false
 const capsFor = spec => Array.from(ctx.capsFor(spec, hyper)).map(c => c.replace(/^XF86/, ""))
 const same = (a, b) => ctx.same(a, b)
 const sameKeys = (a, b) => a === b || same(readComb(a), readComb(b))
-const isCommand = id => id.includes("/")   // a launcher command: "ext/cmd"
+const isApp = id => id.startsWith("app/")                 // an app: "app/<desktop id>" (no extension may be called "app")
+const isCommand = id => id.includes("/") && !isApp(id)   // a launcher command: "ext/cmd"
 
 // ------------------------------------------------------------------ the three sources
 
@@ -96,7 +104,25 @@ function every() {
   if (everyCache) return everyCache
   const known = new Set(registry().map(b => b.id))
   return (everyCache = registry().concat(commands().filter(c => !known.has(c.key)).map(c => (
-    { id: c.key, category: c.extension, keys: "", description: c.name, group: "", name: "", reason: "", file: c.file }))))
+    { id: c.key, category: c.extension, keys: "", description: c.name, group: "", name: "", reason: "", file: c.file })), appBinds()))
+}
+
+// The apps with a key (keys.json's `app/…`) and the one being given one: no default key. An app that
+// isn't installed is there too, `missing`: its key is kept and does nothing.
+const asked = []   // ids of this run's command
+let appsCache
+function installed() {
+  return (appsCache = appsCache || new Map(desktopEntries().map(e => [e.id.replace(/\.desktop$/, ""), e])))
+}
+// what may be a desktop id here: `nagi app launch` takes the same
+const appId = id => { const a = id.slice(4); return a !== "" && !a.startsWith("-") && !a.includes("/") && !/[\x00-\x1f\x7f]/.test(a) }
+function appBinds() {
+  const ids = [...new Set(Object.keys(readUser().entries).concat(asked))].filter(id => isApp(id) && appId(id))
+  return ids.map(id => {
+    const e = installed().get(id.slice(4))
+    return { id, category: "Your apps", keys: "", description: e ? e.name.replace(/[\x00-\x1f\x7f]/g, " ") : id.slice(4), group: "", name: "", reason: "",
+             file: e ? e.file : "", icon: e ? e.icon : "", missing: !e }
+  })
 }
 
 // keys.json: { "<id>": { "keys": "SUPER + X" | "" (none), "on": false } }
@@ -109,7 +135,7 @@ function readUser() {
   return { entries: v, problems: [], valid: true }
 }
 
-const shortName = b => (b.name || b.description) + (isCommand(b.id) ? " (launcher)" : "")
+const shortName = b => (b.name || b.description) + (isCommand(b.id) ? " (launcher)" : isApp(b.id) ? " (app)" : "")
 
 // A bind that follows another's key (the overview's, with Shift): its key now, "" when that one has
 // none, no modifier or Shift already, or something else is on it. As the end of bindings.lua
@@ -136,9 +162,9 @@ function resolve(entries, list = every()) {
   const byId = new Map(list.filter(b => b.id !== "").map(b => [b.id, b]))
   const problems = []
   const eff = new Map([...byId].map(([id, b]) => [id, { keys: b.keys, on: true, own: false, holder: "" }]))
-  const say = (id, text, fix) => problems.push({ text: `${id}: ${text}`, fix: fix || "nagi keys reset " + id })
+  const say = (id, text, fix) => problems.push({ text: `${id}: ${text}`, fix: fix || "nagi keys reset " + word(id) })
   for (const [id, e] of Object.entries(entries)) {
-    if (!byId.has(id)) { say(id, isCommand(id) ? "the launcher has no such command (an extension that is gone?), left out" : "no such bind, ignored"); continue }
+    if (!byId.has(id)) { say(id, isCommand(id) ? "the launcher has no such command (an extension that is gone?), left out" : isApp(id) ? "not an app's id, ignored" : "no such bind, ignored"); continue }
     if (!isObject(e)) { say(id, "not an object, ignored"); continue }
     const now = eff.get(id)
     if (e.keys !== undefined) {
@@ -156,6 +182,12 @@ function resolve(entries, list = every()) {
       else say(id, '"on" is true or false')
     }
   }
+  // an app that isn't installed holds no key; it has it again once it is back
+  for (const [id, now] of eff) {
+    if (!byId.get(id).missing) continue
+    now.own = false
+    if (now.keys) say(id, `the app isn't installed, ${now.keys} opens nothing`)
+  }
   // two of the user's keys the same: the second goes back to its default
   const claims = []
   for (const [id, now] of eff) {
@@ -164,7 +196,7 @@ function resolve(entries, list = every()) {
     const twin = claims.find(t => same(t.c, c))
     if (!twin) { claims.push({ id, c }); continue }
     const def = byId.get(id).keys
-    say(id, `${now.keys} is used by ${shortName(byId.get(twin.id))}, ${def ? "the default is used" : "left out"}`, `nagi keys set ${id} <keys|none>`)
+    say(id, `${now.keys} is used by ${shortName(byId.get(twin.id))}, ${def ? "the default is used" : "left out"}`, `nagi keys set ${word(id)} <keys|none>`)
     now.keys = def
     now.own = false
   }
@@ -180,7 +212,7 @@ function resolve(entries, list = every()) {
     if (now) now.holder = holder
     else held.set(b, holder)
     say(b.id || b.name || b.description, `${b.keys} is used by ${holder}, left out`,
-      b.id ? `nagi keys set ${b.id} <keys|none>` : `nagi keys set ${by.id} <another key>`)
+      b.id ? `nagi keys set ${b.id} <keys|none>` : `nagi keys set ${word(by.id)} <another key>`)
   }
   follow(list, eff)
   return { eff, held, problems }
@@ -245,7 +277,8 @@ function state() {
 
 // one row per bind that may change, one per fixed action, per launcher command, per user bind
 function rows(s) {
-  const out = [], launcher = []
+  const out = [], launcher = [], apps = []
+  const also = new Map()   // a bind of user.lua → what it shares its key with
   const user = s.at.user.slice()
   const table = new Map(commands().map(c => [c.key, c]))
   const fixed = new Map()
@@ -261,10 +294,15 @@ function rows(s) {
                   enabled: own.on && own.keys !== "" && !own.holder, editable: true,
                   reason: own.holder ? "Used by " + own.holder : "",
                   changed: !own.on || !sameKeys(own.keys, r.keys) }
-    if (isCommand(r.id)) {
+    if (isApp(r.id)) {
+      if (!own.keys) continue   // only the ones with a key
+      Object.assign(row, { origin: "app", app: r.id.slice(4), icon: r.icon, missing: r.missing })
+      if (r.missing) Object.assign(row, { enabled: false, reason: "Not installed" })
+    } else if (isCommand(r.id)) {
       const c = table.get(r.id)
       if (!c && !own.keys) continue   // not usable here (a tool is missing), and no key
-      Object.assign(row, { origin: "launcher", icon: c ? c.icon : "apps", tint: c ? c.tint : "", alias: c ? c.alias : "" })
+      Object.assign(row, { origin: "launcher", icon: c ? c.icon : "apps", tint: c ? c.tint : "", alias: c ? c.alias : "",
+                           extension: r.file ? r.category : "" })   // "": one of Nagi's own
       if (c) row.category = c.extension
       else row.reason = "The launcher has no such command now"
     }
@@ -278,11 +316,18 @@ function rows(s) {
         Object.assign(row, { editable: false, changed: false, enabled: moved >= 0 })
         if (moved >= 0) Object.assign(row, { keys: spelled(user.splice(moved, 1)[0]), reason: "Set in user.lua" })
         else Object.assign(row, { keys: "", reason: over ? "Replaced in user.lua" : "Removed in user.lua" })
+        if (over && moved < 0) also.set(over, "Replaces " + r.description)
       } else if (!same(got[0], readComb(own.keys))) {
         Object.assign(row, { keys: spelled(got[0]), reason: "Not applied yet: nagi keys apply" })
-      } else if (user.some(b => !b.release && same(b, got[0]))) row.reason = "Also bound in user.lua"
+      } else {
+        const twin = user.find(b => !b.release && same(b, got[0]))
+        if (twin) {
+          row.reason = "Also bound in user.lua"
+          also.set(twin, "Also Nagi's " + r.description)
+        }
+      }
     }
-    (isCommand(r.id) ? launcher : out).push(row)
+    (isApp(r.id) ? apps : isCommand(r.id) ? launcher : out).push(row)
   }
   for (const [id, list] of fixed) {
     const first = readComb(list[0].keys)
@@ -294,14 +339,21 @@ function rows(s) {
     }
     const taken = list.map(r => s.held.get(r)).find(Boolean)
     const missing = s.at.loaded && list.some(r => !s.at.claimed.get(r))
+    let twice = false
+    for (const r of list) for (const b of s.at.claimed.get(r) || []) {
+      const twin = user.find(u => !u.release && !u.mouse && !b.release && same(u, b))
+      if (!twin) continue
+      twice = true
+      also.set(twin, "Also Nagi's " + r.description)
+    }
     out.push({ id, name: list[0].name || list[0].description, category: list[0].category, origin: "nagi", keys, caps,
                default: keys, enabled: true, editable: false, changed: false,
-               reason: taken ? "One is used by " + taken : missing ? "Changed in user.lua" : list[0].reason })
+               reason: taken ? "One is used by " + taken : missing ? "Changed in user.lua" : twice ? "Also bound in user.lua" : list[0].reason })
   }
-  out.push(...launcher)
+  out.push(...launcher, ...apps)
   user.forEach((b, i) => out.push({
     id: "user." + (i + 1), name: b.description || "Unnamed bind", category: "user.lua", origin: "user",
-    keys: spelled(b), default: "", enabled: true, editable: false, changed: false, reason: "Set in user.lua"
+    keys: spelled(b), default: "", enabled: true, editable: false, changed: false, reason: also.get(b) || "Set in user.lua", twin: also.has(b)
   }))
   for (const row of out) {
     if (row.caps === undefined) row.caps = row.keys ? capsFor(row.keys) : []
@@ -323,7 +375,7 @@ function taken(s, id) {
     if (got) for (const b of got) out.push({ mods: b.mods, key: b.key, name: shortName(r) })
     const own = r.id ? s.eff.get(r.id) : { keys: r.keys, on: true, holder: s.held.get(r) }
     // not in Hyprland (not asked, not Nagi's, not applied yet): what the files say
-    if (own.on && own.keys && !own.holder && !(s.at.loaded && !got && r.keys)) {
+    if (own.on && own.keys && !own.holder && !r.missing && !(s.at.loaded && !got && r.keys)) {
       const c = readComb(own.keys)
       out.push({ mods: c.mods, key: c.key, name: shortName(r) })
     }
@@ -356,6 +408,7 @@ function luaText(eff) {
   const lines = []
   for (const b of every()) {
     if (!b.id) continue
+    if (b.missing) continue
     const now = eff.get(b.id)
     const parts = []
     if (!sameKeys(now.keys, b.keys)) parts.push("keys = " + luaString(now.keys))
@@ -374,9 +427,14 @@ function reload() {
   if (inSession()) spawnSync("hyprctl", ["reload"], { stdio: "ignore" })
 }
 
-function apply(entries) {
+// changed: nothing is written or reloaded when Hyprland's file says the same already
+function apply(entries, changed = false) {
   const { eff, problems } = resolve(entries)
-  write(LUA_FILE, luaText(eff))
+  const text = luaText(eff)
+  let now = ""
+  try { now = readFileSync(LUA_FILE, "utf8") } catch {}
+  if (changed && now === text) return null
+  write(LUA_FILE, text)
   reload()
   return problems
 }
@@ -502,7 +560,61 @@ function reloadIfBehind() {
 
 // ------------------------------------------------------------------ commands
 
+// on | off, one id or several (a group): one write and one reload. Turning on, a key something else
+// has now stays off and is said; the others go on
+function turn(verb, ids) {
+  ready(ids.some(isCommand))
+  const s = state()
+  if (!s.user.valid) fail(USER_FILE + " is not a JSON object: fix it first")
+  const entries = Object.assign({}, s.user.entries)
+  const list = s.at.loaded ? rows(s) : []
+  const claims = [], changed = [], refused = []
+  for (const id of ids) {
+    const bind = known(id)
+    const no = reason => refused.push({ id, name: bind.name || bind.description, reason })
+    const row = list.find(r => r.id === id)
+    if (row && !row.editable) { no(row.reason.toLowerCase()); continue }
+    const eff = s.eff.get(id)
+    const own = Object.assign({}, isObject(entries[id]) ? entries[id] : {})
+    if (verb === "off") own.on = false
+    else {
+      if (bind.missing) { no("the app isn't installed"); continue }
+      if (!eff.keys) { no("has no key"); continue }
+      const c = readComb(eff.keys)
+      const held = ctx.holder(c, taken(s, id).concat(claims))
+      if (held) { no(`${eff.keys} is used by ${held.name}`); continue }
+      claims.push({ mods: c.mods, key: c.key, name: shortName(bind) })
+      delete own.on
+    }
+    if (Object.keys(own).length) entries[id] = own
+    else delete entries[id]
+    changed.push(id)
+  }
+  if (changed.length) {
+    write(USER_FILE, JSON.stringify(entries, null, 2) + "\n")
+    apply(entries)
+  }
+  if (answerJson) console.log(JSON.stringify({ ok: refused.length === 0, changed, refused }))
+  else {
+    const after = resolve(entries).eff
+    for (const id of changed) console.log(`nagi: ${id}: ${after.get(id).keys || "no key"}${after.get(id).on ? "" : " (off)"}`)
+    for (const r of refused) console.error(`nagi: keys: ${r.id}${r.reason === "has no key" ? " " : ": "}${r.reason}`)
+  }
+  process.exitCode = refused.length ? 1 : 0
+}
+
+// the bind of an id, or the reason there is none
+function known(id) {
+  const bind = id ? every().find(b => b.id === id) : null
+  if (!bind) fail(isApp(id) ? `${id} is not an app's id (nagi app paths)` : isCommand(id) ? `no launcher command '${id}' (nagi keys list)`
+    : registry().some(b => b.group === id) || id.startsWith("fixed.") || id.startsWith("user.")
+      ? `${id} is read only` : `no bind '${id}' (nagi keys list)`)
+  return bind
+}
+
+// set | reset
 function change(verb, id, value) {
+  about = id
   ready(id === "--all" || isCommand(id))
   const s = state()
   if (verb === "reset" && id === "--all") {
@@ -513,7 +625,7 @@ function change(verb, id, value) {
   }
   if (!s.user.valid) fail(USER_FILE + " is not a JSON object: fix it first")
   const entries = Object.assign({}, s.user.entries)
-  const bind = id ? every().find(b => b.id === id) : null
+  const bind = every().find(b => b.id === id)
   if (!bind && verb === "reset" && id in entries) {   // an id that is gone: only out of the file
     delete entries[id]
     write(USER_FILE, JSON.stringify(entries, null, 2) + "\n")
@@ -521,20 +633,18 @@ function change(verb, id, value) {
     console.log(`nagi: ${id}: taken out of keys.json`)
     return
   }
-  if (!bind) fail(isCommand(id) ? `no launcher command '${id}' (nagi keys list)`
-    : registry().some(b => b.group === id) || id.startsWith("fixed.") || id.startsWith("user.")
-      ? `${id} is read only` : `no bind '${id}' (nagi keys list)`)
+  known(id)
   if (s.at.loaded) {
     const row = rows(s).find(r => r.id === id)
     if (row && !row.editable) fail(`${id}: ${row.reason.toLowerCase()}`)
   }
   const own = Object.assign({}, isObject(entries[id]) ? entries[id] : {})
-  const eff = s.eff.get(id)
 
   if (verb === "set") {
     const none = ["", "none", "-"].includes(String(value).trim().toLowerCase())
     if (none) own.keys = ""
     else {
+      if (bind.missing) fail(`${id}: no app '${id.slice(4)}' is installed (nagi app paths lists the ids)`)
       const c = ctx.parse(value)
       const why = ctx.problem(c)
       if (why) fail(`${id}: ${value} ${why}`)
@@ -542,11 +652,6 @@ function change(verb, id, value) {
       own.keys = c.combo
     }
     if (sameKeys(own.keys, bind.keys)) delete own.keys
-    delete own.on
-  } else if (verb === "off") own.on = false
-  else if (verb === "on") {
-    if (!eff.keys) fail(`${id} has no key`)
-    mustBeFree(s, id, eff.keys)
     delete own.on
   } else {   // reset
     if (bind.keys) mustBeFree(s, id, bind.keys)
@@ -652,7 +757,7 @@ function check(json) {
     for (const b of got) {
       const other = s.at.user.find(u => !u.release && !u.mouse && !b.release && same(u, b))
       if (other) problems.push({ text: `${spelled(b)} is bound twice: ${r.description}, and ${other.description || "a bind"} in user.lua`,
-        fix: (r.id ? `nagi keys off ${r.id}, or ` : "") + "hl.unbind the key in ~/.config/hypr/user.lua before binding it" })
+        fix: (r.id ? `nagi keys off ${word(r.id)}, or ` : "") + "hl.unbind the key in ~/.config/hypr/user.lua before binding it" })
     }
   const result = { ok: problems.length === 0, problems: problems.map(p => p.text), checked: s.at.live,
     fix: [...new Set(problems.map(p => p.fix))].join("; ") }
@@ -662,15 +767,16 @@ function check(json) {
   process.exitCode = result.ok ? 0 : 1
 }
 
-// what the launcher's root shows: { "ext/cmd": caps }, from the files alone (the shell asks as
+// what the launcher's root shows: { "ext/cmd" | "app/<id>": caps }, from the files alone (the shell asks as
 // soon as keys.json changes, before Hyprland has the new keys)
 function commandCaps() {
   const { entries } = readUser()
   const own = Object.keys(entries).some(id => isCommand(id) && !registry().some(b => b.id === id))
-  const { eff } = resolve(entries, own ? every() : registry())
+  const { eff } = resolve(entries, own ? every() : registry().concat(appBinds()))
   hyper = usesHyper(eff)
+  const missing = new Set(appBinds().filter(b => b.missing).map(b => b.id))
   const out = {}
-  for (const [id, now] of eff) if (isCommand(id) && now.on && now.keys && !now.holder) out[id] = capsFor(now.keys)
+  for (const [id, now] of eff) if (id.includes("/") && now.on && now.keys && !now.holder && !missing.has(id)) out[id] = capsFor(now.keys)
   console.log(JSON.stringify(out))
 }
 
@@ -706,10 +812,14 @@ function described(args) {
 }
 
 const args = process.argv.slice(2)
-if (args[0] === "set" && args.includes("--json")) {
+if (["set", "on", "off"].includes(args[0]) && args.includes("--json")) {
   answerJson = true
   args.splice(args.indexOf("--json"), 1)
 }
+// "app/obsidian.desktop" is app/obsidian
+if (["set", "on", "off", "reset"].includes(args[0]))
+  for (let i = 1; i < (args[0] === "set" ? 2 : args.length); i++)
+    if (isApp(args[i] || "")) asked.push(args[i] = args[i].replace(/\.desktop$/, ""))
 const [verb, a, b] = args
 if (verb === "list") {
   const list = plain(rows(state()))
@@ -721,7 +831,8 @@ if (verb === "list") {
       console.log(`${r.id.padEnd(wi)}  ${(r.keys || "-").padEnd(wk)}  ${r.name}${r.enabled || !r.keys ? "" : " (off)"}${r.reason ? "  [" + r.reason + "]" : ""}`)
   }
 } else if (verb === "set" && a && b !== undefined) change("set", a, args.slice(2).join(" "))
-else if ((verb === "on" || verb === "off" || verb === "reset") && a && args.length === 2) change(verb, a)
+else if ((verb === "on" || verb === "off") && a) turn(verb, [...new Set(args.slice(1))])
+else if (verb === "reset" && a && args.length === 2) change(verb, a)
 else if (verb === "scheme") {
   if (args.length > 2 || (a !== undefined && a !== "super" && a !== "hyper")) fail("usage: nagi keys scheme [super|hyper]", 2)
   scheme(a)
@@ -734,10 +845,12 @@ else if (verb === "scheme") {
 } else if (verb === "opens" && a) {
   const list = rows(state()).filter(r => args.indexOf(r.id) > 0 && r.enabled && r.keys)
   if (list.length) console.log("Opens with " + list.map(r => Array.from(r.caps).join(" + ").replace("↵", "Return")).join(" or "))
-} else if (verb === "apply" && !a) {
+} else if (verb === "apply" && (!a || a === "--changed") && args.length <= 2) {
   ready(false)
   const u = readUser()
-  const problems = u.problems.concat(apply(u.entries))
+  const did = apply(u.entries, a === "--changed")
+  if (did === null) process.exit(0)
+  const problems = u.problems.concat(did)
   for (const p of problems) console.error("warning: " + p.text)
   console.log("nagi: keys: wrote " + LUA_FILE)
 } else if (verb === "check") check(a === "--json")
@@ -746,5 +859,5 @@ else if (verb === "migrate" && (!a || a === "--dry-run") && args.length <= 2) {
   const stop = migrate({ dry: a === "--dry-run" })
   if (stop) fail(stop)
 }
-else if (["set", "on", "off", "reset"].includes(verb)) fail("usage: nagi keys set <id> <keys|none> | on|off <id> | reset <id|--all>", 2)
+else if (["set", "on", "off", "reset"].includes(verb)) fail("usage: nagi keys set <id> <keys|none> | on|off <id>… | reset <id|--all>", 2)
 else described(args)

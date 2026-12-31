@@ -133,6 +133,63 @@ function offered(id, terminal, startupClass) {
   return !terminal && usable(id) && !isOwn(id) && !isOwn(startupClass || "")
 }
 
+// ── an app's windows ────────────────────────────────────────────────────
+
+// a web app: a browser told to open one address in a window of its own
+function isWeb(exec) {
+  return /(^|\s)"?--app=|\bnagi launch webapp\b/.test(String(exec || ""))
+}
+
+// the class a `--app=URL` command line gives its window, when the entry names none ("" it isn't
+// one): Chromium's, as bin/nagi-shortcuts.mjs webappClass
+function webClass(exec) {
+  const line = String(exec || "")
+  const m = /(?:^|\s)"?--app="?(https?:\/\/[^\s"]+)/i.exec(line)
+  const u = m ? /^https?:\/\/(?:[^\/?#@]*@)?([^\/?#:]+)(?::\d+)?([^?#]*)/i.exec(m[1].replace(/%%/g, "%")) : null
+  if (!u) return ""
+  const program = line.trim().split(/\s+/)[0].replace(/"/g, "").split("/").pop()
+  const prefix = /brave/i.test(program) ? "brave" : /edge/i.test(program) ? "msedge" : /vivaldi/i.test(program) ? "vivaldi" : "chrome"
+  const app = (u[1].toLowerCase() + "_" + (u[2] || "/")).replace(/["*/:<>?\\|]/g, "_").replace(/^[\s.]|[\s.]$/g, "_")
+  return prefix + "-" + app + "-Default"
+}
+
+// Is a window of class `cls` this app's? app: { id, startupClass, exec, terminal }; learned: the
+// classes the choices file has for it; owner: the id the desktop entries' lookup gives for the class
+// ("" none); others: the ids and StartupWMClass of the apps that aren't web ones. The whole id,
+// StartupWMClass, a learned class or that lookup, never a part of a name. A program in the terminal
+// has no window of its own, and a web app never takes another program's (its browser's)
+function owns(app, cls, learned, owner, others) {
+  if (app.terminal || !usable(cls)) return false
+  const is = c => typeof c === "string" && c !== "" && c.toLowerCase() === cls.toLowerCase()
+  if (isWeb(app.exec) && (others || []).some(is)) return false
+  return owner === app.id || [app.id, app.startupClass, app.startupClass ? "" : webClass(app.exec)].concat(learned || []).some(is)
+}
+
+// what an app's key does. windows: its own, in a steady order, [{ address, focusedAt }]; active: the
+// focused window. None: open it. The focused one is its: the next, round the end ("" the only
+// one). Else its last used one, minimized too → { action: open | focus | stay, address }
+function keyTarget(windows, active) {
+  if (windows.length === 0) return { action: "open", address: "" }
+  const at = windows.findIndex(w => w.address === active)
+  if (at >= 0) return windows.length === 1 ? { action: "stay", address: "" } : { action: "focus", address: windows[(at + 1) % windows.length].address }
+  let best = windows[0]
+  for (const w of windows) if ((w.focusedAt || 0) > (best.focusedAt || 0)) best = w
+  return { action: "focus", address: best.address }
+}
+
+// Hyprland's event of an app's key (default/hypr/bindings.lua nagi_app): "nagi-app,<id, escaped>" → the id ("" not one)
+function keyEvent(data) {
+  const m = /^nagi-app,([\w.%-]+)$/.exec(String(data))
+  try { return m ? decodeURIComponent(m[1]) : "" } catch (e) { return "" }
+}
+
+// the apps keys.json names ({ "app/<id>": … }) → their ids
+function keyedApps(text) {
+  let v = null
+  try { v = JSON.parse(text) } catch (e) {}
+  return isObject(v) ? Object.keys(v).filter(k => k.indexOf("app/") === 0).map(k => k.slice(4)).sort() : []
+}
+
 // ── the rules ───────────────────────────────────────────────────────────
 
 function luaString(text) {

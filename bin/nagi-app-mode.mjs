@@ -17,11 +17,10 @@
 // Nagi's config (NAGI_HYPR, or nested).
 import { readFileSync, writeFileSync, mkdirSync, renameSync, realpathSync, readdirSync, statSync } from "node:fs"
 import { spawnSync } from "node:child_process"
-import { join, dirname, basename } from "node:path"
+import { join, dirname } from "node:path"
 import { fileURLToPath } from "node:url"
 import { homedir } from "node:os"
 import vm from "node:vm"
-import { webappClass } from "./nagi-shortcuts.mjs"
 
 const REPO = process.env.NAGI_PATH || join(dirname(fileURLToPath(import.meta.url)), "..")
 const HOME = process.env.HOME || homedir()
@@ -55,13 +54,6 @@ function mainGroup(text) {
   return keys
 }
 
-// the class a `--app=URL` command line gives its window, when the entry names none
-function webClass(exec) {
-  const m = /(?:^|\s)"?--app="?(https?:\/\/[^\s"]+)/.exec(exec)
-  if (!m) return ""
-  try { return webappClass(m[1].replace(/%%/g, "%"), basename(exec.trim().split(/\s+/)[0].replace(/"/g, ""))) } catch { return "" }
-}
-
 // id → { id, name, terminal, listed, wmClass, web, webClass }, the user's folder first
 let cache
 function entries() {
@@ -87,8 +79,8 @@ function entries() {
       cache.set(id, {
         id, name: keys.Name || id, terminal: keys.Terminal === "true",
         listed: keys.NoDisplay !== "true" && keys.Hidden !== "true",
-        wmClass, webClass: wmClass ? "" : webClass(exec),
-        web: /(^|\s)"?--app=|\bnagi launch webapp\b/.test(exec)
+        wmClass, webClass: wmClass ? "" : M.webClass(exec),
+        web: M.isWeb(exec)
       })
     }
   }
