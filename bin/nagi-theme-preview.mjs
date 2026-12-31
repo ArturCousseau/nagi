@@ -310,9 +310,9 @@ function painter(theme, assets) {
   function dialogs() {
     const akane = layout.dialog === "akane", lined = layout.divider === "line" && layout.focus === "square"
     const pad = n("power", "padding")
-    const tiles = [["lock", "Lock"], ["moon", "Suspend"], ["logout", "Log out"], ["refresh", "Restart"], ["power", "Shut down"]]
+    const tiles = [["lock", "Lock"], ["moon", "Suspend"], ["refresh", "Restart"], ["power", "Shut down"], ["logout", "Log out"]]
     const tile = ([glyph, label], i) => {
-      const chosen = i === 4, tone = chosen ? (lined ? c.fgStrong : c.fg) : c.fgMuted
+      const chosen = i === 3, tone = chosen ? (lined ? c.fgStrong : c.fg) : c.fgMuted
       return column(icon(glyph, n("power", "iconSize"), tone) + row(text(label, { size: n("size", "textSmall"), tone }) + (lined && chosen ? stamp() : ""), n("applet", "markGap")),
         lined ? n("space", "lg") : n("space", "md"), { width: n("power", "tileWidth"), height: n("power", "tileHeight"), "align-items": "center", "justify-content": "center", background: chosen && !lined ? c.surfaceAlt : "transparent", "box-shadow": lined && i < 4 ? `inset ${-n("size", "dividerWidth")}px 0 0 ${c.line}` : "" })
     }
@@ -390,7 +390,7 @@ function painter(theme, assets) {
       + field + hint, 0, { position: "absolute", left: x, top: (SCREEN.height - timeSize * 1.15 - 160) / 2 + n("lock", "offsetY"), "align-items": "flex-start" })
     const brand = el({ position: "absolute", ...(akane ? { right: n("lock", "markRight"), top: n("lock", "markTop") } : { left: n("lock", "cornerMargin"), bottom: n("lock", "cornerMargin") - n("lock", "markSize") / 2 }) },
       text("凪", { font: "display", size: n("lock", "markSize"), tone: akane ? c.fg : c.fgSubtle }))
-    const status = row(battery(0.82, c.fg) + text("82%", { font: "display", tone: c.fgMuted }) + el({ width: n("space", "lg") }) + icon("wifi", n("size", "icon"), c.fgMuted) + el({ width: n("space", "lg") }) + text("us", { font: "display", tone: c.fgMuted }), n("space", "xs"),
+    const status = row((akane ? battery(0.82, c.fg) + text("82%", { font: "display", tone: c.fgMuted }) : text("82%", { font: "display", tone: c.fgMuted }) + el({ width: n("space", "md") }) + battery(0.82, c.fg)) + el({ width: n("space", "lg") }) + icon("wifi", n("size", "icon"), c.fgMuted) + el({ width: n("space", "lg") }) + text("us", { font: "display", tone: c.fgMuted }), n("space", "xs"),
       { position: "absolute", ...(akane ? { left: x, bottom: n("lock", "statusBottom") } : { right: n("lock", "cornerMargin"), bottom: n("lock", "cornerMargin") - 8 }) })
     return el({ position: "relative", width: SCREEN.width, height: SCREEN.height, overflow: "hidden", background: c.bg }, behind + group + brand + status)
   }

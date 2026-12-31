@@ -65,7 +65,7 @@ test("install, again without doubling anything, and undo back to the original", 
   const share = "usr/local/share/nagi-greeter/"
   assert.match(s.read(share + "VERSION"), new RegExp("^" + head + "(-dirty)?\nfiles [0-9a-f]{64}\n$"))
   for (const f of ["shell/greeter.qml", "shell/greeter/Greeter.qml", "shell/Theme.qml", "shell/components/Label.qml",
-    "themes/nagi-shizuka/theme.json", "themes/_fallback/theme.json", "bin/nagi", "hyprland.lua", "machine.lua"])
+    "themes/nagi-shizuka/theme.json", "themes/_fallback/theme.json", "branding/emblem.svg", "branding/emblem-light.svg", "bin/nagi", "hyprland.lua", "machine.lua"])
     assert.ok(existsSync(join(s.root, share + f)), f)
   assert.ok(readdirSync(join(s.root, share + "shell/fonts")).length >= 4)
   assert.ok(!existsSync(join(s.root, share + "shell/Settings.qml")), "nothing that reads ~/.config")
