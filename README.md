@@ -69,8 +69,9 @@ nagi update nagi            # only Nagi
 nagi update nagi --undo     # back to the version of Nagi before; again, forward
 ```
 
-It lists what comes, asks before it changes anything, makes a snapshot where the system has them, and keeps your settings. If the new shell doesn't start when the
-update restarts it, the version before comes back by itself. To take the whole system back, choose a snapshot in Limine's menu.
+It lists what comes, asks before it changes anything, makes a snapshot where the system has them, and keeps your settings.
+If the new shell doesn't start when the update restarts it, the version before comes back by itself. To take the whole
+system back, choose a snapshot in Limine's menu.
 
 ## Themes
 
