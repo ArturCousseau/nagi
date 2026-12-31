@@ -125,7 +125,7 @@ trap 'exit 143' TERM
 is_central() {
   case $1 in
     hyprland | hyprland-git | aquamarine | aquamarine-git | hyprutils | hyprutils-git | hyprlang | hyprlang-git | hyprland-lua* | \
-      quickshell | quickshell-git | qt6-base | uwsm | xdg-desktop-portal-hyprland | vicinae* | linux-cachyos* | mesa | mesa-git) return 0 ;;
+      quickshell | quickshell-git | qt6-base | uwsm | xdg-desktop-portal-hyprland | linux-cachyos* | mesa | mesa-git) return 0 ;;
     *) return 1 ;;
   esac
 }

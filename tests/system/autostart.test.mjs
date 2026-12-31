@@ -45,16 +45,14 @@ test("a session: environment first, then the polkit agent, then the shell's unit
   assert.ok(at("systemctl --user restart nagi-shell.service") > at("systemctl --user start --no-block hyprpolkitagent.service"))
   assert.ok(!c.some(l => l.startsWith("quickshell")))
   assert.ok(s.commands.some(x => x.includes("wl-clip-persist --clipboard regular")))
-  assert.ok(!s.commands.some(x => x.includes("vicinae")), "nothing starts Vicinae (45d)")
 })
 
-test("nested: its private bus only, no systemd, no Vicinae server", { skip: !lua }, t => {
+test("nested: its private bus only, no systemd", { skip: !lua }, t => {
   const s = setup(t, { NAGI_NESTED: "1", NAGI_SHELL_LOG: "/dev/null" })
   const c = s.first()
   assert.match(c[0], /^dbus-update-activation-environment WAYLAND_DISPLAY /)
   assert.deepEqual(c.slice(1), [`quickshell -p ${repo}/shell`])
   assert.ok(!c.some(l => l.startsWith("systemctl")))
-  assert.ok(!s.commands.some(x => x.includes("vicinae")))
 })
 
 test("the first login: nagi welcome, only while install.sh's mark is there, never nested", { skip: !lua }, t => {

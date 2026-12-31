@@ -54,8 +54,7 @@ end
 -- CLIPBOARD
 -- ─────────
 -- wl-clip-persist keeps what was copied after its app closes (the regular clipboard
--- only). The history is Nagi's own (nagi-clipboard.service, `clipboard.md`). Vicinae, when
--- installed, is not started: `vicinae server` by hand if you want it.
+-- only). The history is Nagi's own (nagi-clipboard.service, `clipboard.md`).
 local persist = "command -v wl-clip-persist >/dev/null 2>&1 && exec wl-clip-persist --clipboard regular"
 
 -- MONITOR DAEMON

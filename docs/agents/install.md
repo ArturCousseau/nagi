@@ -11,7 +11,7 @@ neither `boot.sh` nor `install.sh` for real (only `--dry-run`): the tests have a
 **Rule: the defaults only point at what `packages.txt` installs or `nagi apps setup` suggests**
 (`default/nagi/apps.json`; of the apps, only Ghostty is in `packages.txt`): the default dock pins no
 other app (`tests/system/install.test.mjs`), and a bind needing an optional
-package falls back without it (`SUPER + SPACE` is the Nagi launcher; Vicinae is optional and has no bind).
+package falls back without it (`SUPER + SPACE` is the Nagi launcher).
 
 **Rule: a new dependency goes into `packages.txt` (or `packages-aur.txt`) with a comment
 saying who uses it.** `nagi doctor` reads the same lists; a new thing it must check (a

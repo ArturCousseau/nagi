@@ -1,6 +1,6 @@
 // `nagi theme apps` (bin/nagi-theme-apps.mjs) on temporary XDG folders with fake gsettings:
 // the files it makes, the one line it adds to each of the user's, --reset leaving them byte for
-// byte, no app's own theme (40b's Ghostty one and Vicinae's taken out, 47a). The real gtk.css, qt6ct, Ghostty and Vicinae are never touched.
+// byte, no app's own theme (40b's Ghostty one taken out). The real gtk.css, qt6ct and Ghostty are never touched.
 import "../env-guard.mjs"
 import { assertFakes, fakeBin } from "../fake-guard.mjs"
 import { test } from "node:test"
@@ -20,7 +20,6 @@ const USER = {
   "gtk-3.0/settings.ini": "# mine\n[Settings]\ngtk-theme-name=Adwaita\ngtk-icon-theme-name=Papirus-Dark",
   "qt6ct/qt6ct.conf": "[Appearance]\ncolor_scheme_path=/usr/share/qt6ct/colors/darker.conf\nstyle=Fusion\n\n[Fonts]\nfixed=x\n",
   "ghostty/config": "font-size = 11\nkeybind = ctrl+f=start_search",
-  "vicinae/settings.json": "// mine, { with a brace\n\n{\n   \"$schema\": \"https://vicinae.com/schemas/config.json\",\n   \"providers\": { \"theme\": { \"enabled\": false } }\n}\n",
 }
 
 function setup(t, files = USER, links = []) {
@@ -66,10 +65,8 @@ test("apply ↔ reset: the user's files back byte for byte, ours gone", t => {
   assert.match(s.read("gtk-3.0/settings.ini"), /^gtk-theme-name=adw-gtk3-dark$/m)
   assert.ok(s.read("qt6ct/qt6ct.conf").includes("color_scheme_path=" + join(s.xdg, "qt6ct/colors/nagi.conf") + "\n"))
   assert.match(s.read("qt6ct/qt6ct.conf"), /\[Appearance\]\ncustom_palette=true\n/)
-  assert.equal(s.read("vicinae/settings.json"), USER["vicinae/settings.json"])
   for (const f of ["gtk-3.0/nagi.css", "gtk-4.0/nagi.css", "qt6ct/colors/nagi.conf"])
     assert.match(s.read(f).split("\n")[0], /gerado por nagi theme apps — não edite/, f)
-  for (const f of [join(s.xdg, "vicinae/nagi-theme.json"), join(s.dir, "data/vicinae")]) assert.ok(!existsSync(f), f)
   // the colors are the tokens'
   assert.ok(s.read("gtk-4.0/nagi.css").includes("@define-color accent_bg_color " + tokens.color.active + ";"))
   assert.ok(s.read("gtk-4.0/nagi.css").includes("--window-bg-color: " + tokens.color.bgAlt + ";"))
@@ -208,59 +205,6 @@ test("only one of the two left; written after the line; a nagi-theme of the user
   own.ok("--reset")
   assert.equal(own.read("ghostty/config"), LINE + "\n")
   assert.equal(own.read("ghostty/nagi-theme"), "background = red\n")
-})
-
-// ── Vicinae, themed until 47a ───────────────────────────────────────────
-
-const IMPORT = "\n  \"imports\": [\"nagi-theme.json\"],"
-const MINE = USER["vicinae/settings.json"]
-
-// the folders as they were before 47a: two generated files, the entry in `imports`, its record
-function themedVicinae(t, { link = false, record = true, text = MINE.replace("\n{\n", "\n{" + IMPORT + "\n") } = {}) {
-  const s = setup(t, { "vicinae/settings.json": text, "vicinae/nagi-theme.json": "// gerado por nagi theme apps — não edite\n{}\n" }, link ? ["vicinae/settings.json"] : [])
-  mkdirSync(join(s.dir, "data/vicinae/themes"), { recursive: true })
-  writeFileSync(join(s.dir, "data/vicinae/themes/nagi.toml"), "# gerado por nagi theme apps — não edite\n")
-  mkdirSync(join(s.dir, "config"), { recursive: true })
-  const edits = [{ id: "vicinae.import", file: join(s.xdg, "vicinae/settings.json"), insert: IMPORT }]
-  if (record) writeFileSync(join(s.dir, "config/theme.json"), JSON.stringify({ apps: { edits } }))
-  return s
-}
-
-for (const args of [[], ["--reset"]]) {
-  const name = ["theme apps", ...args].join(" ")
-  test(name + " takes Vicinae's theme out: settings.json byte for byte, the files gone (47a)", t => {
-    for (const record of [true, false]) {
-      const s = themedVicinae(t, { record })
-      const out = s.ok(...args)
-      if (record) assert.equal(s.read("vicinae/settings.json"), MINE)
-      else assert.doesNotMatch(s.read("vicinae/settings.json"), /nagi-theme/)
-      assert.ok(!existsSync(join(s.xdg, "vicinae/nagi-theme.json")))
-      assert.ok(!existsSync(join(s.dir, "data/vicinae/themes")))
-      assert.match(out, /Vicinae +taken out/)
-      assert.ok(!(state(s).apps?.edits || []).some(e => e.id === "vicinae.import"))
-      assert.doesNotMatch(s.ok(...args), /Vicinae/, "nothing left to do")
-    }
-  })
-
-  test(name + ": a linked settings.json (dotfiles) isn't written, the entry is named (47a)", t => {
-    const s = themedVicinae(t, { link: true })
-    const before = s.read("vicinae/settings.json")
-    const out = s.ok(...args)
-    assert.equal(s.read("vicinae/settings.json"), before)
-    assert.match(out, /Vicinae +left for you: take "nagi-theme\.json" out of "imports" in .*a link to .*dotfiles/)
-    assert.ok(!existsSync(join(s.xdg, "vicinae/nagi-theme.json")))
-  })
-}
-
-test("Vicinae: rewritten by its own window, and an import of that name that is the user's (47a)", t => {
-  const s = themedVicinae(t, { text: JSON.stringify({ imports: ["nagi-theme.json", "mine.json"], x: 1 }, null, 3) })
-  s.ok()
-  assert.deepEqual(JSON.parse(s.read("vicinae/settings.json")), { imports: ["mine.json"], x: 1 })
-  const own = setup(t, { "vicinae/settings.json": "{ \"imports\": [\"nagi-theme.json\"] }\n", "vicinae/nagi-theme.json": "{}\n" })
-  const before = own.hashes()
-  own.ok()
-  own.ok("--reset")
-  assert.deepEqual(own.hashes(), before)
 })
 
 // ── the theme in use (53a) ──────────────────────────────────────────────

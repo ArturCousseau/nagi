@@ -1,5 +1,5 @@
-// `nagi theme list|get|set`: the shell's theme in appearance.theme of settings.json; the old id
-// nagi-dark is accepted and converted in silence; every theme carries the layout tokens
+// `nagi theme list|get|set`: the shell's theme in appearance.theme of settings.json; every
+// theme carries the layout tokens
 import "../env-guard.mjs"
 import { test } from "node:test"
 import assert from "node:assert/strict"
@@ -41,17 +41,10 @@ test("set: writes appearance.theme and keeps the rest of settings.json", t => {
   assert.equal(s.nagi("get").stdout.trim(), "nagi-akane")
 })
 
-test("the old id nagi-dark: accepted by set and by settings.json, converted without a word", t => {
-  const s = setup(t, '{ "appearance": { "theme": "nagi-dark" } }')
-  const g = s.nagi("get", "--json")
-  assert.deepEqual(JSON.parse(g.stdout), { value: "nagi-shizuka", label: "Nagi Shizuka", installed: true })
-  assert.equal(g.stderr, "")
-  s.nagi("set", "nagi-akane")
-  const r = s.nagi("set", "nagi-dark")
+test("set: one line says the login screen keeps its theme until it is installed again; none when nothing changed", t => {
+  const s = setup(t, '{ "appearance": { "theme": "nagi-akane" } }')
+  const r = s.nagi("set", "nagi-shizuka")
   assert.equal(r.status, 0, r.stderr)
-  assert.equal(r.stderr, "")
-  assert.equal(s.saved().appearance.theme, "nagi-shizuka")
-  // 44f: one line says the login screen changes only when installed again; not when nothing changed
   assert.match(r.stdout, /^nagi-shizuka\nThe login screen keeps its theme until it is installed again: nagi greeter install\n$/)
   assert.equal(s.nagi("set", "nagi-shizuka").stdout, "nagi-shizuka\n")
 })

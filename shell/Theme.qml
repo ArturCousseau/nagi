@@ -19,10 +19,9 @@ Singleton {
 
   // The active theme's id: appearance.theme of <config>/settings.json (`nagi theme set`), read
   // here and not through Settings because the greeter's installed copy has no Settings.
-  // An old id is converted (renames), an id with no theme folder is ignored (a warning).
+  // An id with no theme folder is ignored (a warning).
   // Live: a change in the file switches the theme without a restart.
   readonly property string defaultName: "nagi-shizuka"
-  readonly property var renamed: ({ "nagi-dark": "nagi-shizuka" })
   // (picked by _repick, never a binding: it reads files, and a binding that does loops)
   property string name: "nagi-shizuka"
   readonly property string themesDir: Quickshell.shellDir + "/../themes/"
@@ -109,11 +108,10 @@ Singleton {
     return Quickshell.shellDir + "/../appearance.json"
   }
 
-  // the id wanted by settings.json (renames applied); defaultName when it has none
+  // the id wanted by settings.json ; defaultName when it has none
   function _wanted() {
     const a = choiceJson.appearance
-    const id = a && typeof a.theme === "string" && a.theme !== "" ? a.theme : root.defaultName
-    return root.renamed[id] || id
+    return a && typeof a.theme === "string" && a.theme !== "" ? a.theme : root.defaultName
   }
 
   function _pick() {

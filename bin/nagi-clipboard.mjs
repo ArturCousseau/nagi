@@ -3,7 +3,7 @@
 //   store            what `wl-paste --watch` runs: the clipboard on stdin → cliphist, unless it
 //                    is a password (CLIPBOARD_STATE=sensitive, x-kde-passwordManagerHint =
 //                    secret, a password manager focused), an image with images off, empty
-//   status [--json]  cliphist there, the service running, entries, the folder, Vicinae's history
+//   status [--json]  cliphist there, the service running, entries, the folder
 //   wipe             clears the history (the launcher asks first; this does not)
 import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
@@ -64,15 +64,13 @@ function store() {
 function status(json) {
   const have = clip.available()
   const unit = spawnSync("systemctl", ["--user", "is-active", "nagi-clipboard.service"], { encoding: "utf8" })
-  const vicinae = spawnSync("pgrep", ["-x", "vicinae"], { stdio: "ignore" }).status === 0
   const out = { cliphist: have, service: String(unit.stdout || "").trim() || "unknown", dir: clip.dbDir(),
-                entries: have ? clip.list(10).length : 0, vicinaeRunning: vicinae, preferences: clip.preferences() }
+                entries: have ? clip.list(10).length : 0, preferences: clip.preferences() }
   if (json) console.log(JSON.stringify(out))
   else {
     console.log("cliphist:  " + (have ? "installed" : "missing (sudo pacman -S cliphist)"))
     console.log("service:   " + out.service + " (nagi-clipboard.service)")
     console.log("history:   " + out.entries + " entries in " + out.dir)
-    console.log("vicinae:   " + (vicinae ? "running: it keeps a history of its own" : "not running"))
   }
   return 0
 }

@@ -4088,8 +4088,7 @@ launch_die() {
   die "launch: $1"
 }
 
-# The launcher's root (SUPER + SPACE), since 45d. The Vicinae it replaced is still installed and
-# is opened by hand (`vicinae toggle`, after `vicinae server`).
+# The launcher's root (SUPER + SPACE)
 launch_apps() {
   if [[ ${NAGI_DRY_RUN:-} == 1 ]]; then
     echo "would run: nagi launcher toggle"

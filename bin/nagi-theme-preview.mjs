@@ -10,7 +10,7 @@ import os from "node:os"
 import path from "node:path"
 import { spawn, spawnSync } from "node:child_process"
 import { root, fail, print, run, readJson } from "./nagi-theme-lib.mjs"
-import { rules, RENAMED, isRepo, isUser, load, fromFile, withAccent } from "./nagi-theme-user.mjs"
+import { rules, isRepo, isUser, load, fromFile, withAccent } from "./nagi-theme-user.mjs"
 import { parse, weight, advance, subset } from "./nagi-theme-font.mjs"
 
 const USAGE = "usage: nagi theme preview <theme|folder|file.json>… [--out <file.html>] [--open]"
@@ -40,9 +40,8 @@ export const escape = text => String(text).replace(/[&<>"']/g, c => ({ "&": "&am
 // ── the theme asked for ─────────────────────────────────────────────────
 
 function resolve(spec) {
-  const id = RENAMED[spec] || spec
   const looksLikePath = spec.includes("/") || spec.endsWith(".json") || spec === "."
-  if (!looksLikePath && (isRepo(id) || isUser(id))) return load(id)
+  if (!looksLikePath && (isRepo(spec) || isUser(spec))) return load(spec)
   let file = path.resolve(spec)
   let stat = null
   try { stat = fs.statSync(file) } catch (e) { fail("preview: no theme, folder or file \"" + spec + "\" (nagi theme list)") }

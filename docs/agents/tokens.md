@@ -298,8 +298,7 @@ A piece that writes on a picture or a scrim uses these, never `fg*` (dark in a l
 
 ## Themes and layout tokens
 
-Four themes: `themes/nagi-shizuka/` (the first; id `nagi-dark` until 44a, still accepted and
-converted in silence) and `themes/nagi-akane/` (44b: its palette, its wallpaper, the new
+Four themes: `themes/nagi-shizuka/` (the first) and `themes/nagi-akane/` (44b: its palette, its wallpaper, the new
 layouts), and their light ones `nagi-shizuka-light` (cool greys) and `nagi-akane-light` (warm) (55a): the dark one's
 arrangement and sizes, other colors, no glow on marks, a denser scrim (`alttab.scrimOpacity`, `capture.dimOpacity`) and
 `alttab.frame` 1 in both. No QML per theme: a theme picks colors, fonts and the **arrangement** of the common

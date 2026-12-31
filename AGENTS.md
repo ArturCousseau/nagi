@@ -93,7 +93,7 @@ Full wording and reasons: `docs/agents/safety.md`.
 - Kanji is decoration only, with one exception: the workspace labels, kanji by default (一, 二…;
   `workspaces.style`: `numbers` and `custom` are the others). "Empty" style: no borders on panels.
 - Nagi themes the toolkits (GTK 3/4, Qt), nothing else: an individual app
-  (Ghostty, Vicinae or any other) keeps its own theme. Never add one to `nagi theme apps`.
+  (Ghostty or any other) keeps its own theme. Never add one to `nagi theme apps`.
 - Every UI action is a `nagi` command (`bin/nagi`); behaviour options go in
   `settings.json` / `dock.json`.
 - Destructive actions ask first in a confirmation dialog.

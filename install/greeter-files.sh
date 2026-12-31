@@ -21,8 +21,7 @@ greeter_primary() {
   jq -r 'if (.displays.primary | type) == "string" then .displays.primary else "" end' "$1" 2>/dev/null || echo ""
 }
 
-# greeter_theme <settings.json>: the theme it names (appearance.theme, as written: the old id
-# nagi-dark too), "" for none or no readable file. Copied to the copy's appearance.json (44f),
+# greeter_theme <settings.json>: the theme it names (appearance.theme, as written), "" for none or no readable file. Copied to the copy's appearance.json (44f),
 # like the main display; nagi doctor compares the two
 greeter_theme() {
   [[ -r $1 ]] || { echo ""; return 0; }
@@ -37,13 +36,13 @@ greeter_clock() {
 }
 
 # greeter_theme_id <id> [<config dir> <repo>]: the theme the greeter shows for it (Theme.qml's
-# renames and default). It never reads the home folder, so for a theme of the user's (47c,
+# default). It never reads the home folder, so for a theme of the user's (47c,
 # <config dir>/themes) it is that one's base (shell/js/themes.js's rule: a theme of Nagi's,
 # else nagi-shizuka)
 greeter_theme_id() {
   local id=$1 config=${2:-} repo=${3:-} base
   case $id in
-    "" | nagi-dark) echo nagi-shizuka ;;
+    "") echo nagi-shizuka ;;
     *)
       if [[ -n $config && $id =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && ! -r $repo/themes/$id/theme.json ]]; then
         base=""

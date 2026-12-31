@@ -10,7 +10,6 @@ import { root, configDir, read, readJson } from "./nagi-theme-lib.mjs"
 export const rules = vm.createContext({})
 vm.runInContext(fs.readFileSync(path.join(root, "shell/js/themes.js"), "utf8"), rules, { filename: "themes.js" })
 
-export const RENAMED = { "nagi-dark": rules.DEFAULT }
 export const userDir = path.join(configDir, "themes")
 const repoDir = path.join(root, "themes")
 
@@ -28,15 +27,15 @@ export const isRepo = id => rules.validId(id) && fs.existsSync(path.join(repoDir
 export const repoTheme = id => parse(path.join(repoDir, id, "theme.json"))
 
 // a user theme's folder: one with a theme.json that reads
-export const isUser = id => rules.validId(id) && !isRepo(id) && !RENAMED[id] && read(path.join(userDir, id, "theme.json")) !== null
+export const isUser = id => rules.validId(id) && !isRepo(id) && read(path.join(userDir, id, "theme.json")) !== null
 
 export const settingsFile = path.join(configDir, "settings.json")
 const appearance = () => readJson(settingsFile).appearance || {}
 
-// the theme in use: appearance.theme (an old id converted), else the default
+// the theme in use: appearance.theme else the default
 export function activeTheme() {
   const id = appearance().theme
-  return typeof id === "string" && id ? RENAMED[id] || id : rules.DEFAULT
+  return typeof id === "string" && id ? id : rules.DEFAULT
 }
 
 // id → { id, user, base, tokens, problems, accents, accent }, or null when no theme has that
@@ -142,7 +141,7 @@ export function installed() {
   }
   for (const id of listDir(userDir)) {
     if (read(path.join(userDir, id, "theme.json")) === null) continue
-    if (isRepo(id) || RENAMED[id]) problems.push({ id, text: "has the name of a theme of Nagi's: Nagi's is used" })
+    if (isRepo(id)) problems.push({ id, text: "has the name of a theme of Nagi's: Nagi's is used" })
     else if (!rules.validId(id)) problems.push({ id, text: "not a usable folder name (letters, digits, . _ -)" })
     else themes.push({ value: id, label: String(load(id).tokens.name), user: true })
   }

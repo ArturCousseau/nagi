@@ -55,7 +55,6 @@ function readUser(text, isBase) {
     var m = /"base"\s*:\s*"([^"]*)"/.exec(String(text || ""))
     if (m) base = m[1]
   }
-  if (base === "nagi-dark") base = DEFAULT
   if (base !== "" && !isBase(base)) {
     problems.push("base \"" + base + "\" is not a theme of Nagi's")
     base = ""

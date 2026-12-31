@@ -489,13 +489,6 @@ test("the theme: copied at install, the doctor says when yours changed since", t
   assert.ok(existsSync(join(s.root, share, "default/wallpapers/LICENSE")))
   assert.ok(existsSync(join(s.root, share, "shell/wallpaper/js/source.js")))
 
-  // the old id: copied as written, the same theme as Shizuka for the doctor
-  setTheme("nagi-dark")
-  assert.deepEqual([doctor().status, doctor().text], ["warn", "the greeter's theme (nagi-akane) differs from yours (nagi-shizuka)"])
-  assert.equal(s.go().status, 0)
-  assert.deepEqual(appearance(), { appearance: { theme: "nagi-dark" } })
-  assert.deepEqual([doctor().status, doctor().text], ["ok", "the greeter has your theme (nagi-shizuka)"])
-
   // an older install: no appearance.json
   rmSync(join(s.root, share, "appearance.json"))
   check = doctor()

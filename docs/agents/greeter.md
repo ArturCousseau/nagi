@@ -167,7 +167,7 @@ inside nested. Greetd itself gives the greeter `GREETD_SOCK`.
 - The greeter never reads `settings.json`. `Theme.qml` knows it is the greeter by
   `NAGI_GREETER=1` (set by `greeter-run`) or `NAGI_GREETER_DEMO=1`, and then reads
   `appearance.json` beside the shell (the copy's); the demo reads `NAGI_GREETER_APPEARANCE`
-  instead (none: Shizuka). The old id `nagi-dark` is Shizuka; a theme the copy doesn't carry:
+  instead (none: Shizuka). A theme the copy doesn't carry:
   a warning ("appearance.json asks for theme …") and Shizuka. The log says
   `greeter: theme <id>`.
 - **The clock** (49d) goes the same way: `clock.format` `12h` or `24h` beside the theme in `appearance.json`

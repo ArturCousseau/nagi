@@ -94,11 +94,9 @@ test("nagi shell: the service when there is one; outside systemd only status", a
   assert.deepEqual(s.calls().filter(c => !c.startsWith("qs ")), [])
 })
 
-test("nagi launch apps: the launcher's root, never Vicinae (45d)", async t => {
+test("nagi launch apps: the launcher's root", async t => {
   const s = setup(t)
   const say = extra => s.run(nagi, ["launch", "apps"], { NAGI_DRY_RUN: "1", ...extra }).stdout.trim()
-  // even with a Vicinae set and installed
-  assert.equal(say({ NAGI_VICINAE: "true" }), "would run: nagi launcher toggle")
   assert.equal(say({}), "would run: nagi launcher toggle")
   assert.equal(say({ NAGI_NESTED: "1" }), "would run: nagi launcher toggle")
 })

@@ -24,10 +24,6 @@ Two native launcher extensions in the 45a format (`launcher-extensions.md`), no 
 - Tests and nested: `NAGI_CLIPBOARD_DIR`, `NAGI_CLIPBOARD_CACHE`, `NAGI_CONFIG_DIR`. Tests use
   `tests/launcher/fakes/` (cliphist, wl-paste, hyprctl): never the real history, clipboard or
   Hyprland. In nested, start `nested run nagi clipboard watch` with those two folders set.
-- **Vicinae keeps a history of its own** (its server watches the clipboard too). Two histories
-  are harmless but double: Vicinae is no longer started by Nagi (45d); if you run its server by hand, turn its history off (Vicinae Settings > Extensions > Clipboard
-  History, or don't bind its clipboard command), or stop its server once the launcher replaces
-  it. Nagi never touches Vicinae's data.
 
 ## Clipboard History (`clipboard/clipboard`, SUPER+V)
 

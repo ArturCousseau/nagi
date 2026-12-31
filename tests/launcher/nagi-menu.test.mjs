@@ -118,13 +118,11 @@ test("the root shows Favorites first, in the chosen order, and not again below",
   assert.deepEqual(plain(View.root(false, [], [], [{ item: cmds[0] }], [], [])).filter(r => r.type === "section").map(r => r.label), ["Commands"])
 })
 
-test("the Hyprland binds: SUPER+SPACE is the launcher, nothing starts or binds Vicinae in the base", () => {
+test("the Hyprland binds: SUPER+SPACE is the launcher", () => {
   const binds = readFileSync(join(repo, "default/hypr/bindings.lua"), "utf8")
   assert.match(binds, /"SUPER \+ SPACE", nagi_launcher\(""\)/)
   assert.match(binds, /"SUPER \+ SHIFT \+ SPACE", nagi_launcher\("nagi"\)/)
   assert.match(binds, /SUPER \+ CTRL \+ C", nagi_launcher\("nagi\/capture"\)/)
-  const auto = readFileSync(join(repo, "default/hypr/autostart.lua"), "utf8")
-  for (const text of [binds, auto.replace(/^--.*$/gm, "")]) assert.doesNotMatch(text.replace(/^--.*$/gm, ""), /vicinae/i)
   assert.match(binds, /"downloads\/downloads", "SUPER \+ D"/)
   assert.match(binds, /"apps\/apps", "SUPER \+ A"/)
 })

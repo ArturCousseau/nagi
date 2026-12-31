@@ -119,10 +119,9 @@ function themed(t, appearance, { dropAkane = false } = {}) {
   return { theme: (/greeter: theme (\S+)/.exec(text) || [])[1], text }
 }
 
-test("the copy starts in the theme of its appearance.json: Akane, Shizuka, the old id, none", { skip: !quickshell && "no quickshell" }, t => {
+test("the copy starts in the theme of its appearance.json: Akane, Shizuka, none", { skip: !quickshell && "no quickshell" }, t => {
   assert.equal(themed(t, { appearance: { theme: "nagi-akane" } }).theme, "nagi-akane")
   assert.equal(themed(t, { appearance: { theme: "nagi-shizuka" } }).theme, "nagi-shizuka")
-  assert.equal(themed(t, { appearance: { theme: "nagi-dark" } }).theme, "nagi-shizuka")
   assert.equal(themed(t, {}).theme, "nagi-shizuka")
   assert.equal(themed(t, null).theme, "nagi-shizuka")
 })

@@ -16,9 +16,9 @@ const update = join(repo, "bin/nagi-update")
 
 const UPDATES = {
   repo: ["hyprland 0.57.2-1 -> 0.58.0-1", "ripgrep 15.0.0-1 -> 15.1.0-1"],
-  aur: ["vicinae-bin 0.20.0-1 -> 0.21.0-1"],
+  aur: ["aquamarine-git 0.20.0-1 -> 0.21.0-1"],
 }
-const VERSIONS = { hyprland: "0.57.2-1", quickshell: "0.3.2-1", "qt6-base": "6.10.0-1", ripgrep: "15.0.0-1", "vicinae-bin": "0.20.0-1" }
+const VERSIONS = { hyprland: "0.57.2-1", quickshell: "0.3.2-1", "qt6-base": "6.10.0-1", ripgrep: "15.0.0-1", "aquamarine-git": "0.20.0-1" }
 
 // a whole installation, so nagi doctor has nothing to fail on: made once, each test gets a copy
 let installed
@@ -78,7 +78,7 @@ test("happy path: checks, list, copy, snapshot, yay, smoke test, record", async 
   assert.doesNotMatch(r.stdout + r.stderr, /dotfiles/)
   assert.match(r.stdout, /\* hyprland {2}0\.57\.2-1 → 0\.58\.0-1\n\s+https:\/\/github\.com\/hyprwm\/Hyprland\/releases\/tag\/v0\.58\.0/)
   assert.match(r.stdout, /\n {4}ripgrep/)
-  assert.match(r.stdout, /\* vicinae-bin/)
+  assert.match(r.stdout, /\* aquamarine-git/)
   assert.match(r.stdout, /snapshot #2/)
   assert.match(r.stdout, /reboot when you can/)
   assert.doesNotMatch(r.stdout, /Restart the shell now/)
@@ -98,7 +98,7 @@ test("happy path: checks, list, copy, snapshot, yay, smoke test, record", async 
   const j = s.record()
   assert.equal(j.snapshot, 2)
   assert.deepEqual(j.packages.hyprland, { before: "0.57.2-1", after: "0.58.0-1" })
-  assert.deepEqual(j.packages["vicinae-bin"], { before: "0.20.0-1", after: "0.21.0-1" })
+  assert.deepEqual(j.packages["aquamarine-git"], { before: "0.20.0-1", after: "0.21.0-1" })
   assert.ok(!("ripgrep" in j.packages))
   assert.deepEqual(j.smoke, { result: "ok", doctor: "ok", hyprctl: "ok", shell: "ok" })
   assert.equal(j.rebootRecommended, true)

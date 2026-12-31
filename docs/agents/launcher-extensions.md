@@ -4,9 +4,7 @@
 # The launcher and its extensions (45a, Shell V2)
 
 A launcher of Nagi's own in Quickshell (MIT). oma-cast and Vicinae were read for behaviour
-only; no code of theirs is in it. Since 45d it is `SUPER + SPACE` (HYPR until 49a) and replaced the old Nagi menu;
-Vicinae stays installed if you want it, but nothing starts or binds it (by hand: `vicinae server &`,
-then `vicinae toggle`).
+only; no code of theirs is in it. Since 45d it is `SUPER + SPACE` (HYPR until 49a) and replaced the old Nagi menu.
 
 Everything listed comes from an **extension**. The shell ships Apps, Downloads and Screenshots
 (45b), Files (45f, below), Clipboard and Math (45c, `clipboard.md`), Emoji and the Nagi menu (45d, below); Favorites are the engine's.

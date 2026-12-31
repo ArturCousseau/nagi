@@ -4,19 +4,16 @@
 // switches live (shell/Theme.qml); Hyprland is reloaded so look.lua takes the theme's colors.
 // `accent`: the choice among a theme's own accents, kept for each theme in appearance.accents.
 // Both refresh the toolkits' colors (`nagi theme apps`) where they were applied.
-// An old id (nagi-dark) is accepted and converted in silence.
 //   called by nagi-theme.mjs (`nagi theme list|get|set`)
 // Env (tests): NAGI_PATH (the repo), NAGI_CONFIG_DIR.
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fail, print, readJson, writeFile } from "./nagi-theme-lib.mjs"
-import { RENAMED, rules, userDir, isRepo, load, installed, settingsFile, activeTheme } from "./nagi-theme-user.mjs"
+import { rules, userDir, isRepo, load, installed, settingsFile, activeTheme } from "./nagi-theme-user.mjs"
 import { refreshApps } from "./nagi-theme-apps.mjs"
 
 export const DEFAULT = rules.DEFAULT
-
-const canon = id => RENAMED[id] || id
 
 const current = activeTheme
 
@@ -81,10 +78,10 @@ const MAIN = ["bg", "bgAlt", "surface", "border", "line", "fg", "fgMuted", "fgSt
 function create(name, from) {
   const id = name.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9._]+/g, "-").replace(/^[-._]+|[-._]+$/g, "")
   if (!rules.validId(id)) fail("new: \"" + name + "\" gives no folder name: use letters or digits")
-  if (isRepo(id) || RENAMED[id]) fail("new: \"" + id + "\" is a theme of Nagi's: pick another name")
+  if (isRepo(id)) fail("new: \"" + id + "\" is a theme of Nagi's: pick another name")
   const dir = path.join(userDir, id)
   if (fs.existsSync(dir)) fail("new: there is one already: " + dir)
-  const source = load(canon(from))
+  const source = load(from)
   if (!source) fail("new: no theme \"" + from + "\" (nagi theme list)")
   const color = {}
   for (const k of MAIN) color[k] = source.tokens.color[k]
@@ -102,7 +99,7 @@ function main(args) {
   const [verb, id] = words
   if (verb === "resolve" && words.length === 2) {
     // what a theme is once over its base (default/hypr/look.lua reads its colors here)
-    const t = load(canon(id)) || load(DEFAULT)
+    const t = load(id) || load(DEFAULT)
     warnings(t.problems.map(text => ({ id: t.id, text })))
     return print(t.tokens)
   }
@@ -116,7 +113,7 @@ function main(args) {
     const from = at < 0 ? current() : words[at + 1]
     const rest = words.slice(1).filter((w, i) => at < 0 || (i + 1 !== at && i + 1 !== at + 1))
     if (rest.length !== 1 || !from) fail("usage: nagi theme new <name> [--from <theme>] [--json]")
-    const made = create(rest[0], load(canon(from)) || at >= 0 ? from : DEFAULT)
+    const made = create(rest[0], load(from) || at >= 0 ? from : DEFAULT)
     return print(json ? made : made.path + "\nUse it: nagi theme set " + made.value)
   }
   const { themes: list, problems } = installed()
@@ -128,25 +125,24 @@ function main(args) {
     const t = list.find(t => t.value === now)
     print(json ? { value: now, label: t ? t.label : now, installed: !!t } : now)
   } else if (verb === "set" && words.length === 2) {
-    const want = canon(id)
-    const t = list.find(t => t.value === want)
+    const t = list.find(t => t.value === id)
     if (!t) {
-      warnings(problems.filter(p => p.id === want))
+      warnings(problems.filter(p => p.id === id))
       fail("no theme \"" + id + "\" (nagi theme list)")
     }
-    const theme = load(want)
-    warnings(theme.problems.map(text => ({ id: want, text })))
-    saveAppearance(a => ({ ...a, theme: want }))
+    const theme = load(id)
+    warnings(theme.problems.map(text => ({ id, text })))
+    saveAppearance(a => ({ ...a, theme: id }))
     // one of the user's set again: its file may have changed since Hyprland and the apps read it
-    if (want !== now || theme.user) reloadHyprland()
+    if (id !== now || theme.user) reloadHyprland()
     refreshApps()
-    print(json ? { value: want, label: t.label } : want)
+    print(json ? { value: id, label: t.label } : id)
     // the login screen has its own copy of the theme (44f: install/greeter.sh copies it), and
     // never reads the home folder: a theme of the user's shows as its base
-    if (!json && want !== now)
+    if (!json && id !== now)
       print(theme.user ? "The login screen can't read your themes: it takes the base (" + theme.base + ") when it is installed again: nagi greeter install"
                        : "The login screen keeps its theme until it is installed again: nagi greeter install")
   } else fail("usage: nagi theme list [--json] | get [--json] | set <id> [--json] | new <name> [--from <theme>] | accent list|get|set <id>")
 }
 
-export { main as select, current as activeTheme, RENAMED }
+export { main as select, current as activeTheme }

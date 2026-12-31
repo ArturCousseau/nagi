@@ -9,7 +9,7 @@
 // Env (tests): the ones of nagi-theme-lib.mjs, and NAGI_THEME_FILE (the tokens).
 import fs from "node:fs"
 import path from "node:path"
-import { xdgConfig, xdgData, fail, print, run, read, target, writeFile, readState, writeState, refuseRealInNested, realInNested } from "./nagi-theme-lib.mjs"
+import { xdgConfig, fail, print, run, read, target, writeFile, readState, writeState, refuseRealInNested, realInNested } from "./nagi-theme-lib.mjs"
 import { rules, load, activeTheme } from "./nagi-theme-user.mjs"
 
 export const HEADER = "gerado por nagi theme apps — não edite"
@@ -304,69 +304,10 @@ function retireGhostty(edits) {
   return changed
 }
 
-// JSONC with the comments blanked (same length, so positions hold)
-const blankComments = text => text.replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m, str) => str || m.replace(/[^\n]/g, " "))
-
-// the top level of a JSONC object: where its "{" is, and its keys → where each value starts
-function topLevel(text) {
-  const s = blankComments(text)
-  const keys = {}
-  let depth = 0, open = -1
-  const re = /"((?:\\.|[^"\\])*)"(\s*:\s*)?|[{}[\]]/g
-  for (let m; (m = re.exec(s));) {
-    if (m[0] === "{" || m[0] === "[") { if (depth === 0 && open < 0 && m[0] === "{") open = m.index; depth++ }
-    else if (m[0] === "}" || m[0] === "]") depth--
-    else if (depth === 1 && m[2] !== undefined) keys[m[1]] = m.index + m[0].length
-  }
-  return { open, keys, blank: s }
-}
-
-// ── Vicinae, taken out ──────────────────────────────────────────────────
-// Until 47a it had a theme of Nagi's: two generated files and "nagi-theme.json" in the `imports` of its
-// settings.json. All go, on `apps` and on `apps --reset`. A settings.json that is a link (a
-// dotfiles repo) isn't written: the entry to take out is named.
-
-const VICINAE_IMPORT = "nagi-theme.json"
-
-// → { changed: the files changed, byHand: the settings.json left with the entry or "" }
-function retireVicinae(edits) {
-  const edit = edits.get("vicinae.import")
-  edits.delete("vicinae.import")
-  const changed = []
-  for (const file of [path.join(xdgData, "vicinae/themes/nagi.toml"), cfg("vicinae", VICINAE_IMPORT)]) {
-    if (!ours(read(file))) continue
-    fs.rmSync(file, { force: true })
-    changed.push(file)
-  }
-  // nothing of ours was there: an import of that name is the user's
-  if (!changed.length && !edit) return { changed, byHand: "" }
-  const file = cfg("vicinae/settings.json")
-  const text = read(file)
-  const quoted = "\"" + VICINAE_IMPORT + "\""
-  const t = text === null ? null : topLevel(text)
-  const has = t && t.keys.imports !== undefined && t.blank.slice(t.keys.imports, t.blank.indexOf("]", t.keys.imports) + 1).includes(quoted)
-  let byHand = ""
-  if (has && target(file) !== file) byHand = file
-  else if (has) {
-    if (edit && edit.created && text === edit.insert) fs.rmSync(file, { force: true })
-    else if (edit && edit.insert && text.includes(edit.insert)) writeFile(file, text.replace(edit.insert, ""))
-    // Vicinae rewrote the file (its settings window): our entry out of the array
-    else writeFile(file, text.replace(new RegExp("\\s*" + quoted.replace(/\./g, "\\.") + "\\s*,?"), ""))
-    changed.push(file)
-  }
-  for (const dir of [cfg("vicinae"), path.join(xdgData, "vicinae/themes")]) try { fs.rmdirSync(dir) } catch (e) { /* the user's files are there */ }
-  return { changed, byHand }
-}
-
-// both, as lines for the report: [[label, text]]
+// as lines for the report: [[label, text]]
 function retireAll(edits) {
-  const lines = []
   const ghostty = retireGhostty(edits)
-  if (ghostty.length) lines.push(["Ghostty", retired(ghostty)])
-  const v = retireVicinae(edits)
-  if (v.changed.length) lines.push(["Vicinae", retired(v.changed)])
-  if (v.byHand) lines.push(["Vicinae", "left for you: take \"" + VICINAE_IMPORT + "\" out of \"imports\" in " + v.byHand + linked(v.byHand)])
-  return lines
+  return ghostty.length ? [["Ghostty", retired(ghostty)]] : []
 }
 
 const retired = changed => "taken out (apps keep their own theme); changed " + changed.join(", ")

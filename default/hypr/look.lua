@@ -8,7 +8,7 @@ local root = nagi_path or os.getenv("NAGI_PATH")
 -- ────────────
 -- From the theme the shell reads, so a color lives in one place: appearance.theme of
 -- <config>/settings.json (`nagi theme set`, which reloads Hyprland), as shell/Theme.qml
--- reads it. An old id is converted; none, or one with no theme folder: nagi-shizuka.
+-- reads it. None, or one with no theme folder: nagi-shizuka.
 -- A missing color: magenta and a warning, as in the shell.
 local function read(file)
   local h = io.open(file, "r")
@@ -26,8 +26,6 @@ local function theme_id()
   -- its own keys only: `accents` holds names of themes
   local appearance = (settings:match('"appearance"%s*:%s*(%b{})') or ""):sub(2, -2):gsub("%b{}", "")
   local id = appearance:match('"theme"%s*:%s*"([^"]*)"') or ""
-  local renamed = { ["nagi-dark"] = "nagi-shizuka" }
-  id = renamed[id] or id
   if id ~= "" and id:match("^[%w][%w._-]*$") then
     if read(root .. "/themes/" .. id .. "/theme.json") then return id, false end
     if read(config .. "/themes/" .. id .. "/theme.json") then return id, true end

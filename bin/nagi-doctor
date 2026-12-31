@@ -280,8 +280,6 @@ check_theme_apps() {
     return 0
   }
   bad=$(jq -r '[.targets[] | select(.state != "applied" and .state != "unavailable") | "\(.label) \(.state)"] | join(", ")' <<<"$out")
-  # what Nagi gave Vicinae until 47a, not taken out yet
-  if grep -q '"vicinae.import"' "$cfg/theme.json"; then bad="Vicinae still has them${bad:+, $bad}"; fi
   if [[ -n $bad ]]; then
     check theme-apps warn "Nagi's colors in the apps: $bad" "nagi theme apps"
   else
