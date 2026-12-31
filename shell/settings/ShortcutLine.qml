@@ -5,7 +5,7 @@ import qs.services
 import "js/shortcuts.js" as Table
 
 // One line of the Shortcuts page (ShortcutsView, `view`), of what js/shortcuts.js lines() says: a big
-// group, a small one, a shortcut, "Add app…" or "Open user.lua". Under a shortcut's name, why its last
+// group, a small one, a shortcut or "Open user.lua". Under a shortcut's name, why its last
 // change was refused, or what there is to know about it.
 Item {
   id: root
@@ -91,10 +91,10 @@ Item {
       opacity: root.off ? Theme.settings.offOpacity : 1
     }
     Icon {
-      visible: root.kind === "add" || root.kind === "file"
+      visible: root.kind === "file"
       x: root.indent + Math.max(0, (Theme.settings.appIcon - width) / 2)
       anchors.verticalCenter: parent.verticalCenter
-      name: root.kind === "add" ? "plus" : "external"
+      name: "external"
       color: Theme.color.fgSubtle
     }
 
@@ -114,7 +114,7 @@ Item {
           width: Math.min(implicitWidth, parent.width - (chevron.visible ? chevron.width + parent.spacing : 0))
           elide: Text.ElideRight
           textFormat: Text.PlainText
-          text: root.kind === "add" ? "Add app…" : root.kind === "file" ? "Open user.lua" : root.isRow ? root.row.name : root.line.title || ""
+          text: root.kind === "file" ? "Open user.lua" : root.isRow ? root.row.name : root.line.title || ""
           font.pixelSize: root.kind === "top" ? Theme.settings.rowSize : root.kind === "group" ? Theme.settings.sectionTitleSize : Theme.settings.controlSize
           color: root.kind === "top" ? Theme.color.fgStrong
                : root.kind === "group" ? (root.akane ? Theme.color.off : Theme.color.fgSubtle)
@@ -130,7 +130,7 @@ Item {
           stroke: Theme.settings.chevronStroke
           color: root.hovered || root.cursor ? Theme.color.fgStrong : root.akane ? Theme.color.off : Theme.color.fgSubtle
         }
-        // the app a default app's key opens now
+        // a default app's mark
         Label {
           anchors.baseline: name.baseline
           visible: root.isRow && root.row.uses !== "" && !root.view.narrow

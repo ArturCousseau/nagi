@@ -27,22 +27,26 @@ test("every shortcut of `nagi keys list` is in one group, once, and none in Othe
   assert.ok(got.some(g => g[2].startsWith("launcher-commands:")), "an extension of the user's has a group of its own")
 })
 
-test("a bind no group names goes to Other; an empty group isn't there, Your apps is", () => {
+test("a bind no group names goes to Other; an empty group isn't there", () => {
   const groups = plain(T.tree([row({ id: "new-one" })], {}))
-  assert.deepEqual(groups.map(t => [t.id, t.groups.map(g => g.id)]), [["apps", ["your-apps"]], ["system", ["other"]]])
+  assert.deepEqual(groups.map(t => [t.id, t.groups.map(g => g.id)]), [["system", ["other"]]])
 })
 
-test("lines: only Apps open at first, the app in use beside its row, Add app… last in Your apps", () => {
-  const rows = [row({ id: "terminal", name: "Terminal" }), row({ id: "app/b", name: "B", origin: "app", icon: "b" }),
-    row({ id: "app/a", name: "A", origin: "app", icon: "a", enabled: false }), row({ id: "window.close", name: "Close" })]
-  const groups = T.tree(rows, { terminal: { id: "g", name: "Ghostty", icon: "gt" } })
-  const l = plain(T.lines(groups, T.openAtFirst(), ""))
-  assert.deepEqual(l.map(x => x.key), ["top:apps", "group:default-apps", "row:terminal", "group:your-apps", "row:app/a", "row:app/b", "add", "top:tiling"])
-  assert.equal(l[2].row.uses, "Ghostty")
-  assert.equal(l[2].row.appIcon, "gt")
-  assert.equal(l[0].off, 1)
-  assert.equal(l[3].state, "some")
+test("Apps: one list, open at first; the default apps first and marked, then every installed one by name", () => {
+  const rows = T.withApps([row({ id: "terminal", name: "Terminal" }), row({ id: "browser", name: "Browser" }),
+    row({ id: "app/b", name: "Beta", origin: "app", icon: "b", enabled: false }), row({ id: "window.close", name: "Close" })],
+    [{ id: "z", name: "Zed", icon: "z" }, { id: "g", name: "Ghostty", icon: "gt" }, { id: "b", name: "Beta", icon: "b" }, { id: "a", name: "Alpha", icon: "a" }])
+  const using = { terminal: { id: "g.desktop", name: "Ghostty", icon: "gt" } }
+  const l = plain(T.lines(T.tree(rows, using), T.openAtFirst(), ""))
+  assert.deepEqual(l.map(x => x.key), ["top:apps", "row:terminal", "row:browser", "row:app/a", "row:app/b", "row:app/z", "top:tiling"])
+  assert.deepEqual([l[1].row.name, l[1].row.uses, l[1].row.appIcon], ["Ghostty", "Default terminal", "gt"])
+  assert.deepEqual([l[2].row.name, l[2].row.uses], ["Browser", ""], "nothing in use: the role's own name")
+  assert.equal(l[0].off, 1, "an app with no key isn't off")
+  assert.deepEqual(plain(T.cells(l[3])), ["keys"])
   assert.equal(new Set(l.map(x => x.key)).size, l.length)
+  // a default app with a key of its own too has both rows
+  const both = T.tree(T.withApps([row({ id: "terminal" }), row({ id: "app/g", name: "Ghostty", origin: "app", icon: "gt" })], []), using)
+  assert.deepEqual(placed(plain(both)).map(x => x[0]), ["terminal", "app/g"])
 })
 
 test("search: name, app, group and key; what it finds is open; nothing found", () => {
@@ -50,7 +54,7 @@ test("search: name, app, group and key; what it finds is open; nothing found", (
     row({ id: "browser", name: "Browser", keys: "SUPER + SHIFT + RETURN", caps: ["Super", "Shift", "↵"] }),
     row({ id: "window.close", name: "Close window", keys: "SUPER + W", caps: ["Super", "W"] }),
     row({ id: "lock", name: "Lock", keys: "CTRL + ALT + SUPER + L", caps: ["HYPR", "L"] })]
-  const groups = T.tree(rows, { terminal: { name: "Ghostty", icon: "" } })
+  const groups = T.tree(rows, { terminal: { id: "g", name: "Ghostty", icon: "" } })
   const find = q => plain(T.lines(groups, {}, q)).filter(l => l.kind === "row").map(l => l.id)
   assert.deepEqual(find("ghost"), ["terminal"])
   assert.deepEqual(find("tiling"), ["window.close"])
@@ -90,10 +94,4 @@ test("the header's command; an odd id is quoted", () => {
   assert.equal(T.hint(line({ id: "terminal" }), "check"), "nagi keys off terminal")
   assert.equal(T.hint(line({ id: "app/it's $(x)" }), "revert"), "nagi keys reset 'app/it'\\''s $(x)'")
   assert.equal(T.hint({ kind: "group", state: "on", rows: ["a", "b", "c"].map(id => row({ id })) }, "keys"), "nagi keys off a b …")
-})
-
-test("Add app…: the apps with no key, by name", () => {
-  const all = [{ id: "z", name: "Zed" }, { id: "a", name: "Alpha" }, { id: "b", name: "Beta" }]
-  assert.deepEqual(plain(T.pickable(all, { "app/a": {} }, "")).map(a => a.id), ["b", "z"])
-  assert.deepEqual(plain(T.pickable(all, {}, "ALP")).map(a => a.id), ["a"])
 })

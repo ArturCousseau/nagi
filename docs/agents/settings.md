@@ -357,13 +357,15 @@ rules in `js/xkb.js`; commands in `system.md`).
   gets its place there (else it shows in System › Other, and a test fails). Apps is open at first; what is opened or closed
   lasts until the window closes. A big group says "2 off"; a small one has a box of three states: ✓ turns all off,
   – or empty turns on what is off, in one `nagi keys on|off <id>…`; what a conflict left off is named under it.
-  - Icon and name (the app in use beside a default app's, `nagi default-app in-use`; under it when narrow); the key
+  - Icon and name (a default app's mark beside it, `nagi default-app in-use`; under it when narrow); the key
     (`HotkeyControl`: click / Enter records, Backspace removes, Esc cancels), ending at one point on the whole page, a
     `tableGap` before the box, on a line without one too; the box (`CheckSquare`; off keeps the key). ↺ is at the left of the
     key, on the line under the cursor or the pointer; its place is always kept, and the name is cut before it. Why a change
     was refused is under the name. Read only, no box: series, mouse, alt-tab, `user.lua`'s binds.
-  - Your apps: `app/<id>` (`hypr.md` "Apps"). "Add app…" opens `AppPicker` and records at once; the line is
-    `Shortcuts.pending` until a key is saved, so a cancel leaves none. An app that is gone: marked, × takes it out.
+  - Apps is one list (no small groups): the default apps' keys first (`DEFAULTS`: the app in use, its icon, and a mark,
+    "Default terminal"), then every installed app by name (`withApps`: the launcher's `appEntries`), with a key or
+    "Add hotkey"; `app/<id>`, `hypr.md` "Apps". A default app has its own row only with a key of its own. An app that is gone but
+    has a key: marked, × takes it out.
   - Search: names, apps, groups, keys ("super shift"); it opens what it finds and clearing it brings back what was open.
   - One Tab stop: ↑↓ lines (the cursor holds on to its line by `key` when the list is read again), ←→ close and open a group
     or go between cells, Enter / Space use one (a small group: its box), / the search. Recording (`services/KeyRecorder`)
@@ -417,7 +419,7 @@ rules in `js/xkb.js`; commands in `system.md`).
 - **Keyboard & input** (`view: "layouts"`, `LayoutsView`): the layouts by name, the first
   "Default", with Move up / Move down / Remove (none on the only one left; no dialog); the
   keyboard focus follows the layout moved. "Add layout…" opens `LayoutPicker` in the window's overlay
-  (search, ↑↓, Enter, Esc; the ones in use left out; `ListPicker` is the list, `AppPicker` its other use). The list is the `layout` row's
+  (search, ↑↓, Enter, Esc; the ones in use left out). The list is the `layout` row's
   `detailCommand` (`nagi keyboard list --json`), so it comes with the page's values.
 - **Power** battery (`BatteryView`): a "Level" row: the charge at the right, the rest ("3 h 40 min left · health 91%")
   under it, from `nagi battery info --json`, the battery panel's words, only what there is.

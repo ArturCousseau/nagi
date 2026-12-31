@@ -8,9 +8,8 @@
 // is first shown; `closing`: a line at the end that isn't a shortcut
 var GROUPS = [
   { id: "apps", title: "Apps", icon: "apps", tint: "orange", open: true, groups: [
-    { id: "default-apps", title: "Default apps", open: true,
-      ids: ["terminal", "browser", ["browser-alt", "Browser, second key"], ["files", "Files"], "editor"] },
-    { id: "your-apps", title: "Your apps", open: true, origin: "app", closing: "add" }
+    { id: "app-list", title: "", origin: "app",
+      ids: ["terminal", "browser", "browser-alt", "files", "editor"] }
   ] },
   { id: "launcher", title: "Launcher", icon: "magnify", tint: "purple", groups: [
     { id: "launcher-open", title: "Open", ids: ["launcher", "nagi-menu", "capture-menu"] },
@@ -44,22 +43,49 @@ var GROUPS = [
   ] }
 ]
 
+// the default apps' rows: what each opens, beside its name
+var DEFAULTS = {
+  "terminal": { role: "terminal", mark: "Default terminal" },
+  "browser": { role: "browser", mark: "Default browser" },
+  "browser-alt": { role: "browser", mark: "Default browser, second key" },
+  "files": { role: "files", mark: "Default file manager" },
+  "editor": { role: "editor", mark: "Default editor" }
+}
+
+// `rows` and one for every installed app that has no key yet. apps: [{ id, name, icon }]
+function withApps(rows, apps) {
+  const have = {}
+  for (const r of rows) have[r.id] = true
+  return rows.concat((apps || []).filter(a => !have["app/" + a.id]).map(a => ({ id: "app/" + a.id, name: a.name, category: "Your apps", origin: "app",
+    app: a.id, icon: a.icon, keys: "", caps: [], default: "", defaultCaps: [], alias: "", enabled: false, editable: true, changed: false, missing: false, reason: "" })))
+}
+
 function _takes(g, row) {
   if (g.origin !== undefined && row.origin === g.origin) return true
   return g.prefix !== undefined && row.origin === "nagi" && row.id.indexOf(g.prefix) === 0
 }
 
 // the big groups with their rows: [{ id, title, icon, tint, off, groups: [{ id, title, closing, rows }] }].
-// Every row is in exactly one; an empty group isn't there (but Your apps, which has "Add app…").
-// inUse: { terminal: { name, icon } … }, the apps the default apps' keys open now
+// Every row is in exactly one; an empty group isn't there. A default app is its app's row, with a mark
+// (`uses`), and comes first; its own row shows too only when it has a key of its own.
+// inUse: { terminal: { id, name, icon } … }, the apps the default apps' keys open now
 function tree(rows, inUse) {
-  const left = (rows || []).slice()
+  const using = inUse || {}
+  const shown = {}
+  for (const id in DEFAULTS) {
+    const app = using[DEFAULTS[id].role]
+    if (app && app.name) shown["app/" + String(app.id).replace(/\.desktop$/, "")] = true
+  }
+  const left = (rows || []).filter(r => !(r.origin === "app" && r.keys === "" && shown[r.id]))
   const named = {}
   for (const top of GROUPS) for (const g of top.groups) for (const i of g.ids || []) named[typeof i === "string" ? i : i[0]] = g.id
   const own = (r, name) => {
-    const app = r.origin === "nagi" ? (inUse || {})[r.id === "browser-alt" ? "browser" : r.id] : null
-    return Object.assign({}, r, { name: name || r.name, uses: app && app.name ? app.name : "", appIcon: r.origin === "app" ? r.icon || "" : app && app.name ? app.icon || "" : null })
+    const d = r.origin === "nagi" ? DEFAULTS[r.id] : null
+    const app = d ? using[d.role] : null
+    return Object.assign({}, r, app && app.name ? { name: app.name, uses: d.mark, appIcon: app.icon || "" }
+                                                : { name: name || r.name, uses: "", appIcon: r.origin === "app" ? r.icon || "" : null })
   }
+  const byName = (a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1)
   const all = [].concat.apply([], GROUPS.map(t => t.groups))
   const taken = {}
   for (const g of all.filter(x => !x.last).concat(all.filter(x => x.last))) {
@@ -69,11 +95,12 @@ function tree(rows, inUse) {
       const at = left.findIndex(r => r.id === id)
       if (at >= 0) mine.push(own(left.splice(at, 1)[0], typeof i === "string" ? "" : i[1]))
     }
+    const rest = []
     for (let k = 0; k < left.length;) {
-      if (_takes(g, left[k]) && (named[left[k].id] === undefined || g.last)) mine.push(own(left.splice(k, 1)[0], ""))
+      if (_takes(g, left[k]) && (named[left[k].id] === undefined || g.last)) rest.push(own(left.splice(k, 1)[0], ""))
       else k++
     }
-    if (g.origin === "app") mine.sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1))
+    taken[g.id] = mine.concat(g.origin === "app" ? rest.sort(byName) : rest)
   }
   const out = []
   for (const top of GROUPS) {
@@ -81,7 +108,7 @@ function tree(rows, inUse) {
     for (const g of top.groups) {
       const mine = taken[g.id]
       if (!g.each) {
-        if (mine.length > 0 || g.closing === "add") groups.push({ id: g.id, title: g.title, closing: g.closing || "", rows: mine })
+        if (mine.length > 0) groups.push({ id: g.id, title: g.title, closing: g.closing || "", rows: mine })
         continue
       }
       const values = []
@@ -157,7 +184,7 @@ function matches(row, group, top, q) {
 //   { kind: "top", id, title, icon, tint, open, off }
 //   { kind: "group", id, title, open, state, rows }     state "" while searching: no box
 //   { kind: "row", id, row, icon, tint }
-//   { kind: "add" | "file" }                            Add app…, Open user.lua
+//   { kind: "file" }                                    Open user.lua
 // open: { id: true }; a search shows what it finds, open, whatever is open
 function lines(groups, open, query) {
   const q = words(query)
@@ -222,7 +249,6 @@ function word(id) {
 // the header's `nagi` line for the cursor's line and cell
 function hint(line, cell) {
   if (!line) return ""
-  if (line.kind === "add") return "nagi keys set app/<id> <keys>"
   if (line.kind === "file") return "nagi open --editor ~/.config/hypr/user.lua"
   if (line.kind === "group" && line.state !== "") {
     const t = turnGroup(line.rows)
@@ -234,14 +260,6 @@ function hint(line, cell) {
   if (row.missing || cell === "revert") return "nagi keys reset " + id
   if (cell === "check") return "nagi keys " + (row.enabled ? "off " : "on ") + id
   return "nagi keys set " + id + " '" + (row.keys || "none") + "'"
-}
-
-// the apps that may be given a key: those without one, by name, the ones the query finds.
-// all: [{ id, name, icon }]; taken: { "app/<id>": … }
-function pickable(all, taken, query) {
-  const q = String(query || "").trim().toLowerCase().split(/\s+/).filter(w => w !== "")
-  return (all || []).filter(a => !taken["app/" + a.id] && q.every(w => (a.name + " " + a.id).toLowerCase().indexOf(w) >= 0))
-    .sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1))
 }
 
 // what a small group's box could not turn on: "Left off: Files (SUPER + W is used by Close window)"

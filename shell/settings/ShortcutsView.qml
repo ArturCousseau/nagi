@@ -2,7 +2,6 @@ import QtQuick
 import Quickshell
 import qs
 import qs.components
-import qs.launcher
 import qs.services
 import "js/shortcuts.js" as Table
 
@@ -54,7 +53,6 @@ FocusScope {
     Shortcuts.load()
     Shortcuts.loadApps()
   }
-  Component.onDestruction: if (root.picker) root.picker.destroy()
 
   function go(i) {
     if (shown.length === 0) return
@@ -64,10 +62,8 @@ FocusScope {
   }
   function move(d) {
     const next = Math.max(0, Math.min(shown.length - 1, current + d))
-    const key = shown[next] ? shown[next].key : ""
-    Shortcuts.stop()                   // may take away the row of an app that got no key
-    const i = shown.findIndex(l => l.key === key)
-    root.go(i >= 0 ? i : next)
+    Shortcuts.stop()
+    root.go(next)
   }
   function step(d) {
     if (!line) return
@@ -90,8 +86,7 @@ FocusScope {
   function use() {
     const l = root.line
     if (!l) return
-    if (l.kind === "add") root.openPicker()
-    else if (l.kind === "file") root.openFile()
+    if (l.kind === "file") root.openFile()
     else if (l.kind === "group" && l.state !== "") Shortcuts.turnGroup(l.id, l.rows)
     else if (l.kind !== "row") root.toggleOpen(l)
     else if (cell === "keys") Shortcuts.record(l.id)
@@ -262,35 +257,5 @@ FocusScope {
     visible: Shortcuts.loaded && root.shown.length === 0
     text: "Nothing matches"
     color: Theme.color.off
-  }
-
-  // ------------------------------------------------------------ Add app…
-  property Item picker: null
-
-  function openPicker() {
-    const overlay = QsWindow.window ? QsWindow.window.overlay : null
-    const i = root.shown.findIndex(l => l.kind === "add")
-    const item = i >= 0 ? list.itemAtIndex(i) : null
-    if (root.picker || !overlay || !item) return
-    const p = item.mapToItem(overlay, Theme.space.md + root.nameX, item.height)
-    root.picker = pickerComponent.createObject(overlay, { listX: p.x, listY: p.y, boxHeight: item.height, taken: Shortcuts.byId })
-    root.picker.focusField()
-  }
-  function closePicker() {
-    if (!root.picker) return
-    root.picker.destroy()
-    root.picker = null
-    list.forceActiveFocus()
-  }
-  Component {
-    id: pickerComponent
-    AppPicker {
-      onClosed: root.closePicker()
-      onPicked: app => {
-        root.closePicker()
-        Shortcuts.addApp({ id: app.id, name: app.title, icon: app.icon })
-        root.go(Math.max(0, root.shown.findIndex(l => l.key === "row:app/" + app.id)))
-      }
-    }
   }
 }

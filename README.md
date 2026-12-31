@@ -125,7 +125,7 @@ nagi keys scheme super    # back to the defaults
 nagi keys scheme          # which one is in use: super, hyper or custom
 ```
 
-Any app can have a key: Settings > Shortcuts > Add app…, or `nagi keys set app/<desktop-id> 'SUPER + O'`. It goes
+Any app can have a key: Settings > Shortcuts lists them all, or `nagi keys set app/<desktop-id> 'SUPER + O'`. It goes
 to the app's window, or opens it.
 
 The shortcuts are drawn with one "HYPR" key only while that scheme is in use. A key you changed

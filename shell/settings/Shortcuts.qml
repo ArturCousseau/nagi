@@ -5,6 +5,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs
 import qs.dialogs
+import qs.launcher
 import qs.services
 import "js/shortcuts.js" as Table
 
@@ -14,20 +15,17 @@ import "js/shortcuts.js" as Table
 //   load()                read the rows again
 //   record(id) / stop()   record a key for a row; key(event) feeds it
 //   remove(id) reset(id) toggle(row) turnGroup(id, rows) askReset()
-//   addApp({ id, name, icon })   a row for an app without a key, recording it; it goes away unless
-//                         a key is saved
 //   loadApps()            the default apps in use (`inUse`), for the page
 //   groups                what is open on the page, until the window closes
 Singleton {
   id: root
 
   property var _read: []               // as `nagi keys list` gave them
-  property var pending: null           // the row of an app being given its first key
   property var _over: ({})             // id → on / off just asked for, until the rows are read again
   readonly property var rows: {
     const list = root._read.map(r => root._over[r.id] === undefined || r.enabled === root._over[r.id] ? r
                                                                       : Object.assign({}, r, { enabled: root._over[r.id], changed: true }))
-    return root.pending && !root._read.some(r => r.id === root.pending.id) ? list.concat([root.pending]) : list
+    return Table.withApps(list, root.apps)
   }
   readonly property var byId: {
     const by = ({})
@@ -35,6 +33,20 @@ Singleton {
     return by
   }
   property var inUse: ({})
+  // the installed apps, for the page. A new reading of them empties the list and fills it one by one:
+  // taken when it has settled, or the cursor would go with it
+  property var apps: []
+  readonly property var _entries: root._onPage ? Launcher.appEntries : null
+  on_EntriesChanged: {
+    if (!root._entries) appsSettled.stop()
+    else if (root.apps.length === 0) root.apps = root._entries
+    if (root._entries) appsSettled.restart()
+  }
+  Timer {
+    id: appsSettled
+    interval: 300
+    onTriggered: root.apps = root._entries
+  }
   property var groups: Table.openAtFirst()
   property bool loaded: false
   property var messages: ({})          // id → why the last change or key was refused
@@ -57,7 +69,6 @@ Singleton {
     SettingsState.run(args, (code, out) => {
       const why = out.replace(/^nagi: (keys: )?/, "")
       if (code !== 0) root._say(id, why.indexOf(id + ": ") === 0 ? why.slice(id.length + 2) : why)
-      root._saving = ""
       root.load()
     })
   }
@@ -66,7 +77,6 @@ Singleton {
   function record(id) {
     const row = root.byId[id]
     if (!row || !row.editable) return
-    if (root.pending && root.pending.id !== id) root.pending = null
     root.messages = ({})
     root._recordingId = id
     KeyRecorder.start("settings")
@@ -74,23 +84,6 @@ Singleton {
 
   function stop() {
     KeyRecorder.stop("settings")
-    root._forget()
-  }
-
-  // an app that got no key leaves no row; one that was refused stays until the cursor moves on
-  property string _saving: ""
-  function _forget() {
-    if (root.pending && root._saving !== root.pending.id) root.pending = null
-  }
-  // the recorder gave up by itself (60 s)
-  onRecordingIdChanged: if (recordingId === "" && pending && !messages[pending.id]) root._forget()
-
-  function addApp(app) {
-    const id = "app/" + app.id
-    if (!root._read.some(r => r.id === id))
-      root.pending = { id: id, name: app.name, category: "Your apps", origin: "app", app: app.id, icon: app.icon, keys: "", caps: [],
-                       default: "", defaultCaps: [], alias: "", enabled: false, editable: true, changed: false, missing: false, reason: "" }
-    root.record(id)
   }
 
   // every key while recording is the answer (Esc cancels, Backspace removes)
@@ -105,14 +98,10 @@ Singleton {
       root._say(id, r.error)
       return
     }
-    if (r.combo) root._saving = id
     KeyRecorder.stop("settings")
     if (r.combo) root.set(id, r.combo)
-    else if (r.remove && !(root.pending && root.pending.id === id)) root.set(id, "none")
-    else {
-      root._say(id, "")
-      root._forget()
-    }
+    else if (r.remove && root.byId[id] && root.byId[id].keys !== "") root.set(id, "none")
+    else root._say(id, "")
   }
 
   function set(id, keys) {
@@ -183,8 +172,7 @@ Singleton {
       let list = null
       try { list = JSON.parse(listOut.text) } catch (e) {}
       if (code === 0 && Array.isArray(list)) {
-        root._read = list                // first: the cursor stays on the app's row
-        if (root.pending && list.some(r => r.id === root.pending.id)) root.pending = null
+        root._read = list
         if (!SettingsState.busy) root._over = ({})
       } else console.warn("settings: `nagi keys list` failed (" + code + "): " + listErr.text.trim().split("\n")[0])
       root.loaded = true

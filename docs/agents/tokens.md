@@ -226,7 +226,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `color.label` / `tintNeutral` … `tintYellow` | `#c0caf5` · `#dfe4fb` / … | a settings row's name; the page icons' colors (never the stamp red) |
 | `settings.sliderKnob` / `sliderValueWidth` / `sliderValueGap` | 10 / 44 / 12 | slider: the value (`font.display` `segmentSize`, `fg`; not set "—" `off`) right aligned in `sliderValueWidth`, the track (`size.dividerWidth`, `border`; filled `fgSubtle`), the square knob `fg` (not set `offMuted`) |
 | `settings.menuRowHeight` / `menuMaxRows` | 30 / 8 | the select menu: `surface`, border `border`; rows `textSmall` `fgMuted`, highlighted `surfaceAlt` `fg`, chosen with the stamp; more rows scroll |
-| `settings.pickerWidth` / `appIcon` | 360 / 20 | "Add layout…"'s and "Add app…"'s list (ListPicker: a search line of `searchHeight`, then the menu's rows, the code in `monoSmall` `off`); an app's icon in a select and its menu |
+| `settings.pickerWidth` / `appIcon` | 360 / 20 | "Add layout…"'s list (LayoutPicker: a search line of `searchHeight`, then the menu's rows, the code in `monoSmall` `off`); an app's icon in a select and its menu |
 | `settings.footerGap` / `flash` | 24 / 1200 | space above "Reset to defaults" (outline `Button`, right); ms a row found by search stays highlighted (fades over half of it when `motion.enabled`) |
 | `settings.promptWidth` | 180 | a button row's text box (Create snapshot) |
 | `settings.heroTop` / `heroSymbol` / `heroSize` / `heroGap` / `heroBottom` | 0 / 52 · 72 / 22 · 44 / 10 · 8 / 26 · 30 | the top of About: `NagiSymbol` in `fgStrong` (never the stamp red), "Nagi" (`font.display`), version, commit and license (`controlSize`, `fgSubtle` · `off`), centred (akane: across the page) |
@@ -468,7 +468,7 @@ arrangement still Shizuka's (to be redone): the launcher (Nagi menu) and Setting
   replaces "no bolt" wherever it is written).
 
 **Settings › Shortcuts** (46c, 56b, `settings.*`): `tableRowHeight` (a shortcut, a big group), `tableGroupHeight` (a small
-one), `tableGap` (from the key to the box and to ↺ too), `tableStackBelow` (narrower: the app in use goes under the name),
+one), `tableGap` (from the key to the box and to ↺ too), `tableStackBelow` (narrower: a default app's mark goes under the name),
 `checkSize` / `checkGlyph` (the on / off square and its ✓ or –, `color.active` / `activeFg`),
 `offOpacity` (a key that is off or read only). `layout.settings` akane: lines between rows, the
 search on a line; plain: a filled field and a band under the cursor.
