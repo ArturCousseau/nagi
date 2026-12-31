@@ -1,9 +1,7 @@
 # Nagi kit: instructions for agents
 
-Nagi (凪) is a desktop: Hyprland, a Quickshell shell (bar, launcher, dock, lock screen…) and
-the `nagi` command. It is installed on the machine you are helping with, and in use now.
-This kit is how you change its looks. Today it covers **themes**; applets, launcher and
-Settings come later.
+Nagi (凪) is a desktop: Hyprland, a Quickshell shell and the `nagi` command, in use now on the
+machine you are helping with. This kit changes its looks. Today it covers **themes** only.
 
 ## Two layers
 
@@ -60,11 +58,16 @@ text before showing. Don't install a theme to show a draft.
 1. `nagi theme get`: note the theme in use, so you can go back.
 2. Copy the chosen draft's folder to `~/.config/nagi/themes/<id>/`. If it exists, don't
    overwrite it: use another id, or ask.
-3. `nagi theme check`, then `nagi theme set <id>`.
-4. Say what you changed, where the file is and how to go back.
+3. `nagi theme check`: no errors. Fix each contrast warning, or say why it stays.
+4. Say you are about to change the theme in use and **wait for an ok**, also with previews
+   `off`. Then `nagi theme set <id>`, and `nagi theme check` once more.
+5. Say what you changed, where the file is and how to go back.
 
 ## Never
 
+- Change the wallpaper the person chose (`nagi theme wallpaper …`), even if it hides the theme's.
+- Use a font or picture from elsewhere without a license that allows it, kept beside the file.
+  Never copy a brand's logo, mascot or art: a reference is for inspiration.
 - Edit anything inside Nagi's installation (the folder above this one).
 - Run `sudo` or a package manager. Give the person the command.
 - Run `nagi power confirm`, `nagi system …`, `nagi lock …` or `loginctl`: they lock or end

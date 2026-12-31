@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { LAYOUTS, SCREENS } from "../../bin/nagi-theme-preview.mjs"
 import { fakeBin, assertFakes } from "../fake-guard.mjs"
 
 const repo = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "")
@@ -61,6 +62,7 @@ test("kit setup: shows, asks, writes both; refused: nothing; what is there stays
   assert.equal(yes.status, 0, yes.stderr)
   const text = readFileSync(join(s.config, "AGENTS.md"), "utf8")
   assert.ok(text.includes(repo + "/kit/AGENTS.md") && text.includes("## Never"))
+  assert.match(text, /If that path is gone.*`nagi kit`/)
   assert.equal(readFileSync(join(s.config, "CLAUDE.md"), "utf8"), "@AGENTS.md\n")
   writeFileSync(join(s.config, "AGENTS.md"), "mine\n")
   const again = s.nagi(["kit", "setup"], s.answers([]))
@@ -98,8 +100,19 @@ test("every value the guide names is in a theme.json; every window range is the 
     assert.ok(guide.includes(`\`${key}\``), "window." + key)
     assert.ok(guide.includes(`${least}–${most}`), `window.${key} ${least}–${most}`)
   }
-  for (const k of Object.keys(tokens.layout)) assert.ok(guide.includes("| `" + k + "` |"), "layout." + k)
+  for (const k of Object.keys(tokens.layout)) {
+    const row = guide.split("\n").find(l => l.startsWith("| `" + k + "` | `"))
+    assert.ok(row, "layout." + k)
+    assert.deepEqual([...row.matchAll(/\| `(\w+)`: /g)].map(m => m[1]), LAYOUTS[k], "layout." + k + "'s values")
+  }
   for (const [, id] of guide.matchAll(/`(nagi-(?:quiet-stamp|sun-akane))`/g)) assert.ok(existsSync(join(repo, "default/wallpapers", id)), id)
+})
+
+test("the screens the guide marks with preview are the ones it draws", () => {
+  const table = guide.slice(guide.indexOf("## Every screen a theme changes"), guide.indexOf("## Check"))
+  const rows = table.split("\n").filter(l => /^\| [^-]/.test(l)).slice(1).map(l => l.split(/ \| /))
+  const marked = rows.filter(r => /\bpreview\b/.test(r.at(-1))).map(r => r[0].slice(2))
+  assert.deepEqual(marked.sort(), [...new Set(Object.values(SCREENS).flat())].sort())
 })
 
 test("every nagi command the kit names is one of the CLI's", () => {

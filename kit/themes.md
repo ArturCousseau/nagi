@@ -225,11 +225,12 @@ The lock screen has a picture only with `layout.lock` `akane`:
 | `settings` | `plain`: boxed search, a band on the current page | `akane`: lines between rows, a line under search |
 
 `lined` power menu tiles need `divider` `line` and `focus` `square` together. The greeter's
-arrangement shows only with one of Nagi's themes.
+arrangement shows only with one of Nagi's themes; the preview draws yours.
 
 ## Every screen a theme changes
 
-Look at them after `nagi theme set`. "Preview" means `nagi theme preview` draws it.
+Look at them after `nagi theme set`. "Preview" means `nagi theme preview` draws it (the
+less seen ones under "More screens").
 
 | Screen | Values | Arrangement | Open it |
 |---|---|---|---|
@@ -241,18 +242,18 @@ Look at them after `nagi theme set`. "Preview" means `nagi theme preview` draws 
 | 凪 menu | `launcher` | `launcher`, `focus` | `nagi launcher open nagi` |
 | Settings | `settings`, `color.label`, `tint*` | `settings`, `connection` | `nagi settings open appearance`; `nagi settings close`; preview |
 | Dock | `dock` | `dock` | bottom edge of the screen; preview |
-| Alt+Tab | `alttab` | `switcher` | `nagi alttab open`; `nagi alttab cancel` |
-| Super+Tab | `overview`, `color.backdrop` | `switcher` | `nagi overview open`; `nagi overview close` |
-| Screen capture | `capture`, `color.selection`, `scrim*` | `capture` | `nagi capture ui region`, then Esc |
-| Recording | `recording` | `headline` | only while you record |
+| Alt+Tab | `alttab` | `switcher` | `nagi alttab open`; `nagi alttab cancel`; preview |
+| Super+Tab | `overview`, `color.backdrop` | `switcher` | `nagi overview open`; `nagi overview close`; preview |
+| Screen capture | `capture`, `color.selection`, `scrim*` | `capture` | `nagi capture ui region`, then Esc; preview |
+| Recording | `recording` | `headline` | only while you record; preview |
 | Confirmations | `dialog`, `button` | `dialog` | preview. Don't open one to look: its countdown acts |
 | Power menu | `power` | `divider`, `focus` | `nagi power menu`, then Esc; preview |
-| Password request | `polkit`, `dialog`, `lock` | `dialog`, `lock` | `nagi polkit demo`, then Esc (type nothing) |
+| Password request | `polkit`, `dialog`, `lock` | `dialog`, `lock` | `nagi polkit demo`, then Esc (type nothing); preview |
 | Lock screen | `lock` | `lock` | preview. The real one is Super+Ctrl+L, and takes your password to leave |
 | Wallpaper | `wallpaper` | — | an empty workspace; preview |
 | Windows | `window`, `color.active`, `border` | — | any window; preview |
 | GTK and Qt | `color`, `scheme` | — | a GTK app, with `nagi theme apps` on |
-| Login screen (greeter) | `greeter` | `greeter` | `nagi greeter demo`, Esc to leave (see the limits) |
+| Login screen (greeter) | `greeter` | `greeter` | `nagi greeter demo`, Esc to leave (see the limits); preview |
 
 ## Check
 
@@ -290,11 +291,12 @@ colored mark under 3:1).
 
 ## Limits today
 
-- The login screen never reads your home folder: with a theme of yours it shows the base.
+- The login screen never reads your home folder: with a theme of yours it shows the base. The
+  preview draws it with your theme all the same, and says so.
 - Nagi's own icons can't be replaced by a theme. App and folder icons come from the icon
   theme (`nagi theme icons`), which is not part of a theme.
 - There is no transparency value for the bar, the dock or the panels.
-- Alt+Tab thumbnails are the windows themselves.
+- Alt+Tab and Super+Tab thumbnails don't follow the theme's window corners or opacity.
 - Your `user.lua` wins over the theme.
 
 ## When it is Oki

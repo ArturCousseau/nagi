@@ -4348,6 +4348,7 @@ kit_agents_text() {
 
 This folder is the user's Nagi configuration. To change how Nagi looks, read
 $NAGI_PATH/kit/AGENTS.md first and follow it.
+If that path is gone, Nagi has moved: \`nagi kit\` prints the current one.
 
 ## Never
 
