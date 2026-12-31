@@ -1,4 +1,4 @@
-<img src="docs/images/shizuka.jpg" alt="The Nagi desktop in its default theme, Shizuka: an editor, a terminal and a file manager side by side, the bar on top with the audio panel open, the dock below" width="100%">
+<img src="docs/images/shizuka.jpg" alt="The Nagi desktop in its default theme, Shizuka: a blue sun on the horizon of a dark sea, a small terminal at its left, the bar on top with the audio panel open, the dock below" width="100%">
 
 # Nagi (凪)
 
