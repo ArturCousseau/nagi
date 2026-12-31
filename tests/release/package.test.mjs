@@ -61,7 +61,7 @@ test("the development files are not in it, and every other file of the repo is",
   const files = walk(pkg)
   assert.deepEqual(files.filter(out), [])
   assert.deepEqual(files, git(clone, "ls-files", "-z").split("\0").filter(f => f && !out(f)).sort())
-  for (const f of ["applets/example/manifest.json", "default/greeter/demo/passwd", "docs/keys.md", "docs/images/nagi-overview.jpg",
+  for (const f of ["applets/example/manifest.json", "default/greeter/demo/passwd", "docs/keys.md", "docs/images/shizuka.jpg",
     "LICENSE", "THIRD_PARTY.md", "packages-dev.txt"]) assert.ok(files.includes(f), f)
 })
 

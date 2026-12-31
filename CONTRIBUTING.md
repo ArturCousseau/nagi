@@ -1,9 +1,9 @@
 # Contributing
 
-Nagi is a personal project, in daily use on one laptop. It comes without any promise of
-support, so please read this before opening anything.
+Nagi is a personal project, developed with AI (Claude Code) and tested only on my own laptop. It
+comes without any promise of support, so please read this before opening anything.
 
-- **Ideas and bugs go to [Discussions](../../discussions).** Describe what you saw or what
+- **Ideas, questions and bugs go to [Discussions](../../discussions).** Describe what you saw or what
   you would like, and what machine you run it on. Nothing else is needed at first.
 - **Issues are only for the maintainer.** They are the work list; an issue opened by someone
   else may be closed or converted into a Discussion.

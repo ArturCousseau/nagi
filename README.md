@@ -1,64 +1,67 @@
-<img src="docs/images/nagi-overview.jpg" alt="Nagi overview: a grid of its parts (applets, dock, workspaces, alt-tab, capture, wallpapers, OSD, doctor and lock screen) around the Nagi wordmark on a sunset wallpaper" width="100%">
-
-*A render of the design, not a screenshot.*
+<img src="docs/images/shizuka.jpg" alt="The Nagi desktop in its default theme, Shizuka: an editor, a terminal and a file manager side by side, the bar on top with the audio panel open, the dock below" width="100%">
 
 # Nagi (凪)
 
-凪, *nagi*: the wind stopped, a calm sea.
+A quiet Linux desktop for CachyOS: Hyprland for the windows, a shell of its own written in Quickshell (bar, dock,
+launcher, settings, lock and login screens), and one command, `nagi`, behind all of it. Inspired by
+[Omarchy](https://omarchy.org), not a fork: it doesn't use or need Omarchy.
 
-A personal Linux desktop: Hyprland (Lua config), a shell written in Quickshell (QML/JS) and
-the `nagi` command line. Inspired by [Omarchy](https://omarchy.org), not a fork: it doesn't
-use or need Omarchy.
+*Nagi* is the calm when the wind stops and the sea goes flat.
 
-## Two parts, one repo
+> [!WARNING]
+> **Tested only on my own laptop (AMD, CachyOS). It hasn't been tried on other machines yet; NVIDIA and Intel are prepared, not tested.**
+>
+> The installer changes the system: packages, the login screen, services. Use a new installation or a test machine.
+> It makes a snapshot first where the system can have one (Btrfs + Limine).
 
-- **nagi-shell**: everything Nagi needs to work. The interface (top bar and its applets,
-  dock, launcher menu, alt-tab, overview, OSD, lock screen, settings, greeter, polkit agent),
-  the theme and wallpapers, and the base: the installer, the Hyprland config, `nagi doctor`,
-  `nagi-update`, snapshots and the `nagi` CLI. Each app can be set to always open floating or tiled
-  (ctrl T on it in the launcher, or `nagi app mode`).
-- **nagi-extras**: everything optional, in [`extras/`](extras/README.md). The shell works
-  without any extra; an extra may use the shell's commands, never the reverse.
-  The extra bar applets (Docker, Tailscale, GitHub, LocalSend, Agents, Removable media) are
-  in development and come switched off; for now they are in `applets/`, with the shell's.
+It is a personal project, made in my free time and developed with AI (Claude Code). It comes without any promise of support.
 
-## Milestones
+## What it has
 
-- **Shell V1**: what exists today, reviewed. Tagged v1.0, when the repo goes public.
-- **Extras V1**: the extra bar applets.
-- **Shell V2**: new Settings and launcher.
-- Later: **Shell V3** (skills and agents, Raycast extensions) and **Extras V2** (a notes app
-  and other apps).
+- **A launcher** for apps, files, the clipboard history, emoji, sums and Nagi's own menu (`SUPER + SPACE`).
 
-## Status
+  <img src="docs/images/launcher.jpg" alt="The launcher open over the desktop, with its list of commands" width="720">
 
-Work in progress, in daily use on one laptop.
+- **An overview** of windows and workspaces, where you drag windows to swap, move and resize them (`SUPER + TAB`).
+
+  <img src="docs/images/overview.jpg" alt="The overview: four workspaces in a row and the windows of the first one below" width="720">
+
+- **Settings** for the desktop and the system: displays, sound, network, power, and a key for any app (`SUPER + I`).
+
+  <img src="docs/images/shortcuts.jpg" alt="The Shortcuts page of the settings, with the keys of the default apps" width="720">
+
+- **Lock and login screens** in the same look.
+
+  <img src="docs/images/lock.jpg" alt="The lock screen: a large clock, the user's name and the password field" width="720">
+
+- **Screenshots and screen recording**, notifications, and panels in the bar for audio, battery, Bluetooth, Wi-Fi and the calendar.
 
 ## Requirements
 
-- [CachyOS](https://cachyos.org), installed with **Btrfs + Limine** (for snapshots).
-- Hyprland with the Lua config (0.57 or later) and Quickshell 0.3. The installer
-  installs them, with the rest of [`packages.txt`](packages.txt) and
-  [`packages-aur.txt`](packages-aur.txt).
+- An x86_64 computer with [CachyOS](https://cachyos.org), installed with **No Desktop**. Nagi doesn't install beside another desktop.
+- **Btrfs + Limine**, both in CachyOS's installer, if you want snapshots. Without them Nagi installs, but there is no snapshot to go back to.
+- 10 GB free and an internet connection.
+
+Hyprland 0.57, Quickshell 0.3 and the rest of [`packages.txt`](packages.txt) and [`packages-aur.txt`](packages-aur.txt)
+come with the installer.
 
 ## Installation
 
-1. Install CachyOS (x86_64): in its installer choose **No Desktop** and, for snapshots, **Btrfs + Limine**.
-2. Restart, log in on the text screen, and connect: a cable just works; for Wi-Fi run `nmtui`.
-3. Run
+1. Install CachyOS as above, restart and log in on the text screen. A cable just works; for Wi-Fi run `nmtui`.
+2. Run
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/ArturCousseau/nagi/main/boot.sh | bash
    ```
 
-   It shows what it found and what it will do before it changes anything. After **Install** it asks for your
-   password once, makes a snapshot, and installs everything. If it stops, run the same command again: it goes on from there.
-4. Restart and log in on Nagi's login screen. The first time, a window helps you choose your apps (browser, files, editor, viewers) and the
-   terminal's shell: Zsh with Nagi's prompt, or Fish or Bash as they come. **Later** closes it; `nagi welcome` opens it again.
+   It shows what it found and what it will do, and changes nothing before you choose **Install**. If it stops, run the same
+   command again: it goes on from there. To only look: `… | bash -s -- --dry-run`.
+3. Restart and log in on Nagi's login screen. The first time, a window helps you choose your apps and the terminal's shell.
 
-`nagi doctor` tells what is missing. The whole output of the installation is in `~/.local/state/nagi/install.log`.
+Nagi lives in `~/.local/share/nagi/app`. `nagi doctor` tells what is missing; the installation's whole output is in
+`~/.local/state/nagi/install.log`.
 
-### Updating
+## Updating and going back
 
 ```bash
 nagi update                 # the system and Nagi, together
@@ -66,105 +69,56 @@ nagi update nagi            # only Nagi
 nagi update nagi --undo     # back to the version of Nagi before; again, forward
 ```
 
-Also in the 凪 menu, under Update. It lists what comes and asks before it changes anything, makes a snapshot where the system has them
-(Btrfs + Limine), and keeps your settings, wallpapers and extras. If the new shell doesn't start, the version before comes back by itself.
-To take the whole system back, choose a snapshot in Limine's menu. In a clone, Nagi itself is updated with `git pull`.
-
-### Where it is
-
-Nagi goes to `~/.local/share/nagi/app`. To work on it, clone this repository where you want it to stay and run `./install.sh` there
-(`--dry-run` only shows what it would do).
-
-**Tested on real hardware:** AMD graphics. NVIDIA is prepared (CachyOS's own driver, the variables it needs) but not tried yet;
-Intel, laptops with two graphics cards and installing over Wi-Fi are not tested either.
+It lists what comes, asks before it changes anything, makes a snapshot where the system has them, and keeps your settings. If the new shell doesn't start when the
+update restarts it, the version before comes back by itself. To take the whole system back, choose a snapshot in Limine's menu.
 
 ## Themes
 
-Four themes, two arrangements, each dark and light:
-
 | | Dark | Light |
 |---|---|---|
-| **Shizuka**, quiet and compact | `nagi-shizuka` (the default) | `nagi-shizuka-light`: a day at sea |
-| **Akane**, big numbers and the red sun | `nagi-akane` | `nagi-akane-light`: the same sun at dawn |
+| **Shizuka**, quiet and compact | `nagi-shizuka` (the default, at the top) | `nagi-shizuka-light` <br> <img src="docs/images/shizuka-light.jpg" alt="Shizuka Light: a pale sun over a grey-blue sea, with the Wi-Fi panel open" width="400"> |
+| **Akane**, big numbers and the red sun | `nagi-akane` <br> <img src="docs/images/akane.jpg" alt="Akane: a red sun setting on a black sea, with the audio panel open" width="400"> | `nagi-akane-light` <br> <img src="docs/images/akane-light.jpg" alt="Akane Light: the same sun at dawn, with the calendar open" width="400"> |
 
-A theme changes colors, fonts, the wallpaper and the arrangement of the pieces, never what
-they say or do.
+Change it in Settings > Appearance, or with `nagi theme set <id>`. To make your own, by hand or with an agent, see
+[kit/themes.md](kit/themes.md). The login screen keeps its own copy: after a change, run `nagi greeter install`.
 
-- `nagi theme list | get` shows them and the one in use; `nagi theme set <id>` switches the
-  shell live (Hyprland's borders too).
-- Your own: `nagi theme new <name>` makes `~/.config/nagi/themes/<id>/theme.json`, a base
-  theme plus what you change. The guide is [kit/themes.md](kit/themes.md): by hand, or with an
-  agent (`nagi kit` prints a line to paste into one). `nagi theme preview` draws themes side by
-  side in one HTML file.
-- `nagi theme wallpaper <file> | none | default`: your own wallpaper stays when the theme
-  changes; `default` goes back to the theme's.
-- The login screen keeps a copy of the theme and the clock's format from when it was installed:
-  after changing them, run `nagi greeter install` again (`nagi doctor` says when they differ).
+## Main keys
 
-## Good to know
+| Keys | |
+|---|---|
+| `SUPER + SPACE` | Launcher |
+| `SUPER + SHIFT + SPACE` | Nagi menu |
+| `SUPER + RETURN` | Terminal |
+| `SUPER + W` | Close window |
+| `SUPER + TAB` / `ALT + TAB` | Overview / next window |
+| `SUPER + 1` … | Go to a workspace; with `SHIFT`, take the window there |
+| `SUPER + I` | Settings |
+| `SUPER + CTRL + L` | Lock |
+| `PRINT` | Screenshot |
 
-- Pasting with the middle mouse button is off. Turn it on in Settings > Keyboard & input >
-  Middle-click paste.
-- On battery the computer suspends after 10 minutes without use; plugged in, never. Change
-  it in Settings > Power.
-- The interface and its dates are in English. The clock's format and the week's first day
-  follow your system's locale (Settings > Date & time).
-- `Print` captures the screen.
+All of them: [docs/keys.md](docs/keys.md). Settings > Shortcuts changes them. What the settings don't cover goes in
+`~/.config/hypr/user.lua`.
 
-## The HYPR key (optional)
+## Limits and known issues
 
-The launcher opens with `SUPER + SPACE`, the Nagi menu with `SUPER + SHIFT + SPACE`;
-[docs/keys.md](docs/keys.md) has every key and Settings > Shortcuts changes them.
+- Not tried on real hardware: NVIDIA, Intel, laptops with two graphics cards, and installing over Wi-Fi.
+- Rarely, the shell (bar, dock, open panels) closes when a window ends while its live thumbnail is on the screen. It
+  starts again by itself; your windows stay.
+- The thumbnails in `ALT + TAB` and in the overview show windows opaque and with square corners, whatever the theme says.
+- The interface is in English only.
+- On battery the computer suspends after 10 minutes without use (Settings > Power), and pasting with the middle mouse button
+  is off (Settings > Keyboard & input).
 
-If you have one key that holds `CTRL + ALT + SUPER` together (Nagi calls it **HYPR**), the
-launcher's six keys can live there and leave `SUPER` alone:
+## What's next
 
-```
-nagi keys scheme hyper    # HYPR + SPACE, HYPR + SHIFT + SPACE, HYPR + A, HYPR + SHIFT + V / D / S
-nagi keys scheme super    # back to the defaults
-nagi keys scheme          # which one is in use: super, hyper or custom
-```
-
-Any app can have a key: Settings > Shortcuts lists them all, or `nagi keys set app/<desktop-id> 'SUPER + O'`. It goes
-to the app's window, or opens it.
-
-The shortcuts are drawn with one "HYPR" key only while that scheme is in use. A key you changed
-or turned off yourself stays as it is. To make Caps Lock that key, with
-[keyd](https://github.com/rvaiya/keyd) (Nagi does not install or configure it), an example
-`/etc/keyd/default.conf` (not shipped, not tested here):
-
-```
-[ids]
-*
-
-[main]
-capslock = layer(hyper)
-
-[hyper:C-A-M]
-```
-
-Your keyboard layouts are in Settings > Input and your monitors in Settings > Displays; the
-defaults are `us` and Hyprland's automatic placement. Anything the pages don't cover goes in
-`~/.config/hypr/user.lua` (start from `default/hypr/user-template.lua`).
+First, real installations on other machines. Then the extra bar applets (Docker, Tailscale, GitHub, LocalSend, Agents,
+Removable media): they are here, unfinished and switched off.
 
 ## Developing
 
-Releases leave out the tests and the development tools. To change Nagi itself, run `nagi dev setup`:
-it clones the full repository (to `~/nagi`, after asking) and says what is left to do. If you cloned this
-repository, you have it all. Then read
-[CONTRIBUTING.md](https://github.com/ArturCousseau/nagi/blob/main/CONTRIBUTING.md).
-
-## A note before you try it
-
-Nagi is a personal project, made in my free time. It is developed with AI (Claude Code),
-and it is tested only on my own machine. It comes without any promise of support: issues
-and ideas are welcome, but I may not get to them.
-
-## Known issues
-
-- A screenshot can rarely show another workspace. The image comes wrong from Hyprland's
-  screencopy (grim). Wait a second after switching workspaces and check the preview.
-- The extra applets are work in progress and off by default.
+`nagi dev setup` clones the full repository, with the tests and tools that releases leave out. Then read
+[CONTRIBUTING.md](https://github.com/ArturCousseau/nagi/blob/main/CONTRIBUTING.md). Ideas and questions go to
+[Discussions](https://github.com/ArturCousseau/nagi/discussions); issues are my own work list.
 
 ## License
 
