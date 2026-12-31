@@ -357,10 +357,11 @@ rules in `js/xkb.js`; commands in `system.md`).
   gets its place there (else it shows in System › Other, and a test fails). Apps is open at first; what is opened or closed
   lasts until the window closes. A big group says "2 off"; a small one has a box of three states: ✓ turns all off,
   – or empty turns on what is off, in one `nagi keys on|off <id>…`; what a conflict left off is named under it.
-  - Three columns on the whole page: icon and name (the app in use beside a default app's, `nagi default-app in-use`; under
-    it when narrow), the key (`HotkeyControl`: click / Enter records, Backspace removes, Esc cancels), the
-    box (`CheckSquare`; off keeps the key). ↺ has its own place between the last two, on the line under the cursor or the
-    pointer. Why a change was refused is under the name. Read only, no box: series, mouse, alt-tab, `user.lua`'s binds.
+  - Icon and name (the app in use beside a default app's, `nagi default-app in-use`; under it when narrow); the key
+    (`HotkeyControl`: click / Enter records, Backspace removes, Esc cancels), ending at one point on the whole page, a
+    `tableGap` before the box, on a line without one too; the box (`CheckSquare`; off keeps the key). ↺ is at the left of the
+    key, on the line under the cursor or the pointer; its place is always kept, and the name is cut before it. Why a change
+    was refused is under the name. Read only, no box: series, mouse, alt-tab, `user.lua`'s binds.
   - Your apps: `app/<id>` (`hypr.md` "Apps"). "Add app…" opens `AppPicker` and records at once; the line is
     `Shortcuts.pending` until a key is saved, so a cancel leaves none. An app that is gone: marked, × takes it out.
   - Search: names, apps, groups, keys ("super shift"); it opens what it finds and clearing it brings back what was open.

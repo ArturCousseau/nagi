@@ -1396,8 +1396,6 @@ Singleton {
     readonly property int tableGroupHeight: root._num("settings", "tableGroupHeight")
     readonly property int tableGap: root._num("settings", "tableGap")
     readonly property int tableStackBelow: root._num("settings", "tableStackBelow")
-    readonly property int hotkeyWidth: root._num("settings", "hotkeyWidth")
-    readonly property int hotkeyNarrowWidth: root._num("settings", "hotkeyNarrowWidth")
     readonly property int promptWidth: root._num("settings", "promptWidth")          // a button row's text box
     readonly property int heroTop: root._num("settings", "heroTop")
     readonly property int heroSymbol: root._num("settings", "heroSymbol")

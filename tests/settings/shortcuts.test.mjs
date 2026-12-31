@@ -74,9 +74,9 @@ test("a small group's box: three states; on turns all off, the others turn on wh
   assert.equal(T.leftOff([{ id: "b", name: "Files", reason: "SUPER + W is used by Close window" }]), "Left off: Files (SUPER + W is used by Close window)")
 })
 
-test("cells: key, ↺ when changed, box; none on a fixed row; remove on an app that is gone", () => {
+test("cells, as on screen: ↺ when changed, key, box; none on a fixed row; remove on an app that is gone", () => {
   assert.deepEqual(plain(T.cells(line({}))), ["keys", "check"])
-  assert.deepEqual(plain(T.cells(line({ changed: true }))), ["keys", "revert", "check"])
+  assert.deepEqual(plain(T.cells(line({ changed: true }))), ["revert", "keys", "check"])
   assert.deepEqual(plain(T.cells(line({ changed: true, origin: "app" }))), ["keys", "check"])
   assert.deepEqual(plain(T.cells(line({ keys: "" }))), ["keys"])
   assert.deepEqual(plain(T.cells(line({ editable: false }))), [])

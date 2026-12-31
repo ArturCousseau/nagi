@@ -199,7 +199,7 @@ function cells(line) {
   const row = line.row
   if (row.missing) return ["remove"]
   if (!row.editable) return []
-  return ["keys"].concat(row.changed && row.origin !== "app" ? ["revert"] : [], canTurn(row) ? ["check"] : [])
+  return (row.changed && row.origin !== "app" ? ["revert"] : []).concat(["keys"], canTurn(row) ? ["check"] : [])
 }
 
 // the cell the cursor lands on: the same one if the line has it, else the key

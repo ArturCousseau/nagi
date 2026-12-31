@@ -468,7 +468,7 @@ arrangement still Shizuka's (to be redone): the launcher (Nagi menu) and Setting
   replaces "no bolt" wherever it is written).
 
 **Settings › Shortcuts** (46c, 56b, `settings.*`): `tableRowHeight` (a shortcut, a big group), `tableGroupHeight` (a small
-one), `tableGap`, `tableStackBelow` (narrower: the app in use goes under the name), `hotkeyWidth` / `hotkeyNarrowWidth`,
+one), `tableGap` (from the key to the box and to ↺ too), `tableStackBelow` (narrower: the app in use goes under the name),
 `checkSize` / `checkGlyph` (the on / off square and its ✓ or –, `color.active` / `activeFg`),
 `offOpacity` (a key that is off or read only). `layout.settings` akane: lines between rows, the
 search on a line; plain: a filled field and a band under the cursor.

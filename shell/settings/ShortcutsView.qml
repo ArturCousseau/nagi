@@ -8,8 +8,8 @@ import "js/shortcuts.js" as Table
 
 // The Shortcuts page (`view: "shortcuts"`): a search field, then one list of two levels that open
 // and close (js/shortcuts.js GROUPS): a big group, its small ones, their shortcuts, "Reset to
-// defaults…" at the end. Three columns, the same on the whole page: icon and name, key, on / off
-// (a small group's box too); ↺ has a place of its own between the last two. It fills the page's
+// defaults…" at the end. On the whole page: icon and name; the key, ending at one point (`keysRight`);
+// on / off (a small group's box too). ↺ is at the left of the key. It fills the page's
 // height (PageView gives it).
 // One Tab stop for the list: ↑↓ the lines; ← → close and open a group, and go between a line's cells;
 // Enter / Space use the cell (a small group: its box; a big one opens); Backspace removes the key;
@@ -33,11 +33,9 @@ FocusScope {
   property int current: 0
   readonly property var line: shown[current] || null
 
-  readonly property int keysWidth: narrow ? Theme.settings.hotkeyNarrowWidth : Theme.settings.hotkeyWidth
   readonly property int nameX: Theme.settings.tileSize + Theme.settings.itemIconGap
   readonly property int checkX: width - Theme.settings.checkSize
-  readonly property int revertX: checkX - Theme.settings.tableGap - Theme.size.icon
-  readonly property int keysX: revertX - Theme.settings.tableGap - keysWidth
+  readonly property int keysRight: checkX - Theme.settings.tableGap   // every key ends here, a box after it or not
 
   // the cursor stays on its line; one that is gone leaves it to the line that took its place
   onShownChanged: {

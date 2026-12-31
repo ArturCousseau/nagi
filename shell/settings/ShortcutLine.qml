@@ -26,6 +26,10 @@ Item {
   readonly property string note: said !== "" ? said : isRow ? row.reason : ""
   readonly property bool warn: said !== "" || isRow && (row.missing || row.twin === true || row.reason === "Also bound in user.lua")
   readonly property bool hovered: hover.hovered
+  // what stands in the key's place, and where it begins
+  readonly property Item keyItem: control.visible ? control : caps.visible ? caps : unbound
+  readonly property real keysX: view.keysRight - keyItem.width
+  readonly property real revertX: keysX - Theme.settings.tableGap - Theme.size.icon
   // a row's icon and name start under the names of the big groups
   readonly property int indent: kind === "top" ? 0 : view.nameX
   readonly property int nameX: kind === "group" ? indent : indent + Math.max(Theme.settings.tileSize, Theme.settings.appIcon) + Theme.settings.itemIconGap
@@ -98,7 +102,7 @@ Item {
     Column {
       id: names
       x: root.nameX - (root.kind === "top" ? root.nameX - root.view.nameX : 0)
-      width: (root.isRow ? root.view.keysX : root.view.revertX) - x - Theme.settings.tableGap
+      width: (root.isRow ? root.revertX : root.view.keysRight) - x - (root.isRow ? Theme.settings.tableGap : 0)
       anchors.verticalCenter: parent.verticalCenter
       spacing: Theme.settings.detailGap
 
@@ -151,8 +155,8 @@ Item {
 
     // -------------------------------------------------------- key
     HotkeyControl {
-      x: root.view.keysX
-      width: root.view.keysWidth
+      id: control
+      x: root.view.keysRight - width
       anchors.verticalCenter: parent.verticalCenter
       tab: false
       visible: root.isRow && !!root.row.editable && !root.row.missing
@@ -162,14 +166,16 @@ Item {
     }
     // read only: the caps alone
     KeyCaps {
-      x: root.view.keysX
+      id: caps
+      x: root.view.keysRight - width
       anchors.verticalCenter: parent.verticalCenter
       visible: root.isRow && (!root.row.editable || !!root.row.missing)
       keys: root.isRow ? root.row.caps : []
       opacity: Theme.settings.offOpacity
     }
     Label {
-      x: root.view.keysX
+      id: unbound
+      x: root.view.keysRight - width
       anchors.verticalCenter: parent.verticalCenter
       visible: root.isRow && !root.row.editable && root.row.caps.length === 0
       text: "Not bound"
@@ -177,10 +183,10 @@ Item {
       color: Theme.color.off
     }
 
-    // -------------------------------------------------------- back to the default; an app that is gone: out
+    // -------------------------------------------------------- back to the default; an app that is gone: out (its place is always kept)
     Item {
       id: revert
-      x: root.view.revertX
+      x: root.revertX
       width: Theme.size.icon
       height: Theme.size.icon
       anchors.verticalCenter: parent.verticalCenter
