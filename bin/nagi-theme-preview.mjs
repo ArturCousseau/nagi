@@ -159,7 +159,7 @@ function painter(theme, assets) {
   }
 
   // ── the bar ──
-  function topbar(open = "") {
+  function topbar(open = "", chipBefore = "") {
     const chip = (label, on) => el({ width: n("size", "chip"), height: n("size", "chip"), display: "flex", "align-items": "center", "justify-content": "center", background: on ? c.active : "transparent", "border-radius": n("radius", "chip") },
       text(label, { font: "display", tone: on ? c.activeFg : c.fgSubtle }))
     const applet = (id, inner) => row(inner, n("bar", "iconGap"), { height: n("size", "chip"), background: open === id ? c.surfaceAlt : "transparent", "border-radius": n("radius", "chip"), margin: `0 ${-n("space", "xs")}px`, padding: `0 ${n("space", "xs")}px` })
@@ -168,19 +168,19 @@ function painter(theme, assets) {
     return el({ position: "absolute", left: 0, top: 0, width: SCREEN.width, height: n("size", "bar"), background: c.bgAlt },
       row(symbol(n("size", "symbol"), c.fg) + bar1() + chip("一", true), gap, { position: "absolute", left: n("bar", "edge"), top: 0, height: "100%" })
       + row(num("Wed 16 Dec  19:37") + bar1() + num("US") + icon("eye"), gap, { position: "absolute", left: 0, right: 0, top: 0, height: "100%", "justify-content": "center", "white-space": "pre" })
-      + row(applet("audio", icon("volume") + num("64")) + applet("battery", num("82%") + battery(0.82, c.fg)) + icon("bluetooth") + icon("wifi") + icon("bell"), gap, { position: "absolute", right: n("bar", "edge"), top: 0, height: "100%" })
+      + row(chipBefore + applet("audio", icon("volume") + num("64")) + applet("battery", num("82%") + battery(0.82, c.fg)) + icon("bluetooth") + (open === "network" ? applet("network", icon("wifi")) : icon("wifi")) + icon("bell"), gap, { position: "absolute", right: n("bar", "edge"), top: 0, height: "100%" })
       + el({ position: "absolute", left: 0, bottom: 0, width: "100%", height: n("size", "barBorder"), background: c.barLine }))
   }
 
   // ── applet panels ──
   const panelWidth = n("applet", "width"), padX = n("applet", "paddingX")
   const inner = panelWidth - 2 * padX
-  function panel(x, title, kanji, body, footer, on) {
-    return surface({ left: x, top: n("size", "bar") + n("panel", "gap"), width: panelWidth, padding: `${n("applet", "paddingTop")}px ${padX}px ${n("applet", "paddingBottom")}px` },
+  function panel(x, title, kanji, body, footer, on, width = panelWidth) {
+    return surface({ left: x, top: n("size", "bar") + n("panel", "gap"), width, padding: `${n("applet", "paddingTop")}px ${padX}px ${n("applet", "paddingBottom")}px` },
       column(
         row(row(text(title, { size: n("applet", "titleSize"), weight: weights("textMediumWeight") }) + text(kanji, { font: "display", size: n("applet", "kanjiSize"), tone: c.fgSubtle }), n("space", "xs"), { "align-items": "flex-start" }) + spacer + (on === undefined ? "" : toggle(on)), n("applet", "headerGap"))
         + column(body, 0)
-        + row(spacer + text(footer, { size: n("applet", "linkSize"), tone: c.fgSubtle, style: { "text-decoration": "underline" } })),
+        + (footer ? row(spacer + text(footer, { size: n("applet", "linkSize"), tone: c.fgSubtle, style: { "text-decoration": "underline" } })) : ""),
         n("applet", "zoneGap")))
   }
   const sectionLabel = label => text(label, { size: n("applet", "labelSize"), tone: c.off })
@@ -258,21 +258,22 @@ function painter(theme, assets) {
         app(c.tintCyan, "terminal", "focus") + app(c.tintBlue, "globe", "open") + app(c.tintOrange, "file", "") + line + app(c.tintGreen, "folder", "") + app(c.tintNeutral, "trash", "")))
   }
 
-  // ── windows: Hyprland's frame round an illustration of a file manager ──
+  // ── windows: Hyprland's frame round an illustration of a file manager and of a terminal ──
+  function files() {
+    const file = (name, chosen) => row(icon("file", n("size", "icon"), chosen ? c.activeFg : c.fgSubtle) + text(name, { tone: chosen ? c.activeFg : c.fg }), n("space", "md"), { padding: `${n("space", "sm")}px ${n("space", "md")}px`, background: chosen ? c.active : "transparent" })
+    return row(icon("arrow-left", n("size", "icon"), c.fgSubtle) + text("Pictures", { weight: weights("textMediumWeight") }) + spacer + icon("magnify", n("size", "icon"), c.fgSubtle), n("space", "md"), { padding: n("space", "md"), background: c.surface })
+      + column(file("shore.jpg", false) + file("tide-table.pdf", true) + file("notes.md", false) + file("waves.png", false), 0, { padding: n("space", "sm"), background: c.bg, height: "100%" })
+  }
+  const terminal = () => el({ padding: n("space", "md"), background: c.bg, height: "100%" },
+    column(["~ $ nagi theme list", "nagi-shizuka *", "nagi-akane", "~ $"].map(l => text(l, { font: "monoSmall", size: n("size", "monoSmall"), tone: c.fgMuted })).join(""), n("space", "xs")))
   function windows() {
     const gapOut = n("window", "gapsOut"), gapIn = n("window", "gapsIn"), line = n("window", "border"), blur = n("window", "blur")
     const top = n("size", "bar") + gapOut, width = 540
     const frame = (y, height, focused, body) => el({ position: "absolute", left: gapOut, top: y, width, height, "box-sizing": "border-box", overflow: "hidden",
       border: `${line}px solid ${focused ? c.active : c.border}`, "border-radius": n("window", "radius"), opacity: n("window", focused ? "opacity" : "inactiveOpacity"),
       "backdrop-filter": blur ? `blur(${blur * 2}px)` : "", background: c.bgAlt }, body)
-    const file = (name, chosen) => row(icon("file", n("size", "icon"), chosen ? c.activeFg : c.fgSubtle) + text(name, { tone: chosen ? c.activeFg : c.fg }), n("space", "md"), { padding: `${n("space", "sm")}px ${n("space", "md")}px`, background: chosen ? c.active : "transparent" })
     const height = SCREEN.height - top - gapOut, first = Math.round((height - 2 * gapIn) * 0.62)
-    return frame(top, first, true,
-      row(icon("arrow-left", n("size", "icon"), c.fgSubtle) + text("Pictures", { weight: weights("textMediumWeight") }) + spacer + icon("magnify", n("size", "icon"), c.fgSubtle), n("space", "md"), { padding: n("space", "md"), background: c.surface })
-      + column(file("shore.jpg", false) + file("tide-table.pdf", true) + file("notes.md", false) + file("waves.png", false), 0, { padding: n("space", "sm"), background: c.bg, height: "100%" }))
-      + frame(top + first + 2 * gapIn, height - first - 2 * gapIn, false,
-        el({ padding: n("space", "md"), background: c.bg, height: "100%" },
-          column(["~ $ nagi theme list", "nagi-shizuka *", "nagi-akane", "~ $"].map(l => text(l, { font: "monoSmall", size: n("size", "monoSmall"), tone: c.fgMuted })).join(""), n("space", "xs"))))
+    return frame(top, first, true, files()) + frame(top + first + 2 * gapIn, height - first - 2 * gapIn, false, terminal())
   }
 
   // ── launcher ──
@@ -394,12 +395,193 @@ function painter(theme, assets) {
     return el({ position: "relative", width: SCREEN.width, height: SCREEN.height, overflow: "hidden", background: c.bg }, behind + group + brand + status)
   }
 
+  // ── More screens (54b) ──
+  const rounded = { "border-radius": n("radius", "chip") }
+  const glow = on => on && n("alttab", "glow") ? `0 0 ${n("alttab", "glow")}px ${alpha(hex.active, n("alttab", "glowOpacity") / 2)},inset 0 0 ${n("alttab", "glow")}px ${alpha(hex.active, n("alttab", "glowOpacity") / 4)}` : ""
+  const outline = (width, tone, more = "", inset = 0) => el({ position: "absolute", inset: `${inset}px`, "box-sizing": "border-box", border: `${width}px solid ${tone}`, "box-shadow": more })
+  // a key and, under it, what it does (KeyHint)
+  const keyBox = (k, tone, size, look) => el({ height: n("alttab", "keyHeight"), "box-sizing": "border-box", padding: `0 ${n("alttab", "keyPaddingX")}px`, display: "flex", "align-items": "center", ...look }, text(k, { size, tone }))
+  const keyHint = (k, label, tone, edge) => column(keyBox(k, tone, n("size", "textSmall"), { border: `${n("alttab", "keyBorder")}px solid ${edge}` }) + text(label, { size: n("size", "textSmall"), tone }), n("space", "xs"), { "align-items": "flex-start" })
+  const loose = (label, tone) => el({ height: n("alttab", "keyHeight"), display: "flex", "align-items": "center" }, text(label, { size: n("size", "textSmall"), tone }))
+  const centred = (style, inner) => el({ position: "absolute", left: 0, width: SCREEN.width, display: "flex", "justify-content": "center", ...style }, inner)
+
+  // the desktop's windows again, small: a window drawn at its own size and scaled to fit or fill
+  const WINDOWS = { files: { width: 540, height: 390, name: "Files", title: "Pictures", glyph: "folder", tone: c.tintGreen, body: files },
+    terminal: { width: 540, height: 230, name: "Terminal", title: "~", glyph: "terminal", tone: c.tintCyan, body: terminal } }
+  function thumbnail(win, x, y, width, height, size = win) {
+    return el({ position: "absolute", left: x, top: y, width, height, overflow: "hidden", background: c.bg },
+      el({ width: size.width, height: size.height, overflow: "hidden", "transform-origin": "0 0", transform: `scale(${(width / size.width).toFixed(4)},${(height / size.height).toFixed(4)})` }, win.body()))
+  }
+  const appIcon = (win, size) => el({ width: size, height: size, flex: "none", background: win.tone, "border-radius": size / 4, display: "flex", "align-items": "center", "justify-content": "center" }, icon(win.glyph, size / 2, c.bg, 1.8))
+  const tag = (inner, place = {}) => el({ background: c.bgAlt, padding: `0 ${n("alttab", "kanjiPadding")}px`, ...place }, inner)
+
+  function altTab() {
+    const akane = layout.switcher === "akane", items = [WINDOWS.terminal, WINDOWS.files, { ...WINDOWS.files, minimized: true }]
+    const pad = n("alttab", "padding"), gap = n("alttab", "cellGap"), inset = n("alttab", "cellInset")
+    const room = SCREEN.width - 2 * (n("alttab", "screenMargin") + pad)
+    const width = Math.max(1, Math.min(n("alttab", "cellWidth"), (room - (items.length - 1) * gap) / items.length))
+    const height = n("alttab", "cellWidth") ? width * n("alttab", "cellHeight") / n("alttab", "cellWidth") : 0
+    const cell = (win, i) => {
+      const selected = i === 1, w = Math.max(1, width - 2 * inset), h = Math.max(1, height - 2 * inset)
+      const k = Math.min(w / win.width, h / win.height)
+      const at = n("alttab", "kanjiInset")
+      return el({ width, flex: "none" },
+        el({ position: "relative", width, height },
+          el({ position: "absolute", inset: `${inset}px`, opacity: win.minimized ? n("alttab", "minimizedOpacity") : 1 }, thumbnail(win, (w - win.width * k) / 2, (h - win.height * k) / 2, win.width * k, win.height * k))
+          + (selected ? outline(n("alttab", "border"), c.active, glow(true)) : n("alttab", "frame") ? outline(n("alttab", "frame"), c.line, "", inset - n("alttab", "frame")) : "")
+          + tag(text(i === 2 ? "二" : "一", { font: "display", tone: c.fgSubtle }), { position: "absolute", top: at, ...(akane ? { left: at } : { right: at }) })
+          + (win.minimized ? centred({ width: "100%", bottom: at }, tag(text("minimized", { size: n("size", "textSmall"), tone: c.off }))) : ""))
+        + row(appIcon(win, n("alttab", "iconSize")) + text(win.name, { size: n("alttab", "labelSize"), tone: akane ? (selected ? c.fgStrong : c.item) : selected ? c.fg : c.fgSubtle })
+          + (akane && selected ? stamp() : "") + text(win.title, { size: n("alttab", "labelSize"), tone: c.off }), n("alttab", "labelSpacing"), { height: n("alttab", "labelHeight"), "margin-top": n("alttab", "labelGap"), overflow: "hidden" }))
+    }
+    const cardHeight = height + n("alttab", "labelGap") + n("alttab", "labelHeight") + 2 * pad, top = (SCREEN.height - cardHeight) / 2
+    return wallpaper(windows() + topbar() + dock() + el({ position: "absolute", inset: 0, background: c.scrim, opacity: n("alttab", "scrimOpacity") })
+      + centred({ top }, el({ display: "flex", gap, height: cardHeight, "box-sizing": "border-box", padding: pad, background: c.bgAlt, "border-radius": n("radius", "panel"), "box-shadow": akane ? border() : "" }, items.map(cell).join("")))
+      + centred({ top: top + cardHeight + n("alttab", "hintsGap"), gap: n("alttab", "hintGap") },
+        [["alt tab", "next"], ["shift", "back"], ["q", "close"]].map(([k, t]) => keyHint(k, t, c.scrimHint, c.scrimBorder)).join("") + loose("release alt to switch", c.scrimHint)))
+  }
+
+  function overview() {
+    // where Hyprland would put two windows side by side, over the dock
+    const out = n("window", "gapsOut"), between = n("window", "gapsIn"), up = n("size", "bar") + out
+    const tall = SCREEN.height - up - out - dockHeight - 2 * n("dock", "marginBottom"), half = (SCREEN.width - 2 * out - 2 * between) / 2
+    const placed = [{ win: WINDOWS.files, x: out, y: up, width: half, height: tall }, { win: WINDOWS.terminal, x: out + half + 2 * between, y: up, width: half, height: tall }]
+    const wide = [{ win: WINDOWS.terminal, x: out, y: up, width: SCREEN.width - 2 * out, height: tall }]
+    const drawn = (list, k, x = 0, y = 0) => list.map(p => thumbnail(p.win, x + p.x * k, y + p.y * k, p.width * k, p.height * k, p)).join("")
+    const strip = n("overview", "stripInset"), cw = n("overview", "stripCellWidth"), ch = n("overview", "stripCellHeight"), innerW = Math.max(1, cw - 2 * strip), innerH = Math.max(1, ch - 2 * strip)
+    const small = Math.min(innerW / SCREEN.width, innerH / SCREEN.height)
+    const kanjiHeight = n("size", "text") * 1.3
+    const workspace = ([name, list], i) => column(
+      el({ position: "relative", width: cw, height: ch }, el({ position: "absolute", inset: `${strip}px`, overflow: "hidden" }, drawn(list, small, (innerW - SCREEN.width * small) / 2, (innerH - SCREEN.height * small) / 2)) + outline(n("overview", "stripBorder"), i ? c.border : c.active, glow(!i)))
+      + el({ background: i ? "transparent" : c.active, padding: `0 ${n("overview", "stampPaddingX")}px`, height: kanjiHeight }, text(name, { font: "display", tone: i ? c.fgSubtle : c.activeFg })), n("overview", "stripLabelGap"), { "align-items": "center" })
+    const hintsHeight = n("alttab", "keyHeight") + n("space", "xs") + n("size", "textSmall") * 1.3
+    const hintsTop = SCREEN.height - n("overview", "marginBottom") - hintsHeight
+    const areaTop = n("overview", "marginTop") + ch + n("overview", "stripLabelGap") + kanjiHeight + n("overview", "sectionGap")
+    const areaHeight = Math.max(1, hintsTop - n("overview", "hintsGap") - areaTop), areaWidth = Math.max(1, SCREEN.width - 2 * n("overview", "marginX"))
+    const k = Math.min(1, areaWidth / SCREEN.width, areaHeight / SCREEN.height)
+    const cell = (p, i) => el({ position: "absolute", left: p.x * k, top: p.y * k, width: p.width * k, height: p.height * k },
+      thumbnail(p.win, 0, 0, p.width * k, p.height * k, p)
+      + (i ? n("alttab", "frame") ? outline(n("alttab", "frame"), c.line) : "" : outline(n("alttab", "border"), c.active, glow(true)))
+      + row(appIcon(p.win, n("alttab", "iconSize")) + text(p.win.name, { size: n("alttab", "labelSize"), tone: i ? c.fg : c.fgStrong }) + text(p.win.title, { size: n("alttab", "labelSize"), tone: c.off }), n("alttab", "labelSpacing") / 2,
+        { position: "absolute", left: n("overview", "labelInset"), bottom: n("overview", "labelInset"), height: n("alttab", "labelHeight"), padding: n("alttab", "kanjiPadding"), background: c.bgAlt }))
+    return wallpaper(windows() + topbar() + dock() + el({ position: "absolute", inset: 0, background: c.backdrop, opacity: n("overview", "scrimOpacity") })
+      + centred({ top: n("overview", "marginTop"), gap: n("overview", "stripGap") }, [["一", placed], ["二", wide], ["三", []]].map(workspace).join(""))
+      + el({ position: "absolute", left: (SCREEN.width - SCREEN.width * k) / 2, top: areaTop + (areaHeight - SCREEN.height * k) / 2, width: SCREEN.width * k, height: SCREEN.height * k, background: c.bg }, placed.map(cell).join(""))
+      + centred({ top: hintsTop, gap: n("overview", "hintGap") }, loose("drag to swap or move", c.fgSubtle) + loose("drag an edge to resize", c.fgSubtle)
+        + [["super shift arrows", "swap"], ["super − =", "resize"], ["1–9", "jump"], ["shift 1–9", "move"], ["q", "close window"], ["esc", "close"]].map(([key, t]) => keyHint(key, t, c.fgSubtle, c.border)).join("")))
+  }
+
+  function capture() {
+    const akane = layout.capture === "akane", sel = { x: 210, y: 150, w: 520, h: 300 }
+    const shade = (left, top, width, height) => el({ position: "absolute", left, top, width, height, background: c.scrim, opacity: n("capture", "dimOpacity") })
+    const handle = n("capture", "handleSize"), size = `${sel.w} × ${sel.h}`, mark = n("capture", "markSize")
+    const chip = (glyph, name, { selected, off, check, marked, numeric } = {}) => {
+      const tone = off ? c.offMuted : selected ? (akane ? c.fgStrong : c.fg) : c.fgMuted
+      return row(icon(glyph, n("size", "icon"), tone) + text(akane && !numeric ? name[0].toUpperCase() + name.slice(1) : name, { font: numeric ? "display" : "text", size: n("capture", "labelSize"), tone })
+        + (check ? el({ width: mark, height: mark, "box-sizing": "border-box", ...(marked ? { background: c.active } : { border: `${n("capture", "markBorder")}px solid ${off ? c.offMuted : c.off}` }) }) : "")
+        + (akane && selected ? stamp() : ""), n("capture", "chipGap"), { height: n("capture", "chipHeight"), padding: `0 ${n("capture", "chipPaddingX")}px`, background: selected && !akane ? c.surfaceAlt : "transparent", ...rounded })
+    }
+    const line = el({ width: n("size", "dividerWidth"), height: n("capture", "dividerHeight"), flex: "none", background: akane ? c.line : c.border })
+    const bar = row(chip("region", "Region", { selected: true }) + chip("window", "Window") + chip("monitor", "Screen") + line + chip("camera", "Capture", { selected: true }) + chip("record", "Record") + line
+      + chip("volume", "audio", { off: true, check: true }) + chip("mic", "mic", { off: true, check: true }) + chip("webcam", "camera", { off: true, check: true }) + line
+      + chip("image", "freeze", { check: true, marked: true }) + line + chip("timer", "0 s", { numeric: true }), n("capture", "barGap"),
+      { padding: `${n("capture", "barPadding")}px ${n("capture", "barPadding") + n("capture", "barInsetX")}px`, background: c.bgAlt, "border-radius": n("radius", "panel"), "box-shadow": border() })
+    const hint = (k, t) => { const up = v => akane ? v[0].toUpperCase() + v.slice(1) : v
+      return row(keyBox(up(k), akane ? c.item : c.fgSubtle, n("capture", "keySize"), akane ? { background: c.surface } : { background: c.bgAlt, border: `${n("alttab", "keyBorder")}px solid ${c.border}` }) + text(up(t), { size: n("capture", "hintSize"), tone: c.scrimText }), n("space", "sm")) }
+    return wallpaper(windows() + topbar()
+      + shade(0, 0, SCREEN.width, sel.y) + shade(0, sel.y + sel.h, SCREEN.width, SCREEN.height - sel.y - sel.h) + shade(0, sel.y, sel.x, sel.h) + shade(sel.x + sel.w, sel.y, SCREEN.width - sel.x - sel.w, sel.h)
+      + el({ position: "absolute", left: sel.x, top: sel.y, width: sel.w, height: sel.h }, outline(n("capture", "border"), c.selection)
+        + [[0, 0], [0, sel.w], [sel.h, 0], [sel.h, sel.w]].map(([top, left]) => el({ position: "absolute", left: left - handle / 2, top: top - handle / 2, width: handle, height: handle, background: c.selection })).join("")
+        + el({ position: "absolute", left: 0, bottom: `calc(100% + ${n("capture", "sizeGap")}px)` }, akane ? value(size, n("capture", "sizeSize"), c.scrimValueTop, c.scrimValueBottom)
+          : el({ height: n("capture", "sizeHeight"), padding: `0 ${n("capture", "sizePaddingX")}px`, display: "flex", "align-items": "center", background: c.bgAlt, ...rounded }, text(size, { font: "display", size: n("capture", "sizeSize") }))))
+      + centred({ bottom: n("capture", "barMargin") }, column(bar + row(hint("↵", "capture") + hint("space", "switch mode") + hint("esc", "cancel"), n("capture", "hintGap")), n("capture", "hintsGap"), { "align-items": "center" })))
+  }
+
+  const button = (name, { kind = "", height = n("button", "height"), padding = n("button", "paddingX"), size = n("size", "textSmall") } = {}) =>
+    el({ height, "box-sizing": "border-box", padding: `0 ${padding}px`, display: "flex", "align-items": "center", border: `${n("button", "border")}px solid ${kind === "danger" ? c.danger : kind === "primary" ? c.fg : c.off}`, background: kind === "primary" ? c.fg : "transparent", ...rounded },
+      text(name, { size, tone: kind === "danger" ? c.dangerText : kind === "primary" ? c.bg : c.fg }))
+
+  function recording() {
+    const width = n("recording", "panelWidth"), stacked = layout.headline === "stacked", time = "01:27"
+    const chip = row(el({ width: n("recording", "markSize"), height: n("recording", "markSize"), background: c.danger, ...rounded }) + text(time, { font: "display" }), n("recording", "chipGap"), { height: n("size", "chip"), padding: `0 ${n("recording", "chipPaddingX")}px`, background: c.surfaceAlt, ...rounded })
+    const size = text("19 MB", { size: n("size", "textSmall"), tone: c.fgSubtle })
+    return wallpaper(windows() + topbar("", chip) + dock() + panel(SCREEN.width - n("notification", "gap") - width, "Recording", "録",
+      row(stacked ? value(time, n("recording", "timeSize")) + spacer + size : text(time, { font: "display", size: n("recording", "timeSize"), style: { "line-height": 1.45 } }) + size, stacked ? 0 : n("recording", "timeGap"), { "align-items": "baseline" })
+      + text("region 812 × 466 · with system audio", { size: n("size", "textSmall"), tone: c.fgMuted }) + (stacked ? el({ height: n("space", "xs") }) : "")
+      + row(button("Stop and save", { kind: "danger" }) + button("Pause") + button("Discard"), n("space", "sm")), "", undefined, width))
+  }
+
+  function network() {
+    const big = layout.connection === "headline", size = n("size", "icon"), slot = (name, tone = c.fgSubtle, s = size) => el({ width: n("applet", "columnWidth"), display: "flex", "justify-content": "flex-end" }, name ? icon(name, s, tone) : "")
+    const entry = (name, { chosen, known, locked = true, signal = "wifi", away } = {}) => row(text(name, { size: n("applet", "itemSize"), tone: away ? c.off : chosen && layout.focus === "square" ? c.fgStrong : c.item }) + (chosen ? el({ width: n("applet", "markGap") }) + stamp() : "") + spacer
+      + (known ? slot("close", c.fgSubtle, n("applet", "closeSize")) : "") + slot(locked ? "lock" : "") + slot(signal, away ? c.border : chosen ? c.fg : c.fgSubtle))
+    const line = el({ height: n("applet", "sectionGap") }) + divider(padX) + el({ height: n("applet", "sectionGap") })
+    const home = "Nagi Home"
+    const head = big ? el({ height: n("applet", "connectionHeight"), display: "flex", "align-items": "center" }, value(home, n("applet", "connectionSize")))
+      + row(text("Strong,", { size: n("applet", "secondarySize"), tone: c.fgStrong }) + text("connected", { size: n("applet", "secondarySize"), tone: c.fgMuted }), n("space", "xs"), { "margin-top": n("applet", "itemGap") / 6 })
+      + row(button("Disconnect") + button("Forget"), n("applet", "connectionButtonGap"), { "margin-top": n("applet", "itemGap") }) + line : ""
+    const list = (name, rows) => column(sectionLabel(name) + rows, n("applet", "itemGap"))
+    return wallpaper(topbar("network") + dock() + panel(SCREEN.width - n("notification", "gap") - panelWidth, "Wi-Fi", "網", head
+      + list("known", (big ? "" : entry(home, { chosen: true, known: true })) + entry("Nagi Hotspot", { known: true, away: true })) + line
+      + list("available", entry("Nagi Cafe", { locked: false, signal: "wifi-2" }) + entry("Nagi Office", { signal: "wifi-2" }) + entry("Nagi Lab", { signal: "wifi-1" })), "Network settings", true))
+  }
+
+  function password() {
+    const akane = layout.dialog === "akane", width = n("dialog", "width"), padX1 = akane ? n("dialog", "paddingX") : n("panel", "padding"), padY = akane ? n("dialog", "paddingY") : n("panel", "padding")
+    const ring = n("button", "focusGap") + n("button", "border"), size = { height: n("dialog", "buttonHeight"), padding: n("dialog", "buttonPaddingX"), size: n("dialog", "buttonSize") }
+    const person = (name, chosen) => row(icon("user", n("size", "icon"), chosen ? c.fg : c.fgSubtle) + text(name, { tone: chosen ? c.fg : c.fgSubtle })
+      + (chosen ? el({ width: n("polkit", "stampSize"), height: n("polkit", "stampSize"), background: c.active, "margin-left": n("polkit", "stampGap") - n("space", "xs") }) : ""), n("space", "xs"), { height: n("button", "height") })
+    const dots = Array.from({ length: 8 }, () => el({ width: n("lock", "dotSize"), height: n("lock", "dotSize"), flex: "none", background: c.fg, "border-radius": layout.lock === "akane" ? n("radius", "chip") : "50%" })).join("")
+    const field = row(row(dots, n("lock", "dotGap")) + el({ width: n("lock", "cursorWidth"), height: n("lock", "cursorHeight"), background: c.fg }), n("lock", "cursorGap"),
+      { height: n("lock", "fieldHeight"), "box-sizing": "border-box", padding: `0 ${n("lock", "fieldPadding")}px`, border: `${n("lock", "fieldBorder")}px solid ${c.fg}`, background: alpha(hex.bgAlt, n("lock", "fieldFill")), "border-radius": n("radius", "panel") })
+    const card = el({ width, "box-sizing": "border-box", padding: `${padY}px ${padX1}px`, background: c.bgAlt, "border-radius": n("radius", "panel"), "box-shadow": border() }, column(
+      row(text("Authentication required", { size: akane ? n("dialog", "titleSize") : n("size", "text"), weight: weights("textMediumWeight") }) + text("鍵", { font: "display", size: akane ? n("dialog", "kanjiSize") : n("panel", "kanjiSize"), tone: c.fgSubtle }), n("space", "xs") / 2, { "align-items": "flex-start" })
+      + column(text("Authentication is needed to change the system's settings", { size: n("dialog", "bodySize"), tone: c.fgMuted, style: { "white-space": "normal" } })
+        + row(person("Nagi Demo", true) + person("Demo Admin", false), n("polkit", "identityGap")) + field + el({ height: n("lock", "keySize") })
+        + row(text("Details ›", { size: n("size", "textSmall"), tone: c.off }) + spacer + button("Cancel", size) + button("Authenticate", { ...size, kind: "primary" }), n("dialog", "buttonGap") + 2 * ring, { padding: `${n("dialog", "buttonsTop") + ring}px ${ring}px ${ring}px 0` }),
+        akane ? n("dialog", "bodyGap") : n("space", "md")), akane ? n("dialog", "zoneGap") : n("space", "md")))
+    return wallpaper(windows() + topbar() + dock() + el({ position: "absolute", inset: 0, background: c.scrim, opacity: n("dialog", "scrimOpacity") })
+      + centred({ top: 0, height: SCREEN.height, "align-items": "center" }, card))
+  }
+
+  function greeter() {
+    const akane = layout.greeter === "akane", g = k => n("greeter", k), margin = n("lock", "cornerMargin"), left = n("lock", "marginX")
+    const cls = akane && tokens.greeter.wallpaper ? picture(tokens.greeter.wallpaper, "greeter") : ""
+    const place = akane ? { left: 0, width: SCREEN.width, display: "flex", "justify-content": "center" } : { left }
+    const middle = (y, height, inner) => el({ position: "absolute", ...place, top: y - height / 2, height }, row(inner, 0, { height: "100%" }))
+    const fieldHeight = akane ? g("fieldHeight") : n("lock", "fieldHeight"), centre = SCREEN.height / 2, small = n("size", "textSmall")
+    const field = row(el({ width: n("lock", "cursorWidth"), height: akane ? g("cursorHeight") : n("lock", "cursorHeight"), background: akane ? c.fgStrong : c.fg }) + text("Password", { size: akane ? g("hintSize") : n("size", "text"), tone: c.fgSubtle }), akane ? n("lock", "cursorGap") : n("space", "xs"),
+      { width: akane ? g("fieldWidth") : n("lock", "fieldWidth"), height: fieldHeight, "box-sizing": "border-box", padding: `0 ${akane ? g("fieldPadding") : n("lock", "fieldPadding")}px`, border: `${n("lock", "fieldBorder")}px solid ${akane ? c.fieldLine : c.fgMuted}`,
+        background: akane ? alpha(hex.bgAlt, n("lock", "fieldFill")) : "transparent", "border-radius": n("radius", "panel") })
+    const user = (name, chosen) => akane
+      ? (chosen ? row(value(name, g("userSize")) + stamp(), g("stampGap")) : text(name, { font: "display", size: g("otherSize"), tone: c.item }))
+      : row(icon("user", n("size", "icon"), chosen ? c.fg : c.fgSubtle) + el({ width: g("userIconGap") }) + text(name, { size: g("userSize"), tone: chosen ? c.fg : c.fgSubtle }) + (chosen ? el({ width: g("stampSize"), height: g("stampSize"), background: c.active, "margin-left": g("stampGap") }) : ""))
+    const chevron = icon("chevron-right", n("size", "icon"), akane ? c.item : c.fgSubtle)
+    const session = row(text(akane ? "Session" : "session", { size: akane ? g("sessionSize") : n("size", "text"), tone: akane ? c.item : c.fgSubtle }) + text("Hyprland", { size: akane ? g("sessionSize") : n("size", "text"), tone: akane ? c.fgStrong : c.fg })
+      + (akane ? icon("chevron-down", n("size", "icon"), c.item) : chevron), akane ? g("sessionGap") : g("itemGap"))
+    const mark = text("凪", { font: "display", size: g("markSize") }), date = "Wed 16 Dec", band = g("timeSize") * 1.5
+    // both headers stand on one baseline
+    const header = akane
+      ? el({ position: "absolute", left: 0, width: SCREEN.width, top: g("headerBaseline") - band, height: band, display: "flex", "align-items": "flex-end", "justify-content": "center" }, row(value("19:37", g("timeSize")) + text(date, { font: "display", size: g("dateSize"), tone: c.fgStrong }), g("itemGap"), { "align-items": "baseline", "margin-bottom": -g("timeSize") * 0.3 }))
+        + el({ position: "absolute", left: margin, top: g("headerBaseline") - g("timeSize") * 0.35 - g("markSize") * 0.65 }, mark)
+      : row(mark + text("19:37", { font: "display", size: g("timeSize"), tone: c.fgMuted }) + text(date, { size: small, tone: c.fgSubtle }), g("itemGap"), { position: "absolute", left: margin, top: g("headerBaseline") - g("markSize") * 1.03, "align-items": "baseline" })
+    const act = name => el({ height: g("buttonHeight"), "box-sizing": "border-box", padding: `0 ${g("buttonPaddingX")}px`, display: "flex", "align-items": "center", border: `${n("button", "border")}px solid ${c.border}`, ...rounded }, text(name, { size: g("buttonSize") }))
+    const emblem = el({ position: "absolute", left: SCREEN.width - g("emblemInset") - g("emblemWidth") / 2, top: (SCREEN.height - g("emblemWidth")) / 2, width: g("emblemWidth"), height: g("emblemWidth"), opacity: g("emblemOpacity"), filter: `blur(${(g("emblemBlur") / 4).toFixed(1)}px)` }, "", "emblem")
+    const keys = akane ? g("keyboardSize") : small
+    return el({ position: "relative", width: SCREEN.width, height: SCREEN.height, overflow: "hidden", background: c.bg },
+      (cls ? el({ position: "absolute", inset: 0 }, "", cls) : "") + (akane ? "" : emblem) + header
+      + middle(centre - g("userOffset"), g("userHeight"), row(user("nagi", true) + user("guest", false), g("userGap")))
+      + middle(centre, fieldHeight, field) + middle(Math.max(centre + g("sessionOffset"), centre + (fieldHeight + g("userHeight")) / 2 + n("space", "sm") + n("space", "md")), g("userHeight"), session)
+      + row(text(akane ? "Keyboard" : "keyboard", { size: keys, tone: c.fgSubtle }) + text(akane ? "US" : "us", { font: akane ? "display" : "text", size: keys, tone: akane ? c.fgStrong : c.fgMuted }), akane ? n("space", "sm") : n("space", "xs"), { position: "absolute", left: margin, bottom: g("keyboardBottom") - keys * 0.65 })
+      + row(["Suspend", "Restart", "Shut down"].map(act).join(""), g("buttonGap"), { position: "absolute", right: margin, bottom: g("actionsBottom") }))
+  }
+
   const notificationX = SCREEN.width - n("notification", "gap") - n("notification", "width")
   const audioX = SCREEN.width - n("notification", "gap") - panelWidth
   return {
     desktop: () => wallpaper(windows() + topbar("audio") + audio(audioX) + power(audioX - panelWidth - n("space", "md")) + toast(notificationX, 400) + osd() + dock()),
     launcher: () => wallpaper(topbar() + dock() + launcher()),
-    dialogs, settings, lock, layout,
+    dialogs, settings, lock, altTab, overview, capture, recording, network, password, greeter, layout,
   }
 }
 
@@ -407,6 +589,8 @@ function painter(theme, assets) {
 
 function pictureFile(theme, name, kind) {
   if (typeof name !== "string" || !name) return ""
+  // the shell takes only Nagi's for the login screen; a draft of one may show the picture it brings
+  if (kind === "greeter" && theme.dir && /\.(png|jpe?g|webp)$/i.test(name)) name = path.join(theme.dir, name)
   if (!name.includes("/")) return path.join(root, "default/wallpapers", kind, name, "1920x1080.png")
   // a picture of the theme's folder, and only of it: this file may be sent to someone
   try {
@@ -481,7 +665,8 @@ function assetsFor() {
       if (!pictures.has(file)) {
         const data = dataPicture(file)
         if (!data) notes.add("A wallpaper couldn't be read: " + name)
-        pictures.set(file, data ? { cls: "wp" + pictures.size, data } : null)
+        const same = data && [...pictures.values()].find(p => p?.data === data)
+        pictures.set(file, same || (data ? { cls: "wp" + pictures.size, data } : null))
       }
       return pictures.get(file)?.cls || ""
     },
@@ -512,7 +697,8 @@ function assetsFor() {
           out.push(`@font-face{font-family:"${name}";font-weight:${+weight(buf)};src:url(data:font/${data.readUInt32BE(0) === 0x4f54544f ? "otf" : "ttf"};base64,${data.toString("base64")})}`)
         }
       }
-      for (const p of pictures.values()) if (p) out.push(`.${p.cls}{background:url(${p.data}) center/cover}`)
+      out.push(`.emblem{background:url(data:image/svg+xml;base64,${fs.readFileSync(path.join(root, "branding/emblem.svg")).toString("base64")}) center/contain no-repeat}`)
+      for (const p of new Set(pictures.values())) if (p) out.push(`.${p.cls}{background:url(${p.data}) center/cover}`)
       return out.join("\n")
     },
   }
@@ -538,12 +724,29 @@ function palette(theme) {
 const NOT_DRAWN = [
   "Text is laid out by the browser: widths and baselines differ by a few pixels.",
   "App icons are placeholders (yours come from the icon theme); the windows are an illustration (each app keeps its own theme; GTK and Qt take these colors).",
-  "Not drawn: Alt+Tab, Super+Tab, screen capture, recording, the password request, the greeter (it uses Nagi's base theme), animations.",
+  "Not drawn: the other applet panels and pages of Settings, menus, countdowns, errors and other states, animations.",
+  "Login screen: a theme of yours is drawn as if it were one of Nagi's. The real one never reads your home folder and shows the base.",
   "Glows, blur and Departure Mono's pixel edges are approximations.",
   "The wallpaper is the theme's: one you chose yourself stays on your desktop. Your user.lua wins over the theme's window values.",
 ]
 
-const stage = (title, body) => `<figure><svg viewBox="0 0 ${SCREEN.width} ${SCREEN.height}" role="img" aria-label="${title}"><foreignObject width="${SCREEN.width}" height="${SCREEN.height}"><div xmlns="http://www.w3.org/1999/xhtml" class="screen">${body}</div></foreignObject></svg><figcaption>${title}</figcaption></figure>`
+// figure → the rows of "Every screen a theme changes" (kit/themes.md) it draws
+export const SCREENS = {
+  "Desktop": ["Top bar", "Applet panels", "Notifications", "OSD", "Dock", "Wallpaper", "Windows"],
+  "Launcher": ["Launcher"],
+  "Power menu and confirmation": ["Power menu", "Confirmations"],
+  "Settings": ["Settings"],
+  "Lock screen": ["Lock screen"],
+  "Alt+Tab": ["Alt+Tab"],
+  "Super+Tab": ["Super+Tab"],
+  "Screen capture": ["Screen capture"],
+  "Recording": ["Recording"],
+  "Wi-Fi panel": ["Applet panels"],
+  "Password request": ["Password request"],
+  "Login screen": ["Login screen (greeter)"],
+}
+
+const stage = (title, body, note = "") => `<figure data-draws="${escape(SCREENS[title].join(", "))}"><svg viewBox="0 0 ${SCREEN.width} ${SCREEN.height}" role="img" aria-label="${title}"><foreignObject width="${SCREEN.width}" height="${SCREEN.height}"><div xmlns="http://www.w3.org/1999/xhtml" class="screen">${body}</div></foreignObject></svg><figcaption>${title}${note ? ". " + escape(note) : ""}</figcaption></figure>`
 
 // what reads badly or isn't used: `nagi theme check`'s, and an arrangement nothing draws
 function problemsOf(theme) {
@@ -564,6 +767,7 @@ export function page(themes) {
       + (warnings.length ? `<ul class="warnings">${warnings.map(w => `<li>${escape(w)}</li>`).join("")}</ul>` : "")
       + stage("Desktop", p.desktop()) + stage("Launcher", p.launcher())
       + `<div class="small">${stage("Power menu and confirmation", p.dialogs())}${stage("Settings", p.settings())}${stage("Lock screen", p.lock())}</div>`
+      + `<details open><summary>More screens</summary><div class="small">${stage("Alt+Tab", p.altTab())}${stage("Super+Tab", p.overview())}${stage("Screen capture", p.capture())}${stage("Recording", p.recording())}${stage("Wi-Fi panel", p.network())}${stage("Password request", p.password())}${stage("Login screen", p.greeter(), theme.user ? "With a theme of yours, the real one shows its base, " + theme.base : "")}</div></details>`
       + palette(theme) + `<p class="meta">${escape(arrangement)}</p></section>`
   }).join("\n")
   const notes = [...assets.notes, ...(assets.missing.size ? ["Values the theme lacks, drawn as 0: " + [...assets.missing].join(", ")] : []), ...NOT_DRAWN]
@@ -580,6 +784,7 @@ section{background:#f2f2f4;padding:12px;min-width:0}
 figure{margin:12px 0 0}svg{max-width:none}figure>svg{display:block;width:100%;height:auto}figcaption{font-size:12px;color:#444}
 .screen{width:${SCREEN.width}px;height:${SCREEN.height}px;overflow:hidden;text-align:left;font-size:13px;line-height:1.3}
 .small{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+summary{margin-top:16px;font-weight:600;cursor:pointer}
 .meta{margin:4px 0;color:#444;font-size:12px}
 .warnings{margin:8px 0;padding:8px 8px 8px 24px;background:#ffe9a8}
 table{border-collapse:collapse;font-size:12px}td{padding:2px 10px 2px 0}.pair{display:inline-block;padding:2px 8px}

@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { LAYOUTS } from "../../bin/nagi-theme-preview.mjs"
+import { LAYOUTS, SCREENS } from "../../bin/nagi-theme-preview.mjs"
 import { parse, subset, advance } from "../../bin/nagi-theme-font.mjs"
 
 const repo = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "")
@@ -32,6 +32,9 @@ function setup(t) {
 // what a page would ask the network for
 const outside = html => html.replaceAll("http://www.w3.org/1999/xhtml", "").match(/https?:\/\/|<script|<link|<iframe|url\((?!data:)/)
 
+// title → what is drawn, of the last theme on the page
+const figures = html => Object.fromEntries([...html.matchAll(/<figure[^>]*>([\s\S]*?)<figcaption>([^<.]*)/g)].map(m => [m[2], m[1]]))
+
 test("two of Nagi's and a draft side by side, one file, nothing from outside, nothing in the config", t => {
   const s = setup(t)
   const draft = s.draft("sea", { name: "My Sea", base: "nagi-akane", color: { active: "#e8a33d" } })
@@ -46,6 +49,59 @@ test("two of Nagi's and a draft side by side, one file, nothing from outside, no
   assert.ok(html.includes("@font-face"))
   assert.ok(html.length < 4 * 1024 * 1024, "size " + html.length)
   assert.deepEqual(readdirSync(s.config), [])
+  assert.deepEqual(Object.keys(figures(html)), Object.keys(SCREENS))
+  // the login screen: only a theme of the user's says the real one is another
+  assert.equal(html.match(/<figcaption>Login screen<\/figcaption>/g).length, 2)
+  assert.ok(html.includes("the real one shows its base, nagi-akane"))
+})
+
+test("every arrangement changes something drawn", t => {
+  const s = setup(t)
+  const themes = Object.entries(LAYOUTS).flatMap(([key, [first, second]]) =>
+    [first, second].map(v => ({ key, folder: s.draft(key + "-" + v, { name: "One", base: "nagi-akane", layout: { [key]: v } }) })))
+  // six in one file: a run each would take ten seconds
+  for (let i = 0; i < themes.length; i += 6) {
+    const some = themes.slice(i, i + 6)
+    assert.equal(s.preview(...some.map(x => x.folder)).status, 0)
+    const drawn = s.html().split("<section>").slice(1).map(h => JSON.stringify(figures(h)))
+    assert.equal(drawn.length, some.length)
+    for (let j = 0; j < some.length; j += 2) assert.notEqual(drawn[j], drawn[j + 1], "layout." + some[j].key)
+  }
+})
+
+test("the new screens with a light theme, a broken one and one with a hostile name", t => {
+  const s = setup(t)
+  const bad = '"><img src=x onerror=alert(1)>'
+  const group = (color) => ({ alttab: { cellWidth: 0, cellHeight: "x" }, overview: { stripCellWidth: 0, marginX: 9999 }, capture: { sizeSize: bad }, greeter: { wallpaper: "../../secret.png" }, color })
+  const light = s.draft("light", { name: "Light", base: "nagi-akane", scheme: "light", color: { bg: "#eceae4", bgAlt: "#f6f4ef", surface: "#e0ddd4", border: "#b9b4a7", fg: "#23252d", active: "#c23b34" } })
+  const broken = s.draft("broken", { name: "Broken", base: "nagi-akane", ...group({ scrim: "red", selection: 7 }) })
+  const hostile = s.draft("hostile", { name: bad, base: "nagi-shizuka", layout: { switcher: bad, capture: bad, greeter: bad } })
+  for (const draft of [light, broken, hostile]) {
+    const r = s.preview(draft)
+    assert.equal(r.status, 0, r.stderr)
+    const html = s.html()
+    assert.deepEqual(Object.keys(figures(html)), Object.keys(SCREENS), draft)
+    assert.ok(!/NaN|Infinity|undefined/.test(html.replace(/base64,[A-Za-z0-9+/=]+/g, "")), draft)
+    assert.ok(!html.includes("<img"))
+    assert.equal(outside(html), null)
+  }
+})
+
+test("a draft's own login picture is drawn; one outside its folder isn't", t => {
+  const s = setup(t)
+  const png = readFileSync(join(repo, "default/wallpapers/nagi-quiet-stamp/1920x1080.png"))
+  const draft = s.draft("login", { base: "nagi-akane", greeter: { wallpaper: "in.png" } })
+  const login = () => figures(s.html())["Login screen"]
+  assert.equal(s.preview(draft).status, 0)
+  assert.ok(!/class="wp/.test(login()))
+  writeFileSync(join(s.dir, "out.png"), png)
+  symlinkSync(join(s.dir, "out.png"), join(draft, "in.png"))
+  assert.equal(s.preview(draft).status, 0)
+  assert.ok(!/class="wp/.test(login()))
+  rmSync(join(draft, "in.png"))
+  writeFileSync(join(draft, "in.png"), png)
+  assert.equal(s.preview(draft).status, 0)
+  assert.ok(/class="wp/.test(login()))
 })
 
 test("an installed theme by its id, with the accent chosen", t => {
