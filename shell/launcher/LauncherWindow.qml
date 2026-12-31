@@ -500,7 +500,7 @@ LazyLoader {
           anchors.right: parent.right
           anchors.rightMargin: Theme.launcher.footerPaddingRight
           anchors.verticalCenter: parent.verticalCenter
-          visible: Launcher.editing !== "" || Launcher.current !== null || (Launcher.currentConfig !== null && Launcher.primaryLabel !== "")
+          visible: Launcher.hotkeyTarget === null && (Launcher.editing !== "" || Launcher.current !== null || (Launcher.currentConfig !== null && Launcher.primaryLabel !== ""))
           spacing: Theme.launcher.footerGap
 
           Item {

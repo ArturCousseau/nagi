@@ -143,8 +143,9 @@ function fromCommand(ext, cmd, keys) {
 
 // a desktop entry { id, name, genericName, keywords, icon } → the Apps item; path: its
 // .desktop file ("" unknown)
-// mode: floating or tiling (services/AppModes actionFor; null for an app it isn't offered for)
-function fromApp(app, path, mode) {
+// mode: floating or tiling (services/AppModes actionFor; null for an app it isn't offered for);
+// keys: its hotkey's caps ([] none)
+function fromApp(app, path, mode, keys) {
   const actions = [
     action("open", "Open Application", "run", { argv: ["nagi", "app", "launch", app.id] })
   ]
@@ -158,7 +159,7 @@ function fromApp(app, path, mode) {
     key: "apps/apps/" + app.id, id: app.id, kind: "app", title: str(app.name) || app.id,
     subtitle: "", icon: { kind: "theme", name: str(app.icon) || app.id, tint: "neutral" }, section: "",
     keywords: [str(app.genericName)].concat(strings(app.keywords)).filter(k => k !== ""),
-    accessories: [{ text: "Application", mono: false, keys: [], icon: "" }],
+    accessories: [{ text: "Application", mono: false, keys: keys || [], icon: "" }],
     actions: actions, drag: path !== "" ? { kind: "file", path: path, text: "" } : null,
     detail: null, hero: null, image: ""
   }

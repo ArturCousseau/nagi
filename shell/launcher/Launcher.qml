@@ -35,7 +35,7 @@ Singleton {
     icon: d.icon, noDisplay: d.noDisplay, hidden: root.hiddenApps[d.id] === true,
     terminal: d.runInTerminal, startupClass: d.startupClass
   })))
-  readonly property var appItems: appEntries.map(a => Items.fromApp(a, root.appPaths[a.id] || "", AppModes.actionFor(a)))
+  readonly property var appItems: appEntries.map(a => Items.fromApp(a, root.appPaths[a.id] || "", AppModes.actionFor(a), LauncherExtensions.caps["app/" + a.id] || []))
 
   // desktop id → its .desktop file; ids whose entry says Hidden (`nagi app index`)
   property var appPaths: ({})
@@ -144,7 +144,8 @@ Singleton {
   readonly property bool showDetail: command !== null && command.detail
   readonly property bool configuring: top.kind === "configure"
   readonly property var configFound: configuring ? LauncherExtensions.find(top.key) : null
-  readonly property string placeholder: aliasTarget ? "Alias for " + aliasTarget.title + "… (empty removes it)"
+  readonly property string placeholder: hotkeyTarget ? "Press the new hotkey for " + hotkeyTarget.title + "… (Esc cancels, Backspace removes)"
+    : aliasTarget ? "Alias for " + aliasTarget.title + "… (empty removes it)"
     : configuring ? (editing !== "" ? "New value…" : "Search options…")
     : top.kind === "list" ? "Search " + top.list.title + "…"
     : place ? "Search in " + place.title + "…"
@@ -337,6 +338,20 @@ Singleton {
     if (why !== "") return root._say(why)
     root.stopConfigInput()
     LauncherExtensions.setAlias(target.key, text, err => root._say(err !== "" ? err : text === "" ? "Alias removed" : "Alias saved: " + text))
+  }
+
+  // ------------------------------------------------------------ an app's hotkey (56b)
+  // the app whose key is being recorded ({ id: "app/<desktop id>", title }, null: none)
+  property var hotkeyTarget: null
+  onRecordingChanged: if (!recording && hotkeyTarget) root.stopConfigInput()
+
+  // the search field says what it waits for, as while an alias is edited; the search stays
+  function recordAppKey(item) {
+    root.stopConfigInput()
+    root.hotkeyTarget = { id: "app/" + item.id, title: item.title }
+    root.editText = ""
+    root.editing = "hotkey-item"
+    KeyRecorder.start("launcher")
   }
 
   // a command's `confirm` asks first, also when opened by name or shortcut
@@ -729,6 +744,7 @@ Singleton {
     root.editing = ""
     root.editText = ""
     root.aliasTarget = null
+    root.hotkeyTarget = null
   }
 
   function _prefSet(row, value) {
@@ -815,8 +831,10 @@ Singleton {
   function recordKey(ctrl, alt, meta, shift, code) {
     const r = KeyRecorder.read(ctrl, alt, meta, shift, code)
     if (r.wait) return
-    const key = root.configFound ? root.configFound.cmd.key : ""
+    const app = root.hotkeyTarget
+    const key = app ? app.id : root.configFound ? root.configFound.cmd.key : ""
     if (r.error) {
+      if (app) return root._refuse(r.error)
       root.hotkeyMessage = r.error
       root.hotkeyWarn = true
       return
@@ -824,6 +842,8 @@ Singleton {
     KeyRecorder.stop("launcher")
     if (r.cancel) return
     LauncherExtensions.setHotkey(key, r.remove ? "" : r.combo, res => {
+      if (app && !res.ok) return root._refuse(res.reason)
+      if (app) return root._say(r.remove ? "Hotkey removed" : "Saved: " + res.caps.join(" + "))
       root.hotkeyMessage = !res.ok ? res.reason : r.remove ? "Hotkey removed" : "Saved: " + res.caps.join(" + ")
       root.hotkeyWarn = !res.ok
     })
@@ -849,6 +869,7 @@ Singleton {
       else if (b.id === "favorite-up") root.favoriteOp("up", item.key)
       else if (b.id === "favorite-down") root.favoriteOp("down", item.key)
       else if (b.id === "alias") root.editAlias(item)
+      else if (b.id === "hotkey") root.recordAppKey(item)
       else if (b.id === "forget") root.forget(item.key)
       return
     }
@@ -932,6 +953,12 @@ Singleton {
     if (!hold) root.undo = null
     noticeTimer.interval = hold || Theme.motion.launcherCopied
     noticeTimer.restart()
+  }
+
+  // why a key was refused: long enough to be read
+  function _refuse(text) {
+    root.undo = null
+    root._say(text, Theme.motion.launcherUndo)
   }
 
   // the footer's "Undo" (ctrl Z, or a click on the notice): the backend puts it back
@@ -1080,6 +1107,7 @@ Singleton {
       }
     }
     if (rootItem) add("alias", LauncherExtensions.alias(Search.aliasKey(current)) === "" ? "Set Alias…" : "Change Alias…", "ctrl shift a", "tag")
+    if (current.kind === "app") add("hotkey", (LauncherExtensions.caps["app/" + current.id] || []).length === 0 ? "Set Hotkey…" : "Change Hotkey…", "ctrl shift h", "keyboard")
     if (root._commandOf(current) !== "") add("configure", "Configure…", "ctrl shift o", "gear")
     if (root.frecency[current.key] !== undefined) add("forget", "Remove from Recent", "ctrl shift x", "history")
     return View.withoutTaken(out, current.actions)
