@@ -20,7 +20,9 @@
 # From a user's theme to one of Nagi's
 
 1. Draft it as a user's theme and choose with `nagi theme preview <folder> nagi-shizuka nagi-akane`.
-2. **The whole file:** `nagi theme resolve <id> > themes/nagi-<name>/theme.json` (in a worktree). It has every token, resolved.
+2. **The whole file** (in a worktree, not a plain copy of the folder: `greeter-install.test.mjs` asks git for the commit): the draft in `<dir>/themes/<id>/` of a temporary `NAGI_CONFIG_DIR=<dir>` (`resolve` takes
+   an id, not a folder), then `NAGI_PATH=$PWD bin/nagi theme resolve <id> | jq . > themes/nagi-<name>/theme.json` (it prints one
+   line). It has every token, resolved.
    By hand: `name`; the pictures (a picture of the folder comes out as a full path: `wallpaper`, `lock.wallpaper`,
    `greeter.wallpaper` must be names); fonts of the folder (Nagi's themes use bundled or installed families);
    `accents` only if the theme offers a choice (`color.active` is then the first one). Read through the colors `themes.js`
@@ -30,8 +32,9 @@
    `greeter/` only with those arrangements in `akane`.
 4. **Where it is registered:** the release (`dev/release/files.txt`), the greeter's copy, the CLI and Settings take
    `themes/*/theme.json` and `default/wallpapers/**/nagi-*` by themselves. By hand: `tests/theme/select.test.mjs` (the list, the same
-   tokens as Shizuka, its rendered pictures), `tests/theme/user.test.mjs` (the list), `README.md`, `default/wallpapers/README.md`,
-   `kit/themes.md` (it says there are two themes, both dark; the wallpapers' names), `AGENTS.md` (map), `tokens.md`.
+   tokens as Shizuka, its rendered pictures), `tests/theme/user.test.mjs` (the list), with new pictures the counts in
+   `tests/theme/wallpapers.test.mjs` and `tests/system/wallpaper.test.mjs`, `README.md`, `default/wallpapers/README.md`,
+   `kit/themes.md` (the bases, the wallpapers' names), `AGENTS.md` (map), `tokens.md`.
    The preview needs nothing, unless there is a new `layout` value.
 5. **Look:** `THEME=nagi-<name> tests/visual/shots.sh <dir>` in nested beside the preview, `nested greeter` for the login
    screen; `tests/visual/compare.sh` proves Shizuka and Akane didn't change. Then `nagi theme check` and `nagi-dev check`.
