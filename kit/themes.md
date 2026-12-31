@@ -6,7 +6,8 @@ your own in `~/.config/nagi/themes`, built from what Nagi already offers. It sur
 
 Nagi's own themes are next to this folder: `../themes/nagi-shizuka/theme.json` (quiet, plain
 arrangement) and `../themes/nagi-akane/theme.json` (its own palette, wallpaper and
-arrangement). `nagi kit` prints where this folder is.
+arrangement), and their light ones, `nagi-shizuka-light` and `nagi-akane-light`. `nagi kit`
+prints where this folder is.
 
 ## In 5 minutes
 
@@ -92,22 +93,24 @@ The greys are mixed between your `fg` and `bgAlt`. Any other color keeps the bas
 
 ### Light and dark
 
-Nagi's two themes are dark. For a light one, set `scheme` and light backgrounds:
+Take the base of the scheme you want: `nagi-shizuka` or `nagi-akane` for a dark theme,
+`nagi-shizuka-light` or `nagi-akane-light` for a light one. The arrangement is the same in each
+pair; the wallpaper, the icons' tints, the key caps, the glows and GTK and Qt already fit:
 
 ```json
 {
   "name": "Paper",
-  "base": "nagi-shizuka",
-  "scheme": "light",
+  "base": "nagi-shizuka-light",
   "color": {
     "bg": "#eceae4", "bgAlt": "#f6f4ef", "surface": "#e0ddd4",
-    "border": "#b9b4a7", "fg": "#23252d", "active": "#b4332c"
+    "border": "#b9b4a7", "fg": "#23252d", "active": "#2f5fae"
   }
 }
 ```
 
-Nagi then darkens what you left out (warning, charging, danger, the greys, the tints) until it
-reads, and GTK and Qt go light too. Choose a light wallpaper: the base's ones are dark.
+`scheme` is the base's. Setting the other one (`"scheme": "light"` over a dark base) also works:
+Nagi darkens the warning, danger, greys and tints you left out until they read. The wallpaper,
+the glows and Akane's key caps (`keyTop`, `keyBottom`) stay as made for the dark one: set them too.
 
 ### Accent and danger
 
@@ -185,7 +188,7 @@ apps (terminals, launchers of your own) keep their own theme.
 
 `wallpaper` is a png, jpg or webp inside the theme's folder (`"sea.jpg"`), or one of Nagi's:
 `nagi-emblem-`, `nagi-horizon-`, `nagi-minimal-` or `nagi-quiet-` with `dusk`, `night` or
-`ocean`; `nagi-quiet-stamp`; `nagi-sun-akane`.
+`ocean`; `nagi-quiet-stamp`; `nagi-sun-akane`; for a light theme, `nagi-horizon-day` and `nagi-sun-dawn`.
 
 A wallpaper you chose yourself stays on your desktop. `nagi theme wallpaper default` goes back
 to the theme's.
@@ -200,12 +203,13 @@ The lock screen has a picture only with `layout.lock` `akane`:
 }
 ```
 
-`lock.wallpaper` is a picture of the folder or `nagi-sun-akane`. `lock.veil` (0–1) lays
-`color.bg` over it so text reads.
+`lock.wallpaper` is a picture of the folder, `nagi-sun-akane` or `nagi-sun-dawn`. `lock.veil` (0–1)
+lays `color.bg` over it so text reads. `greeter.wallpaper` is the same for the login screen, with
+`layout.greeter` `akane`; only the preview shows a picture of yours there (see the limits).
 
 ## Arrangements
 
-`layout.*`: the first value is Shizuka's, the second Akane's. You may mix them.
+`layout.*`: the first value is Shizuka's, the second Akane's, dark or light. You may mix them.
 
 | Value | First | Second |
 |---|---|---|

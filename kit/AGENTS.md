@@ -27,7 +27,7 @@ Paths are in this folder unless they start with `../` or `~`.
 | what a theme changes, how to see a screen | `themes.md`: "Every screen a theme changes" |
 | something is wrong or didn't change | `themes.md`: "Check", "Common mistakes" |
 | undo | `themes.md`: "Undo" |
-| a value not in the guide | `../themes/nagi-shizuka/theme.json`, `../themes/nagi-akane/theme.json` |
+| a value not in the guide | the base's file, `../themes/<base>/theme.json` |
 | not about themes | say the kit doesn't cover it yet; `nagi help` lists what the command does |
 
 ## Previews
