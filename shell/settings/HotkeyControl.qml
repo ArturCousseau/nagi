@@ -2,11 +2,12 @@ import QtQuick
 import qs
 import qs.components
 
-// A shortcut's key: its caps, "Record hotkey" or "Recording…", and ↺ when it isn't the
+// A shortcut's key: its caps, "Add hotkey" or "Recording…", and ↺ when it isn't the
 // default any more. A click or Enter records (the next key with Ctrl / Alt / Super
 // held; F1–F24, Print and XF86 alone), Backspace removes, Esc cancels. Read only: the caps.
-// General's rows load it (`row.bind`) with its own Tab stop; the Shortcuts table gives
-// `bindId`, keeps the keyboard itself (`tab: false`) and draws its cursor (`ring`).
+// General's rows load it (`row.bind`) with its own Tab stop; the Shortcuts page gives
+// `bindId`, keeps the keyboard itself (`tab: false`), draws its cursor (`ring`) and has the ↺ in a
+// column of its own.
 Item {
   id: root
 
@@ -16,8 +17,7 @@ Item {
   property string bindId: row && row.bind ? row.bind : ""
   property bool tab: true
   property bool ring: false
-  property bool revertRing: false
-  signal picked()                      // clicked: the table moves its cursor here
+  signal picked()                      // clicked: the page moves its cursor here
 
   readonly property var bound: Shortcuts.byId[bindId] || null
   readonly property bool editable: !!bound && bound.editable
@@ -50,22 +50,19 @@ Item {
 
     Item {
       id: revert
-      visible: root.editable && !!root.bound && root.bound.changed && !root.recording
+      visible: root.tab && root.editable && !!root.bound && root.bound.changed && !root.recording
       width: Theme.size.icon
       height: Theme.size.icon
       anchors.verticalCenter: parent.verticalCenter
-      activeFocusOnTab: root.tab && visible
+      activeFocusOnTab: visible
       Keys.onSpacePressed: Shortcuts.reset(root.bindId)
       Keys.onReturnPressed: Shortcuts.reset(root.bindId)
       Keys.onEnterPressed: Shortcuts.reset(root.bindId)
       IconButton {
-        icon: "history"
-        onClicked: {
-          root.picked()
-          Shortcuts.reset(root.bindId)
-        }
+        icon: "reset"
+        onClicked: Shortcuts.reset(root.bindId)
       }
-      FocusRing { shown: revert.activeFocus || root.revertRing }
+      FocusRing { shown: revert.activeFocus }
     }
 
     Item {
@@ -85,7 +82,7 @@ Item {
         id: words
         anchors.verticalCenter: parent.verticalCenter
         visible: !caps.visible && !!root.bound
-        text: root.recording ? "Recording…" : root.editable ? "Record hotkey" : "Not bound"
+        text: root.recording ? "Recording…" : root.editable ? "Add hotkey" : "Not bound"
         font.pixelSize: Theme.settings.controlSize
         color: root.recording ? Theme.color.fgStrong : area.containsMouse && root.editable ? Theme.color.fgMuted : Theme.color.off
       }

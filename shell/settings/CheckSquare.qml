@@ -2,31 +2,40 @@ import QtQuick
 import qs
 import qs.components
 
-// The Shortcuts table's on / off: a small square, filled when on, outlined when off. `dim`:
-// nothing to turn (read only, or no key).
+// The Shortcuts page's on / off: a small square in color.active when on, with a ✓; outlined when
+// off. `some`: a group with some of its rows on, a –.
 Item {
   id: root
 
   property bool checked: false
-  property bool dim: false
+  property bool some: false
   property bool ring: false
   signal toggled()
 
   implicitWidth: Theme.settings.checkSize
   implicitHeight: Theme.settings.checkSize
-  opacity: dim ? Theme.settings.offOpacity : 1
 
   Rectangle {
     anchors.fill: parent
-    color: root.checked ? Theme.color.fg : "transparent"
-    border.width: root.checked ? 0 : Theme.button.border
-    border.color: Theme.color.border
+    color: root.checked || root.some ? Theme.color.active : "transparent"
+    border.width: root.checked || root.some ? 0 : Theme.button.border
+    border.color: area.containsMouse ? Theme.color.fgSubtle : Theme.color.border
+  }
+
+  Icon {
+    anchors.centerIn: parent
+    visible: root.checked || root.some
+    name: root.some ? "minus" : "check"
+    size: Theme.settings.checkGlyph
+    stroke: Theme.settings.chevronStroke
+    color: Theme.color.activeFg
   }
 
   MouseArea {
+    id: area
     anchors.fill: parent
     anchors.margins: -Theme.space.xs
-    enabled: !root.dim
+    hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
     onClicked: root.toggled()
   }
