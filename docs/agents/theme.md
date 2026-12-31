@@ -13,6 +13,29 @@
   (`tests/visual/shots.sh`). Fonts are cut to the characters used (`bin/nagi-theme-font.mjs`; CFF and variable ones whole, up
   to 4 MB). A theme's text is escaped; a font or picture that leads out of the theme's folder is not embedded.
 
+- 54b: the screens less seen go under "More screens" (a `<details>`). `SCREENS` ties each figure to the rows of the guide's
+  table marked "preview" (tested both ways). The login screen is drawn with the theme's own values, and for a draft with a
+  picture of its folder in `greeter.wallpaper` (the shell itself takes only Nagi's); its caption says what the real one shows.
+
+# From a user's theme to one of Nagi's
+
+1. Draft it as a user's theme and choose with `nagi theme preview <folder> nagi-shizuka nagi-akane`.
+2. **The whole file:** `nagi theme resolve <id> > themes/nagi-<name>/theme.json` (in a worktree). It has every token, resolved.
+   By hand: `name`; the pictures (a picture of the folder comes out as a full path: `wallpaper`, `lock.wallpaper`,
+   `greeter.wallpaper` must be names); fonts of the folder (Nagi's themes use bundled or installed families);
+   `accents` only if the theme offers a choice (`color.active` is then the first one). Read through the colors `themes.js`
+   derived: they are now choices.
+3. **Pictures:** the art in `default/wallpapers/src/`, then `nagi-dev wallpapers <name>` for `<name>/`, `lock/<name>/` and
+   `greeter/<name>/` in 1920x1080, 2560x1440 and 3440x1440. A new SVG concept needs its anchor in `dev/wallpapers.mjs`. `lock/` and
+   `greeter/` only with those arrangements in `akane`.
+4. **Where it is registered:** the release (`dev/release/files.txt`), the greeter's copy, the CLI and Settings take
+   `themes/*/theme.json` and `default/wallpapers/**/nagi-*` by themselves. By hand: `tests/theme/select.test.mjs` (the list, the same
+   tokens as Shizuka, its rendered pictures), `tests/theme/user.test.mjs` (the list), `README.md`, `default/wallpapers/README.md`,
+   `kit/themes.md` (it says there are two themes, both dark; the wallpapers' names), `AGENTS.md` (map), `tokens.md`.
+   The preview needs nothing, unless there is a new `layout` value.
+5. **Look:** `THEME=nagi-<name> tests/visual/shots.sh <dir>` in nested beside the preview, `nested greeter` for the login
+   screen; `tests/visual/compare.sh` proves Shizuka and Akane didn't change. Then `nagi theme check` and `nagi-dev check`.
+
 # Your own theme (task 47c)
 
 A folder in `~/.config/nagi/themes/<id>/` with a `theme.json` that holds a `base` (a theme of
