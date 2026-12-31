@@ -55,6 +55,6 @@ test("the brand art is CC BY-SA 4.0, the code MIT", () => {
 test("the bar and About use the symbol, the greeter the emblem file", () => {
   assert.match(read("applets/system/Widget.qml"), /NagiSymbol/)
   assert.match(read("shell/settings/AboutView.qml"), /NagiSymbol/)
-  assert.match(read("shell/greeter/GreeterEmblem.qml"), /branding\/emblem\.svg/)
+  assert.match(read("shell/greeter/GreeterEmblem.qml"), /branding\/" \+ \(Theme\.scheme === "light" \? "emblem-light\.svg" : "emblem\.svg"\)/)
   assert.match(read("install/greeter-files.sh"), /branding/)
 })

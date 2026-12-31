@@ -566,7 +566,7 @@ function painter(theme, assets) {
         + el({ position: "absolute", left: margin, top: g("headerBaseline") - g("timeSize") * 0.35 - g("markSize") * 0.65 }, mark)
       : row(mark + text("19:37", { font: "display", size: g("timeSize"), tone: c.fgMuted }) + text(date, { size: small, tone: c.fgSubtle }), g("itemGap"), { position: "absolute", left: margin, top: g("headerBaseline") - g("markSize") * 1.03, "align-items": "baseline" })
     const act = name => el({ height: g("buttonHeight"), "box-sizing": "border-box", padding: `0 ${g("buttonPaddingX")}px`, display: "flex", "align-items": "center", border: `${n("button", "border")}px solid ${c.border}`, ...rounded }, text(name, { size: g("buttonSize") }))
-    const emblem = el({ position: "absolute", left: SCREEN.width - g("emblemInset") - g("emblemWidth") / 2, top: (SCREEN.height - g("emblemWidth")) / 2, width: g("emblemWidth"), height: g("emblemWidth"), opacity: g("emblemOpacity"), filter: `blur(${(g("emblemBlur") / 4).toFixed(1)}px)` }, "", "emblem")
+    const emblem = el({ position: "absolute", left: SCREEN.width - g("emblemInset") - g("emblemWidth") / 2, top: (SCREEN.height - g("emblemWidth")) / 2, width: g("emblemWidth"), height: g("emblemWidth"), opacity: g("emblemOpacity"), filter: `blur(${(g("emblemBlur") / 4).toFixed(1)}px)` }, "", tokens.scheme === "light" ? "emblem-light" : "emblem")
     const keys = akane ? g("keyboardSize") : small
     return el({ position: "relative", width: SCREEN.width, height: SCREEN.height, overflow: "hidden", background: c.bg },
       (cls ? el({ position: "absolute", inset: 0 }, "", cls) : "") + (akane ? "" : emblem) + header
@@ -697,7 +697,7 @@ function assetsFor() {
           out.push(`@font-face{font-family:"${name}";font-weight:${+weight(buf)};src:url(data:font/${data.readUInt32BE(0) === 0x4f54544f ? "otf" : "ttf"};base64,${data.toString("base64")})}`)
         }
       }
-      out.push(`.emblem{background:url(data:image/svg+xml;base64,${fs.readFileSync(path.join(root, "branding/emblem.svg")).toString("base64")}) center/contain no-repeat}`)
+      for (const e of ["emblem", "emblem-light"]) out.push(`.${e}{background:url(data:image/svg+xml;base64,${fs.readFileSync(path.join(root, "branding", e + ".svg")).toString("base64")}) center/contain no-repeat}`)
       for (const p of new Set(pictures.values())) if (p) out.push(`.${p.cls}{background:url(${p.data}) center/cover}`)
       return out.join("\n")
     },
