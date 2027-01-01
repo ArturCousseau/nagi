@@ -221,13 +221,53 @@ function focusLua(address, pointer) {
     + (pointer ? followLua(address) : ""))
 }
 
-// the Lua that takes the pointer to the middle of `address`, only when the window is on another
-// monitor than the pointer: with follow_mouse the next motion would give the focus back to what is
-// under the pointer there. For a click that leads to a window (NotificationClick)
+// the Lua that leaves the pointer over `address`, where it can be seen: with follow_mouse the next
+// motion would give the focus to whatever window is under the pointer. Already over it: it stays.
+// Else it goes to the middle, or, with the middle covered by a floating window, to the point that can
+// be seen nearest to it (the corners the covering windows leave). A floating target is raised over the
+// others. FOLLOW_MARGIN: kept from a covering window's edge, whose border takes the pointer too;
+// almost none when there is no room for that. Covered whole: the middle. For a click that leads to a window
+// (NotificationClick)
+var FOLLOW_MARGIN = 20
+
 function followLua(address) {
-  return "local nagi_w, nagi_m = hl.get_window(\"address:" + luaString(address) + "\"), hl.get_monitor_at_cursor()\n"
-    + "if nagi_w and nagi_w.monitor and nagi_m and nagi_w.monitor.name ~= nagi_m.name then\n"
-    + "  hl.dispatch(hl.dsp.cursor.move({ x = nagi_w.at.x + nagi_w.size.x // 2, y = nagi_w.at.y + nagi_w.size.y // 2 }))\n"
+  const a = "\"address:" + luaString(address) + "\""
+  return "local nagi_w, nagi_c = hl.get_window(" + a + "), hl.get_cursor_pos()\n"
+    + "if nagi_w and nagi_w.workspace and nagi_c then\n"
+    + "  if nagi_w.floating then hl.dispatch(hl.dsp.window.alter_zorder({ window = " + a + ", mode = \"top\" })) end\n"
+    + "  local l, t = nagi_w.at.x, nagi_w.at.y\n"
+    + "  local r, b = l + nagi_w.size.x, t + nagi_w.size.y\n"
+    + "  local cx, cy = (l + r) // 2, (t + b) // 2\n"
+    + "  local over = {}\n"
+    + "  for _, o in ipairs(hl.get_windows()) do\n"
+    + "    if o.address ~= nagi_w.address and o.mapped and not o.hidden and o.floating and o.workspace\n"
+    + "      and (o.pinned or (not nagi_w.floating and o.workspace.id == nagi_w.workspace.id))\n"
+    + "      and (nagi_w.fullscreen ~= 2 or o.allowed_over_fullscreen) then\n"
+    + "      over[#over + 1] = { o.at.x, o.at.y, o.at.x + o.size.x, o.at.y + o.size.y }\n"
+    + "    end\n"
+    + "  end\n"
+    + "  local function seen(x, y, m)\n"
+    + "    if x < l or x >= r or y < t or y >= b then return false end\n"
+    + "    for _, o in ipairs(over) do\n"
+    + "      if x > o[1] - m and x < o[3] + m and y > o[2] - m and y < o[4] + m then return false end\n"
+    + "    end\n"
+    + "    return true\n"
+    + "  end\n"
+    + "  if not seen(nagi_c.x, nagi_c.y, 2) then\n"
+    + "    local x, y = cx, cy\n"
+    + "    for _, m in ipairs({ " + FOLLOW_MARGIN + ", 2 }) do\n"
+    + "      local xs, ys, best = { cx, l + m, r - m }, { cy, t + m, b - m }, nil\n"
+    + "      for _, o in ipairs(over) do\n"
+    + "        xs[#xs + 1], xs[#xs + 2], ys[#ys + 1], ys[#ys + 2] = o[1] - m, o[3] + m, o[2] - m, o[4] + m\n"
+    + "      end\n"
+    + "      for _, px in ipairs(xs) do for _, py in ipairs(ys) do\n"
+    + "        local d = (px - cx) ^ 2 + (py - cy) ^ 2\n"
+    + "        if seen(px, py, m) and (not best or d < best) then x, y, best = px, py, d end\n"
+    + "      end end\n"
+    + "      if best then break end\n"
+    + "    end\n"
+    + "    hl.dispatch(hl.dsp.cursor.move({ x = x, y = y }))\n"
+    + "  end\n"
     + "end\n"
 }
 

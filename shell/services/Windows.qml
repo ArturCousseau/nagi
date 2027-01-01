@@ -319,7 +319,7 @@ Singleton {
     return ""
   }
 
-  // pointer: true also takes the pointer to the window when it is on another monitor (a click on a
+  // pointer: true also takes the pointer to the window when it isn't over it (a click on a
   // notification; W.followLua)
   function activate(address, pointer) {
     const a = W.normalizeAddress(address)

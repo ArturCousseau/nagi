@@ -259,20 +259,136 @@ test("in front already, on another monitor: the pointer goes to it", { skip }, a
   pointerOn("one")
 })
 
-test("on the same monitor the pointer stays; so does it for an app the click opens", { skip }, async t => {
-  const second = await secondMonitor(t)
-  let notify = await app("t-plain", ["one"])
+test("an app the click opens, and the command: the pointer stays", { skip }, async () => {
+  const stayed = () => assert.ok(near(cursor().x, 1100) && near(cursor().y, 100), JSON.stringify(cursor()))
+  let notify = await app("t-sender", [], "--sender", "T Cold")
+  await notify(); await sleep(500)
+  clickToast()
+  await inFront("t-cold-opened")
+  stayed()
+  notify = await app("t-plain", ["one"])
   toWorkspace("one", 3)
+  await focus("else"); await sleep(200)        // hyprctl's focus takes the pointer along
+  const id = await notify(); await sleep(500)
+  commandOverCard(id)
+  await inFront("one")
+  stayed()
+})
+
+// The same monitor: windows side by side, the first at the left, the last under the card and the panel
+async function sideBySide(t, first, then) {
+  const left = clients().find(c => c.class.includes("ghostty") || c.class === "foot")
+  t.after(() => eval_(`hl.dsp.window.move({ window = "address:${left.address}", workspace = "1", follow = false })`))
+  eval_(`hl.dsp.window.close({ window = "address:${find("else").address}" })`)
+  await until(() => !find("else"))
+  toWorkspace(left.title, 5)
+  const a = await first(), b = await then()
+  await sleep(300)
+  return [a, b]
+}
+const other = () => app("t-else", ["else"])
+const click = { card: clickToast, list: clickList }
+function pointerStayed(how) {
+  const c = cursor(), [x, y] = how === "card" ? [1100, 100] : [1000, 150]
+  assert.ok(near(c.x, x) && near(c.y, y), `the pointer moved to ${c.x},${c.y}`)
+}
+for (const how of ["card", "list"]) {
+  for (const [what, options] of [["no action", []], ["an action that does nothing", ["--on-default", "none"]], ["an action that asks for attention", ["--on-default", "present:one"]]]) {
+    test(`side by side, the ${how}, ${what}: the app beside it, the focus and the pointer go there`, { skip }, async t => {
+      const [notify] = await sideBySide(t, () => app("t-plain", ["one"], ...options), other)
+      assert.ok(find("one").at[0] < find("else").at[0])
+      await focus("else"); await sleep(200)
+      await notify(); await sleep(500)
+      await click[how]()
+      await until(() => active() === "one", 1500)
+      await staysInFront("one")
+      pointerOn("one")
+    })
+  }
+  test(`side by side, the ${how}: the app under it, the pointer stays`, { skip }, async t => {
+    const [, notify] = await sideBySide(t, other, () => app("t-plain", ["one"]))
+    assert.ok(find("one").at[0] > find("else").at[0])
+    await focus("else"); await sleep(200)
+    await notify(); await sleep(500)
+    await click[how]()
+    await until(() => active() === "one", 1500)
+    await sleep(200)
+    pointerStayed(how)
+    await staysInFront("one")
+  })
+  test(`side by side, the ${how}: in front already, and minimized`, { skip }, async t => {
+    const [notify] = await sideBySide(t, () => app("t-plain", ["one"]), other)
+    await focus("one"); await sleep(200)
+    await notify(); await sleep(500)
+    await click[how]()
+    await staysInFront("one")
+    pointerOn("one")
+    ok(run("nagi", "window", "minimize", find("one").address))
+    await until(() => find("one").workspace.name === "special:minimized")
+    await focus("else"); await sleep(500)
+    await notify(); await sleep(500)
+    await click[how]()
+    await until(() => active() === "one", 1500)
+    await staysInFront("one")
+  })
+  test(`another workspace with two windows, the ${how}: the app's, not the one under the pointer`, { skip }, async t => {
+    const [notify] = await sideBySide(t, () => app("t-plain", ["one"]), () => app("t-else2", ["third"]))
+    toWorkspace("one", 3); toWorkspace("third", 3)
+    await other()
+    await focus("else"); await sleep(200)
+    await notify(); await sleep(500)
+    await click[how]()
+    await until(() => active() === "one", 1500)
+    assert.equal(find("third").workspace.id, 3)
+    await staysInFront("one")
+  })
+}
+
+const floating = (title, x, y, w, h) => {
+  const a = `window = "address:${find(title).address}"`
+  eval_(`hl.dsp.window.float({ ${a}, action = "set" })`)
+  eval_(`hl.dsp.window.resize({ ${a}, x = ${w}, y = ${h} })`)
+  eval_(`hl.dsp.window.move({ ${a}, x = ${x}, y = ${y} })`)
+}
+for (const how of ["card", "list"]) {
+  // alone in the workspace: the app takes it all, "else" floats over it
+  for (const [where, box] of [["its middle and the pointer", [300, 60, 940, 560]], ["the pointer only", [900, 60, 350, 300]], ["its middle only", [400, 250, 400, 250]]]) {
+    test(`a floating window over the app, over ${where}, the ${how}: the focus stays in the app`, { skip }, async t => {
+      const [notify] = await sideBySide(t, () => app("t-plain", ["one"]), other)
+      floating("else", ...box)
+      await sleep(400)
+      assert.deepEqual([...find("else").at, ...find("else").size], box)
+      await focus("else"); await sleep(200)
+      await notify(); await sleep(500)
+      await click[how]()
+      await until(() => active() === "one", 1500)
+      await sleep(200)
+      if (where === "its middle only") pointerStayed(how)
+      await staysInFront("one")
+    })
+  }
+}
+
+test("the app floats, under another floating one: it is raised and keeps the focus", { skip }, async t => {
+  const [notify] = await sideBySide(t, () => app("t-plain", ["one"]), other)
+  floating("one", 300, 200, 500, 300)
+  floating("else", 250, 150, 900, 450)
+  await focus("else"); await sleep(300)
+  eval_(`hl.dsp.window.alter_zorder({ window = "address:${find("else").address}", mode = "top" })`)
+  await notify(); await sleep(500)
+  clickToast()
+  await until(() => active() === "one", 1500)
+  await staysInFront("one")
+  pointerOn("one")
+})
+
+test("a window the app's action opens: it keeps the focus", { skip }, async t => {
+  const [notify] = await sideBySide(t, () => app("t-plain", ["one"], "--on-default", "new"), other)
   await focus("else"); await sleep(200)
   await notify(); await sleep(500)
-  second.card()
-  await inFront("one")
-  assert.ok(near(cursor().x, 1100) && near(cursor().y, 100), JSON.stringify(cursor()))
-  notify = await app("t-sender", [], "--sender", "T Cold")
-  await notify(); await sleep(500)
-  second.card()
-  await inFront("t-cold-opened")
-  assert.ok(near(cursor().x, 1100) && near(cursor().y, 100), JSON.stringify(cursor()))
+  clickToast()
+  await until(() => active() === "new", 1500)
+  await staysInFront("new")
 })
 
 const full = title => eval_(`hl.dsp.window.fullscreen({ window = "address:${find(title).address}" })`)
@@ -286,6 +402,7 @@ for (const where of ["the same workspace", "another workspace"]) {
     await notify(); await sleep(500)
     clickToast()
     await inFront("one")
+    await staysInFront("one")
     if (where === "the same workspace") assert.equal(find("else").fullscreen, 0, "the full screen window still covers it")
     else assert.ok(find("else").fullscreen > 0, "it lost its full screen")
   })

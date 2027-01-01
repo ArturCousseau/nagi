@@ -217,11 +217,13 @@ chosen app's new window class; the rules work with the shell stopped.
     another window or workspace meanwhile ends the wait.
   - `misc.focus_on_activate` stays off: Hyprland only marks a window that asks as urgent (its `urgent` event;
     none again while it is urgent). Only a click brings one to the front.
-  - A window on another monitor: a click of the mouse (card, list) also takes the pointer to its middle
-    (`Windows.activate(address, true)`, `W.followLua`, in the same Lua chunk as the focus). `follow_mouse = 1`
-    would give the focus back to the window under the pointer at the mouse's next pixel. On the same monitor, for
-    an app the click opens and for `nagi notify open` it stays; so it does for an app's key, the dock and
-    `nagi window focus`, which still have that problem between monitors.
+  - The pointer goes with the focus: `follow_mouse = 1` would give it to the window under the pointer at the mouse's
+    next pixel. After the focus, in the same Lua chunk (`Windows.activate(address, true)`, `W.followLua`), a pointer
+    that is over the app's window stays; else it goes to its middle, on any monitor. A floating window over that
+    spot: to the nearest point of the app that can be seen; a floating app is raised. **Limit**: an app covered
+    whole by floating windows has no such point, and the focus goes at the next motion. Only for a click of the mouse (card,
+    list): for an app the click opens and for `nagi notify open` the pointer stays; so it does for an app's key, the
+    dock and `nagi window focus`, which still have that problem.
   - The card or the panel going away makes Hyprland focus the window under the pointer: changes in the first
     150 ms are taken for that, and the focus goes back where it belongs.
   - Two quick clicks are one: for the system's double click interval an invisible layer

@@ -166,12 +166,13 @@ test("focusLua: one focus, warps off around it", () => {
   assert.equal(lua.split("hl.dispatch").length - 1, 1)
 })
 
-test("focusLua, restoreLua with pointer: the cursor goes to the window after the focus, only on another monitor", () => {
+test("focusLua, restoreLua with pointer: the cursor is looked after once the focus is there; never without", () => {
   for (const lua of [W.focusLua("0xa", true), W.restoreLua("0xa", "1", 0, true)]) {
-    assert.ok(lua.indexOf("hl.dsp.focus") < lua.indexOf("nagi_w.monitor.name ~= nagi_m.name"))
-    assert.ok(lua.indexOf("nagi_w.monitor.name ~= nagi_m.name") < lua.indexOf("hl.dsp.cursor.move"))
+    assert.ok(lua.indexOf("hl.dsp.focus") < lua.indexOf("hl.get_cursor_pos"))
+    assert.ok(lua.indexOf("hl.get_cursor_pos") < lua.indexOf("hl.dsp.cursor.move"))
+    assert.ok(lua.trim().endsWith("no_warps = nagi_nw } })"))
   }
-  assert.doesNotMatch(W.focusLua("0xa") + W.restoreLua("0xa", "1"), /cursor\.move/)
+  assert.doesNotMatch(W.focusLua("0xa") + W.restoreLua("0xa", "1"), /cursor\.move|alter_zorder/)
 })
 
 test("moveLua: a silent move, the fade tag off, no pointer warp", () => {

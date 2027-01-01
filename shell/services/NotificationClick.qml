@@ -14,9 +14,9 @@ import "js/senders.js" as S
 //                    the app opens or asks attention for gets the focus (Hyprland only marks it urgent:
 //                    misc.focus_on_activate stays off, so only a click brings a window to the front);
 //                    none: the last used one. Another window or workspace taken meanwhile ends it
-// Both take `pointer`, true for a click of the mouse: the pointer goes to the middle of a window on
-// another monitor, or follow_mouse would give the focus back at its next motion (js/windows.js
-// followLua). On the same monitor, for an app the click opens and for the command, it stays.
+// Both take `pointer`, true for a click of the mouse: a pointer that isn't over the window goes to it,
+// or follow_mouse would give the focus to what is under the pointer at its next motion (js/windows.js
+// followLua). For an app the click opens and for the command, it stays.
 // In front already: it stays where it is. Log lines start with "notification click:".
 Singleton {
   id: root
@@ -62,6 +62,7 @@ Singleton {
     const t = S.target(root._windows(sender), front)
     console.info("notification click: " + sender.app.id + ": " + t.action + (t.address ? " " + t.address : ""))
     if (t.action === "open") {
+      root._pointer = false
       if (mayOpen) AppWindows.open(sender.webs.length === 1 ? sender.webs[0] : sender.app)
       return
     }
