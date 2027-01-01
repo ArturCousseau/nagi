@@ -93,6 +93,9 @@ Ctrl+C is read as a key, by taking the characters away from the terminal (`stty 
   yours; the user units (one that differs → `.bak-<date>` beside it) and the desktop entry; the dark look (`default/gtk-*`, `qt6ct`)
   only where there is no file, gsettings only while never set. Qt: qt6ct with Fusion's `darker`: one small package, and the same file
   names the icon theme the shell uses.
+- **CachyOS's welcome** (61a), on the first installation only: `~/.config/autostart/cachyos-hello.desktop`, a copy from `/etc/skel`, is
+  removed, which is what the app's "Launch at start" does (the app puts a link there when turned on again). Only while it is a file
+  equal to `/etc/skel`'s, compared before the packages are updated; changed, a link, a second installation, an update: left alone.
 - **The keyboard**, on the first installation only: `system_keyboard` reads what CachyOS's installer chose (`vconsole.conf`'s XKB
   lines, X11's `00-keyboard.conf`, else the console's keymap through systemd's `kbd-model-map`) and `nagi keyboard init` writes it to `hypr.json`, unless a layout was
   chosen there or in `user.lua`. The session, the lock and the greeter start with it.

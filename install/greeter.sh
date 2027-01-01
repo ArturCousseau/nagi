@@ -141,8 +141,8 @@ session_env() {
   [[ -z ${SUDO_UID:-} ]] || runtime=/run/user/$uid
   [[ -n $runtime ]] || runtime=/run/user/$uid
   sig=${HYPRLAND_INSTANCE_SIGNATURE:-}
-  # the oldest instance: a nested one comes after the session
-  [[ -n $sig ]] || sig=$(XDG_RUNTIME_DIR=$runtime hyprctl instances -j 2>/dev/null | jq -r 'sort_by(.time) | first // empty | .instance')
+  # the oldest instance: a nested one comes after the session. With none, hyprctl says only "]", which isn't JSON
+  [[ -n $sig ]] || sig=$(XDG_RUNTIME_DIR=$runtime hyprctl instances -j 2>/dev/null | jq -r 'sort_by(.time) | first // empty | .instance' 2>/dev/null) || return 1
   [[ -n $sig ]] || return 1
   export XDG_RUNTIME_DIR=$runtime HYPRLAND_INSTANCE_SIGNATURE=$sig
 }

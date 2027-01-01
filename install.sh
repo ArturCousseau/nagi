@@ -37,6 +37,8 @@ NAGI_CONFIG=$CONFIG_HOME/nagi
 UNIT_DIR=$CONFIG_HOME/systemd/user
 DESKTOP=$DATA_HOME/applications/nagi-settings.desktop
 PORTAL_DIR=$CONFIG_HOME/xdg-desktop-portal
+# CachyOS's own welcome, at every login: copied from /etc/skel when the user was created
+HELLO=$CONFIG_HOME/autostart/cachyos-hello.desktop
 GREETER_SHARE=/usr/local/share/nagi-greeter
 LOOK_FILES=(gtk-3.0/settings.ini gtk-4.0/settings.ini qt6ct/qt6ct.conf)
 # key and dark default of org.gnome.desktop.interface
@@ -254,6 +256,9 @@ packages() { sed 's/#.*//' "$REPO/$1" | awk 'NF { print $1 }'; }
 # missing <package…>: those that aren't installed (pacman -T knows providers too)
 missing() { (($# == 0)) || pacman -T "$@" 2>/dev/null || true; }
 
+# as CachyOS left it. A link is the app's own switch, turned on by the person
+hello_untouched() { [[ -f $HELLO && ! -L $HELLO ]] && cmp -s "$HELLO" "$SYSROOT/etc/skel/.config/autostart/cachyos-hello.desktop"; }
+
 pam=$REPO/default/pam/nagi-lock
 logind=$REPO/default/logind/50-nagi.conf
 
@@ -294,12 +299,14 @@ SERVICES_TODO=()
 # FIRST: the first installation, also when an earlier try got further than its config
 FIRST=1
 # ROOT_TODO: is there anything that needs the password? FRESH: Nagi isn't this user's config yet
-MISSING=() AUR_MISSING=() ROOT_TODO=0 FRESH=1 PLAN=()
+MISSING=() AUR_MISSING=() ROOT_TODO=0 FRESH=1 HELLO_OFF=0 PLAN=()
 make_plan() {
   local s total
   local -a login=()
   ! is_nagi_stub || FRESH=0
   ((FRESH)) || [[ -e $UNFINISHED ]] || FIRST=0
+  # looked at now: updating the system may bring another file to /etc/skel
+  if ((FIRST)) && hello_untouched; then HELLO_OFF=1; fi
   mapfile -t MISSING < <(mapfile -t p < <(packages packages.txt); missing "${p[@]}")
   mapfile -t AUR_MISSING < <(mapfile -t p < <(packages packages-aur.txt); missing "${p[@]}")
   while read -r s; do
@@ -384,6 +391,7 @@ details() {
     "$(home_path "$UNIT_DIR")/nagi-shell.service, nagi-clipboard.service" "$(home_path "$PORTAL_DIR")/hyprland-portals.conf" \
     "$(home_path "$DESKTOP")"
   for l in "${LOOK_FILES[@]}"; do echo "  $(home_path "$CONFIG_HOME/$l")"; done
+  ((!HELLO_OFF)) || echo "  $(home_path "$HELLO") (removed; the app stays)"
   echo
   echo "Your services"
   printf '  %s\n' "${USER_SERVICES[@]}"
@@ -663,6 +671,13 @@ $entry"
       act gsettings set org.gnome.desktop.interface "$key" "${pair#*=}" || flag "Could not set $key." "gsettings set org.gnome.desktop.interface $key ${pair#*=}"
     fi
   done
+
+  step "CachyOS's welcome"
+  # two welcomes at the first login are one too many. What the app's own "Launch at start" does: the file goes,
+  # and the app puts it back
+  if ((HELLO_OFF)); then act rm -f -- "$HELLO"
+  else say "$HELLO: as it is"
+  fi
 
   step "your folders, units and desktop entry"
   # Pictures, Downloads…: named in your language

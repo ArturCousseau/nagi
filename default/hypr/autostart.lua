@@ -69,7 +69,8 @@ local check_monitord = "sleep 10; command -v hyprmoncfgd >/dev/null 2>&1 "
 -- ───────────────
 -- After a new installation install.sh leaves this file: `nagi welcome` opens once the bar and the
 -- dock are there, until the person decides (docs/agents/system.md). Never in the nested session.
-local welcome = "[ -e \"${NAGI_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nagi}/first-login\" ] && exec "
+-- `test`, not `[`: Hyprland reads a [ at the start of a command as window rules, and cuts it.
+local welcome = "test -e \"${NAGI_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nagi}/first-login\" && exec "
   .. sh_quote(root .. "/bin/nagi") .. " welcome _first"
 
 hl.on("hyprland.start", function()

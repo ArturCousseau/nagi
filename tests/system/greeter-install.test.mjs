@@ -113,10 +113,12 @@ test("install, again without doubling anything, and undo back to the original", 
 
 test("no session and nothing installed: the console's keyboard", t => {
   const s = setup(t)
-  exe(join(s.bin, "hyprctl"), "exit 1")
+  // what hyprctl 0.57.2 answers with no Hyprland running
+  exe(join(s.bin, "hyprctl"), `[[ $* == "instances -j" ]] || exit 1; printf '\\n]\\n\\n'`)
   writeFileSync(join(s.root, "etc/vconsole.conf"), "KEYMAP=br-abnt2\nXKBLAYOUT=br\nXKBVARIANT=\"abnt2\"\n")
   const r = s.go()
   assert.equal(r.status, 0, r.stderr)
+  assert.doesNotMatch(r.stdout + r.stderr, /parse error/)
   assert.match(s.read("usr/local/share/nagi-greeter/machine.lua"), /kb_layout = "br", kb_variant = "abnt2"/)
 })
 
