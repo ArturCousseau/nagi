@@ -203,7 +203,14 @@ test("what stops it and what it warns of are always there: the logo gives its pl
   fits(x)
   assert.equal(x.screen.button, "Install")
   let seen = x.screen.text
-  for (let i = 0; i < 20; i++) { await x.press("down"); seen += x.screen.text }
+  for (let i = 0; i < 20; i++) {
+    // each key draws the page again: that one, however slow the machine
+    const before = x.raw.length
+    x.send(KEY.down)
+    await x.until(() => x.raw.length > before, "the page after the key")
+    await x.still(60)
+    seen += x.screen.text
+  }
   for (const re of [/System/, /no snapshots/, /3D/, /one password/]) assert.match(seen.replace(/\s+/g, " "), re)
   await x.press("esc")
   restored(x, await x.ended())
@@ -274,6 +281,16 @@ PAGE_YES_NO=1; page_ask draw 0 "$@"; ui_close; rm -f "$UI_FILE"; echo "CHOICE=[$
   y.send("y")
   await y.ended()
   assert.match(y.raw, /CHOICE=\[Install\]/)
+  // Ctrl+C while the keys are ours (one page after another): it cancels, it is not dropped
+  const again = file("again.sh", `. ${repo}/install/screen.sh; draw() { head_line "Ready."; }
+screen_open; page_ask draw 0 One Cancel; echo WAITING; sleep 1; page_ask draw 0 Two Cancel; screen_close; echo "CHOICE=[$CHOICE]"`)
+  const c = s.screen(["bash", again])
+  await c.until(() => c.screen.button === "One", "the first")
+  c.send("\r")
+  await c.sees("WAITING")
+  c.send("\r\x03")
+  await c.ended()
+  assert.match(c.raw, /CHOICE=\[\]/)
   const g = s.screen(["bash", gum])
   await g.sees("Looking.")
   g.send("\r"); g.send("y")

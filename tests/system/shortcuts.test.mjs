@@ -332,6 +332,7 @@ test("the form of a web app: typed while it looks at the site, a key answers not
   await shows(x, /■ Name/)
   await x.still(400)
   assert.match(x.screen.text, /■ Name {5}Calendar *\n/)
+  assert.doesNotMatch(x.screen.text, /\^\[|^y/m)
   x.send("\r")
   await shows(x, /✓ Name {5}Calendar/)
   x.send("\x03")

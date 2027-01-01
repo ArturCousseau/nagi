@@ -297,8 +297,13 @@ frame_print() {
 # KEY: up down left right enter esc tab space page-up page-down home end ctrl+c, or the character;
 # "" after <seconds> without one. KEYS_GONE: 1 when there is nobody to type any more
 KEY="" KEYS_GONE=0
-# what was typed and not read yet: nobody had asked for it
-keys_drop() { while IFS= read -rsN1 -t 0.01 _; do :; done; }
+# what was typed and not read yet: nobody had asked for it. Ctrl+C is the exception, it always cancels: KEYS_STOP
+KEYS_STOP=0
+keys_drop() {
+  local c
+  KEYS_STOP=0
+  while IFS= read -rsN1 -t 0.01 c; do [[ $c != $'\x03' ]] || KEYS_STOP=1; done
+}
 read_key() {
   local c="" rest="" more status=0
   KEY=""
@@ -375,6 +380,7 @@ page_ask() {
       # a body that scrolls: the keys say so, with the place
       page_keys "$KEY_UPDOWN scroll ($((PAGE_FROM + 1))-$PAGE_TO of $((PAGE_MAX + PAGE_TO - PAGE_FROM))) · $keys"
     fi
+    if ((KEYS_STOP)); then KEYS_STOP=0 CHOICE=""; return 0; fi
     wait_key
     case $KEY in
       up | k | down | j | page-up | page-down | home | end)

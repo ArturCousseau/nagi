@@ -163,18 +163,19 @@ export async function runScreen(view, hook = () => ({}), { input = process.stdin
   }
 
   // what was typed before the view, or while something held it up, answers nothing: dropped from the terminal itself
-  // (node has no flush; without a /dev/tty there is nothing to do)
+  // (node has no flush; without a /dev/tty there is nothing to do). Ctrl+C is the exception: it always cancels
   const dropKeys = () => {
-    let tty
+    let tty, stop = false
     clearTimeout(timer)
     pending = ""
     dropping = true   // read() tells "data" too
-    while (input.read() !== null);
+    for (let d; (d = input.read()) !== null;) stop ||= d.includes("\x03")
     dropping = false
     try {
       tty = fs.openSync("/dev/tty", fs.constants.O_RDONLY | fs.constants.O_NONBLOCK | fs.constants.O_NOCTTY)
-      for (const b = Buffer.alloc(1024); fs.readSync(tty, b) > 0;);
+      for (let b = Buffer.alloc(1024), n; (n = fs.readSync(tty, b)) > 0;) stop ||= b.subarray(0, n).includes("\x03")
     } catch (e) {} finally { if (tty !== undefined) fs.closeSync(tty) }
+    if (stop) end.resolve("cancelled")
   }
 
   const enter = () => {
@@ -196,11 +197,10 @@ export async function runScreen(view, hook = () => ({}), { input = process.stdin
   // a signal that came meanwhile is heard when this one waits
   const heard = () => new Promise(done => setTimeout(done, 0))
   const busy = async f => {
-    input.setRawMode(false)
-    stty("-echo")
+    // still raw, so nothing typed shows; only Ctrl+C is a signal
+    stty("isig")
     try { return f() } finally {
-      stty("echo")
-      input.setRawMode(true)
+      stty("-isig")
       dropKeys()
       await heard()
     }

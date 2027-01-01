@@ -306,7 +306,7 @@ dimmed. No box and no table with borders. One sentence a screen, plain words, no
   tools say. **Without a terminal** (a pipe, a script, the tests' fakes) there is no logo, no page and no "Done": the plain text and
   gum's questions, as before. Another command reads that output: don't change it.
 - **Typed before the question is no answer**: what was typed during the work before a page (`ui_watch`, a download) is dropped right before its
-  first frame, never at a redraw: `keys_drop` in `page_ask` and `ui_confirm`, `dropKeys` in `runScreen`. A test waits for the page, then types.
+  first frame, never at a redraw; only Ctrl+C still cancels: `keys_drop` in `page_ask` and `ui_confirm`, `dropKeys` in `runScreen`. A test waits for the page, then types.
 - **Colors**: the terminal's 16. Red: the logo's dot, the current item (`■`) or button (`30;41`), a failure, danger. A question that removes is
   red, has Cancel chosen, and its buttons are neutral (a red "Cancel" misleads). `NO_COLOR`: no styles, `>` or `›` marks the button.
 - **The end** is the same for all: a line under what the tools printed, `✓ Done.`, `✗ Done, but not all of it.` or `✗ It failed.`, then the details, then

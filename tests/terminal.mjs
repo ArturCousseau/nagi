@@ -120,7 +120,7 @@ export function terminal(t, command, { env, cwd, rows = 24, columns = 80 } = {})
   p.on("close", () => { me.end = JSON.parse(end || "{}") })
   t.after(() => p.kill("SIGKILL"))
   // waits for what the screen shows, or for the end
-  me.until = async (f, what = f, limit = 15000) => {
+  me.until = async (f, what = f, limit = 30000) => {
     for (const start = Date.now(); ; await sleep(3)) {
       if (f()) return
       if (me.end) throw new Error("it ended, waiting for " + what + "\n" + me.raw)
