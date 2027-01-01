@@ -364,14 +364,16 @@ test("the image comes before the slow work, whatever the mode", () => {
   const { T, env, nagi, read } = setup()
   env.NAGI_CAPTURES_DIR = join(T, "shots")
   writeFileSync(join(T, "clients.json"), JSON.stringify([{ address: "0xabc", mapped: true, at: [2, 3], size: [10, 8], workspace: { id: 3 } }]))
-  shim(T, "node", `echo node >>"$T/order"; exec "${process.execPath}" "$@"`)
-  shim(T, "grim", `echo grim >>"$T/order"; echo "$*" >>"$T/grim.log"; echo pixels >"\${!#}"`)
-  for (const args of [["region", "--geometry", "1,1 5x5"], ["screen"], ["screen", "--output", "B"], ["window", "--address", "0xabc"],
-    ["window", "--address", "0xabc", "--geometry", "2,3 10x8", "--confirmed", "A:3@" + Date.now()]]) {
-    rmSync(join(T, "order"), { force: true })
+  shim(T, "node", `echo node >>"$ORDER"; exec "${process.execPath}" "$@"`)
+  shim(T, "grim", `echo grim >>"$ORDER"; echo "$*" >>"$T/grim.log"; echo pixels >"\${!#}"`)
+  const rounds = [["region", "--geometry", "1,1 5x5"], ["screen"], ["screen", "--output", "B"], ["window", "--address", "0xabc"],
+    ["window", "--address", "0xabc", "--geometry", "2,3 10x8", "--confirmed", "A:3@" + Date.now()]]
+  for (const [i, args] of rounds.entries()) {
+    // a file for each round: the thumbnail of the one before runs on its own, and ends when it ends
+    env.ORDER = join(T, "order-" + i)
     const r = nagi("capture", ...args)
     assert.equal(r.status, 0, r.stderr)
-    assert.equal(read("order").split("\n")[0], "grim", args.join(" "))
+    assert.equal(read("order-" + i).split("\n")[0], "grim", args.join(" "))
   }
   assert.deepEqual(read("grim.log").trim().split("\n").map(l => l.replace(/ \S+$/, "")), ["-g 1,1 5x5", "-o A", "-o B", "-g 2,3 10x8", "-g 2,3 10x8"])
   // the layer's rectangle is what is shot, even when the window is gone since
