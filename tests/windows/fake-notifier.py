@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # An app that notifies, for the nested tests of a click on a notification: windows of one class, and a
 # notification on SIGUSR1. Its "default" action does what --on-default says; what came back is printed.
-#   fake-notifier.py <class> [--window T]… [--desktop ID] [--sender N] [--body B]
+#   fake-notifier.py <class> [--window T]… [--desktop ID] [--sender N] [--body B] [--critical]
 #                    [--on-default none|new|present:<title>] (not given: the notification has no action)
 import signal
 import sys
@@ -46,6 +46,8 @@ bus.signal_subscribe(NAME, NAME, "ActionInvoked", PATH, None, Gio.DBusSignalFlag
 
 def notify():
     hints = {"desktop-entry": GLib.Variant("s", option("--desktop"))} if "--desktop" in args else {}
+    if "--critical" in args:
+        hints["urgency"] = GLib.Variant("y", 2)
     actions = ["default", "Open"] if on_default else []
     bus.call_sync(NAME, PATH, NAME, "Notify", GLib.Variant("(susssasa{sv}i)", (
         option("--sender", cls), 0, "", "Title", option("--body", "Body"), actions, hints, -1)),

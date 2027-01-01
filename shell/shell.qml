@@ -77,6 +77,7 @@ ShellRoot {
     SettingsWindow {}
   }
   Toasts {}
+  ClickGuard {}
   // the polkit agent's password window (shell/polkit); the agent starts with it
   PolkitWindow {}
   LockScreen {}

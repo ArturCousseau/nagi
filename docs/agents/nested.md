@@ -198,7 +198,7 @@ systemd user manager are the real ones.
   click and drag tests use the virtual pointer (task 25):
   - `dev/bin/nagi-dev nested pointer move <x> <y>`: absolute motion (hover);
   - `… pointer click <x> <y> [left|right|middle]`: motion, then press and release;
-  - `… pointer dblclick <x> <y>`: two left clicks 0.1 s apart (task 26c);
+  - `… pointer dblclick <x> <y> [ms]`: two left clicks, 100 ms apart or `ms` (26c, 58b);
   - `… pointer drag <x1> <y1> <x2> <y2> [steps]`: left press at 1, `steps` motions (20)
     to 2, release (DragHandler / drag to the overview strip);
   - `… pointer scroll <x> <y> up|down [clicks]`: motion, then wheel notches (task 27d: a

@@ -154,6 +154,97 @@ for (const [how, click] of [["the card", clickToast], ["the list", clickList]]) 
   })
 }
 
+test("on another monitor: the focus goes there", { skip }, async t => {
+  ok(run("hyprctl", "output", "create", "headless", "SECOND"))
+  t.after(() => run("hyprctl", "output", "remove", "SECOND"))
+  const second = await until(() => hypr("monitors").find(m => m.name === "SECOND"))
+  const notify = await app("t-plain", ["one"])
+  toWorkspace("one", second.activeWorkspace.id)
+  await focus("else"); await sleep(200)
+  await notify(); await sleep(500)
+  clickToast()
+  await inFront("one")
+  assert.equal(hypr("monitors").find(m => m.focused).name, "SECOND")
+})
+
+const full = title => eval_(`hl.dsp.window.fullscreen({ window = "address:${find(title).address}" })`)
+for (const where of ["the same workspace", "another workspace"]) {
+  test(`another window full screen, the app on ${where}: it is seen, not left behind`, { skip }, async () => {
+    const notify = await app("t-plain", ["one"], "--on-default", "none")
+    if (where === "another workspace") toWorkspace("one", 3)
+    await focus("else"); await sleep(200)
+    full("else")
+    await until(() => find("else").fullscreen > 0)
+    await notify(); await sleep(500)
+    clickToast()
+    await inFront("one")
+    if (where === "the same workspace") assert.equal(find("else").fullscreen, 0, "the full screen window still covers it")
+    else assert.ok(find("else").fullscreen > 0, "it lost its full screen")
+  })
+}
+
+test("a critical one: the same", { skip }, async () => {
+  const notify = await app("t-plain", ["one"], "--critical")
+  toWorkspace("one", 3)
+  await focus("else"); await sleep(200)
+  const id = await notify()
+  assert.equal(list().at(-1).urgency, "critical")
+  await sleep(500)
+  clickToast()
+  await inFront("one")
+  gone(id)
+})
+
+for (const action of [[], ["--on-default", "none"]]) {
+  test(`two quick clicks${action.length ? ", with an action" : ""}: as one`, { skip }, async () => {
+    const notify = await app("t-plain", ["one"], ...action)
+    toWorkspace("one", 3)
+    await focus("else"); await sleep(200)
+    const id = await notify(); await sleep(500)
+    ok(nested("pointer", "move", "1090", "110"))
+    ok(nested("pointer", "dblclick", "1100", "100"))
+    await inFront("one")
+    gone(id)
+  })
+}
+
+// the second click lands on what was under the card: another window, or the next card
+for (const gap of ["100", "250"]) {
+  test(`two quick clicks (${gap} ms) over another window, or a second card: still as one`, { skip }, async () => {
+    const left = clients().find(c => c.class.includes("ghostty") || c.class === "foot")
+    eval_(`hl.dsp.window.close({ window = "address:${find("else").address}" })`)
+    await until(() => !find("else"))
+    const notify = await app("t-plain", ["one"])
+    toWorkspace(left.title, 5)
+    const other = await app("t-else", ["else"])        // at the right of "one", under the card
+    await focus("else"); await sleep(200)
+    const twice = () => {
+      ok(nested("pointer", "move", "1090", "110"))
+      ok(nested("pointer", "dblclick", "1100", "100", gap))
+    }
+    await notify(); await sleep(500)
+    twice()
+    await inFront("one")
+    await focus("else"); await sleep(200)
+    const below = await other(), id = await notify()
+    await sleep(500)
+    twice()
+    await inFront("one")
+    gone(id)
+    assert.ok(list().some(n => n.id === below), "the second click took the next card")
+    eval_(`hl.dsp.window.move({ window = "address:${left.address}", workspace = "1", follow = false })`)
+  })
+}
+
+test("two quick clicks, the app closed: it opens once", { skip }, async () => {
+  const notify = await app("t-sender", [], "--sender", "T Cold")
+  await notify(); await sleep(500)
+  ok(nested("pointer", "move", "1090", "110"))
+  ok(nested("pointer", "dblclick", "1100", "100"))
+  await inFront("t-cold-opened")
+  assert.equal(clients().filter(c => c.title === "t-cold-opened").length, 1)
+})
+
 test("minimized: it comes back", { skip }, async () => {
   const notify = await app("t-plain", ["one"])
   ok(run("nagi", "window", "minimize", find("one").address))

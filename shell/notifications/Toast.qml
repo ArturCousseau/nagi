@@ -117,7 +117,7 @@ Item {
   MouseArea {
     anchors.fill: parent
     cursorShape: Qt.PointingHandCursor
-    onClicked: Notifications.activate(root.nid)
+    onClicked: Notifications.click(root.nid)
   }
 
   Rectangle {

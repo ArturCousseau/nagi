@@ -49,7 +49,7 @@ Singleton {
 
   function go(sender) {
     root._end()
-    root._clickedAt = Date.now()
+    root._settleUntil = Date.now() + root.settle
     root._goTo(sender, root._front(), true)
   }
 
@@ -71,10 +71,11 @@ Singleton {
 
   // ------------------------------------------------------------ the card or the panel going away
 
-  // Hyprland then gives the focus to the window under the pointer: for this long after the click a
-  // change of window is that, not the person
+  // Hyprland then gives the focus to the window under the pointer: until then (this long after the
+  // click, and again a moment when ClickGuard goes) a change of window is that, not the person
   readonly property int settle: 150
-  property double _clickedAt: 0
+  readonly property int settleGuard: 40
+  property double _settleUntil: 0
   // where the focus has to be when that is over
   property string _goal: ""
 
@@ -82,7 +83,7 @@ Singleton {
 
   function expect(sender) {
     root._goal = ""
-    root._clickedAt = Date.now()
+    root._settleUntil = Date.now() + root.settle
     root._wait = { sender: sender, front: root._front(), start: root._front(), workspace: Windows.currentId }
     waitTimer.restart()
   }
@@ -130,7 +131,11 @@ Singleton {
         root._heard(w.address, w.appId, "asks for attention:")
       } else if (event.name === "openwindow") {
         const o = S.openedEvent(event.data)
-        if (o) root._heard(Windows.addressOf(o.address), o.cls, "opened")
+        if (!o) return
+        if (Date.now() < root._settleUntil) root._goal = Windows.addressOf(o.address)
+        root._heard(Windows.addressOf(o.address), o.cls, "opened")
+      } else if (event.name === "closelayer" && event.data === "nagi-click-guard") {
+        root._settleUntil = Date.now() + root.settleGuard
       } else if (event.name === "closewindow") {
         root._forget(Windows.addressOf(event.data))
       }
@@ -151,11 +156,13 @@ Singleton {
       const a = Windows.activeAddress
       if (!a) return
       root._forget(a)
-      const settling = Date.now() - root._clickedAt < root.settle
-      if (root._wait) {
-        if (settling) root._wait.start = a
-        else if (a !== root._wait.start) root._end()
-      } else if (settling && root._goal !== "" && a !== root._goal) root._focus(root._goal)
+      if (Date.now() < root._settleUntil) {
+        if (root._wait) root._wait.start = a
+        else if (root._goal !== "" && a !== root._goal) root._focus(root._goal)
+        return
+      }
+      if (root._wait && a !== root._wait.start) root._end()
+      root._goal = a
     }
     function onCurrentIdChanged() {
       if (root._wait && Windows.currentId !== root._wait.workspace) root._end()

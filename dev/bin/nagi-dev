@@ -39,7 +39,7 @@ Usage: nagi-dev <command>
                         the pointer at 2/3 (aquamarine 0.15.1). No argument: print it
   nested shot <file.png> [-g "X,Y WxH"]   grim on the nested output (in shot mode, then
                         back to the mode before; Hyprland's animations off meanwhile)
-  nested pointer move <x> <y> | click <x> <y> [left|right|middle] | dblclick <x> <y> | drag <x1> <y1> <x2> <y2> [steps]
+  nested pointer move <x> <y> | click <x> <y> [left|right|middle] | dblclick <x> <y> [ms] | drag <x1> <y1> <x2> <y2> [steps]
                         a virtual pointer on the nested display only (logical x, y):
                         real motion, clicks and drags inside; refused anywhere else
   nested shell-restart [NAGI_X=value…]   restart only the Nagi shell inside (the
@@ -808,17 +808,17 @@ nested_grim() {
   info "nested: $file"
 }
 
-# pointer move <x> <y> | click <x> <y> [left|right|middle] | dblclick <x> <y> | drag <x1> <y1> <x2> <y2> [steps]
+# pointer move <x> <y> | click <x> <y> [left|right|middle] | dblclick <x> <y> [ms] | drag <x1> <y1> <x2> <y2> [steps]
 # A virtual pointer (dev/nested/vpointer.py, zwlr_virtual_pointer_v1) on the nested display
 # only: real motion, buttons and drags for the surfaces inside (hover, DragHandler), which
 # a cursor warped with hyprctl doesn't give. x, y in nested logical
 # coordinates. Refused unless the display is the socket of the Hyprland that is a child of
 # our dbus-run-session: never the real session's cursor, focus or workspace.
 nested_pointer() {
-  local usage="usage: nagi-dev nested pointer move <x> <y> | click <x> <y> [left|right|middle] | dblclick <x> <y> | drag <x1> <y1> <x2> <y2> [steps] | scroll <x> <y> up|down [clicks]"
+  local usage="usage: nagi-dev nested pointer move <x> <y> | click <x> <y> [left|right|middle] | dblclick <x> <y> [ms] | drag <x1> <y1> <x2> <y2> [steps] | scroll <x> <y> up|down [clicks]"
   local num='^[0-9]+$' disp size a
   case "${1:-}:$#" in
-    move:3 | click:3 | dblclick:3) ;;
+    move:3 | click:3 | dblclick:3 | dblclick:4) ;;
     click:4) [[ $4 =~ ^(left|right|middle)$ ]] || die "$usage" ;;
     drag:5 | drag:6) ;;
     scroll:4 | scroll:5) [[ $4 =~ ^(up|down)$ ]] || die "$usage" ;;

@@ -193,6 +193,16 @@ Singleton {
     return ""
   }
 
+  // a click led to an app (ClickGuard)
+  signal openedByClick()
+
+  // the card's and the list's click: activate(), and a second quick click goes nowhere
+  function click(id) {
+    const e = root.get(id)
+    if (e && NotificationClick.senderOf(e)) root.openedByClick()
+    root.activate(id)
+  }
+
   // body click, `nagi notify open <id>`: "" or an error. The default action while it can still be
   // invoked, then dismiss; and the app's window comes to the front (NotificationClick). An app that
   // can't be told for sure, or Nagi: only that

@@ -26,7 +26,7 @@ shell/
                          #   Frames + FrameCapturer (still frames by address); js/gate.js: pure
   osd/                   # on-screen display (Osd: content/timing, OsdWindow: the card);
                          #   Identify + IdentifyWindow: `nagi monitor identify`
-  notifications/         # toasts (Toasts: the window and stack, Toast: one card)
+  notifications/         # toasts (Toasts: the window and stack, Toast: one card; ClickGuard: a double click is one)
   dialogs/               # system dialogs + power menu (Dialogs: state, ConfirmDialog, PowerMenu)
   services/              # singletons: Audio, Battery, Brightness, CapsLock, Notifications, Windows, HyprlandState, Startup,
                          #   WorkspaceLabels, BluetoothPower (the bar, its panel and the OSD, 52a), AppIcons (an app's icon from the icon theme: the dock and the launcher), ScreenInsets (room a floating dock takes at a screen's bottom; `rest`: the dock's resting height, which the OSD reads), Airplane (rfkill state + events), Wifi (the panel's and Settings' one model), MainDisplay (the port of the main display)

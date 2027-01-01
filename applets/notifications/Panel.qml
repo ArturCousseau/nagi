@@ -169,7 +169,7 @@ AppletPanel {
               MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: Notifications.activate(item.entry.id)
+                onClicked: Notifications.click(item.entry.id)
               }
 
               AppIcon {

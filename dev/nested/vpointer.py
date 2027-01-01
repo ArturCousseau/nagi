@@ -10,7 +10,7 @@
 #
 #   vpointer.py <display> <width> <height> move <x> <y>
 #   vpointer.py <display> <width> <height> click <x> <y> [left|right|middle]
-#   vpointer.py <display> <width> <height> dblclick <x> <y>        (two left clicks, 0.1 s apart)
+#   vpointer.py <display> <width> <height> dblclick <x> <y> [ms]   (two left clicks, 100 ms apart)
 #   vpointer.py <display> <width> <height> drag <x1> <y1> <x2> <y2> [steps]
 #
 # x, y: nested logical coordinates (0..width, 0..height). No dependencies: the wire
@@ -129,24 +129,24 @@ def main(argv):
         time.sleep(pause)
 
     if cmd == "move" and len(nums) == 2:
-        move(*nums)
+        move(*nums[:2])
         flush(0.15)
     elif cmd == "click" and len(nums) == 2:
         code = BUTTONS[args[2]] if len(args) > 2 else BUTTONS["left"]
-        move(*nums)
+        move(*nums[:2])
         flush(0.08)
         button(code, True)
         flush(0.06)
         button(code, False)
         flush(0.15)
-    elif cmd == "dblclick" and len(nums) == 2:
-        move(*nums)
+    elif cmd == "dblclick" and len(nums) in (2, 3):
+        move(*nums[:2])
         flush(0.08)
         for i in range(2):
             button(BUTTONS["left"], True)
             flush(0.04)
             button(BUTTONS["left"], False)
-            flush(0.1 if i == 0 else 0.15)
+            flush((nums[2] / 1000 if len(nums) == 3 else 0.1) if i == 0 else 0.15)
     elif cmd == "drag" and len(nums) in (4, 5):
         x1, y1, x2, y2 = nums[:4]
         steps = max(2, nums[4] if len(nums) == 5 else 20)
