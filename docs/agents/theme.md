@@ -135,8 +135,10 @@ Off by default. At each time the theme turns into its pair; no location, no netw
 - **`pair`** in `theme.json`: the id of a theme of the other `scheme`, Nagi's or the user's. Nagi's four are two pairs. A theme of the
   user's **never has its base's**: no `pair`, no pair. `nagi theme new` doesn't copy it. Not installed, itself or of the same scheme: a
   problem in `nagi theme check`, and it counts as none (`themes.js` `pairProblem`, `nagi-theme-user.mjs` `glance`).
-- **One side is enough:** the switch remembers the theme it left (`back`) and returns to it, even over the other's own pair. Another
-  theme set by hand forgets it.
+- **One side is enough:** the switch remembers the theme it left (`back`) and, while Nagi is in the one it went to by itself, returns
+  to it, even if that one's own `pair` says another. Once back, the `pair` of the theme in use counts again. Another theme set by
+  hand forgets it. `back` only counts while its `theme` is in use; going, it is written before the switch, returning, deleted
+  after it, so a write that fails never loses the origin.
 - **When** (`shell/js/themeauto.js` `decide`): a time is due if it came since the last one handled (`mark`), never by counting. So
   after a suspend, days off, a shell restart or a new clock it is applied once. `nagi theme set` marks what has come as handled: the
   choice stays until the next time. Turned on, or other times: at once.
