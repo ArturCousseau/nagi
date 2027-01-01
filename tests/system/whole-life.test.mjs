@@ -10,6 +10,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnSync } from "node:child_process"
 import { buildPackage } from "../release/build.mjs"
+import { handed } from "../hypr-exec.mjs"
 import { exe, repo, setup, tree } from "../install-world.mjs"
 
 const NEW = "f".repeat(40)
@@ -43,6 +44,8 @@ test("boot.sh, install.sh, the first login, a new version, and back", { skip: !l
   const s = setup(t), app = join(s.home, ".local/share/nagi/app"), mark = join(s.home, ".local/state/nagi/first-login")
   exe(join(s.dir, "curl/curl"), `for a in "$@"; do [[ $a != http://127.0.0.1:* ]] || exec /usr/bin/curl --noproxy '*' "$@"; done; exec ${join(s.fakes, "curl")} "$@"`)
   exe(join(s.dir, "curl/xdg-terminal-exec"), `[[ $1 == --print-id ]] && exit 1; echo "$@" >>"${s.dir}/windows"`)
+  // the terminal that the welcome sets as the default: the next windows are its
+  exe(join(s.dir, "curl/test-terminal"), `echo "$@" >>"${s.dir}/windows"`)
   const env = { PATH: [join(s.dir, "curl"), join(s.home, ".local/bin"), s.env.PATH].join(":"), NAGI_GITHUB: at + "/site", NAGI_GITHUB_API: at + "/api",
     WAYLAND_DISPLAY: "wayland-nagi-test", NAGI_UPDATE_SETTLE: "0", NAGI_SHELL_STOP_TIMEOUT: "1", NAGI_WELCOME_SETTLE: "0.1", NAGI_WELCOME_WAIT: "1" }
   const sha = d => readFileSync(join(d, "COMMIT"), "utf8").trim()
@@ -57,7 +60,7 @@ test("boot.sh, install.sh, the first login, a new version, and back", { skip: !l
   // 2. the restart; the session begins with the commands of the installed autostart.lua
   const st = { pkgdb: { sync: [], aur: [], installed: {} }, ...s.state() }
   for (const a of apps) {
-    const entry = { id: a.desktop, name: a.name, mime: [], categories: a.type === "terminal" ? "System;TerminalEmulator;" : "", exec: "sh" }
+    const entry = { id: a.desktop, name: a.name, mime: [], categories: a.type === "terminal" ? "System;TerminalEmulator;" : "", exec: a.type === "terminal" ? "test-terminal" : "sh" }
     if (a.source === "repos") st.pkgdb.sync.push({ repo: "extra", name: a.package, version: "1-1", size: 1000, deps: [], desktop: entry })
     else st.pkgdb.aur.push({ name: a.package, version: "1-1", votes: 8, deps: [], make: [], desktop: entry })
   }
@@ -70,7 +73,7 @@ nagi_path = "${app}"; dofile(nagi_path .. "/default/hypr/autostart.lua"); start(
 for _, x in ipairs(c) do if x:find("welcome", 1, true) then io.write(x) end end`
     const command = spawnSync(lua, ["-e", code], { env: { ...s.env, ...env }, encoding: "utf8" }).stdout
     assert.ok(command)
-    s.run("sh", ["-c", command], env)
+    s.run("sh", ["-c", handed(command)], env)
     await new Promise(done => setTimeout(done, 500))   // the window opens on its own
     return existsSync(join(s.dir, "windows")) ? readFileSync(join(s.dir, "windows"), "utf8").trim().split("\n").length : 0
   }
@@ -103,16 +106,25 @@ for _, x in ipairs(c) do if x:find("welcome", 1, true) then io.write(x) end end`
   assert.equal(r.status, 0, r.stdout + r.stderr)
   assert.match(r.stdout, /up to date/)
   main = NEW
+  // 1.0.0 never opened the welcome: its mark is there still when the version that does comes
+  writeFileSync(mark, "")
   r = await update([], "y\ny\n")
   assert.equal(r.status, 0, r.stdout + r.stderr)
   assert.deepEqual([sha(app), sha(app + ".previous")], [NEW, p.commit])
   assert.ok(s.state().packages.includes("nagi-new-tool"), "the package it needs")
-  assert.equal(await login(), 1, "an update is not a first login")
+  assert.equal(await login(), 2, "it opens at the next login")
+  const late = s.screen([join(app, "bin/nagi"), "welcome"], { extra: env, rows: 30, columns: 110 })
+  await late.sees("Later")
+  await late.press("esc")
+  await late.ended()
   assert.ok(!existsSync(mark))
+  assert.equal(await login(), 2, "once")
   for (const [now, then] of [[p.commit, NEW], [NEW, p.commit]]) {
     r = await update(["nagi", "--undo"], "y\n")
     assert.equal(r.status, 0, r.stdout + r.stderr)
     assert.deepEqual([sha(app), sha(app + ".previous")], [now, then])
+    assert.equal(await login(), 2, "an update is not a first login")
+    assert.ok(!existsSync(mark))
   }
   assert.deepEqual(mine(), before)
   assert.deepEqual(readdirSync(base).filter(f => f.startsWith("app")).sort(), ["app", "app.previous"])

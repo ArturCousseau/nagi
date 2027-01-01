@@ -95,6 +95,9 @@ one card: Hyprland chooses (`AQ_DRM_DEVICES` in `user.lua` changes it).
 
 Started once, by `autostart.lua`:
 
+**A command given to Hyprland (`hl.exec_cmd`, `hl.dsp.exec_cmd`) never begins with `[`**: it takes that for window rules (`[float] kitty`), cuts
+up to the first `]` and logs nothing (61a). Use `test …` or `if [ …`; a test that runs one passes it through `tests/hypr-exec.mjs`.
+
 | Piece | How |
 |---|---|
 | environment | `dbus-update-activation-environment --systemd`: D-Bus and the user's systemd get Nagi's variables with the display's (Hyprland and uwsm hand over only the latter). Nested (`NAGI_NESTED=1`): without `--systemd`, its private bus only. Done before the units below |

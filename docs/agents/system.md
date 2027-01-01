@@ -212,9 +212,12 @@ install, one password. It has no step, package or default of its own: both files
   (`KEYS`: launcher, 凪 menu, terminal, close window); a key turned off isn't shown.
 - **By itself, once**: `install.sh` leaves `$NAGI_STATE_DIR/first-login`; `autostart.lua` runs `nagi welcome _first` only while it is there, which waits
   for the bar's and the dock's layers, then opens the installers' window. Never nested, never in a clone.
+  1.0.0's line began with `[` and Hyprland cut it (`hypr.md`, "Session"): it never opened. That mark is still there, so after the update
+  it opens once, at the next login.
 - **The mark goes when the person decided**: the end, Later, Esc, Ctrl+C, a wrong password, the window closed (HUP: `nagi welcome _closed`,
   outside the window, looks if the session goes on). Later and a closed window: a notification says how to open it.
   The session or the computer ending is no decision: it opens again at the next login.
+- CachyOS's own welcome is turned off by the first installation (`install.md`).
 - Tests: `welcome.test.mjs`; `whole-life.test.mjs`: `boot.sh`, install, first login, update and back in one HOME.
 
 ## Snapshots and update
