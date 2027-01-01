@@ -1016,6 +1016,8 @@ if ((DRY)); then
 fi
 
 ((UPDATE)) || screen_open || true
+# what boot.sh said just before (the version here → the new one), which the first page covers
+if ((SCREEN)) && [[ -n ${NAGI_BOOT_NOTE:-} ]]; then mapfile -t -O "${#NOTES[@]}" NOTES <<<"$NAGI_BOOT_NOTE"; fi
 if ((${#STOPS[@]})); then
   FRAME=()
   draw_check

@@ -420,7 +420,8 @@
 #                                                 web app it is; one made by hand is left there
 #   nagi update [system]                          the system and Nagi itself, with a snapshot before
 #                                                 (bin/nagi-update); a clone of Nagi stays git's
-#   nagi update nagi                              only Nagi, the newest version
+#   nagi update nagi                              only Nagi, the newest release, as boot.sh installs
+#                                                 (main instead: boot.sh with NAGI_REF=main)
 #   nagi update nagi --undo                       back to the version before (again: forward)
 #   nagi update aur [name…]                       only these AUR packages (no name: a list)
 #   nagi update firmware                          the firmware, with fwupd

@@ -12,8 +12,16 @@ import { spawnSync } from "node:child_process"
 import { buildPackage } from "../release/build.mjs"
 import { changing, exe, repo, setup, tree } from "../install-world.mjs"
 
+// what GitHub answers to <repository>/releases/latest, by the repository's name: a redirect (to a path of the
+// same repository, or a whole address), a status, or nothing at all. As seen on github.com (58a): no release, or only
+// drafts and pre-releases, leads to /releases
+const LATEST = { none: "/releases", r100: "/releases/tag/v1.0.0", r101: "/releases/tag/v1.0.1", s403: 403, s404: 404, s429: 429, s500: 500, s200: 200,
+  login: "http://10.0.0.1/login", moved: "/releases/tag/", other: "http://127.0.0.1:1/x/releases/tag/v1.0.0", elsewhere: "/tags",
+  evil1: "/releases/tag/../../../../evil/repo/archive/v1", evil2: "/releases/tag/v1;touch%20x", evil3: "/releases/tag/-rf", evil4: "/releases/tag/$(id)", evil5: "/releases/tag/v1?x=1",
+  gone: "/releases/tag/v7.7.7", busy: "/releases/tag/v1.0.0" }
 const script = readFileSync(join(repo, "boot.sh"), "utf8")
-let top, server, at, commit
+const asked = []
+let top, server, at, commit, busy = 0
 before(async () => {
   top = mkdtempSync(join(tmpdir(), "nagi-boot-"))
   const p = buildPackage(top)
@@ -25,12 +33,34 @@ before(async () => {
   spawnSync("tar", ["-xzf", p.file, "-C", next, "--strip-components=1"])
   writeFileSync(join(next, "COMMIT"), "f".repeat(40) + "\n")
   assert.equal(spawnSync("tar", ["-czf", join(top, "next.tar.gz"), "-C", top, "next"]).status, 0)
+  // the releases, and main after one of them (the same VERSION, another commit)
+  const versions = {}
+  for (const [ref, number, sha] of [["v1.0.0", "1.0.0", "a"], ["v1.0.1", "1.0.1", "b"], ["ahead", "1.0.0", "c"]]) {
+    writeFileSync(join(next, "VERSION"), number + "\n")
+    writeFileSync(join(next, "COMMIT"), sha.repeat(40) + "\n")
+    assert.equal(spawnSync("tar", ["-czf", join(top, ref + ".tar.gz"), "-C", top, "next"]).status, 0)
+    versions[ref] = readFileSync(join(top, ref + ".tar.gz"))
+  }
+  const archives = { main: pkg, [commit]: pkg, "v1.0.0": versions["v1.0.0"], "refs/tags/v1.0.0": versions["v1.0.0"], "refs/tags/v1.0.1": versions["v1.0.1"], ahead: versions.ahead }
   // a real archive that isn't Nagi
   assert.equal(spawnSync("tar", ["-czf", join(top, "other.tar.gz"), "-C", top, "out"]).status, 0)
   const files = { "/boot.sh": script, "/nagi.tar.gz": pkg, "/next.tar.gz": readFileSync(join(top, "next.tar.gz")), "/other.tar.gz": readFileSync(join(top, "other.tar.gz")),
     "/half.tar.gz": pkg.subarray(0, pkg.length >> 1), "/login.tar.gz": "<html>Sign in</html>" }
   server = createServer((q, r) => {
     if (q.url === "/cut.tar.gz") { r.writeHead(200, { "content-length": pkg.length }); r.write(pkg.subarray(0, 100000)); return setTimeout(() => r.destroy(), 50) }
+    const [, gh, name, rest] = q.url.match(/^\/(gh)\/(\w+)\/(.*)$/) || []
+    if (gh) {
+      asked.push(name + " " + rest)
+      if (rest === "releases/latest") {
+        const a = LATEST[name]
+        if (typeof a === "number") { r.writeHead(a); return r.end("") }
+        r.writeHead(302, { location: a.startsWith("/") ? `${at}/gh/${name}${a}` : a })
+        return r.end()
+      }
+      const body = archives[rest.replace(/^archive\/|\.tar\.gz$/g, "")]
+      r.writeHead(name === "busy" ? busy : body ? 200 : 404)
+      return r.end(body && name !== "busy" ? body : "")
+    }
     if (!files[q.url]) { r.writeHead(404); return r.end("Not Found") }
     r.writeHead(200, { "content-length": Buffer.byteLength(files[q.url]) })
     r.end(files[q.url])
@@ -44,7 +74,7 @@ function machine(t, opt) {
   const s = setup(t, opt)
   // curl: the real one for this test's server only
   exe(join(s.dir, "curl/curl"), `for a in "$@"; do [[ $a != http://127.0.0.1:* ]] || exec /usr/bin/curl --noproxy '*' "$@"; done; exec ${join(s.fakes, "curl")} "$@"`)
-  const env = { PATH: join(s.dir, "curl") + ":" + s.env.PATH, NAGI_BOOT_URL: at + "/nagi.tar.gz" }
+  const env = { PATH: join(s.dir, "curl") + ":" + s.env.PATH, NAGI_BOOT_URL: at + "/nagi.tar.gz", NAGI_GITHUB: at + "/gh/none" }
   const base = join(s.home, ".local/share/nagi")
   return { ...s, base, env, app: join(base, "app"),
     boot: (args = ["--dry-run"], extra) => s.start("bash", ["-c", `curl -fsSL ${at}/boot.sh | setsid bash -s -- "$@"`, "-", ...args], { ...env, ...extra }) }
@@ -146,14 +176,105 @@ test("a clone is never touched: in use by the session, by its config, or in app 
   assert.deepEqual(tree(s.app), [".git/"])
 })
 
+// a boot.sh that downloads from the pretend GitHub <name>
+const from = (name, extra) => ({ NAGI_BOOT_URL: "", NAGI_GITHUB: `${at}/gh/${name}`, ...extra })
+const version = s => readFileSync(join(s.app, "VERSION"), "utf8").trim()
+
+test("the newest release; main while there is none; NAGI_REF over both", async t => {
+  const s = machine(t)
+  const says = async (name, ref, line, arrow, ahead) => {
+    const r = await s.boot(["--dry-run"], from(name, ref ? { NAGI_REF: ref } : {})), out = text(r)
+    assert.equal(r.status, 0, out)
+    assert.ok(out.includes(`  Downloading Nagi ${line}...\n`), out)
+    if (arrow) assert.ok(out.includes(`  Nagi ${arrow}\n`), out); else assert.doesNotMatch(out, / → \d/)
+    assert.equal(/this goes back to it\.\n {2}To stay on main, end the command with: \| NAGI_REF=main bash/.test(out), !!ahead, out)
+    return out
+  }
+  const old = `${readFileSync(join(repo, "VERSION"), "utf8").trim()} (${commit.slice(0, 7)})`
+  // the first time, no release; the first release; the next one; the same again
+  await says("none", "", "(main: there is no release yet)")
+  await says("r100", "", "1.0.0", `${old} → 1.0.0 (aaaaaaa)`)
+  await says("r101", "", "1.0.1", "1.0.0 (aaaaaaa) → 1.0.1 (bbbbbbb)")
+  assert.match(await says("r101", "", "1.0.1"), /already here/)
+  // a tag, a branch ahead of the release, and back from it; a commit; main
+  await says("r101", "v1.0.0", "(v1.0.0)", "1.0.1 (bbbbbbb) → 1.0.0 (aaaaaaa)")
+  await says("r100", "ahead", "(ahead)", "1.0.0 (aaaaaaa) → 1.0.0 (ccccccc)")
+  await says("r100", "", "1.0.0", "1.0.0 (ccccccc) → 1.0.0 (aaaaaaa)", true)
+  // main again, and the next release is newer than it: nothing goes back
+  await says("r100", "ahead", "(ahead)", "1.0.0 (aaaaaaa) → 1.0.0 (ccccccc)")
+  await says("r101", "", "1.0.1", "1.0.0 (ccccccc) → 1.0.1 (bbbbbbb)")
+  await says("r101", commit, `(${commit})`, `1.0.1 (bbbbbbb) → ${old}`)
+  await says("chosen", "main", "(main)")
+  assert.ok(!asked.includes("chosen releases/latest"), "a chosen one asks nothing")
+  // a file changed in it: a whole copy
+  writeFileSync(join(s.app, "README.md"), "x")
+  assert.match(await says("none", "", "(main: there is no release yet)"), /files in it were changed/)
+  assert.deepEqual(readdirSync(s.base).sort(), ["app", "app.previous"])
+})
+
+test("the newest release can't be known, or can't be downloaded: it stops, never main", async t => {
+  const s = machine(t)
+  mkdirSync(s.app, { recursive: true })
+  writeFileSync(join(s.app, "VERSION"), "old\n")
+  const wrong = { s403: /no more requests/, s429: /no more requests/, s404: /There is no Nagi at/, s500: /GitHub has a problem \(500\)/ }
+  for (const n of ["s200", "login", "moved", "other", "elsewhere", "evil1", "evil2", "evil3", "evil4", "evil5"]) wrong[n] = /makes no sense/
+  await Promise.all(Object.entries(wrong).map(async ([name, why]) => {
+    const r = await s.boot(["--yes"], from(name))
+    assert.equal(r.status, 1, name + text(r))
+    assert.match(text(r), why)
+    assert.match(text(r), /Nothing was changed[\s\S]*ends with: \| NAGI_REF=main bash/)
+  }))
+  const off = await s.boot(["--yes"], from("none", { NAGI_GITHUB: "http://127.0.0.1:1/x" }))
+  assert.equal(off.status, 1)
+  assert.match(text(off), /No connection to ask GitHub[\s\S]*nmtui/)
+  assert.ok(!asked.some(a => a.includes("archive") && a.split(" ")[0] in wrong), asked.join("\n"))
+  const gone = await s.boot(["--yes"], from("gone"))
+  assert.equal(gone.status, 1)
+  assert.match(text(gone), /There is no Nagi at .*refs\/tags\/v7\.7\.7/)
+  assert.doesNotMatch(text(gone), /NAGI_REF right/)
+  for (busy of [403, 500]) assert.match(text(await s.boot(["--yes"], from("busy"))), new RegExp(`GitHub answered ${busy}`))
+  assert.deepEqual(tree(s.base), ["app/", "app/VERSION = old\n"])
+  assert.deepEqual(s.calls().filter(changing), [])
+})
+
+test("an installation that stops, and a new release before the next try: it goes on with that one", async t => {
+  const s = machine(t)
+  s.set({ syuFails: true })
+  const r = await s.boot(["--yes"], from("r100"))
+  assert.notEqual(r.status, 0, text(r))
+  assert.equal(version(s), "1.0.0")
+  s.set({ syuFails: false })
+  const again = await s.boot(["--yes"], from("r101"))
+  assert.equal(again.status, 0, text(again))
+  assert.match(text(again), /Nagi 1\.0\.0 \(aaaaaaa\) → 1\.0\.1 \(bbbbbbb\)/)
+  assert.equal(version(s), "1.0.1")
+  assert.equal(readlinkSync(join(s.home, ".local/bin/nagi")), join(s.app, "bin/nagi"))
+  // 1.0.1 is no reason for the doctor to say anything new
+  const doctor = JSON.parse(s.run(join(s.app, "bin/nagi"), ["doctor", "--json"]).stdout).checks
+  assert.deepEqual(["source", "greeter-copy"].map(id => doctor.find(c => c.id === id)?.status), ["ok", "ok"])
+  assert.match(s.run(join(s.app, "bin/nagi"), ["--version"]).stdout, /^nagi 1\.0\.1$/m)
+})
+
+test("in a terminal the first page keeps what boot.sh said: back from main to the release", async t => {
+  const s = machine(t)
+  await s.boot(["--dry-run"], from("r100", { NAGI_REF: "ahead" }))
+  const x = s.screen(["bash", "-c", `curl -fsSL ${at}/boot.sh | bash`], { extra: { ...s.env, ...from("r100") } })
+  await x.until(() => /> Install +Details +Cancel/.test(x.screen.text), "the first page", 60000)
+  assert.match(x.screen.text, /Nagi 1\.0\.0 \(ccccccc\) → 1\.0\.0 \(aaaaaaa\)\n[\s\S]*this goes back to it\.[\s\S]*NAGI_REF=main bash/)
+  await x.press("right", "right", "enter")
+  await x.ended()
+})
+
 test("NAGI_REF chooses the branch or the tag; another system stops", async t => {
   const s = machine(t)
   exe(join(s.dir, "curl/curl"), 'printf "%s\\n" "${@: -1}" >>"$HOME/urls"; exit 6')
-  const direct = extra => s.start("bash", [join(repo, "boot.sh")], { ...s.env, NAGI_BOOT_URL: "", ...extra })
+  const direct = extra => s.start("bash", [join(repo, "boot.sh")], { ...s.env, NAGI_BOOT_URL: "", NAGI_GITHUB: "", ...extra })
   assert.match(text(await direct()), /No connection/)
+  await direct({ NAGI_REF: "main" })
   await direct({ NAGI_REF: "task/51a" })
   await direct({ NAGI_REF: "v0.9.0" })
-  assert.deepEqual(readFileSync(join(s.home, "urls"), "utf8").trim().split("\n"), ["main", "task/51a", "v0.9.0"].map(r => `https://github.com/ArturCousseau/nagi/archive/${r}.tar.gz`))
+  assert.deepEqual(readFileSync(join(s.home, "urls"), "utf8").trim().split("\n"),
+    ["releases/latest", ...["main", "task/51a", "v0.9.0"].map(r => `archive/${r}.tar.gz`)].map(p => "https://github.com/ArturCousseau/nagi/" + p))
   for (const bad of ["../../x", "-x", "a b", "a;b"]) assert.match(text(await direct({ NAGI_REF: bad })), /not a branch/)
   writeFileSync(join(s.sys, "etc/os-release"), "ID=arch\n")
   assert.match(text(await direct()), /only on CachyOS/)

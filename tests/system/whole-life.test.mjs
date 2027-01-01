@@ -32,6 +32,7 @@ test("boot.sh, install.sh, the first login, a new version, and back", { skip: !l
     if (q.url === "/boot.sh") return say(200, readFileSync(join(repo, "boot.sh")))
     if (q.url === "/api/commits/main") return say(200, main)
     if (q.url.startsWith("/api/compare/")) return say(200, JSON.stringify({ status: "ahead", ahead_by: 3 }))
+    if (q.url === "/site/releases/latest") { r.writeHead(302, { location: at + "/site/releases" }); return r.end() }
     if (q.url.startsWith("/site/archive/")) return say(200, readFileSync(main === NEW ? next + ".tar.gz" : p.file))
     say(404, "{}")
   })

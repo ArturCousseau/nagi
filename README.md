@@ -56,6 +56,9 @@ come with the installer.
 
    It shows what it found and what it will do, and changes nothing before you choose **Install**. If it stops, run the same
    command again: it goes on from there. To only look: `… | bash -s -- --dry-run`.
+
+   It installs the newest [release](https://github.com/ArturCousseau/nagi/releases), or the `main` branch while there is none.
+   For `main` itself, with what isn't released yet, end the command with `| NAGI_REF=main bash`.
 3. Restart and log in on Nagi's login screen. The first time, a window helps you choose your apps and the terminal's shell.
 
 Nagi lives in `~/.local/share/nagi/app`. `nagi doctor` tells what is missing; the installation's whole output is in
