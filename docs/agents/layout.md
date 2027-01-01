@@ -80,13 +80,13 @@ bin/                     # nagi-* (the real product); nagi-logind: Idle's logind
                          #   nagi-system.mjs: wifi, network, bluetooth, audio devices, power profile,
                          #   battery, timezone, locale, default-app (system.md)
 default/share/           # applications/nagi-settings.desktop: Nagi's own desktop entries
-dev/                     # dev tooling: bin/nagi-dev (nested, check, release build | check), bin/nagi-power-sample (battery power),
+dev/                     # dev tooling: bin/nagi-dev (nested, check, release build | check), install-screens.sh (the installer's screens with fakes), bin/nagi-power-sample (battery power),
                          #   nested/ (drop-target/: a drop target), pam/, logind/, release/files.txt (what a package holds)
 COMMIT  .gitattributes   # the release package: its commit, and what stays out of it (install.md)
 boot.sh                  # curl … | bash: downloads the newest release to ~/.local/share/nagi/app and runs install.sh (install.md)
 install.sh               # the installer (install.md); packages.txt, packages-aur.txt, packages-dev.txt (development only)
 install/                 # greeter.sh (root: the greeter under greetd), greeter-files.sh (what it copies), pam.sh (shared),
-                         #   hardware.sh (graphics cards, keyboard, space: the doctor's too), screen.sh (the installer's screens)
+                         #   hardware.sh (graphics cards, keyboard, space: the doctor's too), screen.sh (pages in bash: the installer's and, through bin/nagi-ui.sh, the day-to-day ones)
 default/greeter/         # system/: the greeter's Hyprland config and session scripts; demo/: fixture users
 dev/greetd/              # fake-greetd.mjs: greetd's IPC, no root (greeter.md)
 default/zsh/        # nagi.zsh and its prompt: what ~/.zshrc loads (nagi login-shell, system.md)
@@ -98,6 +98,7 @@ bin/nagi-packages, bin/nagi-shortcuts.mjs, bin/nagi-ui.sh  # the installers: pac
 bin/nagi-login-shell.mjs  # nagi login-shell (system.md)
 bin/nagi-welcome.mjs  # nagi welcome: the first login, the two setups in one (system.md)
 bin/nagi-setup-lib.mjs  # what the terminal setups share
+bin/nagi-look.mjs, bin/nagi-form.mjs  # the logo, keys and screen of Node's terminal commands; a form of a few fields (system.md)
 bin/nagi-steps.mjs  # the steps screen: questions in the terminal, on one screen (system.md)
 default/systemd/         # nagi-shell.service (user unit); bin/nagi-doctor: `nagi doctor`
 default/hypr/            # the Hyprland base config (hypr.md): hyprland.lua loads the rest; fallback.lua, user-template.lua

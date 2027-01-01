@@ -137,10 +137,11 @@ file dialogs' portal). A new app: check the package with `pacman -Si` / `yay -Si
 
 `bin/nagi-steps.mjs`, Node with no dependency: a set of questions in the terminal on one screen, then a summary with two buttons.
 It knows nothing of what it asks: use it for any other setup, and keep it so. What the setups do after it (installing, the lines of the
-result, Ctrl+C) is `bin/nagi-setup-lib.mjs`: `install(who, { repos, aur })`, `weigh`, `guard`, `rule`, `main`.
+result, Ctrl+C) is `bin/nagi-setup-lib.mjs`: `install(who, { repos, aur })`, `weigh`, `guard`, `rule`, `finale`, `main`. The terminal itself: `bin/nagi-look.mjs`.
 
 ```js
-import { interactive, runSteps } from "./nagi-steps.mjs"
+import { interactive } from "./nagi-look.mjs"
+import { runSteps } from "./nagi-steps.mjs"
 if (!interactive()) …                       // say so; runSteps throws
 const { status, answers } = await runSteps({
   title: ["Setup", "Shell"],                // 凪  Setup › Shell
@@ -159,6 +160,8 @@ The place in the title ("2 of 8") only with more than one step. Every field is i
 (with the reason), `last` ("None"). `options`, `answer` and `more` are called at each drawing: compute before, never run a command there. After it, `stepLines` prints the
 same lines for the result.
 
+- The logo is on the intro, the summary and the end when it fits. Over the steps only if the **tallest** of them has room for it with every
+  option (`logoOverSteps`), decided once for a window's size: it never comes and goes from a step to the next.
 - The next steps, the line and the keys are at the window's bottom, whatever its height. Too low: first the blank line over the title goes, then
   answers on one line, no next steps, no other blank lines, then the options scroll. Only changed lines are drawn (synchronized output); a resize draws all.
 - Red: `■`, a refusal's reason, a failure. The band is reverse and nothing is dimmed on it. `NO_COLOR`: no styles; `›` marks the row.
@@ -233,7 +236,7 @@ never in part (no `IgnorePkg`); yay, paru without it.
 | Step | What | Stops when |
 |---|---|---|
 | a. checks | `nagi doctor`; its `snapshots` check must be ok, or snapshots aren't possible here (no Btrfs + Limine: said, and in the list); `online`: `nmcli networking connectivity check` (`full` or `unknown`), else GitHub answers | a doctor fail (free space is one), snapshots possible but not whole, no network |
-| b. what comes | Nagi itself (below); `checkupdates` and `yay -Qua` (nothing there: "AUR: none"); central packages marked `*`, release notes for Hyprland and Quickshell; asks, default no | nothing to update (exit 0), a no, a failed check |
+| b. what comes | Nagi itself (below); `checkupdates` and `yay -Qua` (nothing there: "AUR: none"); central packages marked `*`, release notes for Hyprland and Quickshell; asks. In a terminal a page with a line for each part (`draw_rows`: System, AUR, Nagi, Snapshot, and Checks when the doctor warns), Update / What's new / Cancel: **What's new** is everything a. and b. said, with the links, to scroll. Without one: `[y/N]` | nothing to update (exit 0), a no, a failed check |
 | c. config copy | `~/.config/nagi` and the real files (no links) of `~/.config/hypr`; `heads.txt`: the commit of the Nagi repo, and of the user's dotfiles repo when `update.dotfiles` (`settings.md`) or `NAGI_DOTFILES` names one, with a warning when uncommitted (or when the folder isn't there) | |
 | d. snapshot | `nagi snapshot pre-update` | no snapshot, no update |
 | e. update | `yay -Syu` (`sudo pacman -Syu` without a helper) without questions (the options of "Installers"), with the packages the new Nagi needs; a package conflict: said, and once more with the questions | it fails (a "no" to it too) |
@@ -282,6 +285,31 @@ rollback`**: the root mounts `subvol=/@` by name and `limine-snapper-sync` resto
 `replace`; rollback needs an openSUSE layout. `/home` (the config) is not in the snapshot:
 that is what the copy is for.
 
+## The look of the terminal screens
+
+Task 59a. The installer, `nagi update`, `install`, `remove`, `snapshot <description>`, `apps setup`, `login-shell setup` and `welcome` share one
+look. From the top, all from the same column: the logo (`branding/logo.txt`), a short sentence, what there is to know, the choice, the keys
+dimmed. No box and no table with borders. One sentence a screen, plain words, no emoji.
+
+- **One module for each language**, and nothing drawn by hand in a command:
+  - `install/screen.sh` (bash): a page (`head_line`, `out`, `row`, `foot_line`), `page_ask` (buttons), `page_read` (a text that scrolls), the
+    keys. Used by `install.sh` (the console: `install.md`) and by `bin/nagi-ui.sh`.
+  - `bin/nagi-ui.sh` (bash), for the person's own terminal: `ui_header`, `ui_ask` (a page that asks), `ui_say`, `ui_phase` (a part of the work begins), `ui_end`
+    (how it ends), `ui_watch` (work before a page), and the searches.
+  - `bin/nagi-look.mjs` (Node): the logo, the text by its width, the keys, `runScreen` (a view on a screen of its own, the terminal given back
+    however it ends). Used by `nagi-steps.mjs` and `nagi-form.mjs`; what is printed: `nagi-setup-lib.mjs` (`finale`, `ending`).
+- **The logo never takes room from the rest**: when it doesn't fit with all there is to show, the line `凪  Install › Package` stands for it.
+  A page decides at each draw, so a resize swaps one for the other. The steps decide once for a window's size (below).
+- **Once for an action**: a command run by another one doesn't show it again (`NAGI_LOGO` in the environment; `nagi-update _after`; `nagi snapshot` inside the update has no terminal).
+  A search has the line alone. None in a query (`snapshot list`, `last`, `apps list`, `login-shell`, `--json`, `--help`).
+- **Nothing of the person's terminal is cleared**: pages are on the alternate screen; then the same text is printed once, above what the
+  tools say. **Without a terminal** (a pipe, a script, the tests' fakes) there is no logo, no page and no "Done": the plain text and
+  gum's questions, as before. Another command reads that output: don't change it.
+- **Colors**: the terminal's 16. Red: the logo's dot, the current item (`■`) or button (`30;41`), a failure, danger. A question that removes is
+  red, has Cancel chosen, and its buttons are neutral (a red "Cancel" misleads). `NO_COLOR`: no styles, `>` or `›` marks the button.
+- **The end** is the same for all: a line under what the tools printed, `✓ Done.`, `✗ Done, but not all of it.` or `✗ It failed.`, then the details, then
+  `nagi _hold`'s "Press any key to close.". Cancelled: 130, and the window closes at once.
+
 ## Installers
 
 Tasks 48a, 48b. `nagi install package|aur|tui|webapp`, `nagi remove package|tui|webapp|app`, `nagi update
@@ -293,15 +321,20 @@ real**, as `nagi-update`: tests and nested on the shims.
 | `bin/nagi-packages` (bash) | packages and firmware: pacman, yay / paru, fwupdmgr |
 | `bin/nagi-shortcuts.mjs` (Node) | the `.desktop` of TUIs and web apps |
 | `bin/nagi-steps.mjs` (Node) | not theirs: the steps screen of `nagi apps setup` and `nagi login-shell setup` (above) |
-| `bin/nagi-ui.sh` (bash) | the header, fzf and gum with Nagi's look; sourced, or run as `nagi-ui.sh ui_<function>` |
+| `bin/nagi-form.mjs` (Node) | the form of `install tui\|webapp` in a terminal |
+| `bin/nagi-ui.sh` (bash) | the page, fzf and gum with Nagi's look; sourced, or run as `nagi-ui.sh ui_<function>` |
 
 **The window.** `run_floating` in `bin/nagi`: the user's terminal with the app id `org.nagi.terminal`
 (`terminal_id_args`: how each known terminal takes it; an unknown one opens tiled), floating, centred,
 900×600 (`default/hypr/windows.lua`). `nagi _hold` waits for a key at the end; 130 (cancelled) closes at
 once. By command: the current terminal, no wait.
 
-**The look.** `凪  Install › Package`; ANSI colors only. Red: the `■` of the current item or field, the confirmation that
-removes (its default is "no"), a failure and an AUR package's warnings. The user's own `FZF_DEFAULT_OPTS` don't count.
+**The look.** As above. The searches keep the line `凪  Install › Package`; red there is also an AUR package's warnings. The user's
+own `FZF_DEFAULT_OPTS` don't count.
+
+**The form** (`runForm`): the fields on one screen, `✓` what was answered, `■` the one in hand, the next ones dimmed. Enter goes on, Esc goes back (in the
+first field it cancels), Ctrl+C cancels. The questions are written once (`installTui`, `installWebapp`): `formIo` asks them in the form, `plainIo` with gum
+where there is no terminal. What takes time (`form.busy`) leaves Ctrl+C alive; a program to install first has the terminal for itself (`form.outside`).
 
 **The lists** (`ui_fzf`, under `ui_pick` and `ui_choose`). The current item: `■` and a band, the terminal's text and
 background swapped (reverse): measured on Ghostty's themes, no pair of the 16 colors reads in dark and light ones alike. fzf

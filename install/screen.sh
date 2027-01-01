@@ -96,8 +96,8 @@ screen_clear() { palette_on; printf '\e[0m\e[H\e[2J'; }
 # character raises a signal (-isig wouldn't do: each `read` of bash turns isig on again).
 # ?7l: a line too long is cut, it never goes on in the next one
 screen_keys() { ((!SCREEN)) || { stty -icanon -echo intr undef quit undef susp undef min 1 time 0; printf '\e[?25l\e[?7l'; }; }
-# as the terminal was (a password, the end)
-screen_plain() { ((!SCREEN)) || { stty "$SCREEN_STTY"; printf '\e[?7h\e[?25h'; }; }
+# as the terminal was (a password, the end). Through /dev/tty: a signal can come while the input is another one's
+screen_plain() { ((!SCREEN)) || { stty "$SCREEN_STTY" 2>/dev/null </dev/tty || stty "$SCREEN_STTY" 2>/dev/null || true; printf '\e[?7h\e[?25h'; }; }
 # the same for good, its colors too. Safe to call again
 screen_close() { screen_plain; palette_off; SCREEN=0; }
 
@@ -159,6 +159,18 @@ wrapped() {
     line+=${line:+ }$w
   done
   [[ -z $line ]] || "$to" "$indent$(styled "$mark$line")"
+}
+
+# fitted <line>: as it is when there is room for it, else in lines under its own indent
+fitted() {
+  # (no subshell for a line that fits: a text has hundreds)
+  local w=$((SCREEN_COLUMNS - MARGIN - 2)) spaces=${1%%[! ]*}
+  ((w <= 76)) || w=76
+  ((w >= 10)) || w=10
+  if [[ $1 != *$'\e['* ]] && ((${#1} > w)); then wrapped ${#spaces} "$1"
+  elif [[ $1 == [$'\x01\x02\x03']* ]]; then out "$(styled "$1")"
+  else out "$1"
+  fi
 }
 
 # row <label> <text> [columns of the label]: the label dimmed, the text beside it
@@ -336,6 +348,7 @@ buttons_line() {
 # Esc and Ctrl+C: CHOICE is "". The draw function fills HEAD and BODY, and FOOT with a question
 CHOICE=""
 PAGE_ESC=cancel  # what Esc does, as the keys' line says it
+PAGE_YES_NO=0    # 1: y is the first button, n is Esc
 page_ask() {
   local draw=$1 at=$2 n keys
   shift 2
@@ -367,6 +380,7 @@ page_ask() {
       left | h) at=$(((at + n - 1) % n)) ;;
       right | tab | l) at=$(((at + 1) % n)) ;;
       enter) CHOICE=${*:at+1:1}; return 0 ;;
+      y | n) if ((PAGE_YES_NO)); then if [[ $KEY == y ]]; then CHOICE=$1; else CHOICE=""; fi; return 0; fi ;;
       esc | ctrl+c | q) CHOICE=""; return 0 ;;
     esac
     if ((KEYS_GONE)); then CHOICE=""; return 0; fi
@@ -392,15 +406,21 @@ page_scroll() {
 
 # page_read <title> <line…>: a text to scroll, without the logo: it is all text. Esc or Enter goes back
 page_read() {
-  local l SCREEN_MARGIN=2 HAS_LOGO=0 PAGE_TEXT=1 SHORT_TITLE="$SHORT_TITLE  $1"
+  # the lines are worked out again only for another width
+  local l at="" SCREEN_MARGIN=2 HAS_LOGO=0 PAGE_TEXT=1 SHORT_TITLE="$SHORT_TITLE  $1"
   shift
+  local -a kept=()
   PAGE_TOP=0
   screen_keys
   screen_clear
   while :; do
     screen_size
     page_new
-    for l in "$@"; do out "$(styled "$(cut_to "$l" $((SCREEN_COLUMNS - 4)))")"; done
+    if [[ $at != "$SCREEN_COLUMNS" ]]; then
+      for l in "$@"; do fitted "$l"; done
+      at=$SCREEN_COLUMNS kept=("${BODY[@]}")
+    fi
+    BODY=("${kept[@]}")
     foot_line "$(style dim "esc back")"
     frame_draw
     if ((PAGE_MAX)); then page_keys "$KEY_UPDOWN scroll · esc back     $((PAGE_FROM + 1))-$PAGE_TO of ${#BODY[@]}"; fi

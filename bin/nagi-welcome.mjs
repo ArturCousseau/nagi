@@ -13,8 +13,9 @@ import path from "node:path"
 import { execFile, spawn, spawnSync } from "node:child_process"
 import * as apps from "./nagi-apps.mjs"
 import * as shell from "./nagi-login-shell.mjs"
-import { BOLD, DIM, interactive, pad, runSteps, width } from "./nagi-steps.mjs"
-import { CANCELLED, GONE, ROOT, Stop, count, guard, install, main, read, rule, say, show, title } from "./nagi-setup-lib.mjs"
+import { BOLD, DIM, interactive, pad, width } from "./nagi-look.mjs"
+import { runSteps } from "./nagi-steps.mjs"
+import { CANCELLED, GONE, ROOT, Stop, count, ending, finale, guard, install, main, read, rule, say, show, title } from "./nagi-setup-lib.mjs"
 
 const STATE = process.env.NAGI_STATE_DIR || path.join(process.env.XDG_STATE_HOME || path.join(process.env.HOME || "", ".local/state"), "nagi")
 const MARK = path.join(STATE, "first-login")
@@ -63,22 +64,28 @@ const keyOf = id => (/^Opens with (.*)$/m.exec(read(NAGI, ["keys", "opens", id])
 
 function apply(world, answers) {
   const p = plan(world, answers), words = apps.inWords(world.steps, answers)
+  const some = p.todo.repos.length + p.todo.aur.length, tools = some > 0 || !!p.shell.shell
   say("")
-  title(TITLE)
-  say("")
-  const got = install("nagi welcome", p.todo), some = p.todo.repos.length + p.todo.aur.length
+  if (tools) {
+    title(TITLE)
+    say("")
+  }
+  const got = install("nagi welcome", p.todo)
   const a = apps.settle(world.apps, p.apps, answers, words, got)
   const s = shell.settle(world.shell, p.shell, answers, words.shell, got, some > 0)
-  if (some || p.shell.shell) rule()
-  apps.results([...a.rows, s.row], [...a.notes, ...s.notes])
-  if (s.line) shell.showLine(world.shell)
+  if (tools) rule()
   const failed = a.failed || s.failed
-  if (failed) {
-    say("")
-    show([["  Try again: nagi welcome"]])
-    if (got.log) show([["  Log: " + got.log, DIM]])
-  }
-  toStart()
+  finale(TITLE, tools, () => {
+    ending(!failed)
+    apps.results([...a.rows, s.row], [...a.notes, ...s.notes])
+    if (s.line) shell.showLine(world.shell)
+    if (failed) {
+      say("")
+      show([["  Try again: nagi welcome"]])
+      if (got.log) show([["  Log: " + got.log, DIM]])
+    }
+    toStart()
+  })
   return failed ? 1 : 0
 }
 

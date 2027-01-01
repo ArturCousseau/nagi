@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # The terminal look of Nagi's installers (nagi-packages, nagi-shortcuts.mjs, nagi-update):
-# the one-line header, the search (fzf) and the questions (gum). Sourced by the bash ones; the
-# Node one runs it: nagi-ui.sh <function> <args…>. docs/agents/system.md, "Installers".
+# the logo or the one-line header, the page that asks (install/screen.sh draws it), the search (fzf)
+# and the small questions (gum). Sourced by the bash ones; the Node one runs it: nagi-ui.sh <function>
+# <args…>. docs/agents/system.md, "Installers" and "The look of the terminal screens".
 #
-# Only the terminal's own ANSI colors. Red is the current item or field (■), the confirmation that
-# removes, a failure and what an AUR package warns of: nothing else.
+# Only the terminal's own ANSI colors. Red is the logo's dot, the current item, field (■) or button, the
+# question that removes, a failure and what an AUR package warns of: nothing else.
 # (gum's own help line has a fixed gray: off)
 #
 # A question that is cancelled (Esc, Ctrl+C, a "No") ends with 130: `nagi _hold` closes the
@@ -13,8 +14,23 @@
 UI_CANCELLED=130
 UI_SELF=$(readlink -f "${BASH_SOURCE[0]}")
 
+# shellcheck source=install/screen.sh
+. "${UI_SELF%/*}/../install/screen.sh"
+# in the person's own terminal: everything from column 2, the arrows drawn, and the colors are theirs
+# (a Linux console's too)
+SCREEN_MARGIN=2 KEY_SIDES="←→" KEY_UPDOWN="↑↓"
+palette_on() { :; }
+# SCREEN: what is printed goes to a terminal. Without one the text is the plain one, for a pipe or a script
+[[ ! -t 1 ]] || SCREEN=1
+
+# UI_OPENED: the logo, or the line in its place, is there already. NAGI_LOGO, for the commands this one runs: the
+# action has it, they don't repeat it. UI_PAGE: a page is open, on a screen of its own. UI_HIDDEN: what is
+# printed is being kept for later (ui_watch)
+UI_OPENED=0 UI_PAGE=0 UI_HIDDEN=0 UI_FILE="" UI_PHRASE=""
+UI_FRESH=0    # 1: a blank line is the last thing printed
+
 ui_style() { # ui_style <SGR> <text>: styled when stdout is a terminal
-  if [[ -t 1 && -z ${NO_COLOR:-} ]]; then printf '\e[%sm%s\e[0m' "$1" "$2"; else printf '%s' "$2"; fi
+  if ((SCREEN && !UI_HIDDEN)) && [[ -z ${NO_COLOR:-} ]]; then printf '\e[%sm%s\e[0m' "$1" "$2"; else printf '%s' "$2"; fi
 }
 ui_bold() { ui_style 1 "$*"; }
 ui_dim() { ui_style 2 "$*"; }
@@ -27,7 +43,174 @@ ui_title() { # Install Package → "凪  Install › Package"
   printf '%s' "$out"
 }
 
-ui_header() { printf '%s\n\n' "$(ui_bold "$(ui_title "$@")")"; }
+# can a page be drawn and answered?
+ui_live() { [[ -t 0 && -t 1 && ${TERM:-dumb} != dumb ]]; }
+
+# ui_header <word…>: what this action is. In a terminal the logo comes with the first thing said (ui_open): a
+# search opens before it, with the title alone
+ui_header() {
+  SHORT_TITLE=$(ui_title "$@")
+  ((SCREEN)) || printf '%s\n\n' "$SHORT_TITLE"
+}
+
+# the logo once for the whole action; the line with the title when the window has no room for it, or when the
+# command that runs this one showed it. Nothing of what was in the terminal is cleared
+ui_open() {
+  ((SCREEN && !UI_OPENED && !UI_HIDDEN)) || return 0
+  UI_OPENED=1
+  screen_size
+  page_new
+  [[ -z ${1:-} ]] || head_line "$1"
+  ui_print 6
+}
+
+# the page as it is now, once, where the cursor is. ui_print [lines that come after it]
+ui_print() {
+  local i HAS_LOGO=$HAS_LOGO
+  [[ -z ${NAGI_LOGO:-} ]] || HAS_LOGO=0
+  UI_OPENED=1
+  for ((i = 0; i < ${1:-0}; i++)); do foot_line; done
+  logo_fits $((${#HEAD[@]} + 1 + ${#BODY[@]} + 1 + ${#FOOT[@]})) || HAS_LOGO=0
+  FOOT=()
+  frame_print
+  UI_FRESH=$((${#BODY[@]} == 0))
+  export NAGI_LOGO=1
+}
+
+# ui_say <line>: with the margin of everything else. A line that has some of its own keeps what is over 2
+ui_say() {
+  if ((!SCREEN || UI_HIDDEN)); then printf '%s\n' "$*"; return 0; fi
+  ui_open
+  local l
+  while IFS= read -r l; do
+    l=${l#  }
+    UI_FRESH=0
+    printf '%s\n' "${l:+  $l}"
+  done <<<"$*"
+}
+# the same for what comes on stdin
+ui_lines() { local l; while IFS= read -r l; do ui_say "$l"; done; }
+
+# ui_phase <sentence>: a part of the work begins, its tools print below
+ui_phase() {
+  if ((!SCREEN)); then printf '\n── %s\n' "$1"; return 0; fi
+  if ((UI_HIDDEN)); then printf '\n── %s\n' "$1"; ui_watching "$1"; return 0; fi
+  ui_open
+  ((UI_FRESH)) || echo
+  printf '  %s\n\n' "$(ui_bold "$1")"
+  UI_FRESH=1
+}
+
+# ui_end <ok|failed> [what happened]: how every action ends, in a terminal; what was done goes below. --tools first:
+# a line between it and what the tools printed
+ui_end() {
+  local tools=0 rule
+  if [[ $1 == --tools ]]; then tools=1; shift; fi
+  ((SCREEN)) || return 0
+  ui_open
+  ((UI_FRESH)) || echo
+  UI_FRESH=0
+  if ((tools)); then
+    screen_size
+    printf -v rule '%*s' $((SCREEN_COLUMNS > 5 ? SCREEN_COLUMNS - 4 : 1)) ''
+    printf '  %s\n\n' "$(ui_dim "${rule// /─}")"
+  fi
+  if [[ $1 == ok ]]; then printf '  %s\n' "$(ui_bold "✓ ${2:-Done.}")"; else printf '  %s\n' "$(ui_red "✗ ${2:-It failed.}")"; fi
+}
+
+# ------------------------------------------------------------------ the page that asks
+
+# a screen of its own, so that what was in the terminal is there afterwards
+ui_page() {
+  ((!UI_PAGE)) || return 0
+  UI_PAGE=1 SCREEN_STTY=$(stty -g)
+  printf '\e[?1049h\e[H\e[2J'
+}
+# the way back, from wherever it is left: for the EXIT trap too
+ui_close() {
+  ui_unhide
+  ((UI_PAGE)) || return 0
+  UI_PAGE=0
+  screen_plain
+  printf '\e[?1049l'
+}
+
+ui_draw_ask() {
+  local l
+  head_line "$UI_PHRASE"
+  for l in "${UI_LINES[@]}"; do fitted "${l#  }"; done
+  [[ -z $UI_QUESTION ]] || if ((BUTTONS_PLAIN)); then wrapped 0 $'\x03'"$UI_QUESTION" foot_line; else wrapped 0 $'\x02'"$UI_QUESTION" foot_line; fi
+}
+
+# ui_ask [--danger] <sentence> <function that prints what will happen> <question> <yes>: 0 on a yes. In a terminal
+# a page, then the same text stays above what the tools print; else as it always was: the text and gum's question.
+# --danger: a red question, "Cancel" is chosen and no button is red (a red "Cancel" misleads).
+# NAGI_SAID: a line from the command that runs this one, which the page would cover
+ui_ask() {
+  local BUTTONS_PLAIN=0 PAGE_YES_NO=1 first=0 UI_PHRASE UI_QUESTION HAS_LOGO=$HAS_LOGO
+  local -a UI_LINES flag=()
+  if [[ $1 == --danger ]]; then BUTTONS_PLAIN=1 first=1 flag=(--danger); shift; fi
+  UI_PHRASE=$1 UI_QUESTION=$3
+  mapfile -t UI_LINES < <("$2")
+  if ! ui_live; then
+    printf '%s\n' "${UI_LINES[@]}" ""
+    ui_confirm "${flag[@]}" "$3" "$4"
+    return
+  fi
+  [[ -z ${NAGI_SAID:-} ]] || UI_LINES=("$NAGI_SAID" "" "${UI_LINES[@]}")
+  [[ -z ${NAGI_LOGO:-} ]] || HAS_LOGO=0
+  ui_page
+  page_ask ui_draw_ask "$first" "$4" Cancel
+  ui_close
+  [[ $CHOICE == "$4" ]] || return "$UI_CANCELLED"
+  screen_size
+  page_new
+  UI_QUESTION=""
+  case $4 in Install) UI_PHRASE="Installing." ;; Remove) UI_PHRASE="Removing." ;; Update) UI_PHRASE="Updating." ;; esac
+  ui_draw_ask
+  ui_print
+}
+
+# the same from Node, with the lines: ui_ask_lines [--danger] <title> <sentence> <question> <yes> <line…>
+ui_ask_lines() {
+  local -a flag=() given
+  if [[ $1 == --danger ]]; then flag=(--danger); shift; fi
+  SHORT_TITLE=$1
+  given=("${@:5}")
+  given_lines() { printf '%s\n' "${given[@]}"; }
+  trap ui_close EXIT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+  ui_ask "${flag[@]}" "$2" given_lines "$3" "$4"
+}
+
+# ------------------------------------------------------------------ work before a page
+
+# ui_watch <sentence>: from here what is printed goes to a file, and the page says what is being looked at, until
+# ui_unhide. The file is UI_FILE: the caller shows it, and deletes it
+ui_watch() {
+  UI_PHRASE=$1 UI_FILE=$(mktemp)
+  ui_page
+  printf '\e[?25l'
+  exec 5>&1 6>&2 >"$UI_FILE" 2>&1
+  UI_HIDDEN=1
+  ui_watching ""
+}
+ui_watching() {
+  local HAS_LOGO=$HAS_LOGO
+  [[ -z ${NAGI_LOGO:-} ]] || HAS_LOGO=0
+  screen_size
+  page_new
+  head_line "$UI_PHRASE"
+  out "$(style dim "$1")"
+  frame_draw >&5
+}
+ui_unhide() {
+  ((UI_HIDDEN)) || return 0
+  exec >&5 2>&6 5>&- 6>&-
+  UI_HIDDEN=0
+  printf '\e[?25h'
+}
 
 ui_need() {
   local t
@@ -166,10 +349,11 @@ ui_confirm() {
   local danger=0 status=0
   if [[ $1 == --danger ]]; then danger=1; shift; fi
   ui_need gum || return 1
-  local -a look=(--prompt.foreground= --selected.foreground=0 --selected.background=7
+  local -a look=(--prompt.foreground= --selected.foreground=0 --selected.background=1
     --unselected.foreground= --unselected.background= --default=true)
   ((!danger)) || look=(--prompt.foreground=1 --selected.foreground=0 --selected.background=7
     --unselected.foreground= --unselected.background= --default=false)
+  ((!UI_OPENED)) || look+=(--padding="0 2")
   gum confirm --no-show-help "${look[@]}" --affirmative="$2" --negative="${3:-Cancel}" -- "$1" || status=$?
   ((status == 0)) || return "$UI_CANCELLED"
 }
@@ -193,6 +377,6 @@ ui_choose() {
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
-  [[ ${1:-} =~ ^ui_[a-z]+$ ]] || { echo "usage: nagi-ui.sh ui_<function> [args…]" >&2; exit 1; }
+  [[ ${1:-} =~ ^ui_[a-z_]+$ ]] || { echo "usage: nagi-ui.sh ui_<function> [args…]" >&2; exit 1; }
   "$@"
 fi

@@ -95,7 +95,7 @@ export async function go(s, given, { rows = 30, columns = 110, extra } = {}) {
   await m.until(() => screen.frames > 0, "the first screen")
   for (const answer of given) {
     seen.push(screen.text)
-    const summary = /Summary$/.test(screen.line(1))
+    const summary = screen.lines.some(l => /^  .*\S +Summary$/.test(l))
     if (answer === "cancel") { m.send("\x03"); break }
     if (answer === "back") await m.step("esc")
     else if (summary) {

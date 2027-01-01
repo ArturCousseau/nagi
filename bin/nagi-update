@@ -56,18 +56,21 @@ HANDOFF=$STATE_DIR/nagi-update
 NAGI_RECORD=$STATE_DIR/last-nagi-update.json
 
 SNAPSHOT="" COPY="" STEP="" DONE=0
+# the person's action has begun (after its arguments were understood)
+ACTION=""
 # SNAPSHOTS: they are possible here. NEW_SHA: the version of Nagi to go to, "" for none.
 # SWAPPED: Nagi's folder is the new one
 SNAPSHOTS=1 NEW_SHA="" OLD_SHA="" NAGI_CHANGE="" SWAPPED=0 REPO_UPDATES="" AUR_UPDATES="" SYSTEM=0
 
-say() { echo "$*"; }
-head_() { printf '\n── %s\n' "$*"; }
-warn() { echo "warn: $*" >&2; }
-die() { echo "nagi-update: $*" >&2; exit 1; }
+say() { ui_say "$*"; }
+head_() { ui_phase "$*"; }
+warn() { echo "$( ((!SCREEN || UI_HIDDEN)) || printf "  " )warn: $*" >&2; }
+die() { echo "$( ((!SCREEN)) || printf "  " )nagi-update: $*" >&2; exit 1; }
 
 # yes only on a y; no input is a no
 confirm() {
   local answer=""
+  if ((SCREEN)); then ui_open; printf '  '; fi
   printf '%s [y/N] ' "$1"
   read -r answer || true
   [[ -t 0 ]] || echo
@@ -103,12 +106,23 @@ on_exit() {
   local status=$?
   # a version of Nagi downloaded and not used
   boot_clean
+  # stopped while it looked: what it had found, with the reason in the last line
+  local looking=$UI_HIDDEN
+  ui_close
+  if ((looking && status && status != 130)); then ui_lines <"$UI_FILE"; fi
+  [[ -z $UI_FILE ]] || rm -f "$UI_FILE"
+  if ((status && !DONE && status != 130 && SCREEN)) && [[ -z $STEP && -n $ACTION ]]; then ui_end failed "Nothing was updated."; fi
   if ((!DONE)) && [[ -n $STEP ]]; then
-    {
-      echo
-      echo "nagi-update: stopped at: $STEP"
+    if ((SCREEN)); then
+      ui_end --tools failed "Stopped at: $STEP"
       way_back
-    } >&2
+    else
+      {
+        echo
+        echo "nagi-update: stopped at: $STEP"
+        way_back
+      } >&2
+    fi
   fi
   # stopped with Ctrl+C after the snapshot: not a plain "cancelled" (130), whose window closes
   # at once, with the way back in it
@@ -175,12 +189,12 @@ mirrors_hint() { say "If a download failed, newer mirrors may help: sudo cachyos
 doctor_report() { # prints what isn't ok; the JSON stays in DOCTOR
   DOCTOR=$("$NAGI" doctor --json) || true
   jq -e .checks >/dev/null 2>&1 <<<"$DOCTOR" || die "nagi doctor gave no answer"
-  jq -r '.checks[] | select(.status != "ok") | "  \(.status)  \(.text)" + (if .fix == "" then "" else "\n        fix: \(.fix)" end)' <<<"$DOCTOR"
-  jq -r '"nagi doctor: \(.fail) fail, \(.warn) warn"' <<<"$DOCTOR"
+  jq -r '.checks[] | select(.status != "ok") | "  \(.status)  \(.text)" + (if .fix == "" then "" else "\n        fix: \(.fix)" end)' <<<"$DOCTOR" | ui_lines
+  jq -r '"nagi doctor: \(.fail) fail, \(.warn) warn"' <<<"$DOCTOR" | ui_lines
 }
 
 prechecks() {
-  head_ "checks"
+  head_ "Checking this machine..."
   doctor_report
   jq -e '.fail == 0' >/dev/null <<<"$DOCTOR" || die "fix what nagi doctor fails on first"
   # only a warn for the doctor; here, where there can be a way back, there is no update without it
@@ -273,7 +287,7 @@ prune_copies() {
 }
 
 save_config() {
-  head_ "config copy"
+  head_ "Saving a copy of your config."
   local stamp n=2 file
   stamp=$(date +%Y-%m-%d-%H%M)
   COPY="$STATE_DIR/updates/$stamp"
@@ -424,7 +438,7 @@ show_nagi() {
 NEW_PACKAGES=()
 download_nagi() {
   NEW_PACKAGES=()
-  head_ "download Nagi"
+  head_ "Getting the new Nagi."
   if ((DRY)); then say "would run: download Nagi ${NEW_SHA:0:7} and check it"; return 0; fi
   if ! boot_download "$NEW_SHA" "$(dirname "$APP")"; then warn "${BOOT_WHY[0]}"; boot_clean; NAGI_NEW=""; return 1; fi
   # the very commit that was asked for, able to finish the update by itself (it does the rest)
@@ -448,7 +462,7 @@ download_nagi() {
 # format's: a version that can't read this one's is not swapped in.
 swap_nagi() {
   local name version
-  head_ "Nagi"
+  head_ "Putting the new Nagi in place."
   if ((DRY)); then say "would run: put it in $APP (the one there goes to $APP.previous), then what it brings"; return 0; fi
   mkdir -p "$STATE_DIR"
   {
@@ -523,11 +537,16 @@ revert_nagi() {
 undo_nagi() {
   local copy="" was now
   ui_header Update Nagi
+  ACTION=undo
   [[ -d $APP.previous && -x $APP.previous/bin/nagi ]] || die "there is no version before this one ($(tilde "$APP.previous"))"
   was=$(version_of "$APP") now=$(version_of "$APP.previous")
-  say "Nagi:  $was → $now"
-  say ""
-  confirm "Change to that version and restart the shell?" || { say "Nothing was changed."; exit 0; }
+  undo_will() { echo "Nagi:  $was → $now"; }
+  if ui_live; then ui_ask "Ready to go back." undo_will "Change to that version and restart the shell?" Change || leave
+  else
+    undo_will
+    say ""
+    confirm "Change to that version and restart the shell?" || { say "Nothing was changed."; exit 0; }
+  fi
   if ((DRY)); then say "would run: swap $APP and $APP.previous, nagi shell restart"; exit 0; fi
   # the copy of the update between these two versions
   copy=$(jq -r --arg a "$(nagi_commit "$APP" || true)" --arg b "$(nagi_commit "$APP.previous" || true)" \
@@ -544,6 +563,7 @@ undo_nagi() {
       exit 1
     fi
   fi
+  ui_end --tools ok
   say ""
   say "Nagi is now $now. To change again: nagi update nagi --undo"
   if [[ -n $copy && -d $copy ]]; then
@@ -563,7 +583,7 @@ greeter_step() {
   recorded=$(sed -n 's/^files //p' "$version")
   now=$(greeter_hash "$NAGI_PATH")
   [[ $recorded != "$now" ]] || return 0
-  head_ "greeter"
+  head_ "The login screen is a copy of its own."
   say "The greeter's installed copy differs from the repo. To bring it up to date:"
   say "  sudo $NAGI_PATH/install/greeter.sh --from-update"
   if confirm "Run it now?"; then
@@ -607,7 +627,7 @@ migrate_keys() {
 }
 
 smoke_test() {
-  head_ "smoke test"
+  head_ "Checking that it all still works."
   RESTARTED=false REBOOT=false
   SMOKE_DOCTOR=ok SMOKE_HYPR=ok SMOKE_SHELL=ok
   shell_unit
@@ -680,6 +700,76 @@ record() {
   mv "$STATE_DIR/last-update.json.tmp" "$STATE_DIR/last-update.json"
 }
 
+# ------------------------------------------------------------------ the page before it starts
+
+# given up, nothing changed. In a window of its own it closes at once
+leave() {
+  say "Nothing was changed."
+  DONE=1
+  [[ -z ${NAGI_HELD:-} ]] || exit "$UI_CANCELLED"
+  exit 0
+}
+
+# what there is to download, from the lists checkupdates just got; nothing when pacman can't tell
+download_size() {
+  local db=${CHECKUPDATES_DB:-${TMPDIR:-/tmp}/checkup-db-$UID} size
+  [[ -d $db/sync ]] || return 0
+  size=$(LC_ALL=C pacman -Su --dbpath "$db" --print-format '%s' --noconfirm </dev/null 2>/dev/null | awk '/^[0-9]+$/ { n += $1 } END { printf "%d", n }')
+  ((${size:-0} > 0)) || return 0
+  numfmt --to=iec-i --suffix=B --format='%.0f' "$size" | sed -E 's/([0-9])([A-Z])/, \1 \2/'
+}
+
+count() { if (($1 == 1)); then echo "1 $2"; else echo "$1 $2s"; fi; }
+
+# ROWS: a line for each part. "label|text"
+ROWS=()
+make_rows() {
+  local n size
+  ROWS=()
+  if [[ $MODE == all ]]; then
+    n=$(grep -c . <<<"$REPO_UPDATES" || true)
+    size=$(download_size)
+    ROWS+=("System|$(if ((n)); then echo "$(count "$n" package)${size:+, ${size#, } to download}"; else echo "up to date"; fi)")
+    n=$(grep -c . <<<"$AUR_UPDATES" || true)
+    ROWS+=("AUR|$(if [[ -z $HELPER ]]; then echo "not checked, it needs yay or paru"; elif ((n)); then count "$n" package; else echo "up to date"; fi)")
+  fi
+  ROWS+=("Nagi|$NAGI_ROW")
+  if [[ -n $NEW_SHA$REPO_UPDATES$AUR_UPDATES ]]; then
+    ROWS+=("Snapshot|$(if ((SNAPSHOTS)); then echo "made first, so you can go back"; else echo "none here (it needs Btrfs and Limine): no way back"; fi)")
+  fi
+  n=$(jq -r .warn <<<"$DOCTOR")
+  ((!n)) || ROWS+=("Checks|$(count "$n" warning)")
+  ((!DRY)) || ROWS+=("Dry run|nothing will be changed")
+}
+
+draw_rows() {
+  local r
+  head_line "$UI_PHRASE"
+  for r in "${ROWS[@]}"; do row "${r%%|*}" "${r#*|}" 11; done
+}
+draw_ready() { draw_rows; wrapped 0 $'\x02Continue with the update?' foot_line; }
+
+# the same question of `confirm`, as a page; What's new has all that was found, and its links
+ask_update() {
+  local -a news
+  local first=0
+  PAGE_YES_NO=1 UI_PHRASE="Ready to update."
+  mapfile -t news <"$UI_FILE"
+  while :; do
+    page_ask draw_ready "$first" Update "What's new" Cancel
+    [[ $CHOICE == "What's new" ]] || break
+    page_read "What's new" "${news[@]}"
+    first=1
+  done
+  ui_close
+  [[ $CHOICE == Update ]] || return 1
+  UI_PHRASE="Updating."
+  page_new
+  screen_size
+  draw_rows
+  ui_print
+}
+
 # ------------------------------------------------------------------ run
 
 # the packages are there, and Nagi's folder: what is left, by the version that is in use from now on
@@ -687,7 +777,7 @@ finish() {
   REVERTED=0 UNIT_BEFORE="" GREETER=""
   if ((SWAPPED)); then
     STEP="what the new Nagi brings"
-    head_ "Nagi $NAGI_CHANGE"
+    head_ "Nagi $NAGI_CHANGE: what it brings."
     # its installer does only what this version has and the one before didn't
     if ! "$NAGI_PATH/install.sh" --update="$APP.previous"; then
       revert_nagi "The new version could not be put in place."
@@ -716,7 +806,7 @@ finish() {
     exit 1
   fi
   DONE=1
-  head_ "done"
+  if ((SCREEN)); then ui_end --tools ok; say; else head_ "done"; fi
   if ((DRY)); then
     say "dry run: nothing was changed"
     return
@@ -760,10 +850,13 @@ if [[ $MODE == undo ]]; then
   exit 0
 fi
 if [[ $MODE != after ]] && [[ $KIND == app ]] && unfinished; then
+  ui_header Update Nagi
   say "The last update of Nagi was cut before its end. Finishing it; then run this again for what is new."
   MODE=after
 fi
 if [[ $MODE == after ]]; then
+  # the one before this showed the logo
+  [[ ${1:-} != _after ]] || UI_OPENED=1
   [[ -f $HANDOFF ]] || die "there is no update of Nagi to finish"
   read_handoff
   SWAPPED=1
@@ -772,17 +865,27 @@ if [[ $MODE == after ]]; then
 fi
 
 if [[ $MODE == nagi ]]; then ui_header Update Nagi; else ui_header Update System; fi
+ACTION=update
+if ui_live; then
+  SHORT_TITLE="凪  Update"
+  ui_watch "Looking for what is new."
+fi
 ((!DRY)) || say "NAGI_DRY_RUN=1: nothing will be changed"
 
 prechecks
-head_ "updates"
+head_ "Asking for updates..."
+NAGI_ROW="up to date"
 if [[ $KIND != app ]]; then
   say "$(not_updated_here "$KIND")"
+  NAGI_ROW=$(not_updated_here "$KIND")
+  NAGI_ROW=${NAGI_ROW#Nagi }
 elif ! look_for_nagi; then
   [[ $MODE == all ]] || die "$NAGI_WHY. Nagi is as it was"
   say "Nagi: not checked, $NAGI_WHY. Only the system is updated"
+  NAGI_ROW="not checked, $NAGI_WHY"
 elif [[ -n $NEW_SHA ]]; then
   show_nagi
+  NAGI_ROW=$NAGI_CHANGE
 else
   say "Nagi: up to date"
 fi
@@ -790,6 +893,14 @@ fi
 if [[ -z $NEW_SHA$REPO_UPDATES$AUR_UPDATES ]]; then
   migrate_keys
   say "Nothing to update."
+  if ((UI_PAGE)); then
+    ui_close
+    make_rows
+    UI_PHRASE="Nothing to update."
+    page_new
+    draw_rows
+    ui_print
+  fi
   exit 0
 fi
 say ""
@@ -797,7 +908,13 @@ say ""
 if ((!SNAPSHOTS)); then
   say "No snapshots here (they need Btrfs and Limine): if an update of the system goes wrong, there is no way back to it."
 fi
-confirm "Continue with the update?" || { say "Nothing was changed."; exit 0; }
+if ((UI_PAGE)); then
+  make_rows
+  ui_unhide
+  ask_update || leave
+else
+  confirm "Continue with the update?" || { say "Nothing was changed."; exit 0; }
+fi
 BEFORE=$(central_versions)
 if [[ -n $NEW_SHA ]] && ! download_nagi; then
   NEW_SHA=""
@@ -807,7 +924,7 @@ fi
 [[ -z $REPO_UPDATES$AUR_UPDATES ]] || SYSTEM=1
 save_config
 
-head_ "snapshot"
+head_ "Making a snapshot to go back to."
 if ((!SNAPSHOTS)); then
   say "none: not possible here"
 elif ((DRY)); then
@@ -820,7 +937,7 @@ fi
 if ((SYSTEM)) || { [[ $MODE == all ]] && ((${#NEW_PACKAGES[@]})); }; then
   SYSTEM=1
   STEP="${PACMAN[*]} -Syu"
-  head_ "$STEP"
+  head_ "Updating the system: $STEP"
   if ! upgrade "${NEW_PACKAGES[@]}"; then
     mirrors_hint
     exit 1
@@ -828,7 +945,7 @@ if ((SYSTEM)) || { [[ $MODE == all ]] && ((${#NEW_PACKAGES[@]})); }; then
 elif ((${#NEW_PACKAGES[@]})); then
   # with the package lists there are, never -Sy alone: when they are too old, the whole system has to come along
   STEP="the packages the new Nagi needs"
-  head_ "$STEP"
+  head_ "Getting what the new Nagi needs."
   if ! sudo pacman -S --needed --noconfirm -- "${NEW_PACKAGES[@]}"; then
     say "They may need newer package lists: nagi update brings them, with the whole system." >&2
     exit 1

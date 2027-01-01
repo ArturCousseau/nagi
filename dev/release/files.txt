@@ -26,11 +26,13 @@ bin/nagi-capture.mjs
 bin/nagi-clipboard.mjs
 bin/nagi-doctor
 bin/nagi-extra-applets.mjs
+bin/nagi-form.mjs
 bin/nagi-keys.mjs
 bin/nagi-launcher-run
 bin/nagi-launcher.mjs
 bin/nagi-login-shell.mjs
 bin/nagi-logind
+bin/nagi-look.mjs
 bin/nagi-monitor.mjs
 bin/nagi-packages
 bin/nagi-settings.mjs

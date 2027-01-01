@@ -1112,6 +1112,21 @@ cmd_snapshot() {
     echo "nagi: would run: sudo ${cmd[*]@Q}"
     return 0
   fi
+  # somebody is there to read: the logo and a sentence. Without a terminal, only the number (nagi-update reads it)
+  if ((!json)) && [[ -t 1 ]]; then
+    . "$NAGI_PATH/bin/nagi-ui.sh"
+    ui_header Snapshot
+    ui_open "Making a snapshot of the system."
+    # what goes wrong ends as in every other action
+    die() { ui_end failed "${*#snapshot: }"; exit 1; }
+    snapshot_ready
+    n=$(as_root "${cmd[@]}") || die "snapper could not create it"
+    [[ $n =~ ^[0-9]+$ ]] || die "snapper gave no number: $n"
+    ui_end ok
+    echo
+    ui_say "Snapshot number $n, “${desc#nagi: }”."
+    return 0
+  fi
   snapshot_ready
   n=$(as_root "${cmd[@]}") || die "snapshot: snapper could not create it"
   [[ $n =~ ^[0-9]+$ ]] || die "snapshot: snapper gave no number: $n"
@@ -2286,9 +2301,7 @@ run_floating() { TERMINAL_APP_ID=org.nagi.terminal run_in_terminal "$@"; }
 # in a terminal window: the command, then the window waits for a key. Cancelled (130): it
 # closes at once
 hold() {
-  local status=0 margin=''
-  # in line with what the window shows: the setups' text has a margin of 2
-  case ${1##*/} in nagi-apps.mjs | nagi-login-shell.mjs | nagi-welcome.mjs) margin='  ' ;; esac
+  local status=0
   trap : INT
   # NAGI_HELD: this window waits for a key; what asked for one itself ends with 130
   NAGI_HELD=1 "$@" || status=$?
@@ -2296,7 +2309,8 @@ hold() {
   echo
   # keys typed while it ran don't count
   while read -rsn1 -t 0.01 _; do :; done
-  printf '%sPress any key to close.' "$margin"
+  # in line with what the window shows
+  printf '  Press any key to close.'
   read -rsn1 _ || true
   return "$status"
 }

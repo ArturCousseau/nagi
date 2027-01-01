@@ -1,9 +1,10 @@
 // A program in a terminal, for tests: what it shows is read, not only what it returns. A pty
 // (tests/in-pty.py) and the little of a terminal that Nagi's screens use: the cursor, the two screens,
 // clearing, the styles, the width of 凪.
+import { readFileSync } from "node:fs"
 import { execFileSync, spawn } from "node:child_process"
 import { fileURLToPath } from "node:url"
-import { width } from "../bin/nagi-steps.mjs"
+import { width } from "../bin/nagi-look.mjs"
 
 const PTY = fileURLToPath(new URL("in-pty.py", import.meta.url))
 // found here: the command's own PATH may have none
@@ -143,3 +144,12 @@ export function terminal(t, command, { env, cwd, rows = 24, columns = 80 } = {})
   me.ended = async () => { await me.until(() => me.end, "the end"); return me.end }
   return me
 }
+
+// the logo (branding/logo.txt), whole, from the margin, its dot red: the line it starts at, or -1
+const LOGO = readFileSync(new URL("../branding/logo.txt", import.meta.url), "utf8").trimEnd().split("\n")
+export function logoAt(screen, margin = 2) {
+  return screen.lines.findIndex((l, top) => LOGO.every((x, i) => screen.line(top + i) === " ".repeat(margin) + x))
+}
+export const logos = text => text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").split("▀████████▀").length - 1
+// what a command left in the terminal, its pages (on a screen of their own) apart
+export const left = m => m.raw.replace(/\x1b\[\?1049h[\s\S]*?\x1b\[\?1049l/g, "").replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replaceAll("\r\n", "\n")

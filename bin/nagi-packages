@@ -41,11 +41,12 @@ SYSROOT=${NAGI_SYSROOT:-}
 export LC_ALL=C.UTF-8
 unset LANGUAGE
 
-die() { echo "nagi: $*" >&2; exit 1; }
+die() { if ((SCREEN)) && [[ $SHORT_TITLE != Nagi ]]; then ui_end failed "$*"; else echo "nagi: $*" >&2; fi; exit 1; }
 usage() { die "usage: nagi install package|aur [name…] | nagi remove package [name…] | nagi remove app <desktop-id> | nagi update aur [name…] | nagi update firmware"; }
 
 WORK="" KEEPALIVE="" FETCH="" PART=""
 cleanup() {
+  ui_close
   if [[ -n $FETCH ]]; then
     kill "$FETCH" 2>/dev/null
     wait "$FETCH" 2>/dev/null
@@ -59,7 +60,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 
-cancelled() { echo "Cancelled."; exit "$UI_CANCELLED"; }
+cancelled() { if ((UI_OPENED || !SCREEN)); then ui_say "Cancelled."; else echo "Cancelled."; fi; exit "$UI_CANCELLED"; }
 
 # a question's status: 130 → cancelled, anything else but 0 → the tool failed (it said why)
 answered() {
@@ -76,6 +77,7 @@ valid_name() { [[ $1 =~ ^[A-Za-z0-9@_+][A-Za-z0-9@._+-]*$ ]]; }
 
 # OK / FAILED (with WHY) of this run, in order
 OK=() FAILED=()
+TOOLS=0    # 1: pacman or a build printed something
 declare -A WHY=()
 fail() { FAILED+=("$1"); WHY[$1]=$2; }
 
@@ -114,12 +116,12 @@ find_helper() {
 
 need_helper() {
   find_helper && return 0
-  echo "The AUR needs a helper, and neither yay nor paru is installed. To get yay:"
+  ui_say "The AUR needs a helper, and neither yay nor paru is installed. To get yay:"
   if sync_list | awk '$2 == "yay" { found = 1 } END { exit !found }'; then
-    echo "  nagi install package yay"
+    ui_say "    nagi install package yay"
   else
-    echo "  sudo pacman -S --needed git base-devel"
-    echo "  git clone https://aur.archlinux.org/yay-bin.git && cd yay-bin && makepkg -si"
+    ui_say "    sudo pacman -S --needed git base-devel"
+    ui_say "    git clone https://aur.archlinux.org/yay-bin.git && cd yay-bin && makepkg -si"
   fi
   exit 1
 }
@@ -216,7 +218,13 @@ reason() {
 # the password once, kept valid until this script ends, however it ends
 start_sudo() {
   [[ -z $KEEPALIVE ]] || return 0
-  sudo -v || { echo "nagi: sudo said no: nothing was changed" >&2; exit "${SUDO_REFUSED:-1}"; }
+  TOOLS=1
+  if ! sudo -v; then
+    if ((SCREEN)) && [[ -z ${SUDO_REFUSED:-} ]]; then ui_end failed "sudo said no: nothing was changed."
+    else echo "nagi: sudo said no: nothing was changed" >&2
+    fi
+    exit "${SUDO_REFUSED:-1}"
+  fi
   local parent=$$
   (
     # its own nap is ended with it; the parent gone (even killed): it ends by itself
@@ -246,6 +254,16 @@ show_skipped() {
 
 # finish <past> <command to try again>: what was done, what was not and why
 finish() {
+  local said=ok
+  ((!${#FAILED[@]})) || said=failed
+  if ((TOOLS)); then ui_end --tools "$said" "$(ending)"; else ui_end "$said" "$(ending)"; fi
+  finished "$@" | ui_lines
+  ((!${#FAILED[@]}))
+}
+ending() {
+  if ((!${#FAILED[@]})); then echo "Done."; elif ((${#OK[@]})); then echo "Done, but not all of it."; else echo "It failed."; fi
+}
+finished() {
   local n
   local -a again=()
   echo
@@ -261,7 +279,6 @@ finish() {
   for n in "${FAILED[@]}"; do ! valid_name "$n" || again+=("$n"); done
   ((!${#again[@]})) || echo "  Try again: $2 ${again[*]}"
   [[ ! -f $LOG ]] || echo "  Log: ${LOG/#"$HOME"/\~}"
-  return 1
 }
 
 # ------------------------------------------------------------------ the searches' preview
@@ -342,16 +359,29 @@ install_repo() {
   for n in "${targets[@]}"; do
     if [[ -n ${coming[$n]:-} || -n ${unclear[$n]:-} ]]; then todo+=("$n"); else have+=("$n"); fi
   done
-  if ((${#have[@]})); then
-    echo "  Already installed"
-    listed "${have[@]}"
-  fi
   if ((!${#todo[@]})); then
-    echo "Nothing to install."
+    install_have | ui_lines
+    ui_say "Nothing to install."
     ((!${#FAILED[@]})) || finish Installed "nagi install package"
     return
   fi
 
+  ui_ask "Ready to install." install_will "Install $(count ${#todo[@]} package)?" Install || { answered $?; }
+
+  work_dir
+  start_log "nagi install package ${todo[*]}"
+  start_sudo
+  repo_run "${todo[@]}"
+  finish Installed "nagi install package"
+}
+# what it says before asking, with what install_repo found
+install_have() {
+  ((${#have[@]})) || return 0
+  echo "  Already installed"
+  listed "${have[@]}"
+}
+install_will() {
+  install_have
   if ((${#main[@]})); then
     echo "  $(count ${#main[@]} package)"
     printf '    %s\n' "${main[@]}"
@@ -368,14 +398,6 @@ install_repo() {
     listed "${!unclear[@]}"
   fi
   show_skipped
-  echo
-  ui_confirm "Install $(count ${#todo[@]} package)?" Install || { answered $?; }
-
-  work_dir
-  start_log "nagi install package ${todo[*]}"
-  start_sudo
-  repo_run "${todo[@]}"
-  finish Installed "nagi install package"
 }
 
 # repo_run <name…>: one transaction; when it fails, one by one
@@ -570,7 +592,7 @@ install_aur() {
     picked=$(aur_pick "$(ui_title Install "AUR Package")" install "${loading[@]}" < <(aur_rows)) || status=$?
     if ((status)) && [[ ! -s $AUR_NAMES && -e $WORK/aur-status ]]; then
       cat "$WORK/aur-errors" >"$ERRORS"
-      echo "The AUR's list did not come: $(reason)"
+      ui_say "The AUR's list did not come: $(reason)"
       return 1
     fi
     answered "$status"
@@ -606,19 +628,21 @@ install_aur() {
     return
   fi
 
-  echo "  $(count ${#targets[@]} "AUR package"), built here"
-  for n in "${targets[@]}"; do echo "    $n ${found[$n]}"; done
   local -a missing=()
   if ((${#all_deps[@]})); then mapfile -t missing < <(pacman -T -- "${all_deps[@]}" 2>/dev/null | sort -u); fi
+  ui_ask "Ready to install." aur_will "Install $(count ${#targets[@]} "AUR package")?" Install || { answered $?; }
+  aur_run Installed "nagi install aur" "${targets[@]}"
+}
+aur_will() {
+  local n
+  echo "  $(count ${#targets[@]} "AUR package"), built here"
+  for n in "${targets[@]}"; do echo "    $n ${found[$n]}"; done
   if ((${#missing[@]})); then
     echo "  Dependencies not installed yet, to use or to build it (and what they need)"
     listed "${missing[@]}"
   fi
   echo "  The size is only known once it is built. AUR packages are made by users, not by Arch."
   show_skipped
-  echo
-  ui_confirm "Install $(count ${#targets[@]} "AUR package")?" Install || { answered $?; }
-  aur_run Installed "nagi install aur" "${targets[@]}"
 }
 
 update_aur() {
@@ -647,7 +671,7 @@ update_aur() {
   list=$("$HELPER" -Qua --color never 2>"$ERRORS") || true
   # both helpers exit 1 with nothing to say, too
   if [[ -z $list ]] && grep -qiE 'error|failed|could not|timeout' "$ERRORS"; then
-    echo "The AUR could not be checked: $(reason)"
+    ui_say "The AUR could not be checked: $(reason)"
     return 1
   fi
   while read -r name old arrow new rest; do
@@ -655,7 +679,7 @@ update_aur() {
   done <<<"$list"
   if (($#)); then
     for n in "${asked[@]}"; do
-      if [[ -n ${newer[$n]:-} ]]; then targets+=("$n"); else echo "  $n has no new version."; fi
+      if [[ -n ${newer[$n]:-} ]]; then targets+=("$n"); else ui_say "  $n has no new version."; fi
     done
   elif ((${#newer[@]})); then
     picked=$(aur_pick "$(ui_title Update "AUR Packages")" update \
@@ -664,16 +688,18 @@ update_aur() {
     mapfile -t targets < <(awk '{ print $1 }' <<<"$picked")
   fi
   if ((!${#targets[@]})); then
-    ((${#newer[@]})) || echo "Every AUR package is up to date."
+    ((${#newer[@]})) || ui_say "Every AUR package is up to date."
     ((!${#FAILED[@]})) || finish Updated "nagi update aur"
     return
   fi
+  ui_ask "Ready to update." aur_newer "Update $(count ${#targets[@]} "AUR package")?" Update || { answered $?; }
+  aur_run Updated "nagi update aur" "${targets[@]}"
+}
+aur_newer() {
+  local n
   echo "  $(count ${#targets[@]} "AUR package"), built here"
   for n in "${targets[@]}"; do echo "    $n  ${newer[$n]}"; done
   show_skipped
-  echo
-  ui_confirm "Update $(count ${#targets[@]} "AUR package")?" Update || { answered $?; }
-  aur_run Updated "nagi update aur" "${targets[@]}"
 }
 
 # ------------------------------------------------------------------ remove package
@@ -799,7 +825,8 @@ show_blocked() {
 remove_repo() {
   local n status=0 picked lines hit
   ui_header Remove Package
-  [[ -z $FROM ]] || printf '%s\n\n' "$FROM"
+  # in a page it is a line of it
+  [[ -z $FROM ]] || ((SCREEN)) || printf '%s\n\n' "$FROM"
   work_dir
   take_names "$@"
   if ((!$#)); then
@@ -850,7 +877,8 @@ remove_repo() {
   fi
 
   if ((!${#go[@]})); then
-    show_blocked
+    if ((${#BLOCKED[@]} && !${#FAILED[@]})); then ui_end failed "Nothing was removed."; fi
+    if ((${#BLOCKED[@]})); then { ((!SCREEN)) || echo; show_blocked; } | ui_lines; fi
     ((!${#FAILED[@]})) || finish Removed "nagi remove package"
     return 1
   fi
@@ -863,17 +891,7 @@ remove_repo() {
     freed=$((freed + size))
     if [[ -n ${chosen[$name]:-} ]]; then main+=("$name $version"); else with+=("$name"); fi
   done <<<"$lines"
-  echo "  $(count ${#main[@]} package)"
-  printf '    %s\n' "${main[@]}"
-  if ((${#with[@]})); then
-    echo "  ${#with[@]} more that nothing else needs"
-    listed "${with[@]}"
-  fi
-  echo "  Frees $(human "$freed"). Their system config files go too."
-  echo
-  if ((${#BLOCKED[@]})); then show_blocked; echo; fi
-  if ((${#FAILED[@]})); then show_skipped; echo; fi
-  ui_confirm --danger "Remove $(count $((${#main[@]} + ${#with[@]})) package)?" Remove || { answered $?; }
+  ui_ask --danger "Ready to remove." remove_will "Remove $(count $((${#main[@]} + ${#with[@]})) package)?" Remove || { answered $?; }
 
   start_log "nagi remove package ${go[*]}"
   start_sudo
@@ -887,6 +905,18 @@ remove_repo() {
   finish Removed "nagi remove package" || status=1
   ((!${#BLOCKED[@]})) || status=1
   return "$status"
+}
+remove_will() {
+  if [[ -n $FROM ]] && ((SCREEN)); then printf '%s\n\n' "$FROM"; fi
+  echo "  $(count ${#main[@]} package)"
+  printf '    %s\n' "${main[@]}"
+  if ((${#with[@]})); then
+    echo "  ${#with[@]} more that nothing else needs"
+    listed "${with[@]}"
+  fi
+  echo "  Frees $(human "$freed"). Their system config files go too."
+  if ((${#BLOCKED[@]})); then echo; show_blocked; fi
+  if ((${#FAILED[@]})); then echo; show_skipped; fi
 }
 
 # ------------------------------------------------------------------ remove app
@@ -914,10 +944,12 @@ remove_app() {
     return
   fi
   ui_header Remove App
-  echo "“$(app_name "$file")” was not removed: no package has its file, and nagi install did not make it."
-  echo "It was made by hand, or by something else (Flatpak, an AppImage): remove it there."
-  echo
-  echo "  Its file: ${file//[[:cntrl:]]/?}"
+  ui_end failed "Nothing was removed."
+  ((!SCREEN)) || echo
+  ui_say "“$(app_name "$file")” was not removed: no package has its file, and nagi install did not make it."
+  ui_say "It was made by hand, or by something else (Flatpak, an AppImage): remove it there."
+  ui_say
+  ui_say "  Its file: ${file//[[:cntrl:]]/?}"
   return 1
 }
 
@@ -934,20 +966,24 @@ update_firmware() {
   local status=0 json
   ui_header Update Firmware
   if ! command -v fwupdmgr >/dev/null; then
-    echo "Firmware updates need fwupd, which is not installed."
-    echo
-    "$SELF" install package fwupd || exit $?
+    if ui_live; then NAGI_SAID="Firmware updates need fwupd, which is not installed." "$SELF" install package fwupd || exit $?
+    else
+      echo "Firmware updates need fwupd, which is not installed."
+      echo
+      "$SELF" install package fwupd || exit $?
+    fi
     command -v fwupdmgr >/dev/null || die "fwupdmgr is still not there"
     echo
   fi
+  ui_open "Looking for firmware."
   # 2: the list is recent already
   fwupdmgr refresh || status=$?
-  ((status == 0 || status == 2)) || echo "The firmware list could not be refreshed: this is what was known before."
+  ((status == 0 || status == 2)) || ui_say "The firmware list could not be refreshed: this is what was known before."
   status=0
   fwupdmgr get-updates --no-unreported-check --no-metadata-check --no-remote-check || status=$?
   # 2: nothing to do, 3: no device it can update
   if ((status == 2 || status == 3)); then
-    echo "No firmware to update."
+    ui_say "No firmware to update."
     return 0
   fi
   ((status == 0)) || die "fwupdmgr could not list the updates"
@@ -957,17 +993,16 @@ update_firmware() {
   status=0
   fwupdmgr update --assume-yes --no-reboot-check --no-unreported-check || status=$?
   if ((status == 2)); then
-    echo "No firmware to update."
+    ui_say "No firmware to update."
     return 0
   fi
   ((status == 0)) || die "fwupdmgr: the update failed"
-  echo
-  ui_bold "Firmware updated."
-  echo
+  if ((SCREEN)); then ui_end --tools ok; echo; fi
+  ui_say "$(ui_bold "Firmware updated.")"
   if jq -e '[.Devices[]?.Flags[]?] | any(. == "needs-shutdown")' >/dev/null 2>&1 <<<"$json"; then
-    echo "Turn the machine off and on again to finish it."
+    ui_say "Turn the machine off and on again to finish it."
   elif jq -e '[.Devices[]?.Flags[]?] | any(. == "needs-reboot")' >/dev/null 2>&1 <<<"$json"; then
-    echo "Restart the machine to finish it."
+    ui_say "Restart the machine to finish it."
   fi
 }
 

@@ -9,6 +9,7 @@ import { spawn, spawnSync } from "node:child_process"
 import { cpSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, readdirSync, symlinkSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { left, logoAt, logos, terminal } from "../terminal.mjs"
 
 const repo = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "")
 const nagi = join(repo, "bin/nagi")
@@ -62,7 +63,8 @@ async function setup(t, { updates = UPDATES } = {}) {
     ? readFileSync(join(fake, "calls.log"), "utf8").trim().split("\n").map(l => JSON.parse(l)).map(c => [c.tool, ...c.args].join(" ")) : []
   const copies = () => existsSync(join(state, "updates")) ? readdirSync(join(state, "updates")).sort() : []
   const record = () => JSON.parse(readFileSync(join(state, "last-update.json"), "utf8"))
-  return { dir, home, sys, config, state, fake, env, run, read, edit, calls, copies, record }
+  const screen = (args, { rows = 24, columns = 80, extra } = {}) => terminal(t, [nagi, ...args], { env: { ...env, ...extra }, rows, columns })
+  return { dir, home, sys, config, state, fake, env, run, screen, read, edit, calls, copies, record }
 }
 
 const created = c => c.startsWith("snapper -c root create")
@@ -399,5 +401,67 @@ test("doctor: Quickshell built against another Qt is a warn", async t => {
   qs(`printf '\\033[31mCOMPATIBILITY WARNING: Quickshell was built against Qt 6.12.0 but the system has updated to Qt 6.12.1 without rebuilding the package.\\033[0m\\n'; exit 1`)
   assert.equal((await of()).status, "warn")
   assert.match((await of()).text, /Qt 6\.12\.0, the system has Qt 6\.12\.1/)
+})
+
+test("in a terminal: the page, What's new and back, Cancel; then the whole way", async t => {
+  const s = await setup(t)
+  let x = s.screen(["update"], { rows: 30 })
+  await x.until(() => x.screen.button === "Update", "the page", 30000)
+  assert.equal(logoAt(x.screen), 1)
+  assert.match(x.screen.text, /\n\n {2}Ready to update\.\n\n {2}System {5}2 packages\n {2}AUR {8}1 package\n {2}Nagi {7}runs from a clone[\s\S]*\n {2}Snapshot {3}made first, so you can go back\n[\s\S]*\n {2}Continue with the update\?\n\n {4}Update {6}What's new {6}Cancel\n/)
+  await x.press("right", "enter")
+  await x.until(() => /What's new\n[\s\S]*esc back/.test(x.screen.text), "the text")
+  let seen = x.screen.text
+  for (let i = 0; i < 4; i++) { x.send(" "); await x.still(200); seen += x.screen.text }
+  for (const re of [/hyprland {2}0\.57\.2-1 → 0\.58\.0-1/, /releases\/tag\/v0\.58\.0/, /ripgrep/, /aquamarine-git/, /network: ok/, /nagi doctor: /]) assert.match(seen, re)
+  await x.press("esc")
+  await x.until(() => x.screen.button === "What's new", "back at its button")
+  await x.press("right", "enter")
+  // by hand 0, as it always was; a window of its own closes at once
+  assert.deepEqual(await x.ended(), { status: 0, restored: true })
+  assert.match(left(x), /Nothing was changed\.\n$/)
+  const held = s.screen(["_hold", nagi, "update"])
+  await held.until(() => held.screen.button === "Update", "the page", 30000)
+  held.send("\x1b")
+  assert.equal((await held.ended()).status, 130)
+  assert.doesNotMatch(held.raw, /Press any key/)
+  assert.ok(!s.calls().some(c => created(c) || upgraded(c)))
+
+  x = s.screen(["update"], { rows: 30 })
+  await x.until(() => x.screen.button === "Update", "the page", 30000)
+  await x.press("enter")
+  assert.equal((await x.until(() => x.end, "the end", 60000), x.end.status), 0)
+  const out = left(x)
+  assert.match(out, /Updating\.\n\n {2}System[\s\S]*\n {2}Saving a copy of your config\.\n[\s\S]*\n {2}Making a snapshot to go back to\.\n\n {2}snapshot #2\n\n {2}Updating the system: yay -Syu\n[\s\S]*\n {2}Checking that it all still works\.\n[\s\S]*\n {2}✓ Done\.\n/)
+  assert.equal(logos(out), 1, "nagi snapshot doesn't show it again")
+})
+
+test("in a terminal: nothing to update; no network; Ctrl+C while it looks", async t => {
+  const s = await setup(t, { updates: { repo: [], aur: [] } })
+  const x = s.screen(["update"], { rows: 30 })
+  await x.until(() => x.end, "the end", 30000)
+  assert.equal(x.end.status, 0)
+  assert.match(left(x), /▀\n\n {2}Nothing to update\.\n\n {2}System {5}up to date\n {2}AUR {8}up to date\n/)
+  s.edit(st => { st.denied = ["checkupdates"] })
+  const bad = s.screen(["update"], { rows: 30 })
+  await bad.until(() => bad.end, "the end", 30000)
+  if (bad.end.status) assert.match(left(bad), /nagi-update: [\s\S]*✗ Nothing was updated\.\n/)
+  const cut = s.screen(["update"], { rows: 30 })
+  await cut.until(() => /Looking for what is new\./.test(cut.screen.text), "it looks")
+  cut.send("\x03")
+  const end = await cut.ended()
+  assert.ok(end.restored && end.status === 130 && !cut.screen.alternate && cut.screen.cursor, JSON.stringify(end))
+})
+
+test("in a terminal: nagi snapshot has the logo and the same end; piped, only the number", async t => {
+  const s = await setup(t)
+  const x = s.screen(["snapshot", "a test"])
+  await x.until(() => x.end, "the end")
+  assert.equal(x.end.status, 0)
+  assert.match(left(x), /▀\n\n {2}Making a snapshot of the system\.\n\n {2}✓ Done\.\n\n {2}Snapshot number \d+, “a test”\.\n$/)
+  assert.match((await s.run(nagi, ["snapshot", "other"])).stdout, /^\d+\n$/)
+  const list = s.screen(["snapshot", "list"])
+  await list.until(() => list.end, "the end")
+  assert.equal(logos(list.raw), 0)
 })
 })

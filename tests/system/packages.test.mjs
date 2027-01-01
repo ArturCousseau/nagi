@@ -9,6 +9,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync
 import { tmpdir, release } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { left, logoAt, logos, terminal } from "../terminal.mjs"
 
 const repo = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "")
 const nagi = join(repo, "bin/nagi")
@@ -40,7 +41,12 @@ function setup(t, edit = () => {}) {
   const calls = () => log().filter(c => c.args).map(c => [c.tool, ...c.args].join(" "))
   const events = () => log().filter(c => c.event).map(c => c.event)
   const installed = () => Object.keys(read().pkgdb.installed)
-  return { dir, env, run, read, change, log, calls, events, installed, state, fake, answers }
+  // the same in a terminal; the answers are only the searches'
+  const screen = (args, { picks = [], rows = 24, columns = 80, extra } = {}) => {
+    writeFileSync(answers, JSON.stringify(picks))
+    return terminal(t, [nagi, ...args], { env: { ...env, LANG: "C.UTF-8", ...extra }, rows, columns })
+  }
+  return { dir, env, run, screen, read, change, log, calls, events, installed, state, fake, answers }
 }
 
 const real = c => /^sudo pacman -(S|R)|^yay -S --noconfirm/.test(c)
@@ -583,7 +589,7 @@ test("each terminal gets the app id its own way; an unknown one opens all the sa
 
 test("the window waits for a key at the end, and closes at once when cancelled", t => {
   const s = setup(t)
-  assert.match(s.run(["_hold", "true"]).all, /^Press any key to close\./m)
+  assert.match(s.run(["_hold", "true"]).all, /^ {2}Press any key to close\./m)
   // the setups' text has a margin, and so has this
   for (const n of ["nagi-apps.mjs", "nagi-login-shell.mjs", "nagi-welcome.mjs"]) {
     writeFileSync(join(s.dir, n), "#!/bin/sh\n", { mode: 0o755 })
@@ -593,4 +599,95 @@ test("the window waits for a key at the end, and closes at once when cancelled",
   const r = s.run(["_hold", "sh", "-c", "exit 130"])
   assert.equal(r.status, 130)
   assert.doesNotMatch(r.all, /Press/)
+})
+
+// ── in a terminal (59a): the logo, one page, the same end for all ───────
+
+const chosen = (x, button) => x.until(() => x.screen.button === button, button + " chosen")
+const fits = x => assert.ok(x.screen.lines.every(l => l.length <= x.screen.columns), x.screen.text)
+
+test("in a terminal: install, with the logo once, over the list, the question and the end", async t => {
+  const s = setup(t)
+  const x = s.screen(["install", "package"], { picks: [["btop", "lazygit"]], rows: 30 })
+  await chosen(x, "Install")
+  assert.equal(logoAt(x.screen), 1)
+  assert.match(x.screen.text, /\n\n {2}Ready to install\.\n\n {2}2 packages\n {4}btop 1\.4\.5-1\.1\n[\s\S]*Download [^\n]*\n\n {2}Install 2 packages\?\n\n {4}Install {6}Cancel\n\n {2}←→ move · enter choose · esc cancel\n/)
+  assert.equal(x.screen.styleOf(x.screen.lines.findIndex(l => /^ {4}Install/.test(l)), "Install"), "30;41")
+  fits(x)
+  // low: the line stands for the logo; high again: it is back
+  await x.resize(18, 60); await x.until(() => /凪 {2}Install › Package/.test(x.screen.text), "the title")
+  assert.equal(logoAt(x.screen), -1)
+  await chosen(x, "Install"); await x.still(); fits(x)
+  await x.resize(30, 80); await x.until(() => logoAt(x.screen) === 1, "the logo")
+  await chosen(x, "Install")
+  await x.press("enter")
+  const end = await x.ended()
+  assert.deepEqual(end, { status: 0, restored: true })
+  assert.match(left(x), /Installing\.\n[\s\S]*\n {2}─+\n\n {2}✓ Done\.\n\n {2}Installed \(2\)\n {4}btop lazygit\n$/)
+  assert.equal(logos(left(x)), 1)
+})
+
+test("in a terminal: cancelled by Esc, Ctrl+C, n and Cancel; y is a yes", async t => {
+  const s = setup(t)
+  for (const keys of ["\x1b", "\x03", "n", "\x1b[C\r"]) {
+    const x = s.screen(["install", "package", "btop"])
+    await chosen(x, "Install")
+    x.send(keys)
+    assert.deepEqual(await x.ended(), { status: 130, restored: true })
+    assert.match(left(x), /Cancelled\.\n$/)
+  }
+  const ended = s.screen(["install", "package", "btop"])
+  await chosen(ended, "Install")
+  ended.signal(15)
+  const end = await ended.ended()
+  assert.ok(end.restored && !ended.screen.alternate && ended.screen.cursor, JSON.stringify(end))
+  assert.ok(!s.calls().some(real))
+  const x = s.screen(["install", "package", "btop"])
+  await chosen(x, "Install")
+  x.send("y")
+  assert.equal((await x.ended()).status, 0)
+  assert.ok(s.installed().includes("btop"))
+})
+
+test("in a terminal: removing asks in red, with Cancel chosen and no red button; what can't go; a failure", async t => {
+  const s = setup(t)
+  const x = s.screen(["remove", "package", "fastfetch"])
+  await chosen(x, "Cancel")
+  const q = x.screen.lines.findIndex(l => /Remove \d+ packages?\?/.test(l))
+  assert.equal(x.screen.styleOf(q, x.screen.line(q).trim()), "1;31")
+  assert.equal(x.screen.styleOf(q + 2, "Cancel"), "7")
+  await x.press("enter")
+  assert.equal((await x.ended()).status, 130)
+  const base = s.screen(["remove", "package", "base"], { rows: 30 })
+  assert.equal((await base.ended()).status, 1)
+  assert.match(left(base), /▀\n\n {2}✗ Nothing was removed\.\n\n {2}Not removed \(1\)\n {4}base: it is the base system\n/)
+  const none = s.screen(["install", "package", "nagi-nowhere"], { rows: 30 })
+  assert.equal((await none.ended()).status, 1)
+  assert.match(left(none), /▀\n\n {2}✗ It failed\.\n\n {2}Failed \(1\)\n {4}nagi-nowhere: not in the repositories/)
+  assert.equal(none.screen.styleOf(none.screen.lines.findIndex(l => l.includes("✗")), "✗ It failed."), "1;31")
+})
+
+test("in a terminal: a list longer than the window scrolls, the question stays; long names; NO_COLOR", async t => {
+  const s = setup(t, (st, db) => { for (let i = 0; i < 30; i++) db.sync.push({ ...db.sync.find(p => p.name === "btop"), name: "a-package-with-quite-a-long-name-to-show-in-a-narrow-window-" + i }) })
+  const names = Array.from({ length: 30 }, (_, i) => "a-package-with-quite-a-long-name-to-show-in-a-narrow-window-" + i)
+  const x = s.screen(["install", "package", ...names], { rows: 14, columns: 46, extra: { NO_COLOR: "1" } })
+  await x.until(() => /> Install {3,}Cancel/.test(x.screen.text), "the page")
+  await x.still()
+  assert.match(x.screen.text, /Install 30 packages\?[\s\S]*↑↓ scroll/)
+  fits(x)
+  assert.doesNotMatch(x.raw, /\x1b\[[1-9][0-9;]*m/)
+  let seen = ""
+  for (let i = 0; i < 12; i++) { seen += x.screen.text; x.send("\x1b[6~"); await x.still(150) }
+  assert.ok((seen + x.screen.text).includes("window-29"))
+  x.send("\x1b")
+  assert.equal((await x.ended()).status, 130)
+})
+
+test("in a terminal: firmware that needs a package asks for it in the same page", async t => {
+  const s = setup(t)
+  const x = s.screen(["update", "firmware"], { rows: 30 })
+  await x.until(() => x.end || x.screen.button, "a page or the end")
+  if (!x.end) { x.send("\x1b"); await x.ended() }
+  assert.ok(logos(left(x)) <= 1)
+  assert.ok(!x.screen.alternate)
 })

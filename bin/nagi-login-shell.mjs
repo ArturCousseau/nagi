@@ -13,8 +13,9 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
-import { RED, DIM, answerColumn, clean, interactive, partsColumn, runSteps, stepLines, wrap } from "./nagi-steps.mjs"
-import { CANCELLED, Stop, columns, count, guard, install, isCommand, main, read, rule, say, show, title, weigh } from "./nagi-setup-lib.mjs"
+import { RED, DIM, clean, interactive, wrap } from "./nagi-look.mjs"
+import { answerColumn, partsColumn, runSteps, stepLines } from "./nagi-steps.mjs"
+import { CANCELLED, Stop, columns, count, ending, finale, guard, install, isCommand, main, read, rule, say, show, title, weigh } from "./nagi-setup-lib.mjs"
 
 const HOME = process.env.HOME || ""
 const SYSROOT = process.env.NAGI_SYSROOT || ""
@@ -225,22 +226,28 @@ export function showLine(world) {
 
 function apply(world, said, answer) {
   const todo = plan(world, said)
+  const some = todo.install.length > 0 || !!todo.shell
   say("")
-  title(TITLE.join(" › "))
-  say("")
+  if (some) {
+    title(TITLE.join(" › "))
+    say("")
+  }
   const got = install("nagi login-shell setup", { repos: todo.install, aur: [] })
   const { row, notes, failed, line } = settle(world, todo, said, answer, got)
-  if (todo.install.length || todo.shell) rule()
+  if (some) rule()
   const column = answerColumn(["Shell"])
-  for (const l of stepLines({ ...row, dim: false }, { column, at: partsColumn([answer], column, columns()), columns: columns() })) show(l)
-  if (notes.length) say("")
-  for (const n of notes) for (const l of wrap(n, columns() - 4)) show([["  "], [l, DIM]])
-  if (line) showLine(world)
-  if (failed) {
-    say("")
-    show([["  Try again: nagi login-shell setup"]])
-    if (got.log) show([["  Log: " + got.log, DIM]])
-  }
+  finale(TITLE.join(" › "), some, () => {
+    ending(!failed)
+    for (const l of stepLines({ ...row, dim: false }, { column, at: partsColumn([answer], column, columns()), columns: columns() })) show(l)
+    if (notes.length) say("")
+    for (const n of notes) for (const l of wrap(n, columns() - 4)) show([["  "], [l, DIM]])
+    if (line) showLine(world)
+    if (failed) {
+      say("")
+      show([["  Try again: nagi login-shell setup"]])
+      if (got.log) show([["  Log: " + got.log, DIM]])
+    }
+  })
   return failed ? 1 : 0
 }
 

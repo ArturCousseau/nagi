@@ -11,6 +11,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { slug, webUrl, entryValue, execArg, execWords, entryKeys, pageTitle, touchIcon, pictureType, webappClass, program, iconUrl } from "../../bin/nagi-shortcuts.mjs"
+import { left, logoAt, logos, terminal } from "../terminal.mjs"
 
 const repo = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "")
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
@@ -45,7 +46,11 @@ function setup(t, { browser = "chromium", web = {}, pkg = () => {} } = {}) {
   const list = () => existsSync(apps) ? readdirSync(apps).sort() : []
   const entry = id => entryKeys(readFileSync(join(apps, id + ".desktop"), "utf8"))
   const calls = () => readFileSync(join(fake, "calls.log"), "utf8").trim().split("\n").map(l => JSON.parse(l))
-  return { dir, home, data, apps, env, run, read, change, list, entry, calls }
+  const screen = (args, { picks = [], rows = 24, columns = 80, extra } = {}) => {
+    writeFileSync(answers, JSON.stringify(picks))
+    return terminal(t, [join(repo, "bin/nagi"), ...args], { env: { ...env, ...extra }, rows, columns })
+  }
+  return { dir, home, data, apps, env, run, screen, read, change, list, entry, calls }
 }
 
 test("values: escapes, names, addresses", () => {
@@ -308,4 +313,101 @@ test("TUI: a program that is not there is installed first, or refused; removing 
   assert.equal(last.status, 0, last.all)
   assert.deepEqual(last.left, [])
   assert.ok(!Object.hasOwn(s.read().pkgdb.installed, "fastfetch"))
+})
+
+// ── in a terminal (59a): the form ───────────────────────────────────────
+
+const shows = (x, re) => x.until(() => re.test(x.screen.text), String(re))
+
+test("the form of a web app: the answers stay, going back, a wrong one, then done", async t => {
+  const s = setup(t, { web: { "https://a.test/": { body: "<title>Calendar</title><link rel=apple-touch-icon href=/i.png>" }, "https://a.test/i.png": { base64: PNG }, "https://b.test/": { body: "x" } } })
+  const x = s.screen(["install", "webapp"])
+  await shows(x, /\n\n {2}Let's make a site into an app\.\n\n {2}■ Address {2}https:\/\/example\.com\n {4}Name\n {4}Icon {5}the site's own, if it has one\n\n {2}enter next · esc cancel\n/)
+  assert.equal(logoAt(x.screen), 1)
+  const row = re => x.screen.lines.findIndex(l => re.test(l))
+  assert.equal(x.screen.styleOf(row(/■/), "■"), "1;31")
+  assert.equal(x.screen.styleOf(row(/the site's/), "the site's own, if it has one"), "2")
+  x.send("ftp://a.test"); await x.press("enter")
+  await shows(x, /Only http and https addresses: ftp:\/\/a\.test\n/)
+  x.send("\x15b.tesx\x7ft"); await x.press("enter")
+  await shows(x, /✓ Address {2}https:\/\/b\.test\/\n {2}■ Name {5}b\.test\n[\s\S]*enter next · esc back · ctrl\+c cancel/)
+  await x.press("esc")
+  await shows(x, /■ Address {2}https:\/\/b\.test\/ ?\n/)
+  x.send("\x15a.test"); await x.press("enter")
+  await shows(x, /■ Name {5}Calendar/)
+  // in the middle of the text
+  x.send("\x1b[HMy "); await x.press("enter")
+  assert.deepEqual(await x.ended(), { status: 0, restored: true })
+  assert.match(left(x), /Let's make a site into an app\.\n\n {2}✓ Address {2}https:\/\/a\.test\/\n {2}✓ Name {5}My Calendar\n {2}✓ Icon {5}the site's own\n\n {2}✓ Done\.\n\n {2}Added “My Calendar”/)
+  assert.equal(logos(left(x)), 1)
+  assert.equal(s.entry("nagi-webapp-my-calendar").Name, "My Calendar")
+  // the same name again: asked in the form
+  const again = s.screen(["install", "webapp", "a.test", "My Calendar"])
+  await shows(again, /✓ Name {5}My Calendar[\s\S]*Replace the web app “My Calendar” there is\?/)
+  again.send("n")
+  assert.equal((await again.ended()).status, 130)
+  // and removed
+  const gone = s.screen(["remove", "webapp", "My Calendar"], { rows: 30 })
+  await shows(gone, /凪|▀████████▀\n\n {2}Ready to remove\.\n\n {4}My Calendar\n\n {2}Remove this web app\?/)
+  assert.equal(gone.screen.button, "Cancel")
+  gone.send("y")
+  assert.equal((await gone.ended()).status, 0)
+  assert.match(left(gone), /✓ Done\.\n\n {2}Removed \(1\)\n {4}My Calendar\n/)
+  assert.deepEqual(s.list(), [])
+})
+
+test("the form of a TUI: a program to install first, in its page; the window; cancelled anywhere", async t => {
+  const s = setup(t, { pkg: db => { db.sync = db.sync.filter(p => p.name !== "btop" || p.repo === "extra"); db.sync.find(p => p.name === "btop").name = "nagi-fake-tui" } })
+  for (const keys of [["\x1b"], ["\x03"], ["btop", "\r", "\x03"], ["btop", "\r", "\r", "\x03"]]) {
+    const x = s.screen(["install", "tui"])
+    await shows(x, /■ Command/)
+    for (const k of keys) { x.send(k); await x.still(k === "\r" ? 300 : 30) }
+    assert.deepEqual(await x.ended(), { status: 130, restored: true })
+    assert.match(left(x), /^Cancelled\.\n$/)
+  }
+  assert.deepEqual(s.list(), [])
+  let x = s.screen(["install", "tui"], { rows: 30 })
+  await shows(x, /■ Command/)
+  x.send("nagi-fake-tui"); await x.press("enter")
+  await x.until(() => x.screen.button === "Install", "the package's page")
+  assert.match(x.screen.text, /“nagi-fake-tui” is not installed, but the repositories have it\.\n[\s\S]*Install 1 package\?/)
+  // the package has no such program: said, and no shortcut to nothing
+  await x.press("enter")
+  assert.equal((await x.ended()).status, 1)
+  assert.match(left(x), /\n {2}✗ It failed\.\n\n {2}the package “nagi-fake-tui” has no program with that name: no shortcut was made\n$/)
+  assert.equal(logos(left(x)), 1)
+  assert.deepEqual(s.list(), [])
+  // (the fake installs no file: this is the one it would bring)
+  s.change(st => { delete st.pkgdb.installed["nagi-fake-tui"] })
+  x = s.screen(["install", "tui"], { rows: 30 })
+  await shows(x, /■ Command/)
+  x.send("nagi-fake-tui"); await x.press("enter")
+  await x.until(() => x.screen.button === "Install", "the package's page")
+  writeFileSync(join(s.dir, "bin/nagi-fake-tui"), "#!/bin/sh\n", { mode: 0o755 })
+  await x.press("enter")
+  await shows(x, /✓ Command {2}nagi-fake-tui\n {2}■ Name {5}nagi-fake-tui/)
+  await x.press("enter")
+  await shows(x, /■ Window {5}Float {6}Tile/)
+  await x.press("right"); await x.press("enter")
+  await shows(x, /✓ Window {3}Tile\n {2}■ Icon/)
+  await x.press("enter")
+  await x.ended()
+  assert.equal(s.entry("nagi-tui-nagi-fake-tui").StartupWMClass, "org.nagi.tui.tile.nagi-fake-tui")
+})
+
+test("the form in a low, narrow window and without colors", async t => {
+  const s = setup(t, { web: { "https://a.test/": { body: "<title>Calendar</title>" } } })
+  const x = s.screen(["install", "webapp", "a.test"], { rows: 10, columns: 44, extra: { NO_COLOR: "1" } })
+  await shows(x, /✓ Address[\s\S]*■ Name/)
+  await x.press("enter")
+  await shows(x, /■ Icon/)
+  for (const [r, c] of [[24, 80], [7, 30], [40, 120]]) {
+    await x.resize(r, c)
+    await shows(x, /■ Icon/)
+    assert.ok(x.screen.lines.every(l => l.length <= c) && x.screen.lines.length <= r)
+  }
+  assert.ok(logoAt(x.screen) >= 0)
+  assert.doesNotMatch(x.raw, /\x1b\[[1-9][0-9;]*m/)
+  await x.press("enter")
+  assert.equal((await x.ended()).status, 0)
 })

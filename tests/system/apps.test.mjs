@@ -36,11 +36,11 @@ test("nothing installed: the suggested ones, one question, one transaction, the 
   assert.match(r.seen.at(-1), /\n {2}✓ Terminal {6}Ghostty {13}\+ install · new default\n {2}✓ Browser {7}Chromium {12}\+ install · new default\n/)
   assert.match(r.seen.at(-1), /\n {2}8 packages(, [\d.]+ MiB)? · 8 new defaults\n/)
   // the same lines at the end, under the title
-  assert.match(r.stdout, /^\n {2}凪 {2}Setup › Default apps\n\n[\s\S]*\n {2}─+\n\n {2}✓ Terminal {6}Ghostty {13}installed · new default\n[\s\S]*\n {2}✓ Video {9}Showtime {12}installed · new default\n/)
+  assert.match(r.stdout, /^\n {2}凪 {2}Setup › Default apps\n\n[\s\S]*\n {2}─+\n\n[\s\S]*▀████████▀\n\n {2}✓ Done\.\n\n {2}✓ Terminal {6}Ghostty {13}installed · new default\n[\s\S]*\n {2}✓ Video {9}Showtime {12}installed · new default\n/)
   // the shipped dock has these three already: nothing written
   assert.ok(!existsSync(join(s.config, "nagi/dock.json")))
   // the position; no "None" for a browser when there is none, "None" for the others
-  assert.match(r.seen[1], /^\n {2}凪 {2}Setup › Default apps +2 of 8\n/)
+  assert.match(r.seen[1], /▀████████▀\n\n {2}Setup › Default apps +2 of 8\n/)
   assert.deepEqual(rows(r.seen[1]), ["Chromium", "Firefox", "Zen", "Brave"])
   assert.deepEqual(rows(r.seen[2]), ["Nautilus", "Thunar", "Dolphin", "Strata", "None"])
   assert.match(r.seen[2], / Strata +Keyboard first, with columns +AUR\n/)

@@ -12,8 +12,9 @@
 import fs from "node:fs"
 import path from "node:path"
 import { CHROMIUM, appList, desktopEntries, handlersOf } from "./nagi-apps-lib.mjs"
-import { BOLD, DIM, NOTHING, RED, answerColumn, clean, colored, cut, interactive, pad, paint, partsColumn, runSteps, stepLines, width, wrap } from "./nagi-steps.mjs"
-import { CANCELLED, ROOT, Stop, columns, count, guard, install, isCommand, main, read, rule, say, show, title, weigh } from "./nagi-setup-lib.mjs"
+import { BOLD, DIM, RED, clean, colored, cut, interactive, pad, paint, width, wrap } from "./nagi-look.mjs"
+import { NOTHING, answerColumn, partsColumn, runSteps, stepLines } from "./nagi-steps.mjs"
+import { CANCELLED, ROOT, Stop, columns, count, ending, finale, guard, install, isCommand, main, read, rule, say, show, title, weigh } from "./nagi-setup-lib.mjs"
 
 const HOME = process.env.HOME || ""
 const CONFIG = process.env.NAGI_CONFIG_DIR || path.join(process.env.XDG_CONFIG_HOME || path.join(HOME, ".config"), "nagi")
@@ -277,18 +278,24 @@ export function results(rows, notes) {
 
 function apply(world, said, answers) {
   const todo = plan(world, said)
-  // where the steps had it
+  const some = todo.repos.length + todo.aur.length > 0
+  // where the steps had it, over what the tools print
   say("")
-  title(TITLE.join(" › "))
-  say("")
-  const got = install("nagi apps setup", todo), { rows, notes, failed } = settle(world, todo, said, answers, got)
-  if (todo.repos.length || todo.aur.length) rule()
-  results(rows, notes)
-  if (failed) {
+  if (some) {
+    title(TITLE.join(" › "))
     say("")
-    show([["  Try again: nagi apps setup"]])
-    if (got.log) show([["  Log: " + got.log, DIM]])
   }
+  const got = install("nagi apps setup", todo), { rows, notes, failed } = settle(world, todo, said, answers, got)
+  if (some) rule()
+  finale(TITLE.join(" › "), some, () => {
+    ending(!failed)
+    results(rows, notes)
+    if (failed) {
+      say("")
+      show([["  Try again: nagi apps setup"]])
+      if (got.log) show([["  Log: " + got.log, DIM]])
+    }
+  })
   return failed ? 1 : 0
 }
 

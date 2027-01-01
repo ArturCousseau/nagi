@@ -5,7 +5,7 @@ import os from "node:os"
 import path from "node:path"
 import { execFile, spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
-import { BOLD, DIM, clean, colored, paint } from "./nagi-steps.mjs"
+import { BOLD, DIM, RED, clean, colored, logoFits, logoLines, paint } from "./nagi-look.mjs"
 
 export const ROOT = process.env.NAGI_PATH || path.dirname(path.dirname(fs.realpathSync(fileURLToPath(import.meta.url))))
 export const PACKAGES = path.join(ROOT, "bin/nagi-packages")
@@ -16,7 +16,9 @@ export const GONE = 129
 export class Stop extends Error {
   constructor(status, message) { super(message || ""); this.status = status }
 }
-export const say = line => console.log(line)
+// what is printed while `finale` collects it
+let held = null
+export const say = line => { if (held) held.push(...line.split("\n")); else console.log(line) }
 export const columns = () => process.stdout.columns || 80
 // a line of [text, style] pieces
 export const show = line => say(paint(line, Infinity, colored(process.stdout)).out.trimEnd())
@@ -28,6 +30,33 @@ export function rule() {
   say("")
   show([["  "], ["─".repeat(Math.max(1, columns() - 4)), DIM]])
   say("")
+}
+
+// how every action ends, in a terminal: the same line in all of them (the bash ones: ui_end in nagi-ui.sh)
+export function ending(ok, some = true) {
+  if (!process.stdout.isTTY) return
+  show([["  "], ok ? ["✓ Done.", BOLD] : ["✗ " + (some ? "Done, but not all of it." : "It failed."), RED]])
+  say("")
+}
+
+// the last page: what f prints, with the logo over it when the window has room for both, else the title,
+// unless it is there already, over what the tools printed (titled)
+export function finale(text, titled, f) {
+  held = []
+  let result
+  const lines = held
+  try { result = f() } finally { held = null }
+  // the blank line over the logo, and the two lines of "Press any key"
+  const logo = process.stdout.isTTY && logoFits(lines.length + 4, columns(), process.stdout.rows || 24)
+  if (logo) {
+    for (const l of logoLines()) show(l)
+    say("")
+  } else if (!titled) {
+    title(text)
+    say("")
+  }
+  for (const l of lines) say(l)
+  return result
 }
 
 // only where the tools are the test's, in a nested session; and with pacman

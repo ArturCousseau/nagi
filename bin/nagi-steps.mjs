@@ -30,61 +30,10 @@
 //
 // `said` is every answer so far, by id. Only the terminal's own ANSI colors; none with NO_COLOR.
 // The terminal always comes back: at the end, on Ctrl+C (or Esc in the first step), TERM, HUP or an error.
-import { StringDecoder } from "node:string_decoder"
-
-// ── text ────────────────────────────────────────────────────────────────
-
-const WIDE = /[\u1100-\u115f\u2e80-\u303e\u3041-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{1f300}-\u{1faff}\u{20000}-\u{3fffd}]/u
-const NONE = /[\p{Mn}\p{Me}\p{Cf}]/u
-const chars = t => [...String(t)]
-const cell = c => NONE.test(c) ? 0 : WIDE.test(c) ? 2 : 1
-export const clean = t => String(t ?? "").replace(/[\u0000-\u001f\u007f-\u009f]/g, "")
-// the columns a text takes: 凪 is two
-export const width = t => chars(t).reduce((n, c) => n + cell(c), 0)
-
-const slice = (t, w) => {
-  let out = "", n = 0
-  for (const c of chars(t)) {
-    if (n + cell(c) > w) break
-    out += c
-    n += cell(c)
-  }
-  return out
-}
-// cut with "…" when it doesn't fit
-export const cut = (t, w) => width(t) <= w ? t : w < 1 ? "" : slice(t, w - 1).trimEnd() + "…"
-export const pad = (t, w) => cut(t, w) + " ".repeat(Math.max(0, w - width(cut(t, w))))
-
-// in lines of w columns, broken between the pieces: words, or the parts of a list joined by `by`
-export function wrap(pieces, w, by = " ") {
-  const lines = []
-  // a part longer than a line is broken at its words
-  const list = Array.isArray(pieces) ? pieces.flatMap(p => width(p) > w ? wrap(p, w) : [p]) : clean(pieces).split(" ")
-  for (const p of list) {
-    const last = lines.at(-1)
-    if (last !== undefined && width(last + by + p) <= w) lines[lines.length - 1] = last + by + p
-    else lines.push(p)
-  }
-  return lines.map(l => cut(l, w))
-}
-
-export const colored = stream => !!stream.isTTY && !process.env.NO_COLOR
-export const BOLD = "1", DIM = "2", RED = "1;31", BAND = "7"
-
-// a line is a list of [text, style]: as one string, at most `columns` wide
-export function paint(line, columns, color) {
-  let out = "", at = 0
-  for (const [text, style] of line) {
-    const t = slice(text, columns - at)
-    at += width(t)
-    if (t) out += color && style ? `\x1b[${style}m${t}\x1b[0m` : t
-  }
-  return { out, width: at }
-}
+import { BAND, BOLD, DIM, EDGE, LOGO_ROWS, RED, buttonPair, clean, colored, cut, logoFits, logoLines, pad, paint, runScreen, slice, width, wrap } from "./nagi-look.mjs"
 
 // ── one step in one line ────────────────────────────────────────────────
 
-const EDGE = 2         // the margin, on both sides
 const LABEL = 4        // where a step's name starts
 export const NOTHING = "–"    // the mark of an answer that is "None", at the end
 const NAME = 14        // the least room for an option's name, with the space after it
@@ -114,12 +63,15 @@ export const partsColumn = (answers, column, columns) =>
 // ── the screen, without a terminal ──────────────────────────────────────
 
 export class Steps {
-  constructor(spec) {
+  constructor(spec, color = true) {
     this.spec = spec
+    this.color = color
+    // window size → whether the steps have room for the logo
+    this.roomy = new Map()
     this.steps = spec.steps
     this.said = {}
     this.column = answerColumn(this.steps.map(s => s.label))
-    this.title = "凪  " + spec.title.join(" › ")
+    this.title = spec.title.join(" › ")
     this.open(0)
     this.button = 0
     // a page of text over the steps: "intro", "wait" or none
@@ -236,16 +188,16 @@ export class Steps {
     return (this.page ? this.pageFrame(rows) : this.summary ? this.summaryFrame(rows) : this.stepFrame(rows)).slice(0, Math.max(1, rows))
   }
 
-  header(place) {
-    const title = cut(this.title, this.right - EDGE - width(place) - 2)
+  // the title, under the logo or with the kanji in its place
+  header(place, logo = false) {
+    const title = cut((logo ? "" : "凪  ") + this.title, this.right - EDGE - width(place) - 2)
     return [[" ".repeat(EDGE)], [title, BOLD], [" ".repeat(Math.max(1, this.right - EDGE - width(title) - width(place)))], [place, DIM]]
   }
   rule() { return [["  "], ["─".repeat(this.right - EDGE), DIM]] }
   keys(list) { return wrap(list, this.right - EDGE, " · ").map(l => [["  "], [l, DIM]]) }
 
   buttons(yes, no) {
-    const button = (t, i) => [this.button === i ? "› " + t + "  " : "  " + t + "  ", this.button === i ? "1;7" : ""]
-    return [["  "], button(yes, 0), ["  "], button(no, 1)]
+    return buttonPair([yes, no], this.button, this.color)
   }
 
   // the intro, or what is waited for
@@ -254,7 +206,8 @@ export class Steps {
     const text = intro ? intro.text : this.waited ? wait.text : [wait.checking]
     const lines = text.flatMap((t, i) => wrap(t, this.right - EDGE).map(l => [["  "], [l, !intro && !i ? BOLD : ""]]))
     const keys = this.keys(intro ? ["←→ move", "enter choose", "esc " + intro.no.toLowerCase()] : ["esc back", "ctrl+c cancel"])
-    const top = [blank, this.header(""), blank, ...lines, ...(intro ? [blank, this.buttons(intro.yes, intro.no)] : [])], bottom = [this.rule(), ...keys]
+    const logo = intro && logoFits(6 + lines.length + 1 + keys.length, this.columns, rows)
+    const top = [blank, ...(logo ? [...logoLines(), blank] : []), this.header("", logo), blank, ...lines, ...(intro ? [blank, this.buttons(intro.yes, intro.no)] : [])], bottom = [this.rule(), ...keys]
     // too low: without the keys, then without the air
     if (top.length + bottom.length > rows) bottom.length = 0
     if (top.length > rows) return top.filter(l => l !== blank)
@@ -284,6 +237,21 @@ export class Steps {
     return [...(hidden.length ? [line(hidden.length + " done", hidden.map(s => this.answer(s)).join(" · "))] : []), ...steps.map(s => line(clean(s.label), this.answer(s), this.none(s)))]
   }
 
+  // The logo over the steps: only when the tallest of them has room for it with every option, so it is decided once
+  // for each size of the window. A question inside a step is known when it comes: then it may still say no
+  logoOverSteps(rows, needed) {
+    const size = this.columns + "x" + rows
+    if (!this.roomy.has(size)) {
+      const tallest = Math.max(...this.steps.map((s, i) => {
+        const options = s.options(this.said), waiting = i < this.steps.length - 1 ? 2 : 1
+        return 3 + (i ? i + 1 : 0) + wrap(s.about, this.right - this.column).length + 1 + options.length + (options.some(o => o.last) ? 1 : 0) + waiting + 1 + this.stepKeys(s, !i).length
+      }))
+      this.roomy.set(size, logoFits(tallest, this.columns, rows))
+    }
+    if (this.roomy.get(size) && !logoFits(needed, this.columns, rows)) this.roomy.set(size, false)
+    return this.roomy.get(size)
+  }
+
   stepFrame(rows) {
     const step = this.steps[this.at], blank = [], keys = this.stepKeys(this.asked, this.first)
     const head = this.head(step, this.inner)
@@ -293,8 +261,10 @@ export class Steps {
     const has = { air: 1, header: 1, gapHeader: 1, done: this.at, gapDone: this.at ? 1 : 0, head: head.length, gapHead: 1, apart: this.options.some(o => o.last) ? 1 : 0,
       gapNote: note.length ? 1 : 0, note: note.length, gapNext: 1, next: waiting ? 1 : 0, rule: 1, keys: keys.length }
     const used = () => Object.values(has).reduce((a, b) => a + b, 0)
+    // (not the note: it comes and goes)
+    const logo = this.logoOverSteps(rows, used() + n - has.gapNote - has.note)
     // the bottom is the window's: from one step to the next it stays in place
-    const H = rows
+    const H = logo ? rows - LOGO_ROWS - 1 : rows
     // too low: the line over the title goes first, then the answers and the next ones give way, then the
     // other blank lines, then the options scroll
     const least = () => used() + n > H
@@ -315,10 +285,10 @@ export class Steps {
     }
     const list = this.optionLines().slice(this.top, this.top + shown)
     if (has.apart && this.options.at(-1).last) list.splice(-1, 0, blank)
-    const top = [...(has.air ? [blank] : []), ...(has.header ? [this.header(this.steps.length > 1 ? `${this.at + 1} of ${this.steps.length}` : "")] : []), ...(has.gapHeader ? [blank] : []), ...(has.done ? this.answered(has.done) : []),
+    const top = [...(has.air ? [blank] : []), ...(logo ? [...logoLines(), blank] : []), ...(has.header ? [this.header(this.steps.length > 1 ? `${this.at + 1} of ${this.steps.length}` : "", logo)] : []), ...(has.gapHeader ? [blank] : []), ...(has.done ? this.answered(has.done) : []),
       ...(has.gapDone ? [blank] : []), ...head.slice(0, has.head), ...(has.gapHead ? [blank] : []), ...list, ...(has.gapNote ? [blank] : []), ...note.slice(0, has.note)]
     const bottom = [...(has.next ? [[["    "], [cut(waiting, this.right - LABEL), DIM]]] : []), ...(has.rule ? [this.rule()] : []), ...keys.slice(0, has.keys)]
-    return [...top, ...Array(Math.max(0, H - top.length - bottom.length)).fill(blank), ...bottom]
+    return [...top, ...Array(Math.max(0, rows - top.length - bottom.length)).fill(blank), ...bottom]
   }
 
   optionLines() {
@@ -355,15 +325,16 @@ export class Steps {
     // the rule and the keys at the bottom are where the steps have them
     const has = { air: 1, header: 1, gapHeader: 1, line: 1, total: total.length, detail: detail.length, gapButtons: buttons.length, buttons: buttons.length, gapKeys: 1, rule: 1, keys: keys.length }
     const used = () => Object.values(has).reduce((a, b) => a + b, 0)
-    const H = rows, spare = ["air", "gapKeys", "gapButtons", "gapHeader"]
+    const logo = logoFits(used() + lines.length, this.columns, rows)
+    const H = logo ? rows - LOGO_ROWS - 1 : rows, spare = ["air", "gapKeys", "gapButtons", "gapHeader"]
     for (const k of [...spare, "line", "detail", "header", "rule", "total"]) if (used() + (spare.includes(k) ? lines.length : Math.min(lines.length, 3)) > H) has[k] = 0
     const shown = Math.max(0, Math.min(lines.length, H - used()))
     this.top = Math.min(this.top, lines.length - shown)
     if (shown < lines.length) keys = keysFor(true).slice(0, has.keys)
-    const top = [...(has.air ? [blank] : []), ...(has.header ? [this.header("Summary")] : []), ...(has.gapHeader ? [blank] : []), ...lines.slice(this.top, this.top + shown),
+    const top = [...(has.air ? [blank] : []), ...(logo ? [...logoLines(), blank] : []), ...(has.header ? [this.header("Summary", logo)] : []), ...(has.gapHeader ? [blank] : []), ...lines.slice(this.top, this.top + shown),
       ...(has.line ? [this.rule()] : []), ...total.slice(0, has.total), ...detail.slice(0, has.detail), ...(has.gapButtons ? [blank] : []), ...buttons]
     const bottom = [...(has.gapKeys ? [blank] : []), ...(has.rule ? [this.rule()] : []), ...keys]
-    return [...top, ...Array(Math.max(0, H - top.length - bottom.length)).fill(blank), ...bottom]
+    return [...top, ...Array(Math.max(0, rows - top.length - bottom.length)).fill(blank), ...bottom]
   }
 }
 
@@ -379,159 +350,47 @@ function clip(line, w) {
   return out
 }
 
-// ── the keys ────────────────────────────────────────────────────────────
-
-const CSI = { A: "up", B: "down", C: "right", D: "left", H: "home", F: "end" }
-const PLAIN = { "\r": "enter", "\n": "enter", "\t": "tab", " ": "space", "\x03": "ctrl+c" }
-
-// what was typed → the keys, and what may still be the start of one
-export function readKeys(text) {
-  const keys = []
-  while (text) {
-    if (text[0] !== "\x1b") {
-      const c = chars(text)[0]
-      keys.push(PLAIN[c] || c)
-      text = text.slice(c.length)
-      continue
-    }
-    const seq = /^\x1b(?:\[([0-9;:?<>=]*)[ -/]*([@-~])|O([A-Za-z]))/.exec(text)
-    if (seq) {
-      const key = CSI[seq[2] || seq[3]]
-      if (key) keys.push(key)
-      text = text.slice(seq[0].length)
-    } else if (/^\x1b(?:\[[0-9;:?<>=]*[ -/]*|O)?$/.test(text)) break   // Esc, or a key cut in half
-    else if (text[1] === "\x1b") { keys.push("esc"); text = text.slice(1) }
-    else text = text.slice(1 + (chars(text.slice(1))[0] || "").length)       // alt and a key: none of ours
-  }
-  return { keys, rest: text }
-}
-
 // ── the terminal ────────────────────────────────────────────────────────
 
 const LOOK_AGAIN = 2000    // ms, between two looks at what is waited for
-const ESC_WAIT = 50    // ms: Esc by itself, or the start of an arrow
-const ENTER = "\x1b[?1049h\x1b[2J\x1b[?25l\x1b[?7l"
-const LEAVE = "\x1b[?7h\x1b[?25h\x1b[0m\x1b[?1049l"
-const SIGNALS = { SIGTERM: 143, SIGHUP: 129, SIGINT: 0 }
-
-export const interactive = (input = process.stdin, output = process.stdout) => !!(input.isTTY && output.isTTY) && process.env.TERM !== "dumb"
 
 export async function runSteps(spec, { input = process.stdin, output = process.stdout } = {}) {
-  if (!interactive(input, output)) throw new Error("it asks in a terminal")
-  const steps = new Steps(spec), color = colored(output), decoder = new StringDecoder("utf8")
-  let shown = [], pending = "", timer = null, summary = null, abort = null, waiting = null, entered = false, end
-  const ended = new Promise((resolve, reject) => { end = { resolve, reject } })
-
-  // only the lines that changed, in one go: no flicker
-  const draw = all => {
-    const columns = output.columns || 80, rows = output.rows || 24
-    const lines = steps.frame(columns, rows).map(l => paint(l, columns, color))
-    let out = ""
-    for (let i = 0; i < rows; i++) {
-      const l = lines[i] || { out: "", width: 0 }
-      if (!all && shown[i] === l.out) continue
-      shown[i] = l.out
-      out += `\x1b[${i + 1};1H${l.out}` + (l.width < columns ? "\x1b[K" : "")
+  const steps = new Steps(spec, colored(output))
+  let summary = null, abort = null, waiting = null
+  const status = await runScreen(steps, ({ draw, end, safely }) => {
+    // what the summary takes time to know
+    const work = () => {
+      if (steps.summary === summary) return
+      abort?.abort()
+      abort = null
+      summary = steps.summary
+      if (!summary?.later || summary.nothing) return
+      const mine = summary, a = abort = new AbortController()
+      Promise.resolve().then(() => mine.later(a.signal)).then(r => r || {}, () => ({})).then(r => {
+        if (steps.summary !== mine || a.signal.aborted) return
+        Object.assign(mine, { detail: "" }, r, { later: null })
+        // the line stays, so that nothing moves
+        if (!mine.detail) mine.detail = " "
+        safely(() => draw())
+      })
     }
-    shown.length = rows
-    if (out) output.write("\x1b[?2026h" + out + "\x1b[?2026l")
-  }
 
-  // what the summary takes time to know
-  const work = () => {
-    if (steps.summary === summary) return
-    abort?.abort()
-    abort = null
-    summary = steps.summary
-    if (!summary?.later || summary.nothing) return
-    const mine = summary, a = abort = new AbortController()
-    Promise.resolve().then(() => mine.later(a.signal)).then(r => r || {}, () => ({})).then(r => {
-      if (steps.summary !== mine || a.signal.aborted) return
-      Object.assign(mine, { detail: "" }, r, { later: null })
-      // the line stays, so that nothing moves
-      if (!mine.detail) mine.detail = " "
-      safely(() => draw())
-    })
-  }
-
-  // the wait page: asked until it is there, or the page is left
-  const watch = () => {
-    if (steps.page !== "wait") { waiting?.abort(); waiting = null; return }
-    if (waiting) return
-    const { signal } = waiting = new AbortController()
-    const look = async () => {
-      const ready = await Promise.resolve(spec.wait.ready(signal)).catch(() => false)
-      if (signal.aborted) return
-      if (ready) return end.resolve("done")
-      steps.waited = true
-      safely(() => draw())
-      setTimeout(() => { if (!signal.aborted) look() }, LOOK_AGAIN).unref()
+    // the wait page: asked until it is there, or the page is left
+    const watch = () => {
+      if (steps.page !== "wait") { waiting?.abort(); waiting = null; return }
+      if (waiting) return
+      const { signal } = waiting = new AbortController()
+      const look = async () => {
+        const ready = await Promise.resolve(spec.wait.ready(signal)).catch(() => false)
+        if (signal.aborted) return
+        if (ready) return end.resolve("done")
+        steps.waited = true
+        safely(() => draw())
+        setTimeout(() => { if (!signal.aborted) look() }, LOOK_AGAIN).unref()
+      }
+      look()
     }
-    look()
-  }
-
-  const safely = f => { try { return f() } catch (e) { end.reject(e) } }
-  const take = keys => safely(() => {
-    for (const k of keys) {
-      const status = steps.press(k)
-      if (status) return end.resolve(status)
-      work()
-      watch()
-    }
-    if (keys.length) draw()
-  })
-  const typed = data => {
-    clearTimeout(timer)
-    const r = readKeys(pending + decoder.write(data))
-    pending = r.rest
-    if (pending) timer = setTimeout(() => {
-      const esc = pending === "\x1b"
-      pending = ""
-      if (esc) take(["esc"])
-    }, ESC_WAIT)
-    take(r.keys)
-  }
-
-  const restore = () => {
-    if (!entered) return
-    entered = false
-    clearTimeout(timer)
-    abort?.abort()
-    waiting?.abort()
-    // the terminal may be gone (HUP)
-    try { input.setRawMode(false) } catch (e) {}
-    try { output.write(LEAVE) } catch (e) {}
-  }
-  const resized = () => safely(() => draw(true))
-  const resumed = () => safely(() => { input.setRawMode(true); output.write(ENTER); draw(true) })
-  const gone = () => end.resolve("cancelled")
-  const signalled = Object.entries(SIGNALS).map(([name, code]) => [name, () => {
-    if (!code) return end.resolve("cancelled")
-    restore()
-    process.exit(code)
-  }])
-  try {
-    for (const [name, f] of signalled) process.on(name, f)
-    process.on("exit", restore)
-    process.on("SIGCONT", resumed)
-    entered = true
-    input.setRawMode(true)
-    output.write(ENTER)
-    output.on("resize", resized)
-    output.on("error", gone)
-    input.on("data", typed)
-    input.on("end", gone)
-    input.on("error", gone)
-    input.resume()
-    work()
-    draw(true)
-    return { status: await ended, answers: steps.said }
-  } finally {
-    restore()
-    input.off("data", typed); input.off("end", gone); input.off("error", gone); input.pause()
-    output.off("resize", resized); output.off("error", gone)
-    for (const [name, f] of signalled) process.off(name, f)
-    process.off("exit", restore)
-    process.off("SIGCONT", resumed)
-  }
+    return { after: () => { work(); watch() }, stop: () => { abort?.abort(); waiting?.abort() } }
+  }, { input, output })
+  return { status, answers: steps.said }
 }

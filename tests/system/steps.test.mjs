@@ -7,8 +7,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
-import { cut, pad, readKeys, width, wrap } from "../../bin/nagi-steps.mjs"
-import { terminal } from "../terminal.mjs"
+import { cut, pad, readKeys, width, wrap } from "../../bin/nagi-look.mjs"
+import { logoAt, terminal } from "../terminal.mjs"
 
 const MODULE = fileURLToPath(new URL("../../bin/nagi-steps.mjs", import.meta.url))
 const DEMO = `
@@ -94,7 +94,7 @@ test("forward, back and another answer; what was answered stays on top; only the
   assert.match(screen.text, /Shells {3}Bash\n/, "one left: no second question")
   await m.keys("enter", "enter")
   // the summary, before the size and after it: nothing moves
-  assert.match(screen.text, /Summary\n\n {2}✓ Shells {3}Bash\n {2}✓ Color {4}Red +\+ paint\n {2}✓ Size {5}S3\n {2}─+\n {2}1 thing\n {2}Working out the size…\n\n {2}› Paint {6}Back\n+ {2}─+\n {2}←→ move/)
+  assert.match(screen.text, /Summary\n\n {2}✓ Shells {3}Bash\n {2}✓ Color {4}Red +\+ paint\n {2}✓ Size {5}S3\n {2}─+\n {2}1 thing\n {2}Working out the size…\n\n {4}Paint {6}Back\n+ {2}─+\n {2}←→ move/)
   const button = screen.band
   await m.sees("1 thing, 4 MiB")
   assert.equal(screen.band, button)
@@ -200,7 +200,7 @@ test("low and narrow: the answers and the next ones give way before the options,
 
 test("a single step has no place to tell; the summary keeps its name", async t => {
   const m = await demo(t, { env: { ONE: "1" } }), { screen } = m
-  assert.match(screen.text, /^\n {2}凪 {2}Test › Steps *\n\n {2}■ Color {3}Just one\n/)
+  assert.match(screen.text, /▀████████▀\n\n {2}Test › Steps *\n\n {2}■ Color {3}Just one\n/)
   assert.doesNotMatch(screen.text, /\d of \d/)
   await m.keys("up", "enter")
   assert.match(screen.text, /Test › Steps +Summary\n/)
@@ -215,4 +215,22 @@ test("without a terminal it doesn't open", () => {
   assert.equal(r.status, 1)
   assert.equal(r.stdout, "")
   assert.match(r.stderr, /it asks in a terminal/)
+})
+
+test("the logo over the steps: decided once for a window's size, by the tallest of them", async t => {
+  for (const [rows, over] of [[24, false], [26, false], [27, true], [30, true]]) {
+    const m = await demo(t, { rows, columns: 80 }), seen = []
+    const look = () => seen.push(logoAt(m.screen) >= 0)
+    look()
+    await m.keys("down", "space", "enter"); look()
+    await m.keys("enter"); look()
+    await m.keys("up", "enter"); look()
+    assert.deepEqual(seen, seen.map(() => over), rows + " rows\n" + m.screen.text)
+    assert.equal(/^ {2}凪/m.test(m.screen.text), !over)
+    assert.match(m.screen.text, /S6/, "every option is there")
+    await m.keys("enter")
+    assert.ok(logoAt(m.screen) >= 0, "the summary has room")
+    assert.equal(m.screen.button, "Paint")
+    m.send("\x03"); await m.over(0)
+  }
 })

@@ -95,7 +95,7 @@ before(async () => {
   spawnSync("tar", ["-xzf", join(top, "out", `nagi-${version}.tar.gz`), "-C", app, "--strip-components=1"])
   const r = installed.run(join(app, "install.sh"), ["--yes", "--no-snapshot"])
   assert.equal(r.status, 0, r.stdout + r.stderr)
-  assert.match(r.stdout, /After you log in, Nagi asks for your apps and your terminal's shell/)
+  assert.match(r.stdout, /After you log in, it asks for your apps and your shell/)
   for (const args of [["enable", "--now", "NetworkManager.service"], ["enable", "--now", "limine-snapper-sync.service"], ["--user", "start", "nagi-shell.service"]])
     assert.equal(installed.run("systemctl", args).status, 0)
 })
