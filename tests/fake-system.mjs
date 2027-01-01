@@ -924,6 +924,8 @@ function hyprctl() {
   if (args[0] === "layers") return out(JSON.stringify({ "DP-1": { levels: { 2: (st.layers || []).map(namespace => ({ namespace })) } } }))
   if (args[0] === "binds") return out("[]")
   if (args[0] === "reload") return out("ok")
+  // no Hyprland is running: what 0.57.2 answers then
+  if (args.join(" ") === "instances -j") return out("\n]\n")
   if (args[0] !== "version") die("fake hyprctl: not faked: " + args.join(" "), 2)
   if (st.hyprDown) die("Couldn't connect to socket", 1)
   out("Hyprland (fake)")
