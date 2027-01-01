@@ -678,7 +678,7 @@ test("in a terminal: a list longer than the window scrolls, the question stays; 
   assert.doesNotMatch(x.raw, /\x1b\[[1-9][0-9;]*m/)
   let seen = ""
   for (let i = 0; i < 12; i++) { seen += x.screen.text; x.send("\x1b[6~"); await x.still(150) }
-  assert.ok((seen + x.screen.text).includes("window-29"))
+  await x.until(() => (seen + x.screen.text).includes("window-29"), "the last one")
   x.send("\x1b")
   assert.equal((await x.ended()).status, 130)
 })

@@ -78,7 +78,7 @@ for _, x in ipairs(c) do if x:find("welcome", 1, true) then io.write(x) end end`
   const m = s.screen([join(app, "bin/nagi"), "welcome"], { extra: env, rows: 30, columns: 110 })
   await m.sees("Start")
   for (let i = 0; i < 10; i++) await m.step("enter")
-  assert.match(m.screen.line(1), /Summary$/)
+  assert.match(m.screen.text, /▀████████▀\n\n {2}Welcome to Nagi +Summary\n/)
   await m.step("enter")
   const end = await m.ended()
   assert.equal(end.status, 0, m.raw)

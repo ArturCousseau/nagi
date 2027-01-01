@@ -195,9 +195,11 @@ test("what stops it and what it warns of are always there: the logo gives its pl
   warned()
   assert.equal(logo(x.screen).at, 90)
   await resize(25, 80)
-  assert.ok(!logo(x.screen)); warned()
+  await x.until(() => !logo(x.screen) && x.screen.button === "Install", "the logo gone")
+  warned()
   // no room at all: what there is to read scrolls, the buttons stay
   await resize(12, 46)
+  await x.until(() => /scroll/.test(x.screen.text) && x.screen.button === "Install", "the small page")
   fits(x)
   assert.equal(x.screen.button, "Install")
   let seen = x.screen.text
