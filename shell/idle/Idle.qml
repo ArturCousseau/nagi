@@ -327,6 +327,7 @@ Singleton {
       root._sleeping = false
       secureWait.stop()
       console.info("idle: logind: resumed")
+      if (ThemeAuto.on) ThemeAuto.check()
       return
     case "lock":
       console.info("idle: logind: Lock signal: locking")

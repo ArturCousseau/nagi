@@ -95,6 +95,8 @@ ShellRoot {
   // floating or tiling per app: learns the classes of the windows that open
   readonly property bool appModesReady: AppModes.ready
   readonly property bool appKeysReady: AppKeys.ready
+  // light and dark by the clock (services/ThemeAuto.qml)
+  readonly property bool themeAutoOn: ThemeAuto.on
   readonly property bool notificationClickReady: NotificationClick.ready
 
   IpcHandler {

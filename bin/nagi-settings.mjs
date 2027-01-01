@@ -482,8 +482,11 @@ function cmdSet(name, text) {
     const next = Values.setPath(userOf(key.file, true), key.path, parsed.value)
     if (next.error) die(userFile(key.file) + ": " + next.error)
     if (key.file === "settings") {
-      const why = Values.idleOrderError(Merge.deepMerge(defaultsOf("settings"), next.object))
+      const merged = Merge.deepMerge(defaultsOf("settings"), next.object)
+      const why = Values.idleOrderError(merged)
       if (why) die(name + ": idle " + why)
+      const time = key.path.length === 3 && key.path[0] === "appearance" && key.path[1] === "auto" ? Values.autoTimeError(merged, key.path[2]) : ""
+      if (time) die(name + ": " + time)
     }
     writeUser(key.file, next.object)
   } else {

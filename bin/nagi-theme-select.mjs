@@ -8,29 +8,14 @@
 // Env (tests): NAGI_PATH (the repo), NAGI_CONFIG_DIR.
 import fs from "node:fs"
 import path from "node:path"
-import { spawnSync } from "node:child_process"
-import { fail, print, readJson, writeFile } from "./nagi-theme-lib.mjs"
-import { rules, userDir, isRepo, load, installed, settingsFile, activeTheme } from "./nagi-theme-user.mjs"
+import { fail, print, writeFile } from "./nagi-theme-lib.mjs"
+import { rules, userDir, isRepo, load, installed, activeTheme, saveAppearance, reloadHyprland } from "./nagi-theme-user.mjs"
+import { chosen } from "./nagi-theme-auto.mjs"
 import { refreshApps } from "./nagi-theme-apps.mjs"
 
 export const DEFAULT = rules.DEFAULT
 
 const current = activeTheme
-
-// settings.json with `change` done to its `appearance`; one that isn't valid JSON is left alone
-function saveAppearance(change) {
-  const settings = readJson(settingsFile)
-  if (fs.existsSync(settingsFile) && Object.keys(settings).length === 0 && fs.readFileSync(settingsFile, "utf8").trim() !== "{}")
-    fail(settingsFile + " is not valid JSON: fix it first")
-  settings.appearance = change({ ...(settings.appearance || {}) })
-  writeFile(settingsFile, JSON.stringify(settings, null, 2) + "\n")
-}
-
-// Hyprland's borders, windows and background follow the theme (default/hypr/look.lua): reload only
-// a Hyprland that loads Nagi's config (NAGI_HYPR) or the nested one, as `nagi settings`
-function reloadHyprland() {
-  if (process.env.NAGI_HYPR === "1" || process.env.NAGI_NESTED === "1") spawnSync("hyprctl", ["reload"], { stdio: "ignore" })
-}
 
 // every problem of the user's themes, and of the chosen one not being there (`nagi doctor`);
 // `level` "warning": it works as written, but reads badly
@@ -133,6 +118,7 @@ function main(args) {
     const theme = load(id)
     warnings(theme.problems.map(text => ({ id, text })))
     saveAppearance(a => ({ ...a, theme: id }))
+    chosen(id !== now)
     // one of the user's set again: its file may have changed since Hyprland and the apps read it
     if (id !== now || theme.user) reloadHyprland()
     refreshApps()

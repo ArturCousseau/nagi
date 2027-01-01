@@ -2,7 +2,12 @@
   "wallpaper": "nagi-horizon-ocean",
   "appearance": {
     "theme": "nagi-shizuka",
-    "surfaceBorders": true
+    "surfaceBorders": true,
+    "auto": {
+      "on": false,
+      "light": "07:00",
+      "dark": "19:00"
+    }
   },
   "osd": {
     "capsLock": false,
