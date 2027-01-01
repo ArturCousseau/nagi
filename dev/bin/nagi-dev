@@ -20,6 +20,9 @@ Usage: nagi-dev <command>
 
   wallpapers [--out <dir>] [<name>…]
                         render default/wallpapers/src/*.svg / *.mjs to the PNGs (versioned)
+  install-screens [all|check|progress|end|fail|stop|flags] [--fast]
+                        the installer's own screens with a pretend system, for a look in a
+                        real console (Ctrl+Alt+F3): nothing is installed, written or restarted
   nested start [--base] [--idle]
                         Hyprland in a window (own D-Bus session bus), Nagi shell inside;
                         --base: Nagi's base config (default/hypr/hyprland.lua) with only
@@ -1364,6 +1367,7 @@ main() {
     nested) shift; nested "$@" ;;
     release) shift; release "$@" ;;
     check) shift; check "$@" ;;
+    install-screens) shift; exec bash "$NAGI_DEV_PATH/dev/install-screens.sh" "$@" ;;
     wallpapers) shift; exec node "$NAGI_DEV_PATH/dev/wallpapers.mjs" "$@" ;;
     -h | --help | help) usage ;;
     *) usage; exit 1 ;;

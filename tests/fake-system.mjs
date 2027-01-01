@@ -799,9 +799,14 @@ function pacman() {
     // known by its name to who stops it, as the real one (/proc/<pid>/comm)
     process.title = "pacman"
     const go = names.slice()
+    // as pacman says it with no terminal. st.brings: dependencies that come along
+    const all = [...names, ...(st.brings || [])]
+    out("Packages (" + all.length + ") " + all.map(n => n + "-1.0-1").join("  ") + "\n")
+    for (const n of all) out(" " + n + "-1.0-1-x86_64 downloading...")
+    go.push(...(st.brings || []))
     const next = () => {
       const n = go.shift()
-      if (n === undefined) { save(); process.exit(0) }
+      if (n === undefined) { out(":: Running post-transaction hooks..."); save(); process.exit(0) }
       out("installing " + n + "...")
       if (p.indexOf(n) < 0) p.push(n)
       if (n === "yay") yayComes()

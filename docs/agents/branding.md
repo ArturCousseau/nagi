@@ -14,5 +14,8 @@ emblem, wordmark).
   (`install/greeter-files.sh`): a change here needs `nagi greeter install` (mine to run, it uses sudo).
 - **Wordmark**: text converted to outlines (Titan One, OFL: `THIRD_PARTY.md`). Rebuilt by `dev/branding/build.mjs`
   (also `ascii.txt`); PNGs by `rsvg-convert`.
+- **Logo for the terminal** `branding/logo.txt`: one file, read by the three drawers: `install/screen.sh` (the installer and, through
+  `bin/nagi-ui.sh`, the day-to-day commands) and `bin/nagi-look.mjs` (Node: the steps). Where it shows and the common rules of those
+  screens: `system.md`, "The look of the terminal screens".
 - License of the files and the wallpapers: **CC BY-SA 4.0** (`branding/LICENSE`); the code is MIT. A new SVG gets
   the SPDX comment on its second line.

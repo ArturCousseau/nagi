@@ -10,9 +10,21 @@ const read = rel => readFileSync(new URL(rel, repo), "utf8")
 const pathsOf = text => [...text.matchAll(/\bd="([^"]+)"|path:\s*"([^"]+)"/g)].map(m => m[1] || m[2])
 
 test("the files of the spec are there", () => {
-  const files = ["symbol.svg", "emblem.svg", "emblem-light.svg", "wordmark.svg", "wordmark.png", "ascii.txt", "README.md", "LICENSE",
+  const files = ["symbol.svg", "emblem.svg", "emblem-light.svg", "wordmark.svg", "wordmark.png", "ascii.txt", "logo.txt", "README.md", "LICENSE",
     ...[16, 24, 32, 48, 64, 128, 256, 512].map(n => `symbol-${n}.png`)]
   for (const f of files) assert.ok(existsSync(new URL("branding/" + f, repo)) && statSync(new URL("branding/" + f, repo)).size > 0, f)
+})
+
+test("the terminal's logo: 9 lines of 40 columns at most, blocks only, in the release; one copy of it", () => {
+  const lines = read("branding/logo.txt").split("\n")
+  assert.equal(lines.pop(), "")
+  assert.equal(lines.length, 9)
+  assert.equal(Math.max(...lines.map(l => l.length)), 40)
+  assert.match(lines.join(""), /^[█▀▄ ]+$/)
+  // the dot of the i: what the screens draw in red
+  assert.deepEqual(lines.slice(0, 2).map(l => l.trim()), ["████", "▀▀▀▀"])
+  assert.match(read("dev/release/files.txt"), /^branding\/logo\.txt$/m)
+  for (const f of ["install/screen.sh", "install.sh", "bin/nagi-ui.sh", "bin/nagi-steps.mjs"]) assert.doesNotMatch(read(f), /▄██|██▄/, f)
 })
 
 test("the symbol: currentColor, stroke 4, no fill; NagiSymbol.qml has the same paths", () => {

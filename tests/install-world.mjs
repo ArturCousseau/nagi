@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url"
 
 export const repo = fileURLToPath(new URL("../", import.meta.url)).replace(/\/$/, "")
 const REAL = new Set([...TOOLS, ...SESSION_TOOLS, "su", "reboot", "poweroff", "shutdown", "halt", "localectl", "hostnamectl", "loginctl", "mkinitcpio",
-  "limine", "limine-install", "Hyprland", "hyprland", "start-hyprland", "makepkg", "busctl", "gdbus", "dbus-send", "systemd-run", "mount", "umount"])
+  "limine", "limine-install", "setfont", "Hyprland", "hyprland", "start-hyprland", "makepkg", "busctl", "gdbus", "dbus-send", "systemd-run", "mount", "umount"])
 
 const put = (file, text = "") => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, text) }
 export const exe = (file, body) => { rmSync(file, { force: true }); put(file, "#!/usr/bin/env bash\n" + body + "\n"); chmodSync(file, 0o755) }

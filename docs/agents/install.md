@@ -44,8 +44,24 @@ Only bash, curl, tar and gzip. All in functions, called by the last line: a scri
 ## `install.sh [--dry-run | --yes] [--no-snapshot]`
 
 **The page** (nothing changed yet): System, Graphics, Network, Space, each `ok`, `note` (goes on) or `stop`; what it will
-do; Install / Details / Cancel. Details lists every package, system file and service. It draws with `install/screen.sh`: bash
-alone (no node, fzf or gum yet), 80x25, ASCII and `·`, the ANSI colors, red only for the active one and failures.
+do in one line; Install / Details / Cancel. Details lists the plan, every package, system file and service. It draws with
+`install/screen.sh`: bash alone (no node, fzf or gum yet), 80x25, 16 colors, red only for the logo's dot, the active one and failures.
+Each draw states a page (`head_line`, `out`, `foot_line`) and `frame_make` makes it fit: the logo if there is room for everything, else
+the short line, then without the blank lines, then the body scrolls. Notes and stops are never what gives way.
+
+- **Characters**: ASCII, `·`, `█ ▀ ▄ ■`. CachyOS sets no `FONT` in `/etc/vconsole.conf`, so the console has the kernel's own font
+  (8x16, or Terminus 16x32 on a HiDPI screen; both CP437): it has those, and neither `…` nor `✓` nor 凪. Other fonts of `kbd` lack some
+  (`latarcyrheb-sun16` `■`, `Lat2-Terminus16` `▀ ▄`), so `screen_glyphs` asks the font in use (`setfont -ou`): without them no logo, `>` for `■`, `#` for the bar.
+- **Colors**: only in the Linux console (`TERM=linux`) the 16 colors become Nagi's (`CONSOLE_COLORS`, `palette_on`), and every way out
+  gives them back (`palette_off`, `ESC ]R`, from `screen_close`). A terminal emulator's are the person's.
+- **The percentage** (`measure`): each step has a weight (snapshot 2, one for each package, the driver 5, 4 for each of the AUR, the login
+  screen 3, the others 1); the running one counts for what pacman says it installed of its `Packages (N)`. Downloads are only said in
+  words. It never goes back and stops at 99: the end page is the 100. No clock in it.
+- **Tips** (`read_tips`): a few sentences whose keys are looked up in `docs/keys.md` by name; one that is not there is not shown.
+- `l` shows the log as it grows, `l` or Esc goes back.
+- **To see them**: `nagi-dev install-screens` (in a console: Ctrl+Alt+F3), the real drawing code with a pretend system
+  (`NAGI_INSTALL_LIB=1` makes `install.sh` stop before doing anything).
+
 Ctrl+C is read as a key, by taking the characters away from the terminal (`stty intr undef`): bash's `read` turns `isig` back on.
 
 - Stops: root, another distro, Omarchy, little space (`install/hardware.sh`, the doctor's limits), no network with something to

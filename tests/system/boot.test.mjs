@@ -85,7 +85,7 @@ suite("boot.sh", { concurrency: 4 }, () => {
 test("curl | bash in a terminal: the installer has the keyboard", async t => {
   const s = machine(t)
   const x = s.screen(["bash", "-c", `curl -fsSL ${at}/boot.sh | bash`], { extra: s.env })
-  await x.until(() => /> Install +Details +Cancel/.test(x.screen.text), "the first page", 60000)
+  await x.until(() => x.screen.button === "Install" && /Details +Cancel/.test(x.screen.text), "the first page", 60000)
   await x.press("right", "enter")
   await x.until(() => /Details\n[\s\S]*Packages[\s\S]*scroll/.test(x.screen.text), "Details")
   await x.press("esc", "right", "enter")
@@ -264,7 +264,7 @@ test("back from main to the release: the first page keeps what boot.sh said, and
   const mine = () => tree(s.config)
   const config = mine()
   const x = s.screen(["bash", "-c", `curl -fsSL ${at}/boot.sh | bash`], { extra: { ...s.env, ...from("r100") } })
-  await x.until(() => /> Check +Details +Cancel/.test(x.screen.text), "the first page", 60000)
+  await x.until(() => x.screen.button === "Check" && /Details +Cancel/.test(x.screen.text), "the first page", 60000)
   assert.match(x.screen.text, /Nagi 1\.0\.0 \(ccccccc\) → 1\.0\.0 \(aaaaaaa\)\n[\s\S]*this goes back to it\.[\s\S]*NAGI_REF=main bash[\s\S]*nagi update nagi --undo/)
   await x.press("right", "right", "enter")
   await x.ended()

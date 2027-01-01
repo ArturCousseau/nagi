@@ -18,6 +18,7 @@ export class Screen {
   blank() { return Array.from({ length: this.rows }, () => []) }
   resize(rows, columns) {
     Object.assign(this, { rows, columns })
+    this.row = Math.min(this.row, rows - 1); this.col = Math.min(this.col, columns - 1)
     for (const s of new Set([this.main, this.cells])) { while (s.length < rows) s.push([]); s.length = rows; for (const l of s) l.length = Math.min(l.length, columns) }
   }
   feed(text) {
@@ -25,10 +26,12 @@ export class Screen {
     this.rest = ""
     while (text) {
       if (text[0] === "\x1b") {
-        const m = /^\x1b(?:\[([?>=<]?)([0-9;]*)([@-~])|\][^\x07\x1b]*(?:\x07|\x1b\\)|[()][A-Z0-9]|[78=>A-Z])/.exec(text)
+        const m = /^\x1b(?:\[([?>=<]?)([0-9;]*)([@-~])|\]P[0-9A-Fa-f]{7}|\]R|\][^\x07\x1b]*(?:\x07|\x1b\\)|[()][A-Z0-9]|[78=>A-Z])/.exec(text)
         if (!m) { this.rest = text; return }
         text = text.slice(m[0].length)
         if (m[3]) this.csi(m[1] + m[3], m[2])
+        // the Linux console's 16 colors: changed, or its own again
+        else if (/^\x1b\][PR]/.test(m[0])) this.palette = m[0][2] === "P" ? { ...this.palette, [parseInt(m[0][3], 16)]: m[0].slice(4) } : null
         continue
       }
       const c = String.fromCodePoint(text.codePointAt(0))
@@ -89,6 +92,14 @@ export class Screen {
   styleOf(i, text) {
     const at = this.cells[i].findIndex((_, k) => this.cells[i].slice(k).map(x => x.c).join("").startsWith(text))
     return at < 0 ? null : this.cells[i][at].style
+  }
+  // the button that is chosen: on red, or swapped (the one of a removal)
+  get button() {
+    for (const l of this.cells) {
+      const on = l.filter(x => x && /(^|;)(41|7)(;|$)/.test(x.style)).map(x => x.c).join("")
+      if (/^ {2}\S.* {2}$/.test(on)) return on.trim()
+    }
+    return ""
   }
   // the row with the band
   get band() { return this.cells.findIndex(l => l.some(x => x && /(^|;)7(;|$)/.test(x.style))) }

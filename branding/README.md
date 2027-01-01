@@ -12,6 +12,7 @@ only accent of the interface; nothing in these files changes that.
 | `emblem-light.svg` | the same for light backgrounds (`#7dcfff #2ac3de #2e7de9 #3d59a1 #283457`) | light backgrounds | put it on dark |
 | `wordmark.svg`, `wordmark.png` (1280 px) | retro badge V3: hinomaru sun setting on a calm sea, "nagi" straight, no stars. Text is outlines (Titan One, OFL, `THIRD_PARTY.md`): no font needed | README header, banners, posts, slides | retype it with a font, change the sun's color (`#db4b4b`) |
 | `ascii.txt` | the symbol in half blocks | `nagi doctor`, fastfetch | |
+| `logo.txt` | "nagi" in blocks, 40 × 9 characters, for a terminal: the text's color, its first two lines (the dot of the i) in the terminal's red | the installer, and each `nagi` command that installs, removes, updates or sets up | color the rest of it, redraw it in a command: the three drawers read this file |
 
 Other emblem palettes in the identity document (dusk, night) are not files: use them only by asking.
 In the shell the symbol is drawn by `shell/components/NagiSymbol.qml` in `color.fg`, never in the old

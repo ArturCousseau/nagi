@@ -95,6 +95,9 @@ RUN=$(mktemp -d "${TMPDIR:-/tmp}/nagi-install.XXXXXX")
 note() { ((DRY)) || printf '%s\n' "$*" >"$RUN/note"; }
 flag() { warn "$1${2:+ ($2)}"; ((DRY)) || printf '%s\t%s\n' "$1" "${2:-}" >>"$RUN/flags"; }
 
+# doing <done> <of how many> <what>: how far a step is, for its line and the bar
+doing() { ((DRY)) || printf '%s %s %s\n' "$1" "$2" "$3" >"$RUN/doing"; }
+
 home_path() { if [[ $1 == "$HOME"/* ]]; then echo "~${1#"$HOME"}"; else echo "$1"; fi; }
 count() { if (($1 == 1)); then echo "1 $2"; else echo "$1 $2s"; fi; }
 
@@ -160,16 +163,16 @@ look_system() {
     fact System "${name:-unknown}" stop "Nagi installs only on CachyOS for now."
     return
   elif [[ $(uname -m) != x86_64 ]]; then
-    fact System "$name · $(uname -m)" stop "Nagi needs an x86_64 machine."
+    fact System "$name, $(uname -m)" stop "Nagi needs an x86_64 machine."
     return
   fi
   if snapshots_possible; then
-    text="$name · Btrfs + Limine"
+    text="$name, Btrfs + Limine"
     if command -v snapper >/dev/null && [[ -f $SYSROOT/etc/snapper/configs/root ]]; then CAN_SNAPSHOT=1
     else state=note why="Snapper has no \"root\" config: no snapshot will be made."
     fi
   else
-    case $fs in btrfs) text="$name · Btrfs, no Limine" ;; *) text="$name · ${fs:-unknown disk}" ;; esac
+    case $fs in btrfs) text="$name, Btrfs without Limine" ;; *) text="$name, ${fs:-unknown disk}" ;; esac
     state=note why="Without Btrfs + Limine there are no snapshots to go back to."
   fi
   other=$(other_desktop)
@@ -184,7 +187,7 @@ look_system() {
 # DRIVER: 1 when chwd is to install one
 DRIVER=0
 look_graphics() {
-  local i text many
+  local i screen many
   gpu_scan
   many=${#GPU_NAME[@]}
   if ((many == 0)); then
@@ -192,19 +195,21 @@ look_graphics() {
     return
   fi
   for ((i = 0; i < many; i++)); do
-    text=$(cut_to "${GPU_NAME[i]}" 34)
-    ((many == 1 || !GPU_SCREEN[i])) || text+=" · screen"
+    screen=""
+    ((many == 1 || !GPU_SCREEN[i])) || screen=", screen"
     case $(gpu_state "$i") in
       ok)
-        if [[ ${GPU_VENDOR[i]} == vm ]]; then fact Graphics "$text" note "In a virtual machine, turn on its 3D acceleration: Hyprland needs it."
-        else fact Graphics "$text · driver" ok
+        if [[ ${GPU_VENDOR[i]} == vm ]]; then fact_card "$screen" note "In a virtual machine, turn on its 3D acceleration: Hyprland needs it."
+        else fact_card "$screen, driver in use" ok
         fi ;;
-      off) fact Graphics "$text · no modeset" note "The NVIDIA driver runs without modeset: remove nvidia_drm.modeset=0 from the boot options." ;;
-      restart) fact Graphics "$text · driver after the restart" ok ;;
-      missing) DRIVER=1; fact Graphics "$text · no driver" note "" ;;
+      off) fact_card "$screen, no modeset" note "The NVIDIA driver runs without modeset: remove nvidia_drm.modeset=0 from the boot options." ;;
+      restart) fact_card "$screen, driver after the restart" ok ;;
+      missing) DRIVER=1; fact_card "$screen, no driver" note "" ;;
     esac
   done
 }
+# a card's line of at most 50 characters: its name gives way
+fact_card() { fact Graphics "$(cut_to "${GPU_NAME[i]}" $((50 - ${#1})))$1" "$2" "${3:-}"; }
 
 look_network() {
   if curl -fsSI --max-time 10 -o /dev/null https://github.com 2>/dev/null; then fact Network connected ok; return; fi
@@ -349,6 +354,7 @@ details() {
       printf '  %-28s %s\n' "$name" "${why# }"
     done < <(grep -E '^[a-z0-9]' "$REPO/$1")
   }
+  if ((${#PLAN[@]})); then echo "Will do"; printf '  %s\n' "${PLAN[@]}"; echo; fi
   if ((SNAPSHOT && CAN_SNAPSHOT && ROOT_TODO)); then echo "Snapshot"; echo "  \"before Nagi\", with snapper"; echo; fi
   if ((${#MISSING[@]})); then
     echo "Packages (pacman -Syu: it updates the system too)"
@@ -384,44 +390,59 @@ details() {
 }
 
 draw_facts() {
-  local i text state at=0
+  local i text state at=38 wide
   for text in "${FACT_TEXT[@]}"; do ((${#text} <= at)) || at=${#text}; done
+  wide=$(($(screen_wide) - 18))
+  ((at <= wide)) || at=$wide
   for i in "${!FACT_LABEL[@]}"; do
     case ${FACT_STATE[i]} in
-      ok) state=ok ;;
+      ok) state=$(style dim ok) ;;
       note) state=$(style bold note) ;;
       stop) state=$(style active stop) ;;
     esac
-    text=$(plain "${FACT_TEXT[i]}")
-    out "$(printf '  %-10s %s%*s   %s' "${FACT_LABEL[i]}" "$text" $((at - ${#text})) '' "$state")"
+    text=$(cut_to "$(plain "${FACT_TEXT[i]}")" "$at")
+    printf -v text "%-${at}s" "$text"
+    out "$(style dim "$(printf '%-12s' "${FACT_LABEL[i]}")")$text  $state"
   done
+}
+
+# what comes, in one line; Details has it whole
+plan_line() {
+  local total=$((${#MISSING[@]} + ${#AUR_MISSING[@]})) text
+  local -a parts=()
+  ((!total)) || parts+=("$(count $total package)")
+  ((!DRIVER)) || parts+=("the graphics driver")
+  if ((!${#parts[@]})); then
+    if ((ROOT_TODO)); then parts+=("The login screen and the services"); else parts+=("Nagi's config"); fi
+  fi
+  if ((ROOT_TODO)); then
+    if ((SNAPSHOT && CAN_SNAPSHOT)); then parts+=("a snapshot first"); else parts+=("no snapshot"); fi
+    parts+=("one password")
+  fi
+  printf -v text ', %s' "${parts[@]}"
+  text=${text:2}
+  echo "${text^}."
 }
 
 draw_check() {
   local l
-  title Install
+  if ((${#STOPS[@]})); then head_line "Nagi can't be installed here yet."
+  elif ((!${#PLAN[@]})); then head_line "Nagi is in place. Let's check it."
+  elif ((FIRST)); then head_line "Let's turn this CachyOS into Nagi."
+  else head_line "Nagi is here. Let's put in what is missing."
+  fi
   draw_facts
+  out
   if ((${#STOPS[@]})); then
-    out
-    for l in "${STOPS[@]}"; do wrapped 2 "$l"; done
+    for l in "${STOPS[@]}"; do wrapped 0 "$l"; done
     return 0
   fi
   if ((${#NOTES[@]})); then
+    for l in "${NOTES[@]}"; do wrapped 0 "$l"; done
     out
-    for l in "${NOTES[@]}"; do wrapped 2 "$l"; done
   fi
-  out
-  if ((${#PLAN[@]})); then
-    out "  Will do"
-    for l in "${PLAN[@]}"; do out "    $l"; done
-  else
-    out "  Everything is in place: only the checks are left."
-  fi
-  if ((ROOT_TODO)); then
-    out
-    if ((SNAPSHOT && CAN_SNAPSHOT)); then out "  A snapshot is made first. It asks for your password once."
-    else out "  It asks for your password once."
-    fi
+  if ((${#PLAN[@]})); then wrapped 0 "$(plan_line)"
+  else out "Only the checks are left."
   fi
 }
 
@@ -481,7 +502,7 @@ aur_helper() {
 }
 
 s_aur() {
-  local helper p
+  local helper p n=0
   local -a quiet bad=()
   if ((!${#AUR_MISSING[@]})); then note "all installed"; return 0; fi
   if ! helper=$(aur_helper); then
@@ -495,6 +516,8 @@ s_aur() {
   fi
   # one at a time: one that fails doesn't take the others with it
   for p in "${AUR_MISSING[@]}"; do
+    doing "$n" ${#AUR_MISSING[@]} "$p"
+    n=$((n + 1))
     act "$helper" -S --needed "${quiet[@]}" "aur/$p" || bad+=("$p")
   done
   if ((${#bad[@]})); then
@@ -774,22 +797,26 @@ trap 'STOPPED=1; exit 130' INT TERM HUP
 
 # the password, once, kept until the end by a process that ends with this one
 authenticate() {
+  local at
   ((ROOT_TODO)) || return 0
   if ! command sudo -n true 2>/dev/null; then
     ((SCREEN || UPDATE)) || die "sudo needs your password: run this in a terminal"
     screen_plain
+    printf -v at '%*s' "$MARGIN" ''
     if ((SCREEN)); then
-      printf '\e[H\e[2J'
-      FRAME=()
-      title Install
+      screen_clear
+      page_new
+      head_line "Your password, once. Nothing else is asked."
       frame_print
     fi
-    if ! command sudo -v -p "  Password for %u: "; then
+    if ! command sudo -v -p "${at}Password for %u: "; then
+      # its message stays: the screen has its own colors first
+      palette_off
       echo
-      echo "  Without the password nothing was changed. Run the same command to try again."
+      echo "${at}Without the password nothing was changed. Run the same command to try again."
       return 1
     fi
-    command sudo -n true 2>/dev/null || { echo "  sudo here asks for the password every time (timestamp_timeout=0): Nagi can't be installed like that."; return 1; }
+    command sudo -n true 2>/dev/null || { palette_off; echo "${at}sudo here asks for the password every time (timestamp_timeout=0): Nagi can't be installed like that."; return 1; }
     screen_keys
   fi
   (
@@ -828,50 +855,171 @@ interrupt() {
   CHILD=""
 }
 
-# the last thing the log says, in one line
+# the log of the step that runs, without colors, the lines a program draws over itself apart
+step_log() { tail -c +"$(($(cat "$RUN/log-start") + 1))" "$LOG" 2>/dev/null | tr '\r' '\n' | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/^[[:space:]]*//' | grep -v '^$' || true; }
+
+# activity <n>: what that step is doing, in a line, and how far it is: DOING, and PART of WHOLE (packages in
+# place). It is read from what the step says; where it says nothing of the kind, PART is 0 until the step ends
+DOING="" PART=0 WHOLE=1
 activity() {
-  local l
-  l=$(tail -c 2000 "$LOG" 2>/dev/null | tr '\r' '\n' | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/^[[:space:]]*//' | grep -v '^$' | tail -n1)
-  l=${l#run: }
-  l=${l//\'/}
-  plain "$l"
+  local name
+  DOING="" PART=0 WHOLE=1
+  if [[ ${STEP_IDS[$1]} == packages ]]; then
+    # pacman with no terminal: "Packages (74) ...", "name downloading...", "installing name..."
+    IFS=$'\t' read -r PART WHOLE DOING < <(step_log | awk -v all="${#MISSING[@]}" '
+      /^Packages? \([0-9]+\)/ { all = $2; gsub(/[()]/, "", all); all += 0 }
+      / downloading\.\.\.$/ { down++; said = "downloading, " down " of " all }
+      /^(installing|upgrading|reinstalling|downgrading) [^ ]+\.\.\.$/ { n++; name = $2; sub(/\.+$/, "", name); hooks = 0 }
+      /^:: Running post-transaction hooks/ { hooks = 1 }
+      { last = $0 }
+      END {
+        if (all < n) all = n
+        if (hooks) printf "%d\t%d\tfinishing, %d of %d\n", n, all, n, all
+        else if (n) printf "%d\t%d\t%s, %d of %d\n", n - 1, all, name, n, all
+        else printf "0\t%d\t%s\n", all, (said != "" ? said : last)
+      }') || true
+    ((WHOLE > 0)) || WHOLE=1
+  elif [[ -s $RUN/doing ]] && read -r PART WHOLE name <"$RUN/doing" && [[ $WHOLE =~ ^[1-9][0-9]*$ ]]; then
+    DOING="$name, $((PART + 1)) of $WHOLE"
+  else
+    PART=0 WHOLE=1
+    DOING=$(step_log | tail -n1)
+    DOING=${DOING#run: }
+    DOING=${DOING//\'/}
+  fi
 }
 
-elapsed() { printf '%d:%02d' $(($1 / 60)) $(($1 % 60)); }
+# 42s, 11m 42s, 1h 02m
+lasted() {
+  if (($1 < 60)); then echo "$1s"
+  elif (($1 < 3600)); then echo "$(($1 / 60))m $(printf %02d $(($1 % 60)))s"
+  else echo "$(($1 / 3600))h $(printf %02d $(($1 / 60 % 60)))m"
+  fi
+}
 
-# step_line <n> [what it is doing] [for how long]
+# how much work each step is, before it starts: a package counts 1, one built here 4, the others about what
+# they take. Steps with nothing to do count almost nothing
+STEP_WEIGHT=() PERCENT=0
+weigh_steps() {
+  local i
+  PERCENT=0
+  for i in "${!STEP_IDS[@]}"; do
+    case ${STEP_IDS[i]} in
+      snapshot) STEP_WEIGHT[i]=$((ROOT_TODO && SNAPSHOT && CAN_SNAPSHOT ? 2 : 0)) ;;
+      packages) STEP_WEIGHT[i]=${#MISSING[@]} ;;
+      driver) STEP_WEIGHT[i]=$((DRIVER * 5)) ;;
+      aur) STEP_WEIGHT[i]=$((${#AUR_MISSING[@]} * 4)) ;;
+      greeter) STEP_WEIGHT[i]=3 ;;
+      *) STEP_WEIGHT[i]=1 ;;
+    esac
+  done
+}
+
+# measure <n>: PERCENT with the steps before n done and PART of WHOLE of n. It only goes up, and 100 is not
+# its to say: that is the end's screen
+measure() {
+  local i all=0 whole=0 now
+  for i in "${!STEP_IDS[@]}"; do
+    all=$((all + STEP_WEIGHT[i]))
+    ((i >= $1)) || whole=$((whole + STEP_WEIGHT[i]))
+  done
+  ((PART <= WHOLE)) || PART=$WHOLE
+  now=$(((whole * 100 * WHOLE + STEP_WEIGHT[$1] * 100 * PART) / (WHOLE * (all ? all : 1))))
+  ((now <= 99)) || now=99
+  ((now <= PERCENT)) || PERCENT=$now
+}
+
+# shortcuts worth knowing, one at a time. Their keys are those of docs/keys.md, which Nagi's own binds make
+TIPS=() TIP_SECONDS=20
+read_tips() {
+  local does says keys
+  TIPS=()
+  while IFS='|' read -r does says; do
+    keys=$(awk -F ' *[|] *' -v does="$does" '$3 == does { gsub(/`/, "", $2); print $2; exit }' "$REPO/docs/keys.md" 2>/dev/null) || true
+    [[ -z $keys ]] || TIPS+=("$keys $says")
+  done <<'END'
+Launcher|opens the launcher.
+Nagi menu|opens the Nagi menu: install, update, settings.
+Terminal|opens a terminal.
+Close window|closes the window.
+Clipboard History|shows what you copied.
+Screenshot|takes a screenshot.
+Settings|opens the settings.
+Lock the screen|locks the screen.
+END
+}
+
+# step_line <n>: a step that ran, in one line
 step_line() {
-  local i=$1 label=${STEP_LABELS[$1]} text room=$((SCREEN_COLUMNS - 29))
-  ((room <= 60)) || room=60
-  label=$(printf '%-14s' "$label")
-  text=$(cut_to "$(plain "${2:-${STEP_NOTE[i]}}")" "$room")
-  case ${STEP_STATE[i]} in
-    wait) out "      $(style dim "$label")" ;;
-    run) out "  $(style active ">")   $(style bold "$label") $(printf "%-${room}s" "$text")  ${3:-}" ;;
-    ok) out "  ok  $label $(style dim "$text")" ;;
-    warn) out "  $(style bold "!")   $label $text" ;;
-    fail) out "  $(style active "x")   $label $(style active "failed")" ;;
-    stopped) out "  $(style bold "!")   $label stopped" ;;
+  local i=$1 label text mark state=${STEP_STATE[$1]}
+  printf -v label '%-14s' "${STEP_LABELS[i]}"
+  text=$(cut_to "$(plain "${STEP_NOTE[i]}")" $(($(screen_wide) - 17)))
+  case $state in
+    ok) out "$(style dim "ok $label$text")" ;;
+    warn) out "$(style bold "!")  $label$text" ;;
+    fail) out "$(style active "x")  $label$(style active failed)" ;;
+    stopped) out "$(style bold "!")  ${label}stopped" ;;
   esac
 }
 
+draw_bar() {
+  local many=40 on a b
+  on=$((PERCENT * many / 100))
+  printf -v a '%*s' "$on" ''
+  printf -v b '%*s' $((many - on)) ''
+  if screen_color; then out "${a// /$BLOCK}$(style empty "${b// /$BLOCK}")  $PERCENT%"
+  else out "${a// /$BLOCK}${b// /·}  $PERCENT%"
+  fi
+}
+
+# draw_steps <n> <what it is doing> <for how long>
 draw_steps() {
-  local i
-  FRAME=()
-  title "Installing   $(style dim "$(($1 + 1)) of ${#STEP_IDS[@]}")"
-  for i in "${!STEP_IDS[@]}"; do
-    if ((i == $1)); then step_line "$i" "${2:-}" "${3:-}"; else step_line "$i"; fi
-  done
+  local i=$1 label text room next=""
+  local -a later=()
+  page_new
+  head_line "Installing Nagi..."
+  draw_bar
   out
-  out "  $(style dim "The whole output: $(home_path "$LOG")")"
-  out "  $(style dim "ctrl+c stops; the same command goes on from there")"
+  ((i == 0)) || step_line $((i - 1))
+  room=$(($(screen_wide) - 27))
+  ((room <= 36)) || room=36
+  ((room >= 10)) || room=10
+  text=$(cut_to "$(plain "$2")" "$room")
+  printf -v label '%-14s' "${STEP_LABELS[i]}"
+  printf -v text "%-${room}s" "$text"
+  out "$(style active "$MARK")  $(style bold "$label")$text  $3"
+  later=("${STEP_LABELS[@]:i+1}")
+  if ((${#later[@]})); then
+    printf -v next ', %s' "${later[@]:0:2}"
+    next=${next:2}
+    ((${#later[@]} <= 2)) || next+=", $((${#later[@]} - 2)) more"
+    out "$(style dim "   $(printf '%-14s' Next)$next")"
+  fi
+  if ((${#TIPS[@]})); then
+    out
+    out "Tip: ${TIPS[(SECONDS - STARTED) / TIP_SECONDS % ${#TIPS[@]}]}"
+  fi
+  foot_line "$(style dim "l show the log · ctrl+c stop, and go on later")"
+  frame_draw
+}
+
+# draw_log <n>: the end of the log as it grows, over the whole screen
+draw_log() {
+  local l SCREEN_MARGIN=2 HAS_LOGO=0 SHORT_TITLE="Nagi  Installing: ${STEP_LABELS[$1]}, $PERCENT%"
+  local -a last=()
+  screen_size
+  page_new
+  mapfile -t last < <(tail -c 20000 "$LOG" | tr '\r' '\n' | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g' | tail -n $((SCREEN_ROWS > 8 ? SCREEN_ROWS - 7 : 1)))
+  for l in "${last[@]}"; do out "$(cut_to "$(plain "$l")" $((SCREEN_COLUMNS - 4)))"; done
+  while ((${#BODY[@]} < SCREEN_ROWS - 7)); do out; done
+  foot_line "$(style dim "l back · ctrl+c stop, and go on later")"
   frame_draw
 }
 
 # run_step <n>: in the background, its output in the log, the screen alive meanwhile
 run_step() {
-  local i=$1 id=${STEP_IDS[$1]} status=0 start=$SECONDS doing=""
-  rm -f "$RUN/note"
+  local i=$1 id=${STEP_IDS[$1]} status=0 start=$SECONDS
+  rm -f "$RUN/note" "$RUN/doing"
   printf '\n######## %s (%s)\n' "${STEP_LABELS[i]}" "$(date +%H:%M:%S)" >>"$LOG"
   wc -c <"$LOG" >"$RUN/log-start"
   STEP_STATE[i]=run
@@ -891,11 +1039,20 @@ run_step() {
   set +m
   if ((SCREEN)); then
     while kill -0 "$CHILD" 2>/dev/null; do
-      doing=$(activity)
-      draw_steps "$i" "$doing" "$(elapsed $((SECONDS - start)))"
+      screen_size
+      activity "$i"
+      measure "$i"
+      if ((LOG_VIEW)); then draw_log "$i"; else draw_steps "$i" "$DOING" "$(lasted $((SECONDS - start)))"; fi
       read_key 0.3
+      case $KEY in
+        l) LOG_VIEW=$((1 - LOG_VIEW)) ;;
+        esc) LOG_VIEW=0 ;;
+      esac
+      # nobody types any more: not a loop without a pause
+      ((!KEYS_GONE)) || sleep 0.3
       if [[ $KEY == ctrl+c ]]; then
-        draw_steps "$i" "stopping, once it is safe..." "$(elapsed $((SECONDS - start)))"
+        LOG_VIEW=0
+        draw_steps "$i" "stopping, once it is safe..." "$(lasted $((SECONDS - start)))"
         STOPPED=1
         interrupt
         STEP_STATE[i]=stopped
@@ -918,16 +1075,21 @@ run_step() {
     STEP_STATE[i]=ok
   fi
   if ((!SCREEN)); then
-    FRAME=()
+    page_new
     step_line "$i"
-    frame_print
+    printf '  %s\n' "${BODY[@]}"
   fi
 }
 
+LOG_VIEW=0
+# when the work began: for how long it took
+STARTED=0
 run_steps() {
   local i
+  STARTED=$SECONDS LOG_VIEW=0
+  weigh_steps
   for i in "${!STEP_IDS[@]}"; do STEP_STATE[i]=wait STEP_NOTE[i]=""; done
-  ((!SCREEN)) || printf '\e[2J'
+  if ((SCREEN)); then read_tips; screen_keys; screen_clear; fi
   # never `run_step ... ||` nor `if run_step`: bash would ignore a failing command inside the step too
   set +e
   for i in "${!STEP_IDS[@]}"; do
@@ -937,50 +1099,126 @@ run_steps() {
   set -e
 }
 
-# what a failed step's output says about it
+# what a failed step's output says about it: its errors, and its last lines
 reasons() {
-  tail -c +"$(($(cat "$RUN/log-start") + 1))" "$LOG" | tr '\r' '\n' | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g' \
-    | grep -iE '^(error|warning|greeter|install|nagi|sudo):|==> ERROR|no space|could not resolve' | tail -n 3
+  # the command itself is long, and in the log
+  step_log | grep -vE '^failed: exit [0-9]+$|^run: ' | awk '
+    { line[NR] = $0 }
+    tolower($0) ~ /^(error|warning|greeter|install|nagi|sudo):|==> error|no space|could not resolve/ { why[++n] = NR }
+    END {
+      for (i = (n > 3 ? n - 2 : 1); i <= n; i++) show[why[i]] = 1
+      for (i = (NR > 3 ? NR - 2 : 1); i <= NR; i++) show[i] = 1
+      for (i = 1; i <= NR; i++) if (show[i]) print line[i]
+    }'
 }
 
 # whoever works on Nagi from a clone opens it by hand
 welcomes() { [[ ! -e $REPO/.git ]]; }
 
-draw_end() {
-  local i l text fix shown=0
-  if ((STOPPED)); then title Stopped
-  elif [[ -n $FAILED ]]; then title "Not finished"
-  else title Installed
-  fi
-  for i in "${!STEP_IDS[@]}"; do
-    [[ ${STEP_STATE[i]} == wait ]] || step_line "$i"
-  done
-  if [[ -n $FAILED ]]; then
-    out
-    while IFS= read -r l; do wrapped 2 "$(plain "$l")"; done <"$RUN/reasons"
-  fi
-  if [[ -s $RUN/flags ]]; then
-    out
-    while IFS=$'\t' read -r text fix; do
-      if ((++shown > 4)); then out "  More of these: nagi doctor"; break; fi
-      wrapped 2 "$(plain "$text")"
-      [[ -z $fix ]] || wrapped 4 "$(plain "$fix")"  # never cut: somebody types it
-    done <"$RUN/flags"
-  fi
-  out
-  if ((STOPPED)) || [[ -n $FAILED ]]; then
-    out "  Run the same command again: it goes on from there."
-    out "  $(style dim "The whole output: $(home_path "$LOG")")"
-  elif ((FIRST)); then
-    if welcomes; then out "  After you log in, Nagi asks for your apps and your terminal's shell."
-    else
-      out "  After you log in, in a terminal (SUPER + Return):"
-      out "    nagi welcome   your apps and your terminal's shell"
-    fi
+draw_flags() {
+  local text fix shown=0
+  while IFS=$'\t' read -r text fix; do
+    if ((++shown > 4)); then out "More of these: nagi doctor"; break; fi
+    wrapped 0 "$(plain "$text")"
+    [[ -z $fix ]] || wrapped 2 "$(plain "$fix")"  # never cut: somebody types it
+  done <"$RUN/flags"
+}
+
+after_login() {
+  if ((!FIRST)); then return 0
+  elif welcomes; then out "$(style dim "After you log in, it asks for your apps and your shell.")"
   else
-    out "  $(style dim "The whole output: $(home_path "$LOG")")"
+    out "$(style dim "After you log in, for your apps and your shell, in a terminal:")"
+    out "nagi welcome"
   fi
 }
+
+# the end that is an end: in the middle, unless something was left undone
+draw_done() {
+  local took
+  took=$(lasted "$TOOK")
+  if [[ -s $RUN/flags ]]; then
+    head_line "Nagi is installed, but not all of it. It took $took."
+    draw_flags
+    out
+    after_login
+    ((!FIRST)) || out
+    out "$(style dim "The whole output: $(home_path "$LOG")")"
+    return
+  fi
+  PAGE_CENTER=1
+  if ((FIRST || ROOT_TODO)); then head_line "Nagi is installed. It took $took."
+  else head_line "Everything is in place."
+  fi
+  after_login
+  ((FIRST)) || out "$(style dim "The whole output: $(home_path "$LOG")")"
+}
+
+# the one that isn't: what happened, what the log says last, what to do
+draw_broken() {
+  local i l at=0
+  for i in "${!STEP_IDS[@]}"; do [[ ${STEP_STATE[i]} == wait ]] || at=$i; done
+  if ((STOPPED)); then head_line "Stopped at \"${STEP_LABELS[at]}\". Nagi isn't installed yet."
+  else head_line "Nagi isn't installed yet: \"${STEP_LABELS[at]}\" failed."
+  fi
+  ((at == 0)) || step_line $((at - 1))
+  step_line "$at"
+  out
+  if [[ -s $RUN/reasons ]]; then
+    while IFS= read -r l; do wrapped 3 "$(plain "$l")"; done <"$RUN/reasons"
+    out
+  fi
+  if [[ -s $RUN/flags ]]; then draw_flags; out; fi
+  out "Run the same command again: it goes on from there."
+  out "$(style dim "The whole output: $(home_path "$LOG")")"
+}
+
+# what stays in the terminal: the last page, without its buttons, on a screen with its own colors again
+leave_with() {
+  screen_plain
+  if ((SCREEN)); then
+    if ((SCREEN_PALETTE)); then palette_off; else printf '\e[H\e[2J'; fi
+    screen_size
+  fi
+  page_new
+  "$1"
+  frame_print
+}
+
+# the first page, until the person starts it or gives up (CHOICE is then "" or Cancel)
+ask_start() {
+  local at=0
+  local -a buttons=(Install Details Cancel) lines
+  ((${#PLAN[@]})) || buttons[0]=Check
+  while :; do
+    page_ask draw_check "$at" "${buttons[@]}"
+    [[ $CHOICE == Details ]] || return 0
+    mapfile -t lines < <(details)
+    page_read Details "${lines[@]}"
+    at=1
+  done
+}
+
+restart() { sudo systemctl reboot || systemctl reboot; }
+
+# the last page, with the restart
+ask_restart() {
+  local at=0 pad
+  # "Later" first when there is something to read, or a session to lose
+  if [[ -s $RUN/flags || ${NAGI_HYPR:-} == 1 ]] || hypr_running; then at=1; fi
+  PAGE_ESC=later
+  page_ask draw_done "$at" "Restart now" Later
+  leave_with draw_done
+  if [[ $CHOICE == "Restart now" ]]; then
+    pad=$MARGIN
+    ((!PAGE_CENTER)) || pad=$(((SCREEN_COLUMNS - 13) / 2))
+    printf '\n%*sRestarting...\n' "$pad" ''
+    restart
+  fi
+}
+
+# dev/install-screens.sh shows the pages above with a pretend system
+[[ ${NAGI_INSTALL_LIB:-} != 1 ]] || return 0
 
 # ------------------------------------------------------------------ main
 
@@ -1002,7 +1240,6 @@ if ((!UPDATE && (!${#STOPS[@]} || DRY))); then
 fi
 
 if ((DRY)); then
-  FRAME=()
   draw_check
   frame_print
   step "details"
@@ -1019,10 +1256,9 @@ fi
 # what boot.sh said just before (the version here → the new one), which the first page covers
 if ((SCREEN)) && [[ -n ${NAGI_BOOT_NOTE:-} ]]; then mapfile -t -O "${#NOTES[@]}" NOTES <<<"$NAGI_BOOT_NOTE"; fi
 if ((${#STOPS[@]})); then
-  FRAME=()
   draw_check
   out
-  out "  Nothing was changed."
+  out "Nothing was changed."
   frame_print
   exit 1
 fi
@@ -1030,23 +1266,16 @@ fi
 if ((UPDATE)); then :
 elif ((!YES)); then
   ((SCREEN)) || die "it asks before it starts: run it in a terminal (or with --yes, or --dry-run)"
-  if ((${#PLAN[@]})); then buttons=(Install Details Cancel); else buttons=(Check Details Cancel); fi
-  at=0
-  while :; do
-    page_ask draw_check "$at" "${buttons[@]}"
-    [[ $CHOICE == Details ]] || break
-    mapfile -t lines < <(details)
-    page_read "Install   Details" "${lines[@]}"
-    at=1
-  done
+  screen_glyphs "$RUN/glyphs"
+  ask_start
   if [[ -z $CHOICE || $CHOICE == Cancel ]]; then
-    printf '\e[H\e[2J'
-    echo
-    echo "  Nothing was changed."
+    screen_plain
+    if ((SCREEN_PALETTE)); then palette_off; else printf '\e[H\e[2J'; fi
+    printf '\n%*sNothing was changed.\n' "$MARGIN" ''
     exit 130
   fi
 else
-  FRAME=()
+  screen_glyphs "$RUN/glyphs"
   draw_check
   frame_print
   echo
@@ -1067,6 +1296,7 @@ chmod 600 "$LOG"
 } >>"$LOG"
 
 run_steps
+TOOK=$((SECONDS - STARTED))
 [[ -z $FAILED ]] || reasons >"$RUN/reasons" || true
 
 if ((UPDATE)); then
@@ -1077,10 +1307,7 @@ if ((UPDATE)); then
 fi
 
 if ((STOPPED)) || [[ -n $FAILED ]]; then
-  FRAME=()
-  draw_end
-  ((!SCREEN)) || printf '\e[H\e[2J'
-  frame_print
+  leave_with draw_broken
   if ((STOPPED)); then exit 130; else exit 1; fi
 fi
 # the first login opens `nagi welcome`, once
@@ -1089,22 +1316,7 @@ if ((FIRST)) && welcomes; then : >"$WELCOME"; fi
 rm -f "$SNAPSHOT_FILE" "$UNFINISHED"
 
 if ((!SCREEN || (!FIRST && !ROOT_TODO))); then
-  FRAME=()
-  draw_end
-  ((!SCREEN)) || printf '\e[H\e[2J'
-  frame_print
+  leave_with draw_done
   exit 0
 fi
-# "Later" first when there is something to read, or a session to lose
-at=0
-if [[ -s $RUN/flags || ${NAGI_HYPR:-} == 1 ]] || hypr_running; then at=1; fi
-page_ask draw_end "$at" "Restart now" Later
-FRAME=()
-draw_end
-printf '\e[H\e[2J'
-frame_print
-if [[ $CHOICE == "Restart now" ]]; then
-  echo
-  echo "  Restarting..."
-  sudo systemctl reboot || systemctl reboot
-fi
+ask_restart
