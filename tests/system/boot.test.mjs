@@ -19,12 +19,14 @@ const LATEST = { none: "/releases", r100: "/releases/tag/v1.0.0", r101: "/releas
   login: "http://10.0.0.1/login", moved: "/releases/tag/", other: "http://127.0.0.1:1/x/releases/tag/v1.0.0", elsewhere: "/tags",
   evil1: "/releases/tag/../../../../evil/repo/archive/v1", evil2: "/releases/tag/v1;touch%20x", evil3: "/releases/tag/-rf", evil4: "/releases/tag/$(id)", evil5: "/releases/tag/v1?x=1",
   gone: "/releases/tag/v7.7.7", busy: "/releases/tag/v1.0.0" }
+// the package's own number, older than those releases whatever this checkout's VERSION says
+const FIRST = "0.9.0"
 const script = readFileSync(join(repo, "boot.sh"), "utf8")
 const asked = []
 let top, server, at, commit, busy = 0
 before(async () => {
   top = mkdtempSync(join(tmpdir(), "nagi-boot-"))
-  const p = buildPackage(top)
+  const p = buildPackage(top, FIRST)
   commit = p.commit
   const pkg = readFileSync(p.file)
   // the same with another commit: the next version
@@ -194,7 +196,7 @@ test("the newest release; main while there is none; NAGI_REF over both", async t
     assert.equal(/this goes back to it\.\n {2}To stay on main, end the command with: \| NAGI_REF=main bash\n {2}To undo it afterwards: nagi update nagi --undo\n/.test(out), !!ahead, out)
     return out
   }
-  const old = `${readFileSync(join(repo, "VERSION"), "utf8").trim()} (${commit.slice(0, 7)})`
+  const old = `${FIRST} (${commit.slice(0, 7)})`
   // the first time, no release; the first release; the next one; the same again
   await says("none", "", "(main: there is no release yet)")
   await says("r100", "", "1.0.0", `${old} → 1.0.0 (aaaaaaa)`)

@@ -8,9 +8,11 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { availableParallelism, tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnSync } from "node:child_process"
-import { buildPackage, version } from "../release/build.mjs"
+import { buildPackage } from "../release/build.mjs"
 import { exe, tree, world } from "../install-world.mjs"
 
+// the number of the one in use, older than every release here whatever this checkout's VERSION says
+const version = "0.9.0"
 const NEW = "f".repeat(40), ANSWERS = {}
 let top, server, at, old, installed
 const cleanup = []
@@ -46,7 +48,7 @@ function github(g, kind, what, r) {
 
 before(async () => {
   top = mkdtempSync(join(tmpdir(), "nagi-update-nagi-"))
-  old = buildPackage(top).commit
+  old = buildPackage(top, version).commit
   packs.plain = pack("plain", NEW)
   packs.rich = pack("rich", NEW, d => {
     edit(join(d, "VERSION"), () => "9.0\n")
