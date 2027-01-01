@@ -207,6 +207,8 @@ git tag -a "v$v" -m "Nagi $v" && git push origin "v$v"
 gh release create "v$v" --verify-tag --title "Nagi $v" --generate-notes
 ```
 
+1.0.0 used written notes (`--notes-file`): the repo had no PRs yet, and the generated ones would have been almost empty.
+
 The proof, with no login and nothing installed (what `boot.sh` chooses and downloads; `main`'s `boot.sh` can be 5 minutes old there):
 
 ```bash
