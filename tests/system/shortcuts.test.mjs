@@ -427,7 +427,7 @@ test("the form in a low, narrow window and without colors", async t => {
     await shows(x, /■ Icon/)
     assert.ok(x.screen.lines.every(l => l.length <= c) && x.screen.lines.length <= r)
   }
-  assert.ok(logoAt(x.screen) >= 0)
+  await x.until(() => logoAt(x.screen) >= 0, "the logo")
   assert.doesNotMatch(x.raw, /\x1b\[[1-9][0-9;]*m/)
   await x.press("enter")
   assert.equal((await x.ended()).status, 0)
