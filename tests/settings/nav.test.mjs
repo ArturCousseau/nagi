@@ -180,7 +180,7 @@ test("search finds every row of the shipped pages by its label", () => {
 })
 
 // 58b: the page's column in a large window (1040 − 248 = 792: the page at the opening size)
-const box = (page, max = 860) => plain(N.columnBox(page, 792, 640, max, 48))
+const box = page => plain(N.columnBox(page, 792, 640, 860, 48))
 
 test("the column: as it was up to the opening size", () => {
   assert.deepEqual(box(512), { x: 48, width: 416 })
@@ -190,27 +190,27 @@ test("the column: as it was up to the opening size", () => {
 test("the column: wider and centred in a large window, up to its limit", () => {
   assert.deepEqual(box(1672), { x: 406, width: 860 })
   assert.deepEqual(box(3192), { x: 1166, width: 860 })
-  assert.deepEqual(box(3192, 1200), { x: 996, width: 1200 })
   // a theme with a column wider than the limit keeps its own
   assert.deepEqual(plain(N.columnBox(3192, 792, 900, 860, 48)), { x: 1146, width: 900 })
 })
 
 test("the column never jumps, at any width on the way", () => {
-  for (const max of [860, 1200]) {
-    for (let w = 400; w < 3400; w++) {
-      const a = box(w, max), b = box(w + 1, max)
-      assert.ok(b.x - a.x >= 0 && b.x - a.x <= 1, `x at ${w}`)
-      assert.ok(b.width - a.width >= 0 && b.width - a.width <= 1, `width at ${w}`)
-      assert.ok(b.x + b.width <= w + 1 - 48, `right at ${w}`)
-    }
+  for (let w = 400; w < 3400; w++) {
+    const a = box(w), b = box(w + 1)
+    assert.ok(b.x - a.x >= 0 && b.x - a.x <= 1, `x at ${w}`)
+    assert.ok(b.width - a.width >= 0 && b.width - a.width <= 1, `width at ${w}`)
+    assert.ok(b.x + b.width <= w + 1 - 48, `right at ${w}`)
   }
 })
 
-test("a grid: the column, or whole tiles in the wider box", () => {
-  assert.equal(N.gridWidth(4, 200, 20, 640, 640), 640)
-  assert.equal(N.gridWidth(4, 200, 20, 860, 1200), 860)   // the four themes fill the column exactly
-  assert.equal(N.gridWidth(9, 200, 20, 860, 1200), 1080)
-  assert.equal(N.gridWidth(18, 151, 12, 860, 1200), 1129)
-  assert.equal(N.gridWidth(3, 151, 12, 860, 1200), 860)   // few: where the rows are
-  assert.equal(N.gridWidth(0, 151, 12, 416, 416), 416)
+test("a grid's tiles: their own size up to the opening's column, then each row fills it", () => {
+  const size = w => plain(N.tileSize(w, 640, 151, 85, 12))
+  assert.deepEqual(size(416), { perRow: 2, width: 151, height: 85, rest: 0 })
+  assert.deepEqual(size(640), { perRow: 4, width: 151, height: 85, rest: 0 })
+  assert.deepEqual(size(860), { perRow: 5, width: 162, height: 91, rest: 2 })
+  for (let w = 641; w <= 860; w++) {
+    const s = size(w)
+    assert.equal(s.perRow * s.width + s.rest + (s.perRow - 1) * 12, w)
+    assert.ok(s.width >= 151 && Math.abs(s.height / s.width - 85 / 151) < 0.01, `${w}`)
+  }
 })

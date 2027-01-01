@@ -9,8 +9,8 @@ import "js/nav.js" as Nav
 // (`view: "bar"`, `"displays"`, `"shortcuts"`), or its sections of rows and
 // "Reset to defaults". A view drawn among the rows goes at the end of the first section (a
 // page's: `"network"`, `"bluetooth"`) or of its own (a section's: `"wallpaper"`). One column
-// (SettingsState.column: centred and a little wider in a large window; the Shortcuts table takes
-// SettingsState.wide, its header too). Scrolls when taller than the window.
+// (SettingsState.column: centred and a little wider in a large window, the same on every
+// page). Scrolls when taller than the window.
 // Keys: Tab moves through the controls; Esc on a sub-page goes to its parent, else back to
 // the sidebar (leave).
 FocusScope {
@@ -20,7 +20,6 @@ FocusScope {
 
   readonly property var page: SettingsState.current
   readonly property bool searching: SettingsState.search !== ""
-  readonly property var box: !searching && page && page.view === "shortcuts" ? SettingsState.wide : SettingsState.column
 
   onWidthChanged: SettingsState.pageWidth = width
   Component.onCompleted: SettingsState.pageWidth = width
@@ -88,9 +87,9 @@ FocusScope {
 
     Column {
       id: body
-      x: root.box.x
+      x: SettingsState.column.x
       y: Theme.settings.contentPaddingY
-      width: root.box.width
+      width: SettingsState.column.width
 
       // ---------------------------------------------------------- header
       Item {

@@ -293,9 +293,9 @@ rules in `js/xkb.js`; commands in `system.md`).
   place every view takes it from): up to the opening size, `settings.columnWidth` at most, `contentPaddingX`
   from the left. In a larger window what is gained goes to the column until `settings.columnMax`, while it
   slides to the centre of the page: no jump at any width. The header goes with it. The sidebar keeps its
-  width, a short page stays at the top. Wider than the column, up to `settings.wideMax`
-  (`SettingsState.wide`), centred on it: the themes and the wallpapers (whole tiles, `Nav.gridWidth`; few:
-  the column), the monitors' arrangement, and the whole Shortcuts page, its header too. Option rows never.
+  width, a short page stays at the top. Every page has that same column, nothing wider: themes, wallpapers, the monitors'
+  arrangement and the Shortcuts table too (only the akane's lines and its About go across the page). The themes fill it
+  exactly, 4 in a row; the wallpapers' thumbnails grow a little to (`Nav.tileSize`: 5 in a row at 860).
   A resize keeps the scroll and the focus; the focused control stays in view, unless it was scrolled
   away. An open menu (`SelectBox`, `LayoutPicker`) closes.
 - **Page**: one column, no cards; a line between sections

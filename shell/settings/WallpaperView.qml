@@ -164,9 +164,11 @@ Column {
   }
 
   Flow {
+    id: grid
     visible: root.loaded
-    x: (parent.width - width) / 2
-    width: Nav.gridWidth(root.tiles.length, Theme.settings.thumbWidth, Theme.settings.thumbGap, parent.width, SettingsState.wide.width)
+    // in a large window the thumbnails grow a little: each row ends where the column does
+    readonly property var size: Nav.tileSize(width, Theme.settings.columnWidth, Theme.settings.thumbWidth, Theme.settings.thumbHeight, Theme.settings.thumbGap)
+    width: parent.width
     spacing: Theme.settings.thumbGap
 
     Repeater {
@@ -176,8 +178,8 @@ Column {
         id: tile
         required property int index
         readonly property var modelData: root.tiles[index] || root.tiles[0]
-        width: Theme.settings.thumbWidth
-        height: Theme.settings.thumbHeight + Theme.space.xs + caption.implicitHeight
+        width: grid.size.width + (index % grid.size.perRow < grid.size.rest ? 1 : 0)
+        height: grid.size.height + Theme.space.xs + caption.implicitHeight
         activeFocusOnTab: true
         Keys.onReturnPressed: root.choose(tile.modelData)
         Keys.onEnterPressed: root.choose(tile.modelData)
@@ -193,7 +195,7 @@ Column {
         Item {
           id: face
           width: parent.width
-          height: Theme.settings.thumbHeight
+          height: grid.size.height
 
           FocusRing { shown: tile.activeFocus || hover.hovered }
 

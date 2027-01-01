@@ -287,8 +287,12 @@ function columnBox(page, open, width, max, padding) {
   return { x: Math.max(padding, Math.floor(Math.min((page - w) / 2, padding + more / 2))), width: w }
 }
 
-// A grid of `count` tiles: the column's width, or as many whole tiles as `wide` has room for
-function gridWidth(count, tile, gap, column, wide) {
-  const fit = Math.max(1, Math.floor((wide + gap) / (tile + gap)))
-  return Math.max(column, Math.min(count, fit) * (tile + gap) - gap)
+// A grid's tiles in a column of `width`: `tile` × `height` up to the opening size's column (`open`);
+// in a wider one they grow, in proportion, until as many as fit fill the row. Whole pixels: the first
+// `rest` of a row are 1 wider, so that it ends exactly at the column's edge
+function tileSize(width, open, tile, height, gap) {
+  const n = Math.max(1, Math.floor((width + gap) / (tile + gap)))
+  if (width <= open) return { perRow: n, width: tile, height: height, rest: 0 }
+  const room = Math.floor(width) - (n - 1) * gap, w = Math.floor(room / n)
+  return { perRow: n, width: w, height: Math.round(room / n * height / tile), rest: room - n * w }
 }

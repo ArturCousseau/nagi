@@ -237,8 +237,7 @@ Column {
   // ------------------------------------------------------------ the arrangement
 
   DisplaysArrangement {
-    x: (parent.width - width) / 2
-    width: SettingsState.wide.width
+    width: parent.width
     draft: root.draft
     selected: root.selected
     onPicked: i => root.selected = i

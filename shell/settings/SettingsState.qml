@@ -25,14 +25,11 @@ Singleton {
   readonly property string nagi: Quickshell.shellDir + "/../bin/nagi"
   readonly property string configDir: Settings.configDir()
 
-  // the page's column and, for a grid or a table, its wider box ({ x, width } in the page; PageView
-  // says how wide the page is): every view takes its place from here
+  // the column every page has, the same one ({ x, width } in the page; PageView says how wide the page
+  // is): every view takes its place from here
   property real pageWidth: 0
-  readonly property var column: root._box(Theme.settings.columnMax)
-  readonly property var wide: root._box(Math.max(Theme.settings.columnMax, Theme.settings.wideMax))
-  function _box(max) {
-    return Nav.columnBox(root.pageWidth, Theme.settings.width - Theme.settings.sidebarWidth, Theme.settings.columnWidth, max, Theme.settings.contentPaddingX)
-  }
+  readonly property var column: Nav.columnBox(root.pageWidth, Theme.settings.width - Theme.settings.sidebarWidth,
+    Theme.settings.columnWidth, Theme.settings.columnMax, Theme.settings.contentPaddingX)
 
   property bool open: false
   property var pages: []
