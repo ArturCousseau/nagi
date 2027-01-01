@@ -198,7 +198,17 @@ function shows(item, values) {
     const e = values ? values[item.id] : undefined
     if (!e || !isList(e.options) || e.options.length === 0) return false
   }
-  const w = item ? item.when : undefined
+  return holds(item ? item.when : undefined, values)
+}
+
+// a row with `enabledWhen` is there but off (dimmed, not to be used) until the row it names has one
+// of its values
+function enabled(row, values) {
+  return holds(row ? row.enabledWhen : undefined, values)
+}
+
+// { row, is }: that row has one of these values
+function holds(w, values) {
   if (!w) return true
   const entry = values ? values[w.row] : undefined
   if (!entry || entry.value === undefined || entry.value === null) return false

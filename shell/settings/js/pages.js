@@ -292,6 +292,7 @@ function rowError(r) {
   if (r.requires !== undefined && requiresError(r.requires)) return requiresError(r.requires)
   if (r.hardware !== undefined && hardwareError(r.hardware)) return hardwareError(r.hardware)
   if (r.when !== undefined && whenError(r.when)) return whenError(r.when)
+  if (r.enabledWhen !== undefined && whenError(r.enabledWhen)) return "enabledWhen: " + whenError(r.enabledWhen)
   if (r.optional !== undefined && !(typeof r.optional === "boolean" && r.requires !== undefined)) return "optional is true or false, on a row with requires"
   if (r.themeValue !== undefined && !(r.type === "slider" && /^[A-Za-z]+\.[A-Za-z]+$/.test(r.themeValue))) return "themeValue is a slider's <group>.<token>"
   if (r.type === "slider") {
