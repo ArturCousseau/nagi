@@ -4,7 +4,9 @@
 // stays appearance.theme, written here as `nagi theme set` does. Kept apart from the settings (which
 // may be in a dotfiles repo): <state>/theme-auto.json
 //   mark  the last time handled (themeauto.js markOf)
-//   back  { theme, to }: `theme` came from `to` by itself and goes back to it. A choice by hand drops it
+//   back  { theme, to }: `theme` came from `to` by itself and goes back to it, whatever its own pair says.
+//         It only counts while `theme` is the one in use. Gone once back in `to` (whose `pair`
+//         counts again), or with another theme chosen by hand
 // `check` is what the shell runs (services/ThemeAuto.qml, `nagi shell run`): it switches if a time
 // has gone by, and says when to ask again.
 // Env: NAGI_STATE_DIR. Tests and the nested session only: NAGI_THEME_CLOCK, a file with the epoch
@@ -87,12 +89,17 @@ function check() {
   }
   const next = clock.next(c, at).at
   const now_ = clock.decide(c, readJson(file).mark, at, zone())
-  let switched = ""
+  let switched = "", returned = false
   if (now_.due) {
     if (recording()) return { on: true, switched, waiting: "recording", next }
     const id = activeTheme(), t = glance(id), to = partner(t)
     if (to && to.scheme === now_.mode && (!t || t.scheme !== now_.mode)) {
-      keep(s => ({ ...s, back: { theme: to.id, to: id } }))
+      // The order is what makes a write that fails harmless. Going: `back` first, as without it the
+      // origin would be lost; if the switch then fails, `back` names a theme that isn't in use.
+      // Returning: nothing first; `back` goes at the end, with the mark
+      const back = readJson(file).back
+      returned = rules.isObject(back) && back.theme === id && back.to === to.id
+      if (!returned) keep(s => ({ ...s, back: { theme: to.id, to: id } }))
       saveAppearance(a => {
         // chosen by hand in the meantime: that one stays
         if ((a.theme || rules.DEFAULT) !== id) return a
@@ -101,11 +108,12 @@ function check() {
       })
     }
   }
-  keep(s => ({ ...s, mark: now_.mark }))
+  // before the state: if that can't be written, Hyprland, GTK and Qt still follow the shell
   if (switched) {
     reloadHyprland()
     refreshApps()
   }
+  keep(s => ({ ...(switched && returned ? without(s, "back") : s), mark: now_.mark }))
   return { on: true, switched, waiting: "", next }
 }
 
