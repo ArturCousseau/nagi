@@ -4,7 +4,7 @@ import qs.components
 import "js/nav.js" as Nav
 
 // A section of a settings page: a divider above (not the first; layout.settings akane: across
-// the whole page, `pageWidth`), its label, its rows (SettingsRow), then `extra` when set: a
+// the whole page), its label, its rows (SettingsRow), then `extra` when set: a
 // view drawn inside the page (NetworkView, BluetoothView, WallpaperView). The rows marked
 // `inView` are drawn by that view, which gets them as its `rows`. A section or a row with `when`
 // shows only while the row it names has one of its values (Nav.shows).
@@ -13,7 +13,6 @@ Column {
 
   property var section: null
   property bool first: false
-  property real pageWidth: width
   readonly property bool akane: Theme.layout.settings === "akane"
   readonly property var rows: section ? section.rows.filter(r => !r.inView) : []
   readonly property var viewRows: section ? section.rows.filter(r => r.inView) : []
@@ -28,8 +27,8 @@ Column {
     Divider {
       horizontal: true
       layout: root.akane ? "line" : "space"
-      bleed: Theme.settings.contentPaddingX
-      bleedRight: root.pageWidth - root.width - Theme.settings.contentPaddingX
+      bleed: SettingsState.column.x
+      bleedRight: SettingsState.pageWidth - root.width - SettingsState.column.x
       tone: Theme.color.barLine
       width: parent.width
       anchors.verticalCenter: parent.verticalCenter
@@ -67,7 +66,6 @@ Column {
     source: root.extra
     onLoaded: {
       if (item.rows !== undefined) item.rows = Qt.binding(() => root.viewRows)
-      if (item.pageWidth !== undefined) item.pageWidth = Qt.binding(() => root.pageWidth)
       if (item.reveal !== undefined) item.reveal.connect(x => root.reveal(x))
     }
   }

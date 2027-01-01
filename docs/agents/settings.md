@@ -289,7 +289,16 @@ rules in `js/xkb.js`; commands in `system.md`).
 - **Header**: title (`settings.titleSize`), kanji superscript; at the right in `font.monoSmall`
   the `nagi` line of the hovered or focused row (`nagi settings set dock.magnify on`), else
   the page's `command`.
-- **Page**: one column of at most `settings.columnWidth`, no cards; a line between sections
+- **The column** (58b; `Nav.columnBox`, in `SettingsState.column` from `SettingsState.pageWidth`, the one
+  place every view takes it from): up to the opening size, `settings.columnWidth` at most, `contentPaddingX`
+  from the left. In a larger window what is gained goes to the column until `settings.columnMax`, while it
+  slides to the centre of the page: no jump at any width. The header goes with it. The sidebar keeps its
+  width, a short page stays at the top. Wider than the column, up to `settings.wideMax`
+  (`SettingsState.wide`), centred on it: the themes and the wallpapers (whole tiles, `Nav.gridWidth`; few:
+  the column), the monitors' arrangement, and the whole Shortcuts page, its header too. Option rows never.
+  A resize keeps the scroll and the focus; the focused control stays in view, unless it was scrolled
+  away. An open menu (`SelectBox`, `LayoutPicker`) closes.
+- **Page**: one column, no cards; a line between sections
   (akane: across the page). The pages read again with nothing new, or another theme, rebuild
   nothing: page, scroll and focus stay.
 - **Rows**: label `color.label`, detail `settings.detailSize`. While the values are read a row's control is hidden with its place

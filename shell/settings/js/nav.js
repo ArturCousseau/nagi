@@ -277,3 +277,18 @@ function refit(c, m, bar, margin) {
   if (x.at === c.at[0] && y.at === c.at[1] && x.size === c.size[0] && y.size === c.size[1]) return null
   return { x: x.at, y: y.at, width: x.size, height: y.size }
 }
+
+// The page's column → { x, width }. page: the page's width; open: its width at the size the window
+// opens at. Up to there: `width` at most, `padding` from the left. A larger page: what is gained goes
+// to the column until `max`, while it slides to the centre of the page; no jump on the way
+function columnBox(page, open, width, max, padding) {
+  const more = Math.max(0, page - open)
+  const w = Math.max(0, Math.min(page - 2 * padding, width + more, Math.max(width, max)))
+  return { x: Math.max(padding, Math.floor(Math.min((page - w) / 2, padding + more / 2))), width: w }
+}
+
+// A grid of `count` tiles: the column's width, or as many whole tiles as `wide` has room for
+function gridWidth(count, tile, gap, column, wide) {
+  const fit = Math.max(1, Math.floor((wide + gap) / (tile + gap)))
+  return Math.max(column, Math.min(count, fit) * (tile + gap) - gap)
+}

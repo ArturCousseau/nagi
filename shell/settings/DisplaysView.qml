@@ -44,7 +44,6 @@ Column {
                               : root.layoutErrors.length ? root.layoutErrors[0]
                               : root.error
 
-  property real pageWidth: width
   spacing: Theme.settings.rowSpacing
 
   // ------------------------------------------------------------ reading
@@ -238,7 +237,8 @@ Column {
   // ------------------------------------------------------------ the arrangement
 
   DisplaysArrangement {
-    width: parent.width
+    x: (parent.width - width) / 2
+    width: SettingsState.wide.width
     draft: root.draft
     selected: root.selected
     onPicked: i => root.selected = i

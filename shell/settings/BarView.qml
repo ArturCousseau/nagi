@@ -14,7 +14,6 @@ import "js/applets.js" as Applets
 Column {
   id: root
 
-  property real pageWidth: width
   signal reveal(Item item)
 
   property var applets: []
@@ -98,7 +97,6 @@ Column {
       ListSection {
         visible: !!head.entry.head
         width: parent.width
-        pageWidth: root.pageWidth
         title: head.entry.title || ""
         first: head.at === 0
       }

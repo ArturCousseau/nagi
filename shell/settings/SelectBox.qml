@@ -63,6 +63,13 @@ FocusScope {
   Keys.onLeftPressed: root.choose(Nav.cycleOption(root.row, root.value, -1))
   Keys.onRightPressed: root.choose(Nav.cycleOption(root.row, root.value, 1))
 
+  // the window was resized: the box is somewhere else
+  Connections {
+    target: root.menu ? root.menu.parent : null
+    function onWidthChanged() { root.closeMenu() }
+    function onHeightChanged() { root.closeMenu() }
+  }
+
   Component.onDestruction: if (root.menu) root.menu.destroy()
 
   AppIcon {

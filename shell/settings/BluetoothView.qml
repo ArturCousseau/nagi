@@ -37,7 +37,6 @@ Column {
   readonly property bool poweredOff: !!entry && entry.value === "off"
   readonly property var sections: Bt.sections(root.devices, root.powered, true)
   readonly property bool scanning: scanProc.running
-  property real pageWidth: width
   readonly property bool headlined: Theme.layout.connection === "headline"
   property string playing: ""      // the connected device that is the audio output
   property var order: []           // addresses in the order they were seen connected
@@ -302,7 +301,6 @@ Column {
   ListSection {
     visible: root.connected.length > 0
     width: root.width
-    pageWidth: root.pageWidth
     title: root.headlined ? "Also connected" : "Connected"
   }
   Repeater {
@@ -313,7 +311,6 @@ Column {
   ListSection {
     visible: root.powered && root.sections.paired.length > 0
     width: root.width
-    pageWidth: root.pageWidth
     title: "Paired"
   }
   Repeater {
@@ -324,7 +321,6 @@ Column {
   ListSection {
     visible: root.powered && (root.sections.available.length > 0 || root.scanning)
     width: root.width
-    pageWidth: root.pageWidth
     title: "Available"
     busy: root.scanning
     busyText: "scanning…"

@@ -694,6 +694,8 @@
     "tileGlyph": 10,
     "tileStroke": 2,
     "columnWidth": 640,
+    "columnMax": 860,
+    "wideMax": 1200,
     "titleHeight": 30,
     "kanjiSize": 12,
     "sectionTitleSize": 12,

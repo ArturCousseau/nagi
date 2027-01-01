@@ -8,8 +8,9 @@ import "js/nav.js" as Nav
 // focused row, else the page's), then one of: the search results, a page's own view
 // (`view: "bar"`, `"displays"`, `"shortcuts"`), or its sections of rows and
 // "Reset to defaults". A view drawn among the rows goes at the end of the first section (a
-// page's: `"network"`, `"bluetooth"`) or of its own (a section's: `"wallpaper"`). One column,
-// at most settings.columnWidth wide. Scrolls when taller than the window.
+// page's: `"network"`, `"bluetooth"`) or of its own (a section's: `"wallpaper"`). One column
+// (SettingsState.column: centred and a little wider in a large window; the Shortcuts table takes
+// SettingsState.wide, its header too). Scrolls when taller than the window.
 // Keys: Tab moves through the controls; Esc on a sub-page goes to its parent, else back to
 // the sidebar (leave).
 FocusScope {
@@ -19,6 +20,10 @@ FocusScope {
 
   readonly property var page: SettingsState.current
   readonly property bool searching: SettingsState.search !== ""
+  readonly property var box: !searching && page && page.view === "shortcuts" ? SettingsState.wide : SettingsState.column
+
+  onWidthChanged: SettingsState.pageWidth = width
+  Component.onCompleted: SettingsState.pageWidth = width
 
   // Tab / Enter from the sidebar: the first control of the page
   function enter() {
@@ -35,7 +40,20 @@ FocusScope {
 
   // whatever takes the focus is kept in view (a list's item, a button in a page's view)
   readonly property Item focused: Window.activeFocusItem
-  onFocusedChanged: if (focused && focused !== root && _holds(focused)) Qt.callLater(() => { if (root.focused) root.reveal(root.focused) })
+  onFocusedChanged: {
+    if (!focused || focused === root || !_holds(focused)) return
+    root._followed = true
+    Qt.callLater(root._follow)
+  }
+  // a resize moves things up and down: the focus stays in view, unless the user had scrolled it away
+  property bool _followed: false
+  function _follow() {
+    if (root._followed && root.focused && root.focused !== root && root._holds(root.focused)) root.reveal(root.focused)
+  }
+  function _inView(item) {
+    const y = item.mapToItem(flick.contentItem, 0, 0).y
+    return y + item.height > flick.contentY && y < flick.contentY + flick.height
+  }
 
   // keep a focused control in view
   function reveal(item) {
@@ -64,12 +82,15 @@ FocusScope {
     contentHeight: table.active ? height : body.height + 2 * Theme.settings.contentPaddingY
     boundsBehavior: Flickable.StopAtBounds
     clip: true
+    onMovementEnded: root._followed = !!root.focused && root._holds(root.focused) && root._inView(root.focused)
+    onHeightChanged: Qt.callLater(root._follow)
+    onContentHeightChanged: Qt.callLater(root._follow)
 
     Column {
       id: body
-      x: Theme.settings.contentPaddingX
+      x: root.box.x
       y: Theme.settings.contentPaddingY
-      width: Math.min(Theme.settings.columnWidth, flick.width - 2 * Theme.settings.contentPaddingX)
+      width: root.box.width
 
       // ---------------------------------------------------------- header
       Item {
@@ -172,17 +193,13 @@ FocusScope {
         active: !root.searching && !!root.page && root.page.view === "bar"
         visible: active
         source: "BarView.qml"
-        onLoaded: {
-          item.pageWidth = Qt.binding(() => root.width)
-          item.reveal.connect(x => root.reveal(x))
-        }
+        onLoaded: item.reveal.connect(x => root.reveal(x))
       }
       Loader {
         width: parent.width
         active: !root.searching && !!root.page && root.page.view === "displays"
         visible: active
         source: "DisplaysView.qml"
-        onLoaded: item.pageWidth = Qt.binding(() => root.width)
       }
 
       // the Shortcuts table scrolls itself: it takes the rest of the page's height
@@ -213,7 +230,6 @@ FocusScope {
           width: body.width
           section: modelData
           first: index === 0
-          pageWidth: root.width
           extra: root._viewFile(modelData.view || (index === 0 && root.page ? root.page.view : ""))
           onReveal: item => root.reveal(item)
         }

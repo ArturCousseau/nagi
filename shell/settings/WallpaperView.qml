@@ -5,6 +5,7 @@ import Quickshell.Io
 import qs
 import qs.components
 import "../wallpaper/js/source.js" as Source
+import "js/nav.js" as Nav
 
 // The Appearance page's Wallpaper section (`view: "wallpaper"`): its row (the picture in use, its
 // name, "Add image…" and "Add folder…", the portal's pickers); under it a grid: Theme default
@@ -164,7 +165,8 @@ Column {
 
   Flow {
     visible: root.loaded
-    width: parent.width
+    x: (parent.width - width) / 2
+    width: Nav.gridWidth(root.tiles.length, Theme.settings.thumbWidth, Theme.settings.thumbGap, parent.width, SettingsState.wide.width)
     spacing: Theme.settings.thumbGap
 
     Repeater {

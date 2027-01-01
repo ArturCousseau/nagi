@@ -31,7 +31,6 @@ Column {
   readonly property bool wifiOff: Wifi.usable && !Wifi.on
   property bool showAllAway: false  // "Show all (N)": every saved network out of reach
   property var rows: []
-  property real pageWidth: width
   // layout.connection headline (as the Wi-Fi panel): the current network at the top, out of the list
   readonly property bool headlined: Theme.layout.connection === "headline"
   readonly property var current: root.headlined && root.wifiOn ? Model.activeNetwork(Wifi.networks) : null
@@ -154,7 +153,6 @@ Column {
   ListSection {
     visible: root.wifiOn && root.known.length > 0
     width: root.width
-    pageWidth: root.pageWidth
     title: "Known"
   }
   Repeater {
@@ -186,7 +184,6 @@ Column {
   ListSection {
     visible: root.wifiOn && (root.sections.available.length > 0 || Wifi.searching || root.nothing)
     width: root.width
-    pageWidth: root.pageWidth
     title: "Available"
     busy: Wifi.searching
     busyText: "searching…"

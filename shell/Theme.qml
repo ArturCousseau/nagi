@@ -1425,6 +1425,8 @@ Singleton {
     readonly property int tileGlyph: root._num("settings", "tileGlyph")
     readonly property real tileStroke: root._num("settings", "tileStroke")
     readonly property int columnWidth: root._num("settings", "columnWidth")
+    readonly property int columnMax: root._num("settings", "columnMax")
+    readonly property int wideMax: root._num("settings", "wideMax")
     readonly property int titleHeight: root._num("settings", "titleHeight")
     readonly property int kanjiSize: root._num("settings", "kanjiSize")
     readonly property int sectionTitleSize: root._num("settings", "sectionTitleSize")

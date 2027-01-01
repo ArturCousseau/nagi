@@ -14,7 +14,6 @@ Column {
   id: root
 
   property var rows: []
-  property real pageWidth: width
   signal reveal(Item item)
 
   property var order: null          // the list as it will be, while a change is written

@@ -3,8 +3,8 @@ import qs
 import qs.components
 
 // The head of a list inside a settings page ("Known", "Paired"): as a section of
-// the page (SettingsSection): the line above (layout.settings akane: across the page,
-// `pageWidth`), the title, and at its right "↻ <busyText>" while `busy`.
+// the page (SettingsSection): the line above (layout.settings akane: across the
+// page), the title, and at its right "↻ <busyText>" while `busy`.
 Column {
   id: root
 
@@ -12,7 +12,6 @@ Column {
   property bool first: false      // the first thing on its page: no line above
   property bool busy: false
   property string busyText: ""
-  property real pageWidth: width
   readonly property bool akane: Theme.layout.settings === "akane"
 
   Item {
@@ -22,8 +21,8 @@ Column {
     Divider {
       horizontal: true
       layout: root.akane ? "line" : "space"
-      bleed: Theme.settings.contentPaddingX
-      bleedRight: root.pageWidth - root.width - Theme.settings.contentPaddingX
+      bleed: SettingsState.column.x
+      bleedRight: SettingsState.pageWidth - root.width - SettingsState.column.x
       tone: Theme.color.barLine
       width: parent.width
       anchors.verticalCenter: parent.verticalCenter

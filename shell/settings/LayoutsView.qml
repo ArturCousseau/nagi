@@ -200,6 +200,13 @@ Column {
     addButton.forceActiveFocus()
   }
 
+  // the window was resized: the button is somewhere else
+  Connections {
+    target: root.picker ? root.picker.parent : null
+    function onWidthChanged() { root.closePicker() }
+    function onHeightChanged() { root.closePicker() }
+  }
+
   Component.onDestruction: if (root.picker) root.picker.destroy()
 
   Component {

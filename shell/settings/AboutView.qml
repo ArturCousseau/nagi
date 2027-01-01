@@ -8,7 +8,6 @@ Column {
   id: root
 
   property var rows: []
-  property real pageWidth: width
   readonly property bool akane: Theme.layout.settings === "akane"
 
   function textOf(id) {
@@ -21,7 +20,8 @@ Column {
   bottomPadding: Theme.settings.heroBottom
 
   Column {
-    width: root.akane ? root.pageWidth - 2 * Theme.settings.contentPaddingX : parent.width
+    x: root.akane ? Theme.settings.contentPaddingX - SettingsState.column.x : 0
+    width: root.akane ? SettingsState.pageWidth - 2 * Theme.settings.contentPaddingX : parent.width
     spacing: Theme.settings.heroGap
 
     NagiSymbol {

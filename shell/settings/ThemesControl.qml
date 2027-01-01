@@ -43,7 +43,8 @@ Item {
 
   Flow {
     id: flow
-    width: root.width
+    x: (root.width - width) / 2
+    width: Nav.gridWidth(root.options.length, Theme.settings.themeWidth, Theme.settings.themeGap, root.width, SettingsState.wide.width)
     spacing: Theme.settings.themeGap
 
     Repeater {
