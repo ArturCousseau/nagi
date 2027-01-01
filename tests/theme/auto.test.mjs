@@ -25,15 +25,15 @@ const [SH, SHL, AK, AKL] = ["nagi-shizuka", "nagi-shizuka-light", "nagi-akane", 
 // a config, a state and a clock of their own. `at("2026-12-16 07:00")`: the time in São Paulo (-03)
 function setup(t, when, appearance) {
   const dir = mkdtempSync(join(tmpdir(), "nagi-auto-"))
-  t.after(() => { chmodSync(join(dir, "config"), 0o755); rmSync(dir, { recursive: true, force: true }) })
+  t.after(() => { for (const d of ["config", "state"]) chmodSync(join(dir, d), 0o755); rmSync(dir, { recursive: true, force: true }) })
   const settings = join(dir, "config/settings.json"), clock = join(dir, "clock"), stateFile = join(dir, "state/theme-auto.json")
   for (const d of ["config", "state"]) mkdirSync(join(dir, d))
   const s = {
-    dir, settings, stateFile, tz: BRT,
+    dir, settings, stateFile, tz: BRT, hypr: "",
     epoch: n => writeFileSync(clock, String(n / 1000)),
     at: text => s.epoch(Date.parse(text.replace(" ", "T") + ":00-03:00")),
     nagi: (...a) => spawnSync(join(repo, "bin/nagi"), a, { encoding: "utf8", env: { PATH: process.env.PATH, HOME: dir, NAGI_PATH: repo, TZ: s.tz,
-      NAGI_CONFIG_DIR: join(dir, "config"), NAGI_STATE_DIR: join(dir, "state"), NAGI_HYPR: "", NAGI_NESTED: "", NAGI_TEST_GUARD: "1", NAGI_THEME_CLOCK: clock } }),
+      NAGI_CONFIG_DIR: join(dir, "config"), NAGI_STATE_DIR: join(dir, "state"), NAGI_HYPR: s.hypr, NAGI_NESTED: "", NAGI_TEST_GUARD: "1", NAGI_THEME_CLOCK: clock } }),
     auto: (...a) => s.nagi("theme", "auto", ...a),
     check: () => JSON.parse(s.auto("check", "--json").stdout),
     status: () => JSON.parse(s.auto("status", "--json").stdout),
@@ -213,6 +213,90 @@ test("a pair only one side says: there and back; by hand, forgotten", t => {
   assert.equal(s.go("2026-12-18 07:00"), AKL)
   s.set(SHL); s.set(AKL)
   assert.equal(s.go("2026-12-18 19:00"), AK)
+})
+
+// `mine` after a day there and back, `day` its light one: `both` sides say the pair, or one does
+function roundTrip(t, both) {
+  const s = setup(t, DAY + " 20:00", { theme: "mine", auto: { on: true } })
+  s.make("mine", { base: SH, pair: "day" })
+  s.make("day", { base: SHL, pair: both ? "mine" : AK })
+  s.check()
+  assert.equal(s.go(NEXT + " 07:00"), "day")
+  assert.equal(s.go(NEXT + " 19:00"), "mine")
+  return s
+}
+
+for (const both of [false, true]) {
+  const sides = both ? "both sides say" : "one side says"
+  test("a pair " + sides + ", changed after a day there and back: the new one", t => {
+    const s = roundTrip(t, both)
+    s.make("mine", { base: SH, pair: AKL })
+    assert.equal(s.status().pair.value, AKL)
+    assert.equal(s.go("2026-12-18 07:00"), AKL)
+    assert.equal(s.go("2026-12-18 19:00"), "mine", "back where it came from")
+  })
+
+  test("a pair " + sides + ", taken out after a day there and back: it stays", t => {
+    const s = roundTrip(t, both)
+    s.make("mine", { base: SH })
+    assert.equal(s.status().pair, null)
+    assert.equal(s.go("2026-12-18 07:00"), "")
+    assert.equal(s.theme(), "mine")
+  })
+}
+
+// one check with a folder that can't be written
+function locked(s, folder) {
+  chmodSync(join(s.dir, folder), 0o555)
+  const r = s.auto("check")
+  chmodSync(join(s.dir, folder), 0o755)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /theme: auto: /)
+}
+
+for (const folder of ["state", "config"])
+  test("going, the " + folder + " folder can't be written: no switch; the next try switches, and it comes back", t => {
+    const s = setup(t, DAY + " 20:00", { theme: "mine", auto: { on: true } })
+    s.make("mine", { base: SH, pair: AKL })    // AKL's own pair is AK
+    s.check()
+    s.at(NEXT + " 07:00")
+    locked(s, folder)
+    assert.equal(s.theme(), "mine")
+    assert.equal(s.check().switched, AKL)
+    assert.equal(s.go(NEXT + " 19:00"), "mine")
+  })
+
+test("returning, the state can't be written: switched, Hyprland too; what is left of it does no harm", t => {
+  const s = setup(t, DAY + " 20:00", { theme: "mine", auto: { on: true } })
+  const bin = join(s.dir, "bin"), log = join(s.dir, "log")
+  mkdirSync(bin)
+  writeFileSync(join(bin, "hyprctl"), `#!/bin/sh\necho "$@" >>${log}\n`, { mode: 0o755 })
+  const path = process.env.PATH
+  process.env.PATH = bin + ":" + path
+  t.after(() => { process.env.PATH = path })
+  s.make("mine", { base: SH, pair: AKL })
+  s.check()
+  assert.equal(s.go(NEXT + " 07:00"), AKL)
+  s.at(NEXT + " 19:00"); s.hypr = "1"
+  locked(s, "state")
+  assert.equal(s.theme(), "mine")
+  assert.equal(readFileSync(log, "utf8"), "reload\n")
+  s.make("mine", { base: SH, pair: SHL })
+  assert.equal(s.check().switched, "")
+  assert.equal(s.go("2026-12-18 07:00"), SHL)
+})
+
+test("the way back can't be written: an error, and the next try still goes where it came from", t => {
+  const s = setup(t, DAY + " 20:00", { theme: "mine", auto: { on: true } })
+  s.make("mine", { base: SH, pair: AKL })      // AKL's own pair is AK
+  s.check()
+  assert.equal(s.go(NEXT + " 07:00"), AKL)
+  const before = s.state()
+  s.at(NEXT + " 19:00")
+  locked(s, "config")
+  assert.equal(s.theme(), AKL)
+  assert.deepEqual(s.state(), before)
+  assert.equal(s.check().switched, "mine")
 })
 
 test("a theme deleted in use, its pair deleted: nothing breaks, nothing is chosen for the person", t => {
