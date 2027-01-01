@@ -30,8 +30,9 @@ Only bash, curl, tar and gzip. All in functions, called by the last line: a scri
   that `boot_ref_ok` refuses) is "can't be known": it says why and stops, **never `main` in silence**.
 - **It always comes from `main` but installs the newest release: a change here has to work with the release already published** (its
   `install.sh`, its files), not only with the one in `main`.
-- Another version there: one line, `Nagi <old> (<commit>) → <new> (<commit>)`, and how to stay on `main` when the old one is ahead of the
-  release (`boot_not_released`: the same or a higher `VERSION` in another commit). `install.sh` shows it again on its first page (`NAGI_BOOT_NOTE`).
+- Another version there: one line, `Nagi <old> (<commit>) → <new> (<commit>)`. When the old one is ahead of the release
+  (`boot_not_released`: the same or a higher `VERSION` in another commit), also how to stay on `main` and how to undo it: `nagi update nagi
+  --undo`, which works after a Cancel too. `install.sh` shows it all again on its first page (`NAGI_BOOT_NOTE`).
 - Downloads GitHub's `.tar.gz` of it beside its place, checks it
   whole (`gzip -t`, tar, `install.sh`, `bin/nagi`, `VERSION`), then renames: `~/.local/share/nagi/app` →
   `app.previous`, the new one → `app`. The rest of that folder (wallpapers, extras) is the person's.

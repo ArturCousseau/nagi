@@ -187,7 +187,7 @@ test("the newest release; main while there is none; NAGI_REF over both", async t
     assert.equal(r.status, 0, out)
     assert.ok(out.includes(`  Downloading Nagi ${line}...\n`), out)
     if (arrow) assert.ok(out.includes(`  Nagi ${arrow}\n`), out); else assert.doesNotMatch(out, / → \d/)
-    assert.equal(/this goes back to it\.\n {2}To stay on main, end the command with: \| NAGI_REF=main bash/.test(out), !!ahead, out)
+    assert.equal(/this goes back to it\.\n {2}To stay on main, end the command with: \| NAGI_REF=main bash\n {2}To undo it afterwards: nagi update nagi --undo\n/.test(out), !!ahead, out)
     return out
   }
   const old = `${readFileSync(join(repo, "VERSION"), "utf8").trim()} (${commit.slice(0, 7)})`
@@ -255,14 +255,36 @@ test("an installation that stops, and a new release before the next try: it goes
   assert.match(s.run(join(s.app, "bin/nagi"), ["--version"]).stdout, /^nagi 1\.0\.1$/m)
 })
 
-test("in a terminal the first page keeps what boot.sh said: back from main to the release", async t => {
+test("back from main to the release: the first page keeps what boot.sh said, and nagi update nagi --undo brings main back", async t => {
   const s = machine(t)
-  await s.boot(["--dry-run"], from("r100", { NAGI_REF: "ahead" }))
+  const first = await s.boot(["--yes"], from("r100", { NAGI_REF: "ahead" }))
+  assert.equal(first.status, 0, text(first))
+  s.run("systemctl", ["--user", "start", "nagi-shell.service"])
+  const main = tree(s.app), sha = d => readFileSync(join(d, "COMMIT"), "utf8")[0]
+  const mine = () => tree(s.config)
+  const config = mine()
   const x = s.screen(["bash", "-c", `curl -fsSL ${at}/boot.sh | bash`], { extra: { ...s.env, ...from("r100") } })
-  await x.until(() => /> Install +Details +Cancel/.test(x.screen.text), "the first page", 60000)
-  assert.match(x.screen.text, /Nagi 1\.0\.0 \(ccccccc\) → 1\.0\.0 \(aaaaaaa\)\n[\s\S]*this goes back to it\.[\s\S]*NAGI_REF=main bash/)
+  await x.until(() => /> Check +Details +Cancel/.test(x.screen.text), "the first page", 60000)
+  assert.match(x.screen.text, /Nagi 1\.0\.0 \(ccccccc\) → 1\.0\.0 \(aaaaaaa\)\n[\s\S]*this goes back to it\.[\s\S]*NAGI_REF=main bash[\s\S]*nagi update nagi --undo/)
   await x.press("right", "right", "enter")
   await x.ended()
+  // the command it names, typed as a person would: after a Cancel, and after the whole installation
+  const undo = async () => {
+    assert.deepEqual([sha(s.app), sha(s.app + ".previous")], ["a", "c"])
+    s.forget()
+    const r = await s.start("bash", ["-c", "nagi update nagi --undo"], { ...s.env, ...from("r100"), PATH: join(s.home, ".local/bin") + ":" + s.env.PATH,
+      WAYLAND_DISPLAY: "wayland-nagi-test", NAGI_UPDATE_SETTLE: "0", NAGI_SHELL_STOP_TIMEOUT: "1" }, "y\n")
+    assert.equal(r.status, 0, text(r))
+    assert.match(r.stdout, /Nagi is now 1\.0\.0 \(ccccccc\)/)
+    assert.deepEqual([sha(s.app), sha(s.app + ".previous")], ["c", "a"])
+    assert.deepEqual(tree(s.app), main, "the very main that was there")
+    assert.ok(s.calls().includes("systemctl --user restart nagi-shell.service"))
+    assert.deepEqual(mine(), config)
+  }
+  await undo()
+  const whole = await s.boot(["--yes"], from("r100"))
+  assert.equal(whole.status, 0, text(whole))
+  await undo()
 })
 
 test("NAGI_REF chooses the branch or the tag; another system stops", async t => {

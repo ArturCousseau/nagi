@@ -182,6 +182,7 @@ boot_nagi() {
         if [[ $ref == refs/tags/* ]] && boot_not_released "$app" "$NAGI_NEW/app"; then
           line+=$'\n'"The one here is ahead of the newest release: this goes back to it."
           line+=$'\n'"To stay on main, end the command with: | NAGI_REF=main bash"
+          line+=$'\n'"To undo it afterwards: nagi update nagi --undo"
         fi
       fi
       NAGI_BOOT_NOTE=$line
