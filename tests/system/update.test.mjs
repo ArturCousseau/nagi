@@ -436,6 +436,26 @@ test("in a terminal: the page, What's new and back, Cancel; then the whole way",
   assert.equal(logos(out), 1, "nagi snapshot doesn't show it again")
 })
 
+test("in a terminal: what is typed while it looks answers nothing; the same key on the page does", async t => {
+  const s = await setup(t)
+  const x = s.screen(["update"], { rows: 30 })
+  await x.sees("Looking for what is new.")
+  for (const k of ["\r", "y", "\x1b[C", "\x1b[B", "\r"]) x.send(k)
+  await x.until(() => x.screen.button, "the page", 30000)
+  await x.still(400)
+  assert.equal(x.screen.button, "Update")
+  assert.match(x.screen.text, /Ready to update\./)
+  await x.press("right")
+  await x.until(() => x.screen.button === "What's new", "the arrow counts now")
+  x.send("\r")
+  await x.sees(/esc back/)
+  x.send("\x1b")
+  await x.until(() => x.screen.button, "the page again")
+  x.send("\x1b")
+  await x.ended()
+  assert.ok(!s.calls().some(created))
+})
+
 test("in a terminal: nothing to update; no network; Ctrl+C while it looks", async t => {
   const s = await setup(t, { updates: { repo: [], aur: [] } })
   const x = s.screen(["update"], { rows: 30 })

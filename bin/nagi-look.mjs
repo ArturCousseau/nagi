@@ -120,7 +120,7 @@ export const interactive = (input = process.stdin, output = process.stdout) => !
 export async function runScreen(view, hook = () => ({}), { input = process.stdin, output = process.stdout } = {}) {
   if (!interactive(input, output)) throw new Error("it asks in a terminal")
   const color = colored(output), decoder = new StringDecoder("utf8")
-  let shown = [], pending = "", timer = null, entered = false, end
+  let shown = [], pending = "", timer = null, entered = false, dropping = false, end
   const ended = new Promise((resolve, reject) => { end = { resolve, reject } })
 
   // only the lines that changed, in one go: no flicker
@@ -150,6 +150,7 @@ export async function runScreen(view, hook = () => ({}), { input = process.stdin
     if (keys.length) draw()
   })
   const typed = data => {
+    if (dropping) return
     clearTimeout(timer)
     const r = readKeys(pending + decoder.write(data))
     pending = r.rest
@@ -159,6 +160,21 @@ export async function runScreen(view, hook = () => ({}), { input = process.stdin
       if (esc) take(["esc"])
     }, ESC_WAIT)
     take(r.keys)
+  }
+
+  // what was typed before the view, or while something held it up, answers nothing: dropped from the terminal itself
+  // (node has no flush; without a /dev/tty there is nothing to do)
+  const dropKeys = () => {
+    let tty
+    clearTimeout(timer)
+    pending = ""
+    dropping = true   // read() tells "data" too
+    while (input.read() !== null);
+    dropping = false
+    try {
+      tty = fs.openSync("/dev/tty", fs.constants.O_RDONLY | fs.constants.O_NONBLOCK | fs.constants.O_NOCTTY)
+      for (const b = Buffer.alloc(1024); fs.readSync(tty, b) > 0;);
+    } catch (e) {} finally { if (tty !== undefined) fs.closeSync(tty) }
   }
 
   const enter = () => {
@@ -185,6 +201,7 @@ export async function runScreen(view, hook = () => ({}), { input = process.stdin
     try { return f() } finally {
       stty("echo")
       input.setRawMode(true)
+      dropKeys()
       await heard()
     }
   }
@@ -194,6 +211,7 @@ export async function runScreen(view, hook = () => ({}), { input = process.stdin
     try { return f() } finally {
       await heard()
       enter()
+      dropKeys()
       draw(true)
     }
   }
@@ -218,6 +236,7 @@ export async function runScreen(view, hook = () => ({}), { input = process.stdin
     enter()
     hooks = hook({ draw, end, safely, busy, outside }) || {}
     hooks.after?.()
+    dropKeys()
     draw(true)
     return await ended
   } finally {

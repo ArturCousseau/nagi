@@ -268,11 +268,14 @@ visible() {
   echo ${#left}
 }
 
-# drawn at once over the last one (no blank in between)
+# drawn at once over the last one (no blank in between). PAGE_FRESH=1: a question's first frame, so what was typed
+# before it is dropped, right before it shows
+PAGE_FRESH=0
 frame_draw() {
   local l text=$'\e[H'
   frame_make
   for l in "${FRAME[@]:0:SCREEN_ROWS-1}"; do text+="$l"$'\e[K\n'; done
+  if ((PAGE_FRESH)); then keys_drop; PAGE_FRESH=0; fi
   printf '%s\e[J' "$text"
 }
 # the same lines, once, where the cursor is: what stays in the terminal
@@ -294,6 +297,8 @@ frame_print() {
 # KEY: up down left right enter esc tab space page-up page-down home end ctrl+c, or the character;
 # "" after <seconds> without one. KEYS_GONE: 1 when there is nobody to type any more
 KEY="" KEYS_GONE=0
+# what was typed and not read yet: nobody had asked for it
+keys_drop() { while IFS= read -rsN1 -t 0.01 _; do :; done; }
 read_key() {
   local c="" rest="" more status=0
   KEY=""
@@ -350,7 +355,7 @@ CHOICE=""
 PAGE_ESC=cancel  # what Esc does, as the keys' line says it
 PAGE_YES_NO=0    # 1: y is the first button, n is Esc
 page_ask() {
-  local draw=$1 at=$2 n keys
+  local draw=$1 at=$2 n keys PAGE_FRESH=1
   shift 2
   n=$#
   PAGE_TOP=0 PAGE_MAX=0

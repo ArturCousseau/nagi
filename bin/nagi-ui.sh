@@ -354,6 +354,8 @@ ui_confirm() {
   ((!danger)) || look=(--prompt.foreground=1 --selected.foreground=0 --selected.background=7
     --unselected.foreground= --unselected.background= --default=false)
   ((!UI_OPENED)) || look+=(--padding="0 2")
+  # typed before the question: no answer to it
+  [[ ! -t 0 ]] || keys_drop
   gum confirm --no-show-help "${look[@]}" --affirmative="$2" --negative="${3:-Cancel}" -- "$1" || status=$?
   ((status == 0)) || return "$UI_CANCELLED"
 }

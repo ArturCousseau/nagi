@@ -319,6 +319,26 @@ test("TUI: a program that is not there is installed first, or refused; removing 
 
 const shows = (x, re) => x.until(() => re.test(x.screen.text), String(re))
 
+test("the form of a web app: typed while it looks at the site, a key answers nothing", async t => {
+  const s = setup(t, { web: { "https://a.test/": { body: "<title>Calendar</title>" } } })
+  const slow = join(s.dir, "slow")
+  mkdirSync(slow)
+  writeFileSync(join(slow, "curl"), `#!/bin/sh\nsleep 1\nexec "${fakeBin}/curl" "$@"\n`, { mode: 0o755 })
+  const x = s.screen(["install", "webapp"], { extra: { PATH: slow + ":" + s.env.PATH } })
+  await shows(x, /■ Address/)
+  x.send("a.test\r")
+  await shows(x, /Looking at the site…/)
+  for (const k of ["\r", "y", "\x1b[D", "\r"]) x.send(k)
+  await shows(x, /■ Name/)
+  await x.still(400)
+  assert.match(x.screen.text, /■ Name {5}Calendar *\n/)
+  x.send("\r")
+  await shows(x, /✓ Name {5}Calendar/)
+  x.send("\x03")
+  assert.equal((await x.ended()).status, 130)
+  assert.deepEqual(s.list(), [])
+})
+
 test("the form of a web app: the answers stay, going back, a wrong one, then done", async t => {
   const s = setup(t, { web: { "https://a.test/": { body: "<title>Calendar</title><link rel=apple-touch-icon href=/i.png>" }, "https://a.test/i.png": { base64: PNG }, "https://b.test/": { body: "x" } } })
   const x = s.screen(["install", "webapp"])

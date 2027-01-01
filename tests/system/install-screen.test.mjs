@@ -243,6 +243,47 @@ test("the colors are the person's in a terminal emulator; NO_COLOR; a console fo
   assert.deepEqual([await font(["2588", "2580", "2584", "25a0"]), await font(["2588", "25a0"])], [true, false])
 })
 
+test("typed before a question, a key answers nothing; typed after it, it does", async t => {
+  const s = setup(t)
+  const file = (name, text) => { writeFileSync(join(s.home, name), text); return join(s.home, name) }
+  const ask = file("ask.sh", `set -euo pipefail; . ${repo}/bin/nagi-ui.sh
+draw() { head_line "Ready."; }
+ui_watch "Looking."; sleep 1; ui_unhide
+PAGE_YES_NO=1; page_ask draw 0 "$@"; ui_close; rm -f "$UI_FILE"; echo "CHOICE=[$CHOICE]"`)
+  // the inline question of the firmware: gum's, whose keys are read by gum
+  exe(join(s.home, "gum"), `IFS= read -rsn1 k; echo "GUM=[$k]"`)
+  const gum = file("gum.sh", `. ${repo}/bin/nagi-ui.sh; ui_need() { :; }; PATH=${s.home}:$PATH; echo Looking.; sleep 1; ui_confirm "Update?" Update`)
+  for (const names of [["Install", "Cancel"], ["Remove", "Cancel"], ["Restart now", "Later"]]) {
+    const x = s.screen(["bash", ask, ...names])
+    await x.sees("Looking.")
+    for (const k of ["\r", "y", "\x1b[C", "\x1b", "\r"]) x.send(k)
+    await x.until(() => x.screen.button, "the page")
+    await x.still(300)
+    assert.equal(x.screen.button, names[0])
+    assert.doesNotMatch(x.raw, /CHOICE/)
+    await x.press("right")
+    await x.until(() => x.screen.button === names[1], "the arrow")
+    await x.press("left")
+    await x.until(() => x.screen.button === names[0], "and back")
+    x.send("\r")
+    await x.ended()
+    assert.ok(x.raw.includes(`CHOICE=[${names[0]}]`), x.raw)
+  }
+  const y = s.screen(["bash", ask, "Install", "Cancel"])
+  await y.until(() => y.screen.button === "Install", "the page")
+  y.send("y")
+  await y.ended()
+  assert.match(y.raw, /CHOICE=\[Install\]/)
+  const g = s.screen(["bash", gum])
+  await g.sees("Looking.")
+  g.send("\r"); g.send("y")
+  await g.still(1500)
+  assert.doesNotMatch(g.raw, /GUM/)
+  g.send("n")
+  await g.ended()
+  assert.match(g.raw, /GUM=\[n\]/)
+})
+
 test("nagi-dev install-screens: the same pages, with nothing behind them", async t => {
   const s = setup(t)
   const x = s.screen([join(repo, "dev/bin/nagi-dev"), "install-screens", "--fast"])
