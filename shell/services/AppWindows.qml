@@ -8,7 +8,7 @@ import "js/appmodes.js" as A
 // on a notification (NotificationClick) share. `d` is a DesktopEntry.
 //   of(d)           its windows (Windows.windows), minimized ones too
 //   owns(d, cls)    is a window of this class one of its?
-//   focus(address)  go there, restoring a minimized one: "" or why not
+//   focus(address, pointer)  go there, restoring a minimized one (pointer: Windows.activate): "" or why not
 //   open(d)         start the app
 Singleton {
   id: root
@@ -36,13 +36,13 @@ Singleton {
     return root._matcher(d)(cls)
   }
 
-  function focus(address) {
+  function focus(address, pointer) {
     // the launcher takes the keyboard back to where it was as it goes: after it
     if (Launcher.open) {
       Launcher.close("another window")
-      return Windows.activateAfterLayer("nagi-launcher", address)
+      return Windows.activateAfterLayer("nagi-launcher", address, pointer)
     }
-    return Windows.activate(address)
+    return Windows.activate(address, pointer)
   }
 
   function open(d) {

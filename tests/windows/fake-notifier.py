@@ -8,8 +8,9 @@ import sys
 
 import gi
 
+gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
 args = sys.argv[1:]
 cls = args.pop(0)
@@ -27,6 +28,9 @@ windows = {}
 def window(title):
     w = Gtk.Window(title=title)
     w.set_default_size(400, 300)
+    # a click that reaches it shows in its title
+    w.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+    w.connect("button-press-event", lambda *_: w.set_title(title + " clicked"))
     w.show_all()
     windows[title] = w
 

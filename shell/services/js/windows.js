@@ -178,7 +178,8 @@ function minimizeLua(address, handoff, fadeMs) {
 // with its windowsIn / fadeIn leaves; noAnimMs > 0 (minimizeAnimation none) sets the
 // window's no_anim for the move and takes it off after that long (taken off in the same
 // chunk, the animation still runs).
-function restoreLua(address, target, noAnimMs) {
+// pointer: see followLua
+function restoreLua(address, target, noAnimMs, pointer) {
   const a = luaString(address)
   const ms = Math.round(Number(noAnimMs))
   const noAnim = v => "hl.dispatch(hl.dsp.window.set_prop({ window = \"address:" + a
@@ -188,6 +189,7 @@ function restoreLua(address, target, noAnimMs) {
   body += "hl.dispatch(hl.dsp.window.move({ window = \"address:" + a
     + "\", workspace = \"" + luaString(target) + "\", follow = false }))\n"
     + "hl.dispatch(hl.dsp.focus({ window = \"address:" + a + "\" }))\n"
+  if (pointer) body += followLua(address)
   if (ms > 0)
     body += "nagi_fades = nagi_fades or {}\n"
       + "nagi_fades[\"" + a + ":no_anim\"] = hl.timer(function()\n"
@@ -214,8 +216,19 @@ function placeLua(address, r) {
 
 // the Lua that focuses `address` (switching to its workspace) without moving the pointer:
 // the dock's left click and the menu's window rows
-function focusLua(address) {
-  return withoutWarp("hl.dispatch(hl.dsp.focus({ window = \"address:" + luaString(address) + "\" }))\n")
+function focusLua(address, pointer) {
+  return withoutWarp("hl.dispatch(hl.dsp.focus({ window = \"address:" + luaString(address) + "\" }))\n"
+    + (pointer ? followLua(address) : ""))
+}
+
+// the Lua that takes the pointer to the middle of `address`, only when the window is on another
+// monitor than the pointer: with follow_mouse the next motion would give the focus back to what is
+// under the pointer there. For a click that leads to a window (NotificationClick)
+function followLua(address) {
+  return "local nagi_w, nagi_m = hl.get_window(\"address:" + luaString(address) + "\"), hl.get_monitor_at_cursor()\n"
+    + "if nagi_w and nagi_w.monitor and nagi_m and nagi_w.monitor.name ~= nagi_m.name then\n"
+    + "  hl.dispatch(hl.dsp.cursor.move({ x = nagi_w.at.x + nagi_w.size.x // 2, y = nagi_w.at.y + nagi_w.size.y // 2 }))\n"
+    + "end\n"
 }
 
 // Hyprland's `minimized>>ADDRESS,1|0` event data → { address: "0x…", minimize: bool }, or

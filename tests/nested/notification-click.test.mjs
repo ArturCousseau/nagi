@@ -137,34 +137,142 @@ for (const [how, click] of [["the card", clickToast], ["the list", clickList], [
   })
 }
 
-// the card and the list go away under the pointer, over "else": Hyprland gives the focus to what is there
-for (const [how, click] of [["the card", clickToast], ["the list", clickList]]) {
-  test(`${how}, clicked over another window: in front it stays, an action is still waited for`, { skip }, async () => {
-    const left = clients().find(c => c.class.includes("ghostty") || c.class === "foot")
-    eval_(`hl.dsp.window.close({ window = "address:${find("else").address}" })`)
-    await until(() => !find("else"))
-    const notify = await app("t-plain", ["one"], "--on-default", "none")
-    toWorkspace(left.title, 5)
-    await app("t-else", ["else"])        // at the right of "one", under the card
-    await focus("one"); await sleep(200)
+// the card and the list go away under the pointer, over "else": Hyprland gives the focus to what is there.
+// `nagi notify open` has no ClickGuard: the card's layer closes after motion.toast
+function commandOverCard(id) {
+  ok(nested("pointer", "move", "1090", "110"))
+  ok(nested("pointer", "move", "1100", "100"))
+  open(id)
+}
+for (const [how, click] of [["the card", clickToast], ["the list", clickList], ["the command", commandOverCard]]) {
+  for (const action of [[], ["--on-default", "none"]]) {
+    test(`${how}, over another window${action.length ? ", an action" : ""}: in front it stays, an action is still waited for`, { skip }, async () => {
+      const left = clients().find(c => c.class.includes("ghostty") || c.class === "foot")
+      eval_(`hl.dsp.window.close({ window = "address:${find("else").address}" })`)
+      await until(() => !find("else"))
+      const notify = await app("t-plain", ["one"], ...action)
+      toWorkspace(left.title, 5)
+      await app("t-else", ["else"])        // at the right of "one", under the card
+      await focus("one"); await sleep(200)
+      const id = await notify(); await sleep(500)
+      await click(id)
+      await inFront("one")
+      eval_(`hl.dsp.window.move({ window = "address:${left.address}", workspace = "1", follow = false })`)
+    })
+  }
+}
+
+// Another monitor, at another scale (1.5), at the right. A hand on the mouse moves it after the click:
+// follow_mouse then gives the focus to the window under the pointer, "else" if it was left there
+const cursor = () => hypr("cursorpos")
+const near = (a, b) => Math.abs(a - b) <= 4
+async function secondMonitor(t) {
+  const first = hypr("monitors")[0]
+  const width = first.width / first.scale
+  ok(run("hyprctl", "output", "create", "headless", "SECOND"))
+  t.after(async () => {
+    run("hyprctl", "output", "remove", "SECOND")
+    await until(() => hypr("monitors").length === 1)
+  })
+  ok(run("hyprctl", "eval", `hl.monitor({ output = "SECOND", mode = "1920x1080@60", position = "${width}x0", scale = 1.5 })`))
+  await until(() => hypr("monitors").some(m => m.name === "SECOND" && m.scale === 1.5 && m.x === width))
+  await sleep(600)
+  // the virtual pointer's range is the whole layout now: half the x, in the same height
+  const at = x => String(Math.round(x * width / (width + 1280)))
+  const click = (x, y) => {
+    ok(nested("pointer", "move", at(x - 10), String(y + 10)))
+    ok(nested("pointer", "click", at(x), String(y)))
+  }
+  const twice = (x, y) => {
+    ok(nested("pointer", "move", at(x - 10), String(y + 10)))
+    ok(nested("pointer", "dblclick", at(x), String(y), "250"))
+  }
+  return { twice: () => twice(1100, 100), ws: hypr("monitors").find(m => m.name === "SECOND").activeWorkspace.id,
+    card: () => click(1100, 100),
+    list: async () => { ok(run("nagi", "panel", "open", "notifications")); await sleep(700); click(1000, 150) } }
+}
+// in front, and still there with the mouse moved 1 px: at once, 500 ms and 1 s later
+async function staysInFront(title) {
+  const start = Date.now()
+  for (const ms of [0, 500, 1000]) {
+    await sleep(Math.max(0, start + ms - Date.now()))
+    ok(nested("pointer", "nudge", "1", "0"))
+  }
+  await sleep(200)
+  assert.equal(active(), title, "the mouse moved and the focus went elsewhere")
+}
+function pointerOn(title) {
+  const w = find(title), c = cursor()
+  assert.ok(near(c.x, w.at[0] + w.size[0] / 2) && near(c.y, w.at[1] + w.size[1] / 2), `the pointer at ${c.x},${c.y}, not in the middle of ${title}`)
+}
+for (const how of ["card", "list"]) {
+  for (const [what, options] of [["no action", []], ["an action that does nothing", ["--on-default", "none"]], ["an action that asks for attention", ["--on-default", "present:one"]]]) {
+    test(`on another monitor, the ${how}, ${what}: the focus and the pointer go there`, { skip }, async t => {
+      const second = await secondMonitor(t)
+      const notify = await app("t-plain", ["one"], ...options)
+      toWorkspace("one", second.ws)
+      await focus("else"); await sleep(200)
+      await notify(); await sleep(500)
+      await second[how]()
+      await until(() => active() === "one", 1500)
+      await staysInFront("one")
+      assert.equal(hypr("monitors").find(m => m.focused).name, "SECOND")
+      pointerOn("one")
+    })
+  }
+  test(`minimized from another monitor, the ${how}: it comes back, and wherever that is the focus stays`, { skip }, async t => {
+    const second = await secondMonitor(t)
+    const notify = await app("t-plain", ["one"])
+    toWorkspace("one", second.ws)
+    await sleep(200)
+    ok(run("nagi", "window", "minimize", find("one").address))
+    await until(() => find("one").workspace.name === "special:minimized")
+    await focus("else"); await sleep(200)
     await notify(); await sleep(500)
-    await click()
-    await inFront("one")
-    eval_(`hl.dsp.window.move({ window = "address:${left.address}", workspace = "1", follow = false })`)
+    await second[how]()
+    await until(() => active() === "one", 1500)
+    assert.equal(find("one").workspace.id, second.ws)
+    await staysInFront("one")
+    pointerOn("one")
   })
 }
 
-test("on another monitor: the focus goes there", { skip }, async t => {
-  ok(run("hyprctl", "output", "create", "headless", "SECOND"))
-  t.after(() => run("hyprctl", "output", "remove", "SECOND"))
-  const second = await until(() => hypr("monitors").find(m => m.name === "SECOND"))
+test("on another monitor, two quick clicks: the second does not reach the app", { skip }, async t => {
+  const second = await secondMonitor(t)
   const notify = await app("t-plain", ["one"])
-  toWorkspace("one", second.activeWorkspace.id)
+  toWorkspace("one", second.ws)
   await focus("else"); await sleep(200)
   await notify(); await sleep(500)
-  clickToast()
+  second.twice()
+  await staysInFront("one")
+  pointerOn("one")
+})
+
+test("in front already, on another monitor: the pointer goes to it", { skip }, async t => {
+  const second = await secondMonitor(t)
+  const notify = await app("t-plain", ["one"])
+  await notify(); await sleep(500)
+  toWorkspace("one", second.ws)
+  await focus("one"); await sleep(200)
+  await second.card()
+  await staysInFront("one")
+  pointerOn("one")
+})
+
+test("on the same monitor the pointer stays; so does it for an app the click opens", { skip }, async t => {
+  const second = await secondMonitor(t)
+  let notify = await app("t-plain", ["one"])
+  toWorkspace("one", 3)
+  await focus("else"); await sleep(200)
+  await notify(); await sleep(500)
+  second.card()
   await inFront("one")
-  assert.equal(hypr("monitors").find(m => m.focused).name, "SECOND")
+  assert.ok(near(cursor().x, 1100) && near(cursor().y, 100), JSON.stringify(cursor()))
+  notify = await app("t-sender", [], "--sender", "T Cold")
+  await notify(); await sleep(500)
+  second.card()
+  await inFront("t-cold-opened")
+  assert.ok(near(cursor().x, 1100) && near(cursor().y, 100), JSON.stringify(cursor()))
 })
 
 const full = title => eval_(`hl.dsp.window.fullscreen({ window = "address:${find(title).address}" })`)

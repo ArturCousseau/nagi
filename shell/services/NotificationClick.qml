@@ -14,6 +14,9 @@ import "js/senders.js" as S
 //                    the app opens or asks attention for gets the focus (Hyprland only marks it urgent:
 //                    misc.focus_on_activate stays off, so only a click brings a window to the front);
 //                    none: the last used one. Another window or workspace taken meanwhile ends it
+// Both take `pointer`, true for a click of the mouse: the pointer goes to the middle of a window on
+// another monitor, or follow_mouse would give the focus back at its next motion (js/windows.js
+// followLua). On the same monitor, for an app the click opens and for the command, it stays.
 // In front already: it stays where it is. Log lines start with "notification click:".
 Singleton {
   id: root
@@ -27,6 +30,7 @@ Singleton {
   // while waiting for the app: { sender, front (the window in front at the click), start (the one in
   // front since: another means the person moved on), workspace }
   property var _wait: null
+  property bool _pointer: false
 
   function senderOf(entry) {
     const list = DesktopEntries.applications.values.map(d => ({ id: d.id, startupClass: d.startupClass, name: d.name,
@@ -47,8 +51,9 @@ Singleton {
     return Windows.activeAddress || (last && last.workspaceId === Windows.currentId ? last.address : "")
   }
 
-  function go(sender) {
+  function go(sender, pointer) {
     root._end()
+    root._pointer = pointer === true
     root._settleUntil = Date.now() + root.settle
     root._goTo(sender, root._front(), true)
   }
@@ -61,11 +66,12 @@ Singleton {
       return
     }
     root._goal = t.address || front
-    if (t.action === "focus") root._focus(t.address)
+    // in front already: given back if the card's going took the focus from it, and the pointer's turn
+    root._focus(root._goal)
   }
 
   function _focus(address) {
-    const e = AppWindows.focus(address)
+    const e = AppWindows.focus(address, root._pointer)
     if (e) console.info("notification click: " + e)
   }
 
@@ -81,7 +87,8 @@ Singleton {
 
   // ------------------------------------------------------------ after the app's own action
 
-  function expect(sender) {
+  function expect(sender, pointer) {
+    root._pointer = pointer === true
     root._goal = ""
     root._settleUntil = Date.now() + root.settle
     root._wait = { sender: sender, front: root._front(), start: root._front(), workspace: Windows.currentId }
@@ -102,8 +109,6 @@ Singleton {
       root._end()
       if (!w) return
       root._goTo(w.sender, w.front, false)
-      // the app was in front at the click and the card's going took the focus from it
-      if (root._goal !== "" && root._goal === w.front && Windows.activeAddress !== w.front) root._focus(w.front)
     }
   }
 
@@ -117,7 +122,7 @@ Singleton {
     // Quickshell's list may not have a new window yet
     Qt.callLater(() => {
       HyprlandState.sync()
-      if (Windows.activeAddress !== address) root._focus(address)
+      if (root._pointer || Windows.activeAddress !== address) root._focus(address)
     })
   }
 

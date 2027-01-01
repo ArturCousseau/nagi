@@ -257,7 +257,7 @@ Singleton {
     root._eval(W.placeLua(W.normalizeAddress(address), r))
   }
 
-  function restore(address, where) {
+  function restore(address, where, pointer) {
     const a = W.normalizeAddress(address)
     if (!a) return "no window given"
     const w = root.windows.find(x => x.address === a)
@@ -271,7 +271,7 @@ Singleton {
     delete root._backfillAt[a]
     const fx = root.effect
     console.info("windows: restore " + a + " (" + (w.appId || "?") + ") to " + target + (fx.kind === "fade" ? "" : ", no animation"))
-    root._eval(W.restoreLua(a, target, fx.kind === "fade" ? 0 : Theme.motion.minimizeFade))
+    root._eval(W.restoreLua(a, target, fx.kind === "fade" ? 0 : Theme.motion.minimizeFade, pointer === true))
     return ""
   }
 
@@ -312,18 +312,20 @@ Singleton {
     return ""
   }
 
-  function focus(address) {
+  function focus(address, pointer) {
     const a = W.normalizeAddress(address)
     if (!root.windows.some(x => x.address === a)) return "no window " + address
-    root._eval(W.focusLua(a))
+    root._eval(W.focusLua(a, pointer === true))
     return ""
   }
 
-  function activate(address) {
+  // pointer: true also takes the pointer to the window when it is on another monitor (a click on a
+  // notification; W.followLua)
+  function activate(address, pointer) {
     const a = W.normalizeAddress(address)
     if (root._isFading(a)) return "window " + a + " is being minimized"
-    if (root.isMinimized(a)) return root.restore(a, "")
-    return root.focus(a)
+    if (root.isMinimized(a)) return root.restore(a, "", pointer)
+    return root.focus(a, pointer)
   }
 
   // activate() once the layer `namespace` (alt-tab, the overview: exclusive keyboard focus)
@@ -341,12 +343,12 @@ Singleton {
     const p = root._pending
     return p && p.address !== root.activeAddress && Date.now() - p.at < 1000 ? p.address : ""
   }
-  function activateAfterLayer(namespace, address) {
+  function activateAfterLayer(namespace, address, pointer) {
     const a = W.normalizeAddress(address)
     if (!root.windows.some(x => x.address === a)) return "no window " + address
     if (root._isFading(a)) return "window " + a + " is being minimized"
     root._pending = { address: a, at: Date.now() }
-    root._runLater(namespace, a, () => root.activate(a))
+    root._runLater(namespace, a, () => root.activate(a, pointer))
     return ""
   }
 

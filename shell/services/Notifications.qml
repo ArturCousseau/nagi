@@ -200,13 +200,13 @@ Singleton {
   function click(id) {
     const e = root.get(id)
     if (e && NotificationClick.senderOf(e)) root.openedByClick()
-    root.activate(id)
+    root.activate(id, true)
   }
 
   // body click, `nagi notify open <id>`: "" or an error. The default action while it can still be
   // invoked, then dismiss; and the app's window comes to the front (NotificationClick). An app that
-  // can't be told for sure, or Nagi: only that
-  function activate(id) {
+  // can't be told for sure, or Nagi: only that. pointer: a real click, the pointer may follow the window
+  function activate(id, pointer) {
     const e = root.get(id)
     if (!e) return "no notification " + id
     const n = root._live[id]
@@ -215,9 +215,9 @@ Singleton {
     // the list closes first: a panel gives the keyboard back to the window it came from
     if (root.panelOpen && (action || sender)) Panels.close("notifications", "notification opened")
     if (!action) root.dismiss(id)
-    else if (sender) NotificationClick.expect(sender)
+    else if (sender) NotificationClick.expect(sender, pointer)
     const err = action ? root.invoke(id, "default") : ""
-    if (!action && sender) NotificationClick.go(sender)
+    if (!action && sender) NotificationClick.go(sender, pointer)
     return err
   }
 

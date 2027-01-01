@@ -197,6 +197,8 @@ systemd user manager are the real ones.
   motion to the surface under it; only a surface mapping under the cursor sees it. Hover,
   click and drag tests use the virtual pointer (task 25):
   - `dev/bin/nagi-dev nested pointer move <x> <y>`: absolute motion (hover);
+  - `… pointer nudge <dx> <dy>`: relative motion from where the cursor is, a warp included: the mouse
+    moved by a hand, which `follow_mouse` answers to (58b);
   - `… pointer click <x> <y> [left|right|middle]`: motion, then press and release;
   - `… pointer dblclick <x> <y> [ms]`: two left clicks, 100 ms apart or `ms` (26c, 58b);
   - `… pointer drag <x1> <y1> <x2> <y2> [steps]`: left press at 1, `steps` motions (20)

@@ -217,11 +217,16 @@ chosen app's new window class; the rules work with the shell stopped.
     another window or workspace meanwhile ends the wait.
   - `misc.focus_on_activate` stays off: Hyprland only marks a window that asks as urgent (its `urgent` event;
     none again while it is urgent). Only a click brings one to the front.
+  - A window on another monitor: a click of the mouse (card, list) also takes the pointer to its middle
+    (`Windows.activate(address, true)`, `W.followLua`, in the same Lua chunk as the focus). `follow_mouse = 1`
+    would give the focus back to the window under the pointer at the mouse's next pixel. On the same monitor, for
+    an app the click opens and for `nagi notify open` it stays; so it does for an app's key, the dock and
+    `nagi window focus`, which still have that problem between monitors.
   - The card or the panel going away makes Hyprland focus the window under the pointer: changes in the first
     150 ms are taken for that, and the focus goes back where it belongs.
   - Two quick clicks are one: for the system's double click interval an invisible layer
-    (`shell/notifications/ClickGuard.qml`, `nagi-click-guard`) takes the second, which would land on the window or
-    the card below. Its going is the same as the card's (the 40 ms after its `closelayer`).
+    on every screen (`shell/notifications/ClickGuard.qml`, `nagi-click-guard`) takes the second, which would land on
+    the window or the card below, or inside the app when the pointer went to it. Its going is the same as the card's (the 40 ms after its `closelayer`).
   - Web apps: one installed by Chromium itself notifies with its own desktop entry. A `--app=` window (Nagi's web apps)
     notifies as the browser, with the site first in the body: an installed web app of that very site is the one
     meant when it has a window; else the browser is focused. **Limits**: a tab of that site in the browser

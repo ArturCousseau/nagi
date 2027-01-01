@@ -9,6 +9,7 @@
 # warped with hyprctl sends no motion; this does.
 #
 #   vpointer.py <display> <width> <height> move <x> <y>
+#   vpointer.py <display> <width> <height> nudge <dx> <dy>         (relative)
 #   vpointer.py <display> <width> <height> click <x> <y> [left|right|middle]
 #   vpointer.py <display> <width> <height> dblclick <x> <y> [ms]   (two left clicks, 100 ms apart)
 #   vpointer.py <display> <width> <height> drag <x1> <y1> <x2> <y2> [steps]
@@ -131,6 +132,11 @@ def main(argv):
     if cmd == "move" and len(nums) == 2:
         move(*nums[:2])
         flush(0.15)
+    elif cmd == "nudge" and len(nums) == 2:
+        # relative, from wherever the cursor is (a warp included): a hand on the mouse
+        wl.req(ptr, 0, struct.pack("<Iii", ms(), nums[0] * 256, nums[1] * 256))  # motion
+        wl.req(ptr, 4)
+        flush(0.05)
     elif cmd == "click" and len(nums) == 2:
         code = BUTTONS[args[2]] if len(args) > 2 else BUTTONS["left"]
         move(*nums[:2])
