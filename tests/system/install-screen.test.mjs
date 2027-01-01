@@ -206,7 +206,7 @@ test("what stops it and what it warns of are always there: the logo gives its pl
   for (let i = 0; i < 20; i++) {
     // each key draws the page again: that one, however slow the machine
     const before = x.raw.length
-    x.send(KEY.down)
+    x.send("\x1b[B")
     await x.until(() => x.raw.length > before, "the page after the key")
     await x.still(60)
     seen += x.screen.text
