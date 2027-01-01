@@ -5,7 +5,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import vm from "node:vm"
-import { root, configDir, read, readJson } from "./nagi-theme-lib.mjs"
+import { root, configDir, fail, read, readJson, writeFile } from "./nagi-theme-lib.mjs"
 
 export const rules = vm.createContext({})
 vm.runInContext(fs.readFileSync(path.join(root, "shell/js/themes.js"), "utf8"), rules, { filename: "themes.js" })
@@ -32,6 +32,21 @@ export const isUser = id => rules.validId(id) && !isRepo(id) && read(path.join(u
 export const settingsFile = path.join(configDir, "settings.json")
 const appearance = () => readJson(settingsFile).appearance || {}
 
+// settings.json with `change` done to its `appearance`; one that isn't valid JSON is left alone
+export function saveAppearance(change) {
+  const settings = readJson(settingsFile)
+  if (fs.existsSync(settingsFile) && Object.keys(settings).length === 0 && fs.readFileSync(settingsFile, "utf8").trim() !== "{}")
+    fail(settingsFile + " is not valid JSON: fix it first")
+  settings.appearance = change({ ...(settings.appearance || {}) })
+  writeFile(settingsFile, JSON.stringify(settings, null, 2) + "\n")
+}
+
+// Hyprland's borders, windows and background follow the theme (default/hypr/look.lua): reload only
+// a Hyprland that loads Nagi's config (NAGI_HYPR) or the nested one, as `nagi settings`
+export function reloadHyprland() {
+  if (process.env.NAGI_HYPR === "1" || process.env.NAGI_NESTED === "1") spawnSync("hyprctl", ["reload"], { stdio: "ignore" })
+}
+
 // the theme in use: appearance.theme else the default
 export function activeTheme() {
   const id = appearance().theme
@@ -42,7 +57,29 @@ export function activeTheme() {
 // name (a theme of the user's: `fonts` too, as its file asks for them). The tokens have the colors of the accent chosen for that theme (none: its default)
 export function load(id) {
   const t = plain(id)
-  return t && withAccent(t)
+  if (!t) return t
+  const made = withAccent(t), problem = glance(id).problem
+  return problem ? { ...made, problems: [...made.problems, problem] } : made
+}
+
+// a theme's name, scheme and pair alone, without its fonts and pictures looked for:
+// { id, label, scheme, pair, problem }, or null. `pair`: the id, "" with none or one that can't be used
+export function glance(id) {
+  const t = glimpse(id)
+  if (!t) return null
+  const other = rules.validId(t.pair) ? glimpse(t.pair) : null
+  const problem = rules.pairProblem(id, t.scheme, t.pair, other ? other.scheme : "")
+  return { id, label: t.label, scheme: t.scheme, pair: t.pair && !problem ? t.pair : "", problem }
+}
+
+function glimpse(id) {
+  const name = t => typeof t.name === "string" && t.name ? t.name : id
+  const nagis = isRepo(id) && repoTheme(id)
+  if (nagis) return { label: name(nagis), scheme: nagis.scheme || "dark", pair: nagis.pair }
+  if (!isUser(id)) return null
+  const own = rules.readUser(read(path.join(userDir, id, "theme.json")), isRepo)
+  const t = own.theme || {}, base = repoTheme(own.base) || {}
+  return { label: name(t), scheme: rules.SCHEMES.includes(t.scheme) ? t.scheme : base.scheme || "dark", pair: t.pair }
 }
 
 // the tokens with the colors of the accent chosen for that theme's id (none: its default)

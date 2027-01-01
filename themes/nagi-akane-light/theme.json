@@ -2,6 +2,7 @@
   "name": "Nagi Akane Light",
   "wallpaper": "nagi-sun-dawn",
   "scheme": "light",
+  "pair": "nagi-akane",
   "color": {
     "bg": "#f0e8de",
     "bgAlt": "#faf2e9",

@@ -344,6 +344,20 @@ function choiceOf(appearance, id) {
   return isObject(all) && typeof all[id] === "string" ? all[id] : ""
 }
 
+// ── the pair ────────────────────────────────────────────────────────────
+// `pair`: the id of the theme this one turns into at the other time of day (63a, js/themeauto.js),
+// of the other scheme. It is the file's own: a theme of the user's never has its base's.
+
+// why `pair` of theme `id` can't be used, or "" (also when there is none). `others`: the scheme of
+// the theme it names, "" when there is no such theme
+function pairProblem(id, scheme, pair, others) {
+  if (pair === undefined || pair === "") return ""
+  if (typeof pair !== "string") return "pair is not a theme's name"
+  if (pair === id) return "pair is the theme itself"
+  if (!others) return "pair \"" + pair + "\" is not installed"
+  return others === scheme ? "pair \"" + pair + "\" is " + scheme + " too: one is light, the other dark" : ""
+}
+
 // ── what reads badly ────────────────────────────────────────────────────
 // Text under 4.5:1, a colored word or mark under 3:1 (WCAG's two steps), and a scheme that is
 // not what the background looks like: said by `nagi theme check`, never refused
@@ -377,7 +391,7 @@ function warnings(tokens) {
 function combine(base, user, id, dir) {
   var problems = []
   var over = {}
-  for (var k in user || {}) if (["base", "name", "wallpaper", "scheme", "accents"].indexOf(k) < 0) over[k] = user[k]
+  for (var k in user || {}) if (["base", "name", "wallpaper", "scheme", "accents", "pair"].indexOf(k) < 0) over[k] = user[k]
   var fonts = {}, lockImage = ""
   if (isObject(over.font)) {
     var rest = {}
@@ -419,6 +433,8 @@ function combine(base, user, id, dir) {
     if (list.length) tokens.accents = list
     else delete tokens.accents
   } else if (user && isObject(user.color) && user.color.active !== undefined) delete tokens.accents
+  delete tokens.pair
+  if (user && user.pair !== undefined) tokens.pair = user.pair
   tokens.name = user && typeof user.name === "string" && user.name ? user.name : id
   var image = ""
   var w = user ? user.wallpaper : undefined
