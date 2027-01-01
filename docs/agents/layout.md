@@ -80,10 +80,10 @@ bin/                     # nagi-* (the real product); nagi-logind: Idle's logind
                          #   nagi-system.mjs: wifi, network, bluetooth, audio devices, power profile,
                          #   battery, timezone, locale, default-app (system.md)
 default/share/           # applications/nagi-settings.desktop: Nagi's own desktop entries
-dev/                     # dev tooling: bin/nagi-dev (nested, check, release build), bin/nagi-power-sample (battery power),
+dev/                     # dev tooling: bin/nagi-dev (nested, check, release build | check), bin/nagi-power-sample (battery power),
                          #   nested/ (drop-target/: a drop target), pam/, logind/, release/files.txt (what a package holds)
 COMMIT  .gitattributes   # the release package: its commit, and what stays out of it (install.md)
-boot.sh                  # curl … | bash: downloads Nagi to ~/.local/share/nagi/app and runs install.sh (install.md)
+boot.sh                  # curl … | bash: downloads the newest release to ~/.local/share/nagi/app and runs install.sh (install.md)
 install.sh               # the installer (install.md); packages.txt, packages-aur.txt, packages-dev.txt (development only)
 install/                 # greeter.sh (root: the greeter under greetd), greeter-files.sh (what it copies), pam.sh (shared),
                          #   hardware.sh (graphics cards, keyboard, space: the doctor's too), screen.sh (the installer's screens)

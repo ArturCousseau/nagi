@@ -152,6 +152,8 @@ Never say a task is finished before:
 - Push only when the user asks (the maintainer's routine is in `AGENTS.local.md`, if present).
 - Never `--force`, never rewrite history, never push another branch unless the user asks.
 - If the push fails (rejected, no network, auth): stop and tell the user. No workarounds.
+- **From v1.0.0 on** (once it is published, not before): a change goes through an issue and a PR, never
+  straight to `main`. Publishing a release: `install.md`; only when the user asks.
 - Permission rules of an assistant (`.claude/`) are the maintainer's own and not versioned. They
   are a net: the rules here still hold when a command slips past them.
 

@@ -24,13 +24,21 @@ Only bash, curl, tar and gzip. All in functions, called by the last line: a scri
 
 - Checks: a normal user, CachyOS x86_64. A clone in use (`$NAGI_PATH`, the `dofile` of `hyprland.lua`, the
   `~/.local/bin/nagi` link, or an `app` with a `.git`) is said and it stops: a clone is never touched.
-- Downloads GitHub's `.tar.gz` of `main` (`NAGI_REF`: another branch, tag or commit) beside its place, checks it
+- **Which version** (`boot_latest`): the newest release, as `nagi update`; `main` while there is none; `NAGI_REF`: that branch, tag or
+  commit, and nothing is asked. It reads where `<repository>/releases/latest` redirects, without the API: `/releases/tag/<tag>`, or
+  `/releases` when there is none (only drafts or pre-releases: the same). Anything else (no answer, 403, 429, 5xx, another address, a tag
+  that `boot_ref_ok` refuses) is "can't be known": it says why and stops, **never `main` in silence**.
+- **It always comes from `main` but installs the newest release: a change here has to work with the release already published** (its
+  `install.sh`, its files), not only with the one in `main`.
+- Another version there: one line, `Nagi <old> (<commit>) → <new> (<commit>)`, and how to stay on `main` when the old one is ahead of the
+  release (`boot_not_released`: the same or a higher `VERSION` in another commit). `install.sh` shows it again on its first page (`NAGI_BOOT_NOTE`).
+- Downloads GitHub's `.tar.gz` of it beside its place, checks it
   whole (`gzip -t`, tar, `install.sh`, `bin/nagi`, `VERSION`), then renames: `~/.local/share/nagi/app` →
   `app.previous`, the new one → `app`. The rest of that folder (wallpapers, extras) is the person's.
 - `exec app/install.sh "$@" </dev/tty`: by `curl | bash` the input is the pipe. `… | bash -s -- --dry-run` passes arguments.
 - **One download for both**: `nagi-update` sources it with `NAGI_BOOT_LIB=1` (then it runs nothing) and calls `boot_download <ref> <folder>`
   (`NAGI_NEW`, or `BOOT_WHY` for why not) and `boot_swap <new> <app>`. A check of the download goes there, for both.
-- Tests only: `NAGI_BOOT_URL`, `NAGI_SYSROOT`.
+- Tests only: `NAGI_BOOT_URL`, `NAGI_GITHUB`, `NAGI_SYSROOT`.
 
 ## `install.sh [--dry-run | --yes] [--no-snapshot]`
 
@@ -167,6 +175,32 @@ is `git archive` of a commit without what only developing needs, which `.gitattr
   then what is left: the missing packages of `packages-dev.txt` and `./install.sh` of the clone. Installs
   nothing, never writes over a folder; in a clone it only says so. `NAGI_DEV_REPOSITORY` (tests): cloned
   instead. How people get Nagi: `boot.sh`; updating it: `nagi update` (`system.md`, "Nagi itself").
+
+## Publishing a release
+
+Only when Artur asks. What people get, from `boot.sh` and from `nagi update`, is the newest **published** release: a tag alone, a draft or
+a pre-release reaches nobody. Numbers: **major**, a big milestone or something that breaks a person's theme, applet or extension; **minor**, new
+functions; **patch**, fixes. `VERSION` goes up only in the commit that gets the tag (`boot.sh` tells `main` from a release by it).
+
+```bash
+v=1.0.0
+echo "$v" > VERSION && git commit -m "chore(release): $v" VERSION && git push origin main
+dev/bin/nagi-dev release check        # read only: each thing ok, or why not
+git tag -a "v$v" -m "Nagi $v" && git push origin "v$v"
+gh release create "v$v" --verify-tag --title "Nagi $v" --generate-notes
+```
+
+The proof, with no login and nothing installed (what `boot.sh` chooses and downloads; `main`'s `boot.sh` can be 5 minutes old there):
+
+```bash
+env -i HOME="$(mktemp -d)" PATH=/usr/bin bash -c '
+  curl -fsSL https://raw.githubusercontent.com/ArturCousseau/nagi/main/boot.sh -o ~/boot.sh
+  NAGI_BOOT_LIB=1 . ~/boot.sh
+  boot_latest && boot_download "refs/tags/$BOOT_TAG" ~ && echo "$BOOT_TAG: $(boot_version "$NAGI_NEW/app")"'
+```
+
+**A bad release**: fix it and publish the next patch. Never move or delete a tag, nor publish the same number twice: who has it would
+not get the fix. Until then, `nagi update nagi --undo` takes a person back.
 
 ## Testing
 

@@ -258,7 +258,7 @@ State, in `$NAGI_STATE_DIR` (default `${XDG_STATE_HOME:-~/.local/state}/nagi`):
 
 Only for what `boot.sh` installed (`~/.local/share/nagi/app`). A clone: one line that says `git pull`, and the system goes on.
 
-- **Which version**: GitHub's newest release, else `main`; its commit against the one in use (`compare`: one that is behind is not new).
+- **Which version**: GitHub's newest release, as `boot.sh` (`install.md`), else `main`; its commit against the one in use (`compare`: one that is behind is not new).
   No answer, the limit of requests, a repository that can't be read: one line, and only the system. The list links what changed: the
   release's page, or the comparison.
 - **The order**: download and check, beside `app`, before anything changes → snapshot and config copy → the system, with the packages the
