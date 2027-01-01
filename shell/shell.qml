@@ -94,6 +94,7 @@ ShellRoot {
   // floating or tiling per app: learns the classes of the windows that open
   readonly property bool appModesReady: AppModes.ready
   readonly property bool appKeysReady: AppKeys.ready
+  readonly property bool notificationClickReady: NotificationClick.ready
 
   IpcHandler {
     target: "nagi"
@@ -239,6 +240,11 @@ ShellRoot {
 
     function notifyAction(id: int, action: string): string {
       return Notifications.invoke(id, action)
+    }
+
+    // a click on the card (`nagi notify open`)
+    function notifyOpen(id: int): string {
+      return Notifications.activate(id)
     }
 
     function notifyClear(): string {

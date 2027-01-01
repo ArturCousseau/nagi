@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
 import qs
+import qs.applets
 
 // The notification server (org.freedesktop.Notifications), what it received, the history
 // and Do not disturb.
@@ -42,7 +43,9 @@ import qs
 //   toast time runs out           → toast hides; the entry stays, unread. When the app gave its
 //                                   own expire timeout, the notification also expires on D-Bus.
 //   dismiss (×, `nagi notify dismiss`) → toast and entry gone, D-Bus "dismissed"
-//   body click / action           → the action is invoked, then dismiss
+//   action                        → the action is invoked, then dismiss
+//   body click                    → the default action if any, dismiss, and the app's window gets the
+//                                   focus (NotificationClick)
 //   the app closes it             → toast and entry gone
 //   replaces-id                   → the entry is updated in place, its toast restarts
 // Toasts: `toastModel` (shown, newest first, at most notification.maxVisible) and `queue`
@@ -190,11 +193,22 @@ Singleton {
     return ""
   }
 
-  // body click: the default action when there is one, else just dismiss
+  // body click, `nagi notify open <id>`: "" or an error. The default action while it can still be
+  // invoked, then dismiss; and the app's window comes to the front (NotificationClick). An app that
+  // can't be told for sure, or Nagi: only that
   function activate(id) {
     const e = root.get(id)
-    if (e && e.actions.some(a => a.id === "default")) root.invoke(id, "default")
-    else root.dismiss(id)
+    if (!e) return "no notification " + id
+    const n = root._live[id]
+    const action = !!n && n.actions.some(a => a.identifier === "default")
+    const sender = NotificationClick.senderOf(e)
+    // the list closes first: a panel gives the keyboard back to the window it came from
+    if (root.panelOpen && (action || sender)) Panels.close("notifications", "notification opened")
+    if (!action) root.dismiss(id)
+    else if (sender) NotificationClick.expect(sender)
+    const err = action ? root.invoke(id, "default") : ""
+    if (!action && sender) NotificationClick.go(sender)
+    return err
   }
 
   // the toast's own time ran out

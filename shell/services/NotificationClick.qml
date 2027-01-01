@@ -1,0 +1,164 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import qs
+import "js/senders.js" as S
+
+// Where a click on a notification goes (Notifications.activate; 58b). The app is the one the
+// notification names (js/senders.js: whole names only; no certainty, nothing happens here).
+//   senderOf(entry)  { app, webs } or null. app: its DesktopEntry; webs: the web apps of the site a
+//                    browser's notification is about
+//   go(sender)       no action to invoke: its last used window, or the app is opened
+//   expect(sender)   right before its `default` action is invoked: for motion.notificationWait the window
+//                    the app opens or asks attention for gets the focus (Hyprland only marks it urgent:
+//                    misc.focus_on_activate stays off, so only a click brings a window to the front);
+//                    none: the last used one. Another window or workspace taken meanwhile ends it
+// In front already: it stays where it is. Log lines start with "notification click:".
+Singleton {
+  id: root
+
+  readonly property bool ready: true
+  readonly property var own: ["nagi-settings"]
+
+  // address → when it asked for attention (a counter); gone once it has the focus
+  property var _asked: ({})
+  property int _tick: 0
+  // while waiting for the app: { sender, front (the window in front at the click), start (the one in
+  // front since: another means the person moved on), workspace }
+  property var _wait: null
+
+  function senderOf(entry) {
+    const list = DesktopEntries.applications.values.map(d => ({ id: d.id, startupClass: d.startupClass, name: d.name,
+      exec: d.execString, terminal: d.runInTerminal, categories: d.categories }))
+    const app = S.appOf(list, entry.desktopEntry, entry.appName, root.own)
+    if (!app) return null
+    return { app: DesktopEntries.byId(app.id), webs: S.webAppsOf(list, app, entry.body).map(w => DesktopEntries.byId(w.id)) }
+  }
+
+  function _windows(sender) {
+    const webs = [].concat(...sender.webs.map(d => AppWindows.of(d)))
+    return (webs.length > 0 ? webs : AppWindows.of(sender.app)).map(w => ({ address: w.address, focusedAt: w.focusedAt, asked: root._asked[w.address] || 0 }))
+  }
+
+  // the window in front. A panel open over it may leave none active
+  function _front() {
+    const last = Windows.mru[0]
+    return Windows.activeAddress || (last && last.workspaceId === Windows.currentId ? last.address : "")
+  }
+
+  function go(sender) {
+    root._end()
+    root._clickedAt = Date.now()
+    root._goTo(sender, root._front(), true)
+  }
+
+  function _goTo(sender, front, mayOpen) {
+    const t = S.target(root._windows(sender), front)
+    console.info("notification click: " + sender.app.id + ": " + t.action + (t.address ? " " + t.address : ""))
+    if (t.action === "open") {
+      if (mayOpen) AppWindows.open(sender.webs.length === 1 ? sender.webs[0] : sender.app)
+      return
+    }
+    root._goal = t.address || front
+    if (t.action === "focus") root._focus(t.address)
+  }
+
+  function _focus(address) {
+    const e = AppWindows.focus(address)
+    if (e) console.info("notification click: " + e)
+  }
+
+  // ------------------------------------------------------------ the card or the panel going away
+
+  // Hyprland then gives the focus to the window under the pointer: for this long after the click a
+  // change of window is that, not the person
+  readonly property int settle: 150
+  property double _clickedAt: 0
+  // where the focus has to be when that is over
+  property string _goal: ""
+
+  // ------------------------------------------------------------ after the app's own action
+
+  function expect(sender) {
+    root._goal = ""
+    root._clickedAt = Date.now()
+    root._wait = { sender: sender, front: root._front(), start: root._front(), workspace: Windows.currentId }
+    waitTimer.restart()
+  }
+
+  function _end() {
+    root._wait = null
+    root._goal = ""
+    waitTimer.stop()
+  }
+
+  Timer {
+    id: waitTimer
+    interval: Theme.motion.notificationWait
+    onTriggered: {
+      const w = root._wait
+      root._end()
+      if (!w) return
+      root._goTo(w.sender, w.front, false)
+      // the app was in front at the click and the card's going took the focus from it
+      if (root._goal !== "" && root._goal === w.front && Windows.activeAddress !== w.front) root._focus(w.front)
+    }
+  }
+
+  // a window of the class `cls` was opened or asks for attention
+  function _heard(address, cls, what) {
+    const w = root._wait
+    if (!w || ![w.sender.app].concat(w.sender.webs).some(d => AppWindows.owns(d, cls))) return
+    console.info("notification click: " + w.sender.app.id + ": " + what + " " + address)
+    root._end()
+    root._goal = address
+    // Quickshell's list may not have a new window yet
+    Qt.callLater(() => {
+      HyprlandState.sync()
+      if (Windows.activeAddress !== address) root._focus(address)
+    })
+  }
+
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (event.name === "urgent") {
+        const w = Windows.windows.find(x => x.address === Windows.addressOf(event.data))
+        if (!w) return
+        root._asked = Object.assign({}, root._asked, { [w.address]: ++root._tick })
+        root._heard(w.address, w.appId, "asks for attention:")
+      } else if (event.name === "openwindow") {
+        const o = S.openedEvent(event.data)
+        if (o) root._heard(Windows.addressOf(o.address), o.cls, "opened")
+      } else if (event.name === "closewindow") {
+        root._forget(Windows.addressOf(event.data))
+      }
+    }
+  }
+
+  function _forget(address) {
+    if (!(address in root._asked)) return
+    const next = Object.assign({}, root._asked)
+    delete next[address]
+    root._asked = next
+  }
+
+  // the person went somewhere else (or the app's window took the focus by itself): nothing left to do
+  Connections {
+    target: Windows
+    function onActiveAddressChanged() {
+      const a = Windows.activeAddress
+      if (!a) return
+      root._forget(a)
+      const settling = Date.now() - root._clickedAt < root.settle
+      if (root._wait) {
+        if (settling) root._wait.start = a
+        else if (a !== root._wait.start) root._end()
+      } else if (settling && root._goal !== "" && a !== root._goal) root._focus(root._goal)
+    }
+    function onCurrentIdChanged() {
+      if (root._wait && Windows.currentId !== root._wait.workspace) root._end()
+    }
+  }
+}

@@ -720,6 +720,7 @@ Singleton {
     readonly property int overviewMove: root._num("motion", "overviewMove")
     readonly property int overviewNotice: root._num("motion", "overviewNotice")
     readonly property int layerCloseWait: root._num("motion", "layerCloseWait")
+    readonly property int notificationWait: root._num("motion", "notificationWait")
     readonly property int launcherCopied: root._num("motion", "launcherCopied")
     // after a drag that came back: the launcher takes its focus grab again this much later
     readonly property int launcherRegrab: root._num("motion", "launcherRegrab")

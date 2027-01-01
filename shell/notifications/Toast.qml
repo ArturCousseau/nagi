@@ -17,7 +17,7 @@ import qs.services
 // Preview (hint x-nagi-preview, the canvas's "depois de capturar"): the picture first, fitted
 //   in a notification.previewHeight well (color.bg); no icon in the header; the actions
 //   are outline buttons (Edit, Open folder) instead of links.
-// Click on the card: the default action (if any) and dismiss. ×: dismiss.
+// Click on the card: the default action (if any), dismiss, and the app's window (Notifications.activate). ×: dismiss.
 // layout.feedback "akane" (44d, the canvas's Feedback): the app's name and the time (in the
 // display font) side by side, the title in fgStrong, the actions underlined and not red, a
 // time bar with no track; a critical card has a red ring and a red glow round it (the stack's
@@ -113,7 +113,7 @@ Item {
 
   HoverHandler { id: hover }
 
-  // the card itself: default action + dismiss
+  // the card itself
   MouseArea {
     anchors.fill: parent
     cursorShape: Qt.PointingHandCursor

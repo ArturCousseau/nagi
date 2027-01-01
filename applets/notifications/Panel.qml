@@ -13,8 +13,8 @@ import qs.services
 //           (AppIcon: the bell when there is none) · app name (applet.metaSize) ··· time
 //           (settings.json clock.format, font.display); title (applet.itemSize, medium; stamp red when critical);
 //           body (applet.secondarySize), at most notification.listBodyLines lines, elided.
-//           Hover = surfaceAlt, × instead of the time. Click = the default action (if any)
-//           and remove; × = remove. Past notification.listMaxHeight the list scrolls.
+//           Hover = surfaceAlt, × instead of the time. Click = the default action (if any),
+//           remove, and the app's window: the panel closes (Notifications.activate); × = remove. Past notification.listMaxHeight the list scrolls.
 //   empty:  "no notifications" in place of the list
 //   footer: "Clear all" left (no dialog), "Notification settings" right (runs
 //           `nagi settings open notifications`)
@@ -165,7 +165,7 @@ AppletPanel {
                 color: root.theme.color.surfaceAlt
               }
 
-              // the item: default action (if any) and remove
+              // the item
               MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor

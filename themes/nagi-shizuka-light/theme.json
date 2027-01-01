@@ -122,6 +122,7 @@
     "overviewMove": 160,
     "overviewNotice": 2500,
     "layerCloseWait": 300,
+    "notificationWait": 400,
     "launcherCopied": 1500,
     "launcherRegrab": 300,
     "launcherUndo": 5000,

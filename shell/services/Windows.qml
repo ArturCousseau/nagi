@@ -201,6 +201,11 @@ Singleton {
     Hyprland.refreshWorkspaces()
   }
 
+  // an address as `windows` has it (Hyprland's events say it without the 0x)
+  function addressOf(text) {
+    return W.normalizeAddress(text)
+  }
+
   function isMinimized(address) {
     const a = W.normalizeAddress(address)
     return root.minimized.some(m => m.address === a)

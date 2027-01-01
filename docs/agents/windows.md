@@ -204,3 +204,22 @@ The choice of how an app opens (`nagi app mode`, the launcher's ctrl T) is Hyprl
 `hypr.md`, "Floating or tiling per app". `SUPER + T` stays for the open window only and is not
 remembered. The shell (`services/AppModes.qml`) reads the choices for the launcher and records a
 chosen app's new window class; the rules work with the shell stopped.
+- **A click on a notification** (58b; the card, the bell's list, `nagi notify open <id>`: `Notifications.activate`,
+  `services/NotificationClick.qml`) goes to the app. A window's app is found in one place for this and for an
+  app's key (`services/AppWindows.qml`); here an app already in front stays as it is, no next window.
+  - Which app (`services/js/senders.js`): the `desktop-entry` hint; without one, the name sent, equal to the id, the
+    StartupWMClass or the Name of one installed app. Never a part of a name; two apps of one name, a
+    `notify-send` script, a terminal program (its window can't be told from the others') or Nagi: only dismissed, as before.
+  - No `default` action (or an old one of the history, whose actions are gone): its last used window, on any
+    workspace, minimized too; no window: the app opens.
+  - With one: it is invoked, then for `motion.notificationWait` the window the app opens, or asks attention for,
+    gets the focus; else one that was already asking, else the last used. Nothing is opened for it. Taking
+    another window or workspace meanwhile ends the wait.
+  - `misc.focus_on_activate` stays off: Hyprland only marks a window that asks as urgent (its `urgent` event;
+    none again while it is urgent). Only a click brings one to the front.
+  - The card or the panel going away makes Hyprland focus the window under the pointer: changes in the first
+    150 ms are taken for that, and the focus goes back where it belongs.
+  - Web apps: one installed by Chromium itself notifies with its own desktop entry. A `--app=` window (Nagi's web apps)
+    notifies as the browser, with the site first in the body: an installed web app of that very site is the one
+    meant when it has a window; else the browser is focused. **Limits**: a tab of that site in the browser
+    can't be told from its web app, nor two web apps of one site (the last used); Firefox doesn't say the site.

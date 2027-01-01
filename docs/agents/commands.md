@@ -24,7 +24,8 @@ Quickshell is pre-1.0: confirm flags with `qs --help` for the installed version.
 - Notifications: `nagi notify list [--json]` (the history), `nagi notify dismiss <id>|--all`,
   `nagi notify clear` (empty the history, like "Clear all"), `nagi notify dnd [on|off|toggle]`
   (Do not disturb; no argument prints `on`/`off`; a change shows the OSD),
-  `nagi notify action <id> [action]` (default `default`, like a click on the card),
+  `nagi notify open <id>` (a click on the card: `windows.md` "A click on a notification"),
+  `nagi notify action <id> [action]` (default `default`: only the action, no window is brought),
   `nagi notify test [normal|critical|actions|long|burst] [--app <desktop-id>]` (notify-send; `burst` = 6 in a row,
   `actions` waits and prints the chosen action). Test them in nested
   (`dev/bin/nagi-dev nested run nagi notify …`). The server (`shell/services/Notifications.qml`)

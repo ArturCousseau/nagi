@@ -180,6 +180,7 @@ named color `magenta` so it's obvious, and log a warning. If it fails at startup
 | `alttab.hintsGap` / `hintGap` / `keyHeight` / `keyPaddingX` / `keyBorder` | 27 / 48 / 21 / 7 / 1 | the hints under the card: key in a `border` box over its word (`textSmall`, `fgSubtle`); the box sizes are `components/KeyHint`'s (the overview's hints too) |
 | `alttab.scrimOpacity` / `minimizedOpacity` | 0.5 / 0.45 | the screen behind (`color.scrim`) / a minimized window's thumbnail |
 | `motion.altTabDelay` | 80 | ms alt-tab is open before it draws (a quick tap just switches); kept with `motion.enabled` false |
+| `motion.notificationWait` | 400 | ms after a click on a notification invoked the app's action for the app to open a window or ask attention for one, before its last used window gets the focus (`NotificationClick`, 58b) |
 | `motion.layerCloseWait` | 300 | ms alt-tab / the overview wait for Hyprland's `closelayer` before focusing the picked window anyway (`Windows.activateAfterLayer`) |
 | `overview.marginX` / `marginTop` / `marginBottom` | 150 / 40 / 20 | the overview (24c): sides of the strip and the windows' area / above the strip / under the hints |
 | `overview.stripCellWidth` / `stripCellHeight` / `stripGap` / `stripInset` | 168 / 102 / 22 / 6 | a strip workspace: a miniature of its monitor (windows at their place, one frame each; `surface` block until it comes), inset inside the frame; cells shrink (same proportion) when they don't fit |

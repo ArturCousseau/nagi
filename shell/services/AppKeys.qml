@@ -4,7 +4,6 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import qs
-import qs.launcher
 import "js/appmodes.js" as A
 
 // The keys of the user's apps (`nagi keys set app/<desktop id> …`, docs/agents/hypr.md "Apps").
@@ -23,30 +22,10 @@ Singleton {
   function use(id) {
     const d = DesktopEntries.byId(id)
     if (!d) return "no app '" + id + "' is installed"
-    const app = { id: d.id, startupClass: d.startupClass, exec: d.execString, terminal: d.runInTerminal }
-    HyprlandState.sync()
-    const learned = AppModes.data.apps[d.id] ? AppModes.data.apps[d.id].classes : []
-    const others = []
-    if (A.isWeb(app.exec))
-      for (const o of DesktopEntries.applications.values) if (!A.isWeb(o.execString)) others.push(o.id, o.startupClass)
-    const own = Windows.windows.filter(w => {
-      const e = w.appId ? DesktopEntries.heuristicLookup(w.appId) : null
-      return A.owns(app, w.appId, learned, e ? e.id : "", others)
-    })
-    const t = A.keyTarget(own, Windows.pendingFocus() || Windows.activeAddress)
+    const t = A.keyTarget(AppWindows.of(d), Windows.pendingFocus() || Windows.activeAddress)
     console.info("app keys: " + d.id + ": " + t.action + (t.address ? " " + t.address : ""))
-    if (t.action === "open") {
-      if (Launcher.open) Launcher.close("app key")
-      Quickshell.execDetached([root.nagi, "app", "launch", d.id])
-      return ""
-    }
-    if (t.action === "stay") return ""
-    // the launcher takes the keyboard back to where it was as it goes: after it
-    if (Launcher.open) {
-      Launcher.close("app key")
-      return Windows.activateAfterLayer("nagi-launcher", t.address)
-    }
-    return Windows.activate(t.address)
+    if (t.action === "open") AppWindows.open(d)
+    return t.action === "focus" ? AppWindows.focus(t.address) : ""
   }
 
   Connections {

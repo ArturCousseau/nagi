@@ -330,8 +330,9 @@
 #   nagi notify dismiss <id>|--all                dismiss one / every notification
 #   nagi notify clear                             empty the history (as the panel's "Clear all")
 #   nagi notify dnd [on|off|toggle]               Do not disturb (no argument: print on|off)
-#   nagi notify action <id> [action]              invoke an action (default: "default"), as a
-#                                                 click on the toast does
+#   nagi notify open <id>                         as a click on the card: its default action, if any, and
+#                                                 the app's window in front (or the app opens); dismissed
+#   nagi notify action <id> [action]              only invoke an action (default: "default")
 #   nagi notify test [normal|critical|actions|long|burst] [--app <desktop-id>]
 #                                                 send test notifications with notify-send
 #                                                 (burst: 6 in a row; actions waits and prints
@@ -2916,6 +2917,10 @@ cmd_notify() {
       [[ ${2:-} =~ ^[0-9]+$ ]] || die "usage: nagi notify action <id> [action]"
       out=$(notify_ipc notifyAction "$2" "${3:-default}")
       [[ -z $out ]] || die "$out" ;;
+    open)
+      [[ ${2:-} =~ ^[0-9]+$ ]] || die "usage: nagi notify open <id>"
+      out=$(notify_ipc notifyOpen "$2")
+      [[ -z $out ]] || die "$out" ;;
     clear)
       out=$(notify_ipc notifyClear)
       [[ -z $out ]] || die "$out" ;;
@@ -2928,7 +2933,7 @@ cmd_notify() {
       [[ $out == on || $out == off ]] || die "${out#error: }"
       if [[ -z ${2:-} ]]; then echo "$out"; else echo "nagi: do not disturb $out"; fi ;;
     test) shift; cmd_notify_test "$@" ;;
-    *) die "usage: nagi notify list [--json] | count | dismiss <id>|--all | clear | dnd [on|off|toggle] | action <id> [action] | test [normal|critical|actions|long|burst] [--app <desktop-id>]" ;;
+    *) die "usage: nagi notify list [--json] | count | dismiss <id>|--all | clear | dnd [on|off|toggle] | open <id> | action <id> [action] | test [normal|critical|actions|long|burst] [--app <desktop-id>]" ;;
   esac
 }
 
