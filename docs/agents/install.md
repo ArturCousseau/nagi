@@ -205,10 +205,15 @@ functions; **patch**, fixes. `VERSION` goes up only in the commit that gets the 
 ```bash
 v=1.0.0
 echo "$v" > VERSION && git commit -m "chore(release): $v" VERSION && git push origin main
+dev/bin/nagi-dev check                # all of it, with the new number: it must pass before the tag
 dev/bin/nagi-dev release check        # read only: each thing ok, or why not
 git tag -a "v$v" -m "Nagi $v" && git push origin "v$v"
 gh release create "v$v" --verify-tag --title "Nagi $v" --generate-notes
 ```
+
+**The whole `nagi-dev check` runs after the version's commit and before the tag** (61b): for 1.0.0 it ran before the commit, and two
+tests that only worked below 1.0.0 went out broken. A test that compares versions gives its package a number of its own
+(`buildPackage(top, number)`), never this checkout's `VERSION`.
 
 1.0.0 used written notes (`--notes-file`): the repo had no PRs yet, and the generated ones would have been almost empty.
 
