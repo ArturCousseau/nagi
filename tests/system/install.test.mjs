@@ -3,8 +3,8 @@
 import "../env-guard.mjs"
 import { suite, test } from "node:test"
 import assert from "node:assert/strict"
-import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, readlinkSync, symlinkSync } from "node:fs"
-import { join } from "node:path"
+import { cpSync, lstatSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, readlinkSync, symlinkSync } from "node:fs"
+import { dirname, join } from "node:path"
 import { changing, repo, setup, tree } from "../install-world.mjs"
 
 const nagi = join(repo, "bin/nagi")
@@ -162,5 +162,53 @@ test("the default dock pins only what packages.txt installs or nagi apps setup s
   const { apps } = JSON.parse(readFileSync(join(repo, "default/nagi/apps.json"), "utf8"))
   for (const id of JSON.parse(readFileSync(join(repo, "default/nagi/dock.json"), "utf8")).pinned)
     assert.ok(apps.some(a => a.desktop === id + ".desktop" && a.suggested && (!a.required || packages.includes(a.package))), id + " is pinned: it is a suggested app of apps.json")
+})
+
+test("CachyOS's welcome: off on the first installation only, and only while it is /etc/skel's", async t => {
+  const SKEL = "[Desktop Entry]\nName=CachyOS Hello\nExec=/usr/bin/cachyos-hello\n", file = "autostart/cachyos-hello.desktop"
+  const at = s => join(s.config, file)
+  const there = s => { try { return lstatSync(at(s)) } catch { return null } }
+  const make = own => {
+    const s = setup(t), skel = join(s.sys, "etc/skel/.config", file)
+    for (const f of [skel, at(s)]) mkdirSync(dirname(f), { recursive: true })
+    writeFileSync(skel, SKEL)
+    own?.(at(s), s)
+    return s
+  }
+  const details = async s => (await s.install(["--dry-run"])).stdout
+  const line = /~\/\.config\/autostart\/cachyos-hello\.desktop \(removed; the app stays\)/
+
+  const s = make(f => writeFileSync(f, SKEL))
+  assert.match(await details(s), line)
+  assert.ok(there(s), "--dry-run")
+  const r = await s.install()
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.equal(there(s), null)
+  assert.match(s.log(), /run: 'rm' '-f' '--' '\S+\/autostart\/cachyos-hello\.desktop'/)
+  assert.doesNotMatch(s.log(), /parse error/)
+  assert.equal(s.read("etc/skel/.config/" + file), SKEL)
+  // there again, the same file: a second installation and an update leave it
+  writeFileSync(at(s), SKEL)
+  assert.doesNotMatch(await details(s), line)
+  assert.equal((await s.install()).status, 0)
+  assert.ok(there(s), "a second installation")
+  const before = join(s.dir, "before")
+  mkdirSync(before)
+  for (const f of ["install.sh", "VERSION", "packages.txt", "packages-aur.txt", "default"]) cpSync(join(repo, f), join(before, f), { recursive: true })
+  const update = await s.install(["--update=" + before])
+  assert.equal(update.status, 0, update.stdout + update.stderr)
+  assert.ok(there(s), "an update")
+
+  // changed, a link (the app's own switch), not there
+  const changed = make(f => writeFileSync(f, SKEL + "Hidden=true\n"))
+  const link = make((f, w) => symlinkSync(join(w.sys, "etc/skel/.config", file), f))
+  const none = make()
+  await Promise.all([changed, link, none].map(async w => {
+    assert.doesNotMatch(await details(w), line)
+    assert.equal((await w.install()).status, 0)
+  }))
+  assert.equal(readFileSync(at(changed), "utf8"), SKEL + "Hidden=true\n")
+  assert.ok(there(link).isSymbolicLink())
+  assert.equal(there(none), null)
 })
 })
