@@ -28,6 +28,22 @@ function pack(name, sha, change = () => {}) {
 }
 const packs = {}
 
+// a GitHub with a history: main's commits in order, its tags, and its releases as GitHub counts the latest
+// (drafts and pre-releases don't)
+function github(g, kind, what, r) {
+  const say = (status, body) => { r.writeHead(status); r.end(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body)) }
+  const find = ref => ref === "main" ? g.main.at(-1) : g.tags[ref] || ref
+  if (kind === "site") return say(200, packs[what.replace(/^archive\/|\.tar\.gz$/g, "")])
+  if (what === "releases/latest") {
+    const latest = g.releases.filter(x => !x.draft && !x.prerelease).at(-1)
+    return latest ? say(200, { tag_name: latest.tag }) : say(404, {})
+  }
+  if (what.startsWith("commits/")) return say(200, find(what.slice(8)))
+  const [from, to] = what.slice("compare/".length).split("...").map(c => g.main.indexOf(c))
+  if (from < 0 || to < 0) return say(404, {})
+  say(200, { status: to > from ? "ahead" : to < from ? "behind" : "identical", ahead_by: Math.max(0, to - from) })
+}
+
 before(async () => {
   top = mkdtempSync(join(tmpdir(), "nagi-update-nagi-"))
   old = buildPackage(top).commit
@@ -44,6 +60,7 @@ before(async () => {
     writeFileSync(join(d, "BROKEN"), "")
   })
   packs.fails = pack("fails", NEW, d => edit(join(d, "install.sh"), s => s.replace("s_files() {\n", "s_files() {\n  false\n")))
+  for (const [c, number] of [["1", "1.0.0"], ["2", "1.0.0"], ["3", "1.0.1"]]) packs[c.repeat(40)] = pack("c" + c, c.repeat(40), d => edit(join(d, "VERSION"), () => number + "\n"))
   packs.half = packs.plain.subarray(0, packs.plain.length >> 1)
   packs.wrong = pack("wrong", "e".repeat(40))
   packs.older = pack("older", NEW, d => edit(join(d, "bin/nagi-update"), s => s.replace("# HANDOFF 1\n", "")))
@@ -53,6 +70,7 @@ before(async () => {
   server = createServer((q, r) => {
     const [, name, kind, ...rest] = q.url.split("/"), a = ANSWERS[name], what = rest.join("/")
     a.asked.push(q.url)
+    if (a.git) return github(a.git, kind, what, r)
     if (kind === "site") {
       const body = packs[a.pack || "plain"]
       if (a.cut) { r.writeHead(200, { "content-length": body.length }); r.write(body.subarray(0, 100000)); return setTimeout(() => r.destroy(), 50) }
@@ -207,6 +225,50 @@ for (const [what, a] of [["the same commit", () => ({ sha: old })], ["the one in
     assert.match(r.stdout, /Nagi: up to date[\s\S]*Nothing to update/)
     assert.ok(!s.calls().some(c => c.startsWith("sudo")))
   })
+
+test("from main to 1.0.0, to 1.0.1, and back; who is on main ahead of a release waits for the next one", async t => {
+  const [c1, c2, c3] = ["1", "2", "3"].map(c => c.repeat(40))
+  const git = { main: [old, c1], tags: { "v1.0.0": c1, "v1.0.1": c3, "v2.0.0": c3 }, releases: [{ tag: "v2.0.0", draft: true }, { tag: "v1.0.0-rc.1", prerelease: true }] }
+  const s = setup(t, { git })
+  const upTo = async (sha, change) => {
+    const r = await s.update(["nagi"], "y\ny\n")
+    assert.equal(r.status, 0, r.all)
+    assert.ok(r.stdout.includes(`* nagi  ${change}\n`), r.stdout)
+    assert.match(r.stdout, /nagi doctor: 0 fail/)
+    assert.equal(s.sha(), sha)
+    s.whole()
+  }
+  const nothing = async () => {
+    const r = await s.update(["nagi"], "y\ny\n")
+    assert.equal(r.status, 0, r.all)
+    assert.match(r.stdout, /up to date/)
+  }
+  const warnings = async () => JSON.parse((await s.start(join(s.app, "bin/nagi"), ["doctor", "--json"])).stdout).checks.filter(c => c.status !== "ok").map(c => c.id)
+  const before = await warnings()
+  // v1.0.0 and v2.0.0 are tags with no release that counts: main, as before the first one
+  git.main = [old]
+  await nothing()
+  git.main = [old, c1]
+  git.releases.push({ tag: "v1.0.0" })
+  await upTo(c1, `${version} → 1.0.0 (1 commit)`)
+  assert.equal((await s.start(join(s.app, "bin/nagi"), ["about", "version"])).stdout.trim(), "1.0.0")
+  assert.deepEqual(await warnings(), before)
+  git.main.push(c2, c3)
+  await nothing()
+  git.releases.push({ tag: "v1.0.1" })
+  await upTo(c3, "1.0.0 → 1.0.1 (2 commits)")
+  const u = await s.update(["nagi", "--undo"], "y\n")
+  assert.match(u.stdout, /1\.0\.1 \(3333333\) → 1\.0\.0 \(1111111\)/)
+  assert.equal(s.sha(), c1)
+
+  // on main, ahead of 1.0.0
+  git.releases.pop()
+  writeFileSync(join(s.app, "COMMIT"), c2 + "\n")
+  await nothing()
+  assert.equal(s.sha(), c2)
+  git.releases.push({ tag: "v1.0.1" })
+  await upTo(c3, "1.0.0 → 1.0.1 (1 commit)")
+})
 
 for (const [a, extra, why] of [[{ status: 404 }, {}, /its repository can't be read/], [{ status: 403 }, {}, /limit of requests/], [{}, { NAGI_GITHUB_API: "http://127.0.0.1:1" }, /GitHub didn't answer/]])
   test("GitHub doesn't say, and the system is updated: " + why.source, async t => {
