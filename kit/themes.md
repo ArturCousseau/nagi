@@ -112,6 +112,25 @@ pair; the wallpaper, the icons' tints, the key caps, the glows and GTK and Qt al
 Nagi darkens the warning, danger, greys and tints you left out until they read. The wallpaper,
 the glows and Akane's key caps (`keyTop`, `keyBottom`) stay as made for the dark one: set them too.
 
+### A light and a dark one that take turns
+
+Nagi can switch between light and dark at two times of the day (Settings › Appearance, or
+`nagi theme auto on`). `pair` says which theme yours turns into: the id of one of the other
+`scheme`, yours or Nagi's.
+
+```json
+{
+  "name": "Paper",
+  "base": "nagi-shizuka-light",
+  "pair": "nagi-shizuka"
+}
+```
+
+- With two of your own, say it in both or only in one: Nagi goes back to the theme it came from.
+- The base's pair isn't yours: without `pair`, your theme stays day and night.
+- `nagi theme check` says when it can't be used: not installed, itself, or of the same scheme.
+- `nagi theme auto status` shows the pair in use and what comes next.
+
 ### Accent and danger
 
 `active` is the one accent: selected, on, today, unread, focus, the active window's border.
