@@ -67,8 +67,8 @@ test("the themes carry the layout tokens; Shizuka draws today's arrangement", ()
   // every theme has the same tokens (Theme.qml warns on a missing one), each its own values
   const shape = v => v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shape(x)])) : typeof v
   for (const id of ["nagi-akane", "nagi-shizuka-light", "nagi-akane-light", "_fallback"]) {
-    const { wallpaper, layout, ...rest } = read(id)
-    const { wallpaper: _w, layout: _l, ...shizuka } = read("nagi-shizuka")
+    const { wallpaper, layout, pair, ...rest } = read(id)
+    const { wallpaper: _w, layout: _l, pair: _p, ...shizuka } = read("nagi-shizuka")
     assert.deepEqual(shape(rest), shape(shizuka), id + " has Shizuka's tokens")
   }
   // 44d: Shizuka's lock screen has no picture; Akane's is its lock variant, which is rendered
@@ -106,7 +106,7 @@ test("the light themes (55a): their dark one's arrangement and sizes, legible, o
   const read = id => JSON.parse(readFileSync(join(repo, "themes", id, "theme.json"), "utf8"))
   const rules = new Function(readFileSync(join(repo, "shell/js/themes.js"), "utf8") + "\nreturn { warnings, contrast }")()
   // what light changes: the colors, the glows (made for a dark card), how dark a scrim is, a frame round what isn't chosen
-  const light = /^(name|wallpaper|scheme|color|ansi|.*\.(\w*[gG]low(Opacity)?|ringOpacity|wallpaper)|alttab\.(scrimOpacity|frame)|capture\.dimOpacity)$/
+  const light = /^(name|wallpaper|scheme|pair|color|ansi|.*\.(\w*[gG]low(Opacity)?|ringOpacity|wallpaper)|alttab\.(scrimOpacity|frame)|capture\.dimOpacity)$/
   for (const id of ["nagi-shizuka", "nagi-akane"]) {
     const dark = read(id), t = read(id + "-light")
     assert.equal(t.scheme, "light")
