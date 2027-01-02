@@ -15,8 +15,13 @@ applets/<id>/
   `~/.config/nagi/applets/<id>/`, and they win when the id is the same.
 - **Where they show:** `~/.config/nagi/bar.json` says which applets appear and
   where. When that file is missing, the bar uses `default/nagi/bar.json`.
-- **Live reload:** the shell watches both `bar.json` files and both applet folders.
-  A change reloads the bar while it runs.
+- **Live reload:** the shell watches both `bar.json` files and both applet folders, and, of each
+  applet on the bar, `manifest.json`, `Widget.qml`, `Panel.qml` and `backend.sh` (a `stream` is
+  ended and started again). A change reloads the bar while it runs. Not watched: `js/` and other
+  QML files of an applet (the engine keeps what it read: `nagi shell restart`, also for a `.qml`
+  added after the applet loaded), other scripts.
+- **Making one:** [`kit/applets.md`](../kit/applets.md) is the guide, with recipes; this file is
+  the reference.
 
 ```json
 { "left": ["workspaces"], "center": ["clock", "toggles"],
@@ -190,6 +195,8 @@ nagi applet move <id> <left|center|right> [n] move it to position n (1 = first; 
 nagi applet disable <id>                      take it off the bar
 nagi applet collapsible <id> on|off|default   override the manifest's collapsible
 nagi applet new <name>                        copy applets/example (widget, panel, backend) to ~/.config/nagi/applets/<name>
+nagi applet preview <draft.json>… [--theme <id>]… [--out <file.html>] [--open]
+                                              draw an applet from a description of it, before its code (kit/applets.md)
 nagi bar edit                                 open bar.json in $EDITOR (reloads live on save)
 nagi panel open|close|toggle <id>             an applet's panel (focused screen); fails if it has none
 nagi system info                              user, host, version (JSON; the system panel reads it on open)

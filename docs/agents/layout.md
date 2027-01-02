@@ -66,13 +66,15 @@ shell/
   js/                    # merge.js: the deep merge Settings, DockConfig and MenuConfig share; themeauto.js: when the theme switches;
                          #   monitors.js: the rules of `nagi monitor` (tests/monitors/)
 themes/nagi-shizuka/theme.json
-kit/                     # the kit for making a theme, shipped: AGENTS.md, themes.md (theme.md, 54a)
+kit/                     # the kit for making a theme or an applet, shipped: AGENTS.md, themes.md, applets.md (theme.md, 54a, 65a)
 bin/                     # nagi-* (the real product); nagi-logind: Idle's logind backend;
                          #   nagi-capture.mjs: runs services/js/capture.js for `nagi capture|record`;
                          #   nagi-settings.mjs: `nagi settings` (settings.md)
                          #   nagi-monitor.mjs: `nagi monitor` (monitors.md)
                          #   nagi-extra-applets.mjs: the extra applets' commands (extra-applets.md)
                          #   nagi-theme*.mjs: `nagi theme icons|apps|wallpaper` (theme.md); default/wallpapers/
+                         #   nagi-applet-preview.mjs: `nagi applet preview`; nagi-preview-lib.mjs: what it and
+                         #   nagi-theme-preview.mjs draw with (theme.md)
                          #   nagi-keys.mjs: `nagi keys` (services/js/keys.js)
                          #   nagi-app-mode.mjs: `nagi app mode` (services/js/appmodes.js, hypr.md)
                          #   nagi-launcher.mjs: `nagi launcher ext|shortcuts|config`; nagi-launcher-run: an
