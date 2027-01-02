@@ -14,12 +14,14 @@ Singleton {
 
   readonly property PwNode sink: Pipewire.defaultAudioSink
   readonly property bool ready: sink !== null && sink.audio !== null
-  readonly property real volume: ready ? sink.audio.volume : 0
-  readonly property bool muted: ready ? sink.audio.muted : false
+  // the four reads follow the node itself, never `ready` / `sourceReady`: when PipeWire ends,
+  // they can run with the node already null and those two not updated yet
+  readonly property real volume: sink?.audio?.volume ?? 0
+  readonly property bool muted: sink?.audio?.muted ?? false
   readonly property PwNode source: Pipewire.defaultAudioSource
   readonly property bool sourceReady: source !== null && source.audio !== null
-  readonly property real sourceVolume: sourceReady ? source.audio.volume : 0
-  readonly property bool sourceMuted: sourceReady ? source.audio.muted : false
+  readonly property real sourceVolume: source?.audio?.volume ?? 0
+  readonly property bool sourceMuted: source?.audio?.muted ?? false
 
   // Changes made from the audio panel: the panel shows them, so the OSD doesn't.
   // The panel calls fromPanel() right before a set; PipeWire answers within a few
