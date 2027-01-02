@@ -19,6 +19,7 @@ packages-dev.txt
 # bin/ is in the PATH of whoever installs Nagi: each by name
 bin/nagi
 bin/nagi-app-mode.mjs
+bin/nagi-applet-check.mjs
 bin/nagi-applet-preview.mjs
 bin/nagi-apps-lib.mjs
 bin/nagi-apps.mjs
