@@ -2,6 +2,7 @@
   "name": "Nagi Shizuka Light",
   "wallpaper": "nagi-horizon-day",
   "scheme": "light",
+  "pair": "nagi-shizuka",
   "color": {
     "bg": "#e6eaeb",
     "bgAlt": "#f0f4f6",

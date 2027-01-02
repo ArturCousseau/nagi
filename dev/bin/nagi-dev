@@ -1031,6 +1031,8 @@ nested_shell_restart() {
   # the icon theme `nagi theme icons` kept in the nested config (as `nagi shell run` does)
   local icons=
   [[ -f $NESTED_CONFIG_DIR/theme.json ]] && icons=$(jq -r '.iconTheme // empty' "$NESTED_CONFIG_DIR/theme.json" 2>/dev/null || true)
+  # as `nagi shell run`: a switch of light and dark that is due comes before the first picture
+  nested_run_quiet env "$@" "$NAGI_DEV_PATH/bin/nagi" theme auto check >>"$NESTED_DIR/shell.log" 2>&1 || true
   nested_run_quiet env -u QS_ICON_THEME ${icons:+QS_ICON_THEME="$icons"} "$@" setsid quickshell -p "$NAGI_DEV_PATH/shell" \
     >>"$NESTED_DIR/shell.log" 2>&1 </dev/null &
   for ((i = 0; i < 50; i++)); do

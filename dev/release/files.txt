@@ -42,6 +42,7 @@ bin/nagi-source.sh
 bin/nagi-steps.mjs
 bin/nagi-system.mjs
 bin/nagi-theme-apps.mjs
+bin/nagi-theme-auto.mjs
 bin/nagi-theme-font.mjs
 bin/nagi-theme-lib.mjs
 bin/nagi-theme-preview.mjs

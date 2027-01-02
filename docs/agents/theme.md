@@ -127,6 +127,35 @@ How (`Theme.qml` `_draw`): `themes.js` `combine` says what is asked for (`fonts`
 `FontLoader` reads it at once, and tokens and families change together (`drawn`): until the answer comes the theme before
 stays, so no frame has the wrong font. At a start, `Theme.ready` holds the bar and the dock those few ms; only with font files.
 
+## Light and dark by the clock (63a)
+
+`nagi theme auto on|off`, `nagi theme auto times 07:00 19:00`, `nagi theme auto status [--json|--line]`; Settings › Appearance.
+Off by default. At each time the theme turns into its pair; no location, no network, no systemd timer.
+
+- **`pair`** in `theme.json`: the id of a theme of the other `scheme`, Nagi's or the user's. Nagi's four are two pairs. A theme of the
+  user's **never has its base's**: no `pair`, no pair. `nagi theme new` doesn't copy it. Not installed, itself or of the same scheme: a
+  problem in `nagi theme check`, and it counts as none (`themes.js` `pairProblem`, `nagi-theme-user.mjs` `glance`).
+- **One side is enough:** the switch remembers the theme it left (`back`) and, while Nagi is in the one it went to by itself, returns
+  to it, even if that one's own `pair` says another. Once back, the `pair` of the theme in use counts again. Another theme set by
+  hand forgets it. `back` only counts while its `theme` is in use; going, it is written before the switch, returning, deleted
+  after it, so a write that fails never loses the origin.
+- **When** (`shell/js/themeauto.js` `decide`): a time is due if it came since the last one handled (`mark`), never by counting. So
+  after a suspend, days off, a shell restart or a new clock it is applied once. `nagi theme set` marks what has come as handled: the
+  choice stays until the next time. Turned on, or other times: at once.
+  - The clock back by an hour or less is a correction: nothing. By more, or another time zone: switched only if it is now the other
+    side of the day.
+- **Who:** `nagi theme auto check` switches, as `nagi theme set` does (Hyprland, GTK and Qt where applied). `nagi shell run` runs it
+  before the shell, only with the option on (some 75 ms); then `services/ThemeAuto.qml` when the next time comes, the setting
+  changes, the computer wakes, the clock goes back or `/etc/localtime` changes. Between: two numbers compared once a minute.
+- **Waits** for the capture layer, its countdown and a recording to end. Locked: switches, stays locked, what was typed stays.
+- **Where:** the choice in `settings.json` (`appearance.auto`), `mark` and `back` in `<state>/theme-auto.json`, out of a dotfiles repo.
+  `appearance.theme` is still the theme in use: a `settings.json` in a repo shows each switch as a change.
+- The wallpaper the user chose stays in both; with none, each theme's. The accent is each theme's own.
+- **The login screen doesn't switch:** it keeps the theme of its last installation (`nagi greeter install`).
+- Tests: `NAGI_THEME_CLOCK=<file>`, the epoch seconds to take for now; only with `NAGI_NESTED=1` or the tests' guard. In nested:
+  `date -d '2026-12-16 19:00' +%s > <file>`, `nested shell-restart NAGI_THEME_CLOCK=<file>`, then write the file again to move the
+  clock. `tests/theme/auto.test.mjs`. Never the system's clock.
+
 # Icon theme
 
 One command writes every place that draws icons: `nagi theme icons [<name>] [--folders <color>] [--json]`

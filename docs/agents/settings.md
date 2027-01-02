@@ -17,6 +17,7 @@ for `bar.json` and `applets/` too, in the shell and in `bin/nagi`.
 | `wallpaper` | `"nagi-horizon-ocean"` | a path, or the name of one of Nagi's; `""` is the theme's background color. In the user's file: the older place of the wallpaper, read only while `theme.json` has no `wallpaper` (`nagi theme wallpaper`, `theme.md`). The default is the last fallback, after the active theme's own |
 | `appearance.surfaceBorders` | `true` | the thin border on panels, the menu, the dock, dialogs, toasts and the OSD (`Settings.surfaceBorders`, token `border.surface`, `components/SurfaceBorder`); Settings > Appearance > Surface borders |
 | `appearance.accents` | none | the accent chosen for each theme that offers a list (53a): `{ "<theme>": "<accent>" }`. Set by `nagi theme accent set` / Settings › Appearance › Accent; read by `Theme.qml`, `look.lua` and `nagi theme` |
+| `appearance.auto` | `{ "on": false, "light": "07:00", "dark": "19:00" }` | light and dark by the clock (63a, `theme.md`): `HH:MM`, 24 hours, not the same; a wrong one: nothing switches. Settings › Appearance or `nagi theme auto`; read by `ThemeAuto.qml` and `nagi-theme-auto.mjs` |
 | `osd.workspace` | `false` | Workspace OSD (44d): the focused workspace's label, name and window count, shown when it changes. Off = only `nagi osd workspace` shows it |
 | `osd.capsLock` | `false` | Caps Lock OSD. Off = no LED poll at all (`CapsLock` doesn't list or read the LEDs); `nagi osd caps` still works |
 | `idle.ac` | `dim 240, lock 300, screenOff 360, suspend 0` | idle stages on AC, seconds since the last activity, `0` = off (see Idle in `lock-idle.md`). Not a number ≥ 0: warning, the default |
@@ -154,6 +155,8 @@ from `/sys`, `NAGI_SYSROOT` in tests); a page's `view` and `command` go with its
 `when: { row: "<id>", is: [<value>…] }` (46e, a row or a section): shown only while that row of the
 page has one of those values. Hidden isn't gone: `get` / `set` take it, its value stays, and search
 finds it: it lands on the row that would show it (`Nav.shows`, `Nav.landing`).
+`enabledWhen: { row, is }` (63a; Light from, Dark from): the same test, but the row stays, dimmed and not to be used
+(`Nav.enabled`); `set` still takes it. A toggle's values are `"on"` and `"off"`.
 
 | `type` | Holds a value | Fields |
 |---|---|---|
@@ -176,7 +179,8 @@ finds it: it lands on the row that would show it (`Nav.shows`, `Nav.landing`).
 - `default`: only on command rows, what `reset` sets. A key row's default is the repo file.
 - A `set` on `settings.idle.*` that leaves a set (ac / battery) out of order is refused with
   the reason: the stages that are on (not 0) come dim ≤ lock ≤ screen off ≤ suspend
-  (`Values.idleOrderError`).
+  (`Values.idleOrderError`). So is a `settings.appearance.auto.light` or `dark` that isn't `HH:MM` or is the other's
+  (`Values.autoTimeError`).
 - A new key needs its reader (`Settings.qml`, `DockConfig.qml`…) and, unless "absent" means
   something, its default in `default/nagi/<file>.json`. Never a design value: those are tokens.
 - A row that doesn't pass these checks is dropped with a warning.

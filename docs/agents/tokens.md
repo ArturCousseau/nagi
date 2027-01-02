@@ -313,6 +313,8 @@ top-level `name` (shown), `wallpaper` and `layout`. Every theme has the same tok
   startup, and **switches live** when it changes: no restart. An unknown id: a warning, Shizuka.
 - **The user's own** (47c, `theme.md`): `<config>/themes/<id>/theme.json` over its `base`, by
   `shell/js/themes.js`. `Theme.tokens` is the result; a theme of Nagi's is its own file.
+- **`pair`** (63a, `theme.md`): beside `name` and `scheme`, the id of the theme it turns into at the other time of day. Not a token:
+  the shell doesn't draw with it, `_fallback` has none and a user's theme doesn't take its base's.
 - **Hyprland:** `default/hypr/look.lua` reads the same choice (borders `active` / `border`,
   background `bg`); `nagi theme set` reloads Hyprland when it runs Nagi's config (`NAGI_HYPR`)
   or in nested, as `nagi settings`.

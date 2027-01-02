@@ -37,6 +37,34 @@
           ]
         },
         {
+          "id": "autoTheme",
+          "type": "toggle",
+          "label": "Switch light and dark by time",
+          "key": "settings.appearance.auto.on",
+          "detailCommand": "nagi theme auto status --line",
+          "requires": [
+            "node"
+          ]
+        },
+        {
+          "id": "lightFrom",
+          "type": "text",
+          "label": "Light from",
+          "key": "settings.appearance.auto.light",
+          "detail": "24-hour time, as 07:00",
+          "maxLength": 5,
+          "enabledWhen": { "row": "autoTheme", "is": ["on"] }
+        },
+        {
+          "id": "darkFrom",
+          "type": "text",
+          "label": "Dark from",
+          "key": "settings.appearance.auto.dark",
+          "detail": "A theme you choose yourself stays until the next of the two times",
+          "maxLength": 5,
+          "enabledWhen": { "row": "autoTheme", "is": ["on"] }
+        },
+        {
           "id": "appColors",
           "type": "button",
           "label": "Apply Nagi colors to apps",

@@ -40,6 +40,7 @@ Item {
   readonly property var bound: row && row.bind ? Shortcuts.byId[row.bind] || null : null
   readonly property string error: row && row.bind && Shortcuts.messages[row.bind] ? Shortcuts.messages[row.bind]
     : row && SettingsState.errors[row.id] ? SettingsState.errors[row.id] : ""
+  readonly property bool usable: Nav.enabled(row, SettingsState.values)   // its `enabledWhen`
   readonly property bool absent: !!entry && entry.absent === true   // a folder that isn't there
   readonly property string control: !row || own !== null || rowState !== "" || Nav.waitsForOptions(row, entry) ? ""
     : row.type === "toggle" ? "ToggleControl.qml"
@@ -135,7 +136,7 @@ Item {
       text: root.row ? root.row.label : ""
       elide: Text.ElideRight
       font.pixelSize: Theme.settings.rowSize
-      color: root.rowState !== "" || Nav.isIdle(root.row, root.entry) ? Theme.color.off : Theme.color.label
+      color: root.rowState !== "" || !root.usable || Nav.isIdle(root.row, root.entry) ? Theme.color.off : Theme.color.label
     }
 
     Label {
@@ -188,7 +189,8 @@ Item {
     y: root.across ? Theme.settings.rowGap : (root.height - height) / 2
     width: root.across ? root.width : wanted
     source: root.control
-    opacity: root.known ? 1 : 0
+    enabled: root.usable
+    opacity: !root.known ? 0 : root.usable ? 1 : Theme.settings.offOpacity
     onLoaded: {
       item.row = Qt.binding(() => root.shownRow)
       item.value = Qt.binding(() => root.value)

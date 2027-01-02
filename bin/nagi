@@ -282,6 +282,12 @@
 #   nagi theme set <id> [--json]                  switch the shell's theme live (appearance.theme of settings.json),
 #                                                 Hyprland's colors and windows, GTK and Qt if they have
 #                                                 Nagi's colors and, unless you chose one, the wallpaper
+#   nagi theme auto on|off                        light and dark by the clock: the theme turns into its pair
+#                                                 (theme.json `pair`) at two times. One chosen by hand
+#                                                 stays until the next time
+#   nagi theme auto times <light> <dark>          when each starts, HH:MM (07:00 and 19:00)
+#   nagi theme auto status [--json|--line]        on or off, the times, the pair, what comes next, why not
+#   nagi theme auto check [--json]                switch if a time has gone by (the shell runs it)
 #   nagi theme preview <theme|folder|file.json>… [--out <file.html>] [--open]
 #                                                 one HTML file that draws them side by side; a draft in
 #                                                 any folder will do, nothing is installed
@@ -926,6 +932,13 @@ cmd_shell() {
       local data=${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
       [[ :$data: == *":$NAGI_PATH/default/share:"* ]] || data="$NAGI_PATH/default/share:$data"
       export XDG_DATA_DIRS=$data
+      # light and dark by the clock: a time that went by with no shell is made good before the first
+      # picture. Off (it's the default): nothing is run
+      local settings=
+      [[ ! -r $CONFIG_DIR/settings.json ]] || IFS= read -r -d '' settings <"$CONFIG_DIR/settings.json" || true
+      if [[ $settings == *'"auto"'* && $settings =~ \"on\"[[:space:]]*:[[:space:]]*true ]]; then
+        NAGI_CONFIG_DIR="$CONFIG_DIR" timeout 10 node "$NAGI_PATH/bin/nagi-theme.mjs" auto check >/dev/null || true
+      fi
       exec "$qs" -p "$SHELL_DIR" ;;
     restart)
       shell_restart

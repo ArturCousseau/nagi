@@ -215,6 +215,15 @@ function hyprOption(path) {
 
 // ── idle ────────────────────────────────────────────────────────────────
 
+// the merged settings and the time just written ("light" | "dark", appearance.auto) → why it can't be, or "".
+// The other one may be wrong by hand: it is not held against this one. (js/themeauto.js has the rule)
+function autoTimeError(settings, which) {
+  const auto = getPath(settings, ["appearance", "auto"])
+  if (!isObject(auto) || (which !== "light" && which !== "dark")) return ""
+  if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(auto[which])) return "write a time as HH:MM, from 00:00 to 23:59"
+  return auto.light === auto.dark ? "light and dark can't start at the same time" : ""
+}
+
 var IDLE_STAGES = ["dim", "lock", "screenOff", "suspend"]
 var IDLE_NAMES = { dim: "dim", lock: "lock", screenOff: "screen off", suspend: "suspend" }
 

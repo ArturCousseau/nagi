@@ -83,7 +83,8 @@ system back, choose a snapshot in Limine's menu.
 | **Shizuka**, quiet and compact | `nagi-shizuka` (the default, at the top) | `nagi-shizuka-light` <br> <img src="docs/images/shizuka-light.jpg" alt="Shizuka Light: a pale sun over a grey-blue sea, with the Wi-Fi panel open" width="400"> |
 | **Akane**, big numbers and the red sun | `nagi-akane` <br> <img src="docs/images/akane.jpg" alt="Akane: a red sun setting on a black sea, with the audio panel open" width="400"> | `nagi-akane-light` <br> <img src="docs/images/akane-light.jpg" alt="Akane Light: the same sun at dawn, with the calendar open" width="400"> |
 
-Change it in Settings > Appearance, or with `nagi theme set <id>`. To make your own, by hand or with an agent, see
+Change it in Settings > Appearance, or with `nagi theme set <id>`. The light and the dark one can take turns at two times
+of the day: turn it on there, or with `nagi theme auto on`. To make your own, by hand or with an agent, see
 [kit/themes.md](kit/themes.md). The login screen keeps its own copy: after a change, run `nagi greeter install`.
 
 ## Main keys
