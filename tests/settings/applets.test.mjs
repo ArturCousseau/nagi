@@ -19,6 +19,10 @@ test("groups: the parts in the bar's order, off ones last, extras apart; no fixe
     ["right", ["bluetooth", "audio", "battery", "network"]], ["extras", ["docker", "github"]]])
   const right = plain(A.groups(list()))[2].items
   assert.deepEqual(right.map(i => [i.lo, i.hi]), [[0, 0], [1, 2], [1, 2], [3, 3]])
+  // an extra that is done (67a, GitHub) and off: last in Right
+  const done = A.groups([a("audio", "right", 1), a("docker", null, null, { wip: true }), a("github", null, null, { collapsible: true, description: "Reviews" })])
+  assert.deepEqual(ids(done), [["right", ["audio", "github"]], ["extras", ["docker"]]])
+  assert.equal(A.detail(plain(done)[0].items[1]), "Reviews")
   assert.deepEqual(ids(A.groups([a("example", null, null, { source: "local" })])), [["right", ["example"]]])
 })
 

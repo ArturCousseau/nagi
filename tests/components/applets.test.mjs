@@ -34,14 +34,14 @@ test("widgets and panels take the contract from AppletWidget / AppletPanel", () 
   }
 })
 
-test("the extra applets: collapsible, work in progress (off by default), loaded only with their tool", () => {
+test("the extra applets: collapsible, off by default, loaded only with their tool; GitHub is done, the others work in progress", () => {
   const tools = { docker: "docker", tailscale: "tailscale", github: "gh", localsend: "localsend", agents: "claude", media: "udisksctl" }
   const bar = JSON.parse(read("default/nagi/bar.json"))
   for (const [id, tool] of Object.entries(tools)) {
     const m = JSON.parse(read(`applets/${id}/manifest.json`))
     assert.ok(m.requires.includes(tool), id)
     assert.equal(m.collapsible, true, id)
-    assert.equal(m.status, "wip", id)
+    assert.equal(m.status, id === "github" ? undefined : "wip", id)
     assert.ok(!bar.right.includes(id), id)
   }
 })
@@ -67,7 +67,10 @@ test("nagi applet list says work in progress; enable warns, and a default bar ru
   const root = new URL("../../", import.meta.url).pathname
   const env = { ...process.env, NAGI_CONFIG_DIR: cfg, NAGI_PATH: root, PATH: `${root}tests/fake-bin:${process.env.PATH}` }
   const list = JSON.parse(execFileSync(`${root}bin/nagi`, ["applet", "list", "--json"], { env }).toString())
-  for (const id of ["docker", "tailscale", "github", "localsend", "agents", "media"]) {
+  const github = list.find(x => x.id === "github")
+  assert.deepEqual([github.wip, github.section, github.defaultSection], [false, null, "right"])
+  assert.doesNotMatch(github.detail, /work in progress/)
+  for (const id of ["docker", "tailscale", "localsend", "agents", "media"]) {
     const a = list.find(x => x.id === id)
     assert.equal(a.wip, true, id)
     assert.equal(a.section, null, id)

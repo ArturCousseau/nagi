@@ -1,7 +1,7 @@
 {
   "id": "github",
   "name": "GitHub",
-  "description": "Notifications and pull requests",
+  "description": "Reviews, notifications, pull requests and issues",
   "icon": "branch",
   "tint": "neutral",
   "version": "0.1.0",
@@ -15,6 +15,5 @@
   "collapsible": true,
   "settings": {
     "batteryFactor": 3
-  },
-  "status": "wip"
+  }
 }
