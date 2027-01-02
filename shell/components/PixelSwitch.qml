@@ -52,7 +52,8 @@ Item {
     radius: Theme.radius.chip
     color: root.checked ? Theme.color.active : Theme.color.offMuted
     // applet.switchGlow > 0 (Akane): the red knob glows
-    layer.enabled: root.checked && root.applet && Theme.applet.switchGlow > 0
+    // (not where it is drawn by software, with no effects: the knob would go too)
+    layer.enabled: root.checked && root.applet && Theme.applet.switchGlow > 0 && GraphicsInfo.api !== GraphicsInfo.Software
     layer.effect: MultiEffect {
       autoPaddingEnabled: true
       shadowEnabled: true
