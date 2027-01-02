@@ -14,6 +14,7 @@ extras/                  # nagi-extras: optional parts, one folder per extra (ex
 shell/
   shell.qml              # entry point
   greeter.qml            # the greeter's entry, a second shell (greeter.md)
+  applet-check.qml       # the entry of `nagi applet check`, a third shell, with no screen (theme.md)
   polkit/                # the polkit agent (Polkit: state + hand-over, Real/DemoPolkit, PolkitWindow; js/ pure,
                          #   tests/polkit/; polkit.md)
   greeter/               # the greeter: Greeter (state), Real/DemoGreetd, views, sessions.sh; js/ pure (tests/greeter/)
@@ -73,6 +74,7 @@ bin/                     # nagi-* (the real product); nagi-logind: Idle's logind
                          #   nagi-monitor.mjs: `nagi monitor` (monitors.md)
                          #   nagi-extra-applets.mjs: the extra applets' commands (extra-applets.md)
                          #   nagi-theme*.mjs: `nagi theme icons|apps|wallpaper` (theme.md); default/wallpapers/
+                         #   nagi-applet-check.mjs: `nagi applet check` (theme.md)
                          #   nagi-applet-preview.mjs: `nagi applet preview`; nagi-preview-lib.mjs: what it and
                          #   nagi-theme-preview.mjs draw with (theme.md)
                          #   nagi-keys.mjs: `nagi keys` (services/js/keys.js)

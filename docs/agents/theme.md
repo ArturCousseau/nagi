@@ -1,4 +1,4 @@
-**Read when** the task touches the kit (`kit/`, `nagi kit`), `nagi theme preview`, `nagi applet preview`, the icon theme or folder color (`nagi theme icons`), the apps' colors (`nagi theme apps`), the wallpaper (`nagi theme wallpaper`), `theme.json`, or those rows of the Appearance page.
+**Read when** the task touches the kit (`kit/`, `nagi kit`), `nagi theme preview`, `nagi applet preview`, `nagi applet check`, the icon theme or folder color (`nagi theme icons`), the apps' colors (`nagi theme apps`), the wallpaper (`nagi theme wallpaper`), `theme.json`, or those rows of the Appearance page.
 
 # The kit and the preview (54a)
 
@@ -6,7 +6,7 @@
   each, for both). Hama (a theme in `~/.config/nagi/themes`, an applet in `~/.config/nagi/applets`) and Oki (code in `shell/`, guide still to come) are its names. **A new token, arrangement
   value or screen a theme changes goes into `kit/themes.md` too**; `tests/kit/` checks its examples, names and commands.
 - `nagi kit` (where it is, a line for an agent) · `nagi kit setup` (`<config>/AGENTS.md` and `CLAUDE.md`, asks, never
-  overwrites; nothing on install) · `nagi kit preview [on|off|ask]` (`settings.json` `kit.preview`: only guides an agent).
+  overwrites an edited one; nothing on install; `--show` only prints) · `nagi kit preview [on|off|ask]` (`settings.json` `kit.preview`: only guides an agent).
 - `nagi theme preview <theme|folder|file.json>… [--out f.html] [--open]` (`bin/nagi-theme-preview.mjs`): one HTML file, no
   network or script, each theme as `themes.js` resolves it with its accent. It draws in its own code, not QML: **a change to
   how a drawn piece looks, or a new arrangement value (`LAYOUTS`), is made there too** (the pieces it shares with the applet
@@ -16,7 +16,19 @@
 - `nagi applet preview <draft.json>… [--theme <id>]… [--out f.html] [--open]` (65a, `bin/nagi-applet-preview.mjs`): an applet drawn from
   a description of it, before its code: the bar near it and its panel, at 1:1, up to 6 drawings (drafts × themes). The draft's
   fields and rows are the tables `PIECES` and `ROWS` there; the guide's tables name the same ones (tested both ways). **A new
-  part for the panels, or a change to how one looks, goes there and into `kit/applets.md`.** Only writes the HTML.
+  part for the panels, or a change to how one looks, goes there and into `kit/applets.md`.** Only writes the HTML. The draft's
+  own `icons` are data: `pathProblem` lets through only a path's commands with their numbers.
+- **`kit setup` and an old `AGENTS.md`** (66a): a file that is, byte for byte, a text Nagi wrote (`kit_agents_text <version>`, for
+  any install folder) and isn't today's is offered the new one; an edited one stays. **Changing that text after a release: keep the
+  released one in `kit_agents_text` and in `KIT_TEXTS`** (`tests/kit/setup.test.mjs`).
+- `nagi applet check <id|folder>` (66a, `bin/nagi-applet-check.mjs` + `shell/applet-check.qml`): the real applet, unlike the preview. It
+  reads the manifest, runs the backend once as `AppletSlot` does, and loads the QML in a second Quickshell, offscreen, without data
+  and then with it, a run for each theme. What counts as the applet's is decided in `readLog` (by the file the message names);
+  the rest is noise. The QML has a home, runtime folder and config in `/tmp` and no bus; the backend has the user's environment.
+  Every process carries `NAGI_APPLET_CHECK=<token>` and is ended by it, whatever group it is in. **`applet-check.qml` imports the
+  modules `shell.qml` does** (tested): an applet can import only what its entry does. **A change to what `AppletSlot` or `PanelHost`
+  gives an applet is made there too.** Offscreen Qt draws by software, where a `MultiEffect` draws nothing and takes its source with
+  it: a component with one needs a plain way (`GraphicsInfo.api`: `ValueText`, `PixelSwitch`, `StampMark`).
 - The recipes of `kit/applets.md` are whole applets: `tests/kit/applets.test.mjs` takes them out of the guide and checks them,
   `tests/nested/kit-applets.test.mjs` (opt-in) puts them on a nested bar.
 

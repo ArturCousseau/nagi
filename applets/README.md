@@ -85,7 +85,8 @@ before the widget's own bindings run, so `theme` is never null inside the widget
     `Quickshell.Bluetooth`, `Quickshell.Networking`, `Quickshell.Hyprland`, …).
   - From the shell, import only the shared component library: `import qs.components`
     (`Icon { name: "bell" }` draws an icon from `shell/icons/icons.json` at
-    `theme.size.icon`; `BatteryIcon`; `Label`; `Button` for panel actions;
+    `theme.size.icon`, `Icon { path: "M5 12 H19" }` a drawing of the applet's own, SVG path data in
+    the same 24×24 box and with the same stroke; `BatteryIcon`; `Label`; `Button` for panel actions;
     `PanelSection` and `IconButton` for panel lists, see Bluetooth / Wi-Fi). All text
     is a `Label`, never a bare `Text`: it follows the theme's `font.renderType`. `qs.services` (`Audio`) is used by the system
     applets.
@@ -152,6 +153,12 @@ A click on an applet without a panel just closes the open one.
 `backend.sh` runs with `bash` from the applet folder. Its output becomes
 `backendData`.
 
+It gets the applet's settings in **`NAGI_APPLET_SETTINGS`**, as one JSON object: the manifest's
+`settings` with the `bar.json` entry over them, what `Widget.qml` has as `settings`. An entry changed
+in `bar.json` ends the backend and starts it with the new ones. Run by hand there is no such
+variable: `${NAGI_APPLET_SETTINGS:-$(jq -c .settings manifest.json)}`. Never a secret: `bar.json` is
+a plain file.
+
 - **`poll`:** the host runs it every `interval` seconds, and it prints **one** JSON
   object per run. `settings.batteryFactor` multiplies the interval on battery. It also
   runs when the panel opens and on the IPC `appletRefresh <id>`.
@@ -197,6 +204,10 @@ nagi applet collapsible <id> on|off|default   override the manifest's collapsibl
 nagi applet new <name>                        copy applets/example (widget, panel, backend) to ~/.config/nagi/applets/<name>
 nagi applet preview <draft.json>… [--theme <id>]… [--out <file.html>] [--open]
                                               draw an applet from a description of it, before its code (kit/applets.md)
+nagi applet check <id|folder> [--settings <json>] [--data <file.json>] [--theme <id>]… [--out <file.png>]
+                                              the manifest, the backend run once, and Widget.qml / Panel.qml loaded with no
+                                              screen, without data and with it: each problem with its file and line, a PNG of
+                                              both, exit 1 with an error. Runs the applet's code; clicks on nothing
 nagi bar edit                                 open bar.json in $EDITOR (reloads live on save)
 nagi panel open|close|toggle <id>             an applet's panel (focused screen); fails if it has none
 nagi system info                              user, host, version (JSON; the system panel reads it on open)
