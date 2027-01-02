@@ -47,7 +47,7 @@ function setup(t) {
 test("the text of 1.0.x, for any folder of Nagi's: the new one is shown, asked about and written", t => {
   const s = setup(t)
   assert.match(s.today, /^# Nagi: instructions for agents\n[\s\S]*an applet in .*\/applets\//)
-  for (const nagi of ["/usr/share/nagi", "/home/some one/Developer/nagi+x", repo]) {
+  for (const nagi of ["/usr/share/nagi", "/srv/some one/nagi+x", repo]) {
     writeFileSync(s.file, old(nagi, s.config), { mode: 0o600 })
     const no = s.kit(["no"])
     assert.equal(no.status, 130, no.stderr)
