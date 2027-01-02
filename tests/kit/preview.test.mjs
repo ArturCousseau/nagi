@@ -178,3 +178,31 @@ test("every icon of the shell can be drawn", t => {
   const names = Object.keys(icons).filter(k => !k.startsWith("_"))
   assert.equal(setup(t).drawn(row({ text: "x", icons: names }), "--theme", "nagi-shizuka").said, "")
 })
+
+test("icons of the draft's own (66a): wherever an icon goes, over Nagi's of the same name; only a drawing gets in", t => {
+  const s = setup(t)
+  const sun = "M12 8 A4 4 0 1 0 12 16 A4 4 0 1 0 12 8 M12 2 V4", bell = "M5 12 H19"
+  const draft = { ...row({ text: "a", icon: "sun", icons: ["bell", "check"] }), icons: { sun, bell } }
+  draft.bar = { icon: "sun", text: "3" }
+  const { html, said } = s.drawn(draft)
+  assert.equal(said, "")
+  const count = (text, d) => scene(text).split(`<path d="${d}"/>`).length - 1
+  assert.equal(count(html, sun), 2)
+  assert.equal(count(html, bell), 1)
+  // the bar's neighbors keep Nagi's
+  assert.equal(count(html, icons.bell), 1)
+  assert.equal(count(html, icons.check), 1)
+  // each draft has its own
+  s.draft({ bar: { icon: "sun" } }, "b.json")
+  const two = s.nagi(s.draft(draft), "b.json", "--out", s.out)
+  assert.match(two.stderr, /b\.json: bar\.icon: no icon "sun"/)
+
+  const bad = { html: 'M1 2"/><script>alert(1)</script>', url: "url(x)", empty: "", start: "L1 2", count: "M1 2 L3", close: "M1 2 Z3", big: "M1e99 2", kind: 5, long: "M1 2 " + "L1 2 ".repeat(1000) }
+  const r = s.drawn({ name: "x", icons: { ...bad, ok: "M1,2l3-4.5.5-1zM8 12a4 4 0 016 6" }, bar: { icon: "ok" }, panel: { sections: [{ rows: [{ text: "still here", icon: "html" }] }] } })
+  for (const k of Object.keys(bad)) assert.match(r.said, new RegExp(`icons\\.${k}: `), k)
+  assert.doesNotMatch(r.said, /icons\.ok|bar\.icon/)
+  assert.match(r.said, /rows\[0\]\.icon: no icon "html"/)
+  assert.ok(scene(r.html).includes("still here") && count(r.html, "M1,2l3-4.5.5-1zM8 12a4 4 0 016 6") === 1)
+  assert.ok(!r.html.includes("<script"))
+  assert.match(s.drawn({ bar, icons: ["a"] }).said, /icons: \["a"\] is not an object of drawings/)
+})
