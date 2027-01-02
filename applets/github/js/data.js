@@ -1,5 +1,19 @@
-// GitHub applet: what `gh` answers → review requests, my pull requests, notifications.
+// GitHub applet: what `gh` answers → review requests, unread notifications, my pull requests,
+// the issues assigned to me; and the words the panel says about them.
 // Plain JS, no Qt globals, no imports (bin/nagi-extra-applets.mjs loads it too).
+
+// what one query brings at most (the API's own limit for notifications): this many may be more
+var LIMIT = 50
+// the rows a section of the panel shows
+var ROWS = 5
+
+// where "N more on GitHub" goes
+var PAGES = {
+  review: "https://github.com/pulls/review-requested",
+  notifications: "https://github.com/notifications?query=is%3Aunread",
+  mine: "https://github.com/pulls",
+  issues: "https://github.com/issues/assigned"
+}
 
 function parseTime(iso) {
   const t = Date.parse(iso || "")
@@ -10,7 +24,7 @@ function pad(n) {
   return (n < 10 ? "0" : "") + n
 }
 
-// a review request's age: "14 min", "2 h", "9 d"
+// the age of a review request or an issue: "14 min", "2 h", "9 d"
 function age(iso, now) {
   const t = parseTime(iso)
   if (!t) return ""
@@ -49,18 +63,62 @@ function pageUrl(n) {
   return validUrl(url) ? url : "https://github.com/notifications"
 }
 
-const KINDS = { PullRequest: "pull request", Issue: "issue", CheckSuite: "workflow", Release: "release",
-  Discussion: "discussion", Commit: "commit" }
+// GitHub's reasons that don't read well on their own; any other one goes without its "_"
+const REASONS = { review_requested: "review", ci_activity: "workflow", assign: "assigned" }
 
+function reasonText(reason) {
+  const r = String(reason || "")
+  return Object.prototype.hasOwnProperty.call(REASONS, r) ? REASONS[r] : r.replace(/_/g, " ").trim()
+}
+
+// `notifications` (the unread ones). id: the thread's, for `nagi github read`
 function notifications(list) {
   return (Array.isArray(list) ? list : []).map(n => ({
-    title: String((n.subject && n.subject.title) || ""), repo: String((n.repository && n.repository.name) || ""),
-    kind: KINDS[n.subject && n.subject.type] || "", unread: n.unread === true,
+    id: String(n.id || ""), title: String((n.subject && n.subject.title) || ""),
+    repo: String((n.repository && n.repository.name) || ""), reason: String(n.reason || ""),
     url: pageUrl(n), updatedAt: String(n.updated_at || "") }))
 }
 
-// `gh search prs --json title,number,repository,url,updatedAt`
-function reviews(list) {
+function validId(id) {
+  return /^[0-9]+$/.test(String(id || ""))
+}
+
+// "2026-12-05T10:00:00Z" (or with an offset, or a fraction) → the same in UTC and whole seconds;
+// "" when it is no such moment (30 February, 25:00)
+function moment(iso) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(\.\d+)?(Z|[+-]\d\d:\d\d)$/.exec(String(iso || ""))
+  if (!m) return ""
+  const day = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]))
+  const t = Date.parse(m[0])
+  if (isNaN(t) || day.getUTCMonth() !== +m[2] - 1 || day.getUTCDate() !== +m[3]) return ""
+  return new Date(t).toISOString().replace(/\.\d+Z$/, "Z")
+}
+
+// how far a reading of the notifications goes: the newest one's time and 1 s, by GitHub's own
+// clock. What comes later is not part of it. "" with none
+function reach(list) {
+  const newest = list.reduce((t, n) => Math.max(t, parseTime(n.updatedAt)), 0)
+  return newest ? moment(new Date(newest + 1000).toISOString()) : ""
+}
+
+// "3", or "50+" when the query came back full
+function count(n) {
+  return n >= LIMIT ? LIMIT + "+" : String(n)
+}
+
+// the panel's header: "3 unread · 1 review"
+function summary(unread, reviews) {
+  return [unread ? count(unread) + " unread" : "", reviews ? count(reviews) + (reviews === 1 ? " review" : " reviews") : ""]
+    .filter(s => s).join(" · ")
+}
+
+// the line under a section's rows, "" when they are all there
+function more(total) {
+  return total > ROWS ? (total - ROWS) + (total >= LIMIT ? "+" : "") + " more on GitHub" : ""
+}
+
+// `gh search prs|issues --json title,number,repository,url,updatedAt`
+function found(list) {
   return (Array.isArray(list) ? list : []).filter(p => validUrl(p.url)).map(p => ({
     title: String(p.title || ""), repo: String((p.repository && p.repository.name) || ""), number: p.number,
     url: p.url, updatedAt: String(p.updatedAt || "") }))
