@@ -15,7 +15,7 @@ import { fakeBin, assertFakes } from "../fake-guard.mjs"
 const repo = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "")
 const read = f => readFileSync(join(repo, f), "utf8")
 const theme = id => JSON.parse(read("themes/" + id + "/theme.json"))
-const guide = read("kit/themes.md"), agents = read("kit/AGENTS.md")
+const guide = read("kit/themes.md"), applets = read("kit/applets.md"), agents = read("kit/AGENTS.md")
 
 function setup(t) {
   const dir = mkdtempSync(join(tmpdir(), "nagi-kit-"))
@@ -32,6 +32,7 @@ test("nagi kit says where the kit is and what to paste", t => {
   const r = setup(t).nagi(["kit"])
   assert.equal(r.status, 0, r.stderr)
   assert.ok(r.stdout.includes("Read " + repo + "/kit/AGENTS.md"), r.stdout)
+  for (const f of ["themes.md", "applets.md"]) assert.ok(r.stdout.includes(repo + "/kit/" + f), f)
 })
 
 test("kit preview: on until changed; the rest of settings.json stays; a broken file is left alone", t => {
@@ -62,6 +63,7 @@ test("kit setup: shows, asks, writes both; refused: nothing; what is there stays
   assert.equal(yes.status, 0, yes.stderr)
   const text = readFileSync(join(s.config, "AGENTS.md"), "utf8")
   assert.ok(text.includes(repo + "/kit/AGENTS.md") && text.includes("## Never"))
+  assert.ok(text.includes(s.config + "/themes/") && text.includes(s.config + "/applets/"))
   assert.match(text, /If that path is gone.*`nagi kit`/)
   assert.equal(readFileSync(join(s.config, "CLAUDE.md"), "utf8"), "@AGENTS.md\n")
   writeFileSync(join(s.config, "AGENTS.md"), "mine\n")
@@ -119,11 +121,19 @@ test("every nagi command the kit names is one of the CLI's", () => {
   const cli = read("bin/nagi")
   const main = cli.slice(cli.indexOf("\nmain() {"))
   const known = new Set([...main.matchAll(/^ {4}([a-z |_-]+)\)/gm)].flatMap(m => m[1].split("|").map(w => w.trim())))
-  for (const [, command] of (guide + agents).matchAll(/(?:^|`)nagi ([a-z-]+)/gm)) assert.ok(known.has(command), "nagi " + command)
+  for (const [, command] of (guide + applets + agents).matchAll(/(?:^|`)nagi ([a-z-]+)/gm)) assert.ok(known.has(command), "nagi " + command)
+  const verbs = new Set([...main.slice(main.indexOf("    applet)"), main.indexOf("    bar)")).matchAll(/^ {8}([a-z]+)\)/gm)].map(m => m[1]))
+  for (const [, verb] of (guide + applets + agents).matchAll(/nagi applet ([a-z]+)/g)) assert.ok(verbs.has(verb), "nagi applet " + verb)
 })
 
 test("AGENTS.md stays short and names what to read", () => {
-  assert.ok(agents.split("\n").length <= 80)
-  for (const [, heading] of agents.matchAll(/`themes\.md`: (.*) \|/g))
-    for (const [, h] of heading.matchAll(/"([^"]+)"/g)) assert.ok(new RegExp("^#{2,3} " + h + "$", "m").test(guide), h)
+  assert.ok(agents.trimEnd().split("\n").length <= 110)
+  let named = 0
+  for (const [file, text] of [["themes", guide], ["applets", applets]])
+    for (const [, headings] of agents.matchAll(new RegExp("`" + file + "\\.md`: (.*) \\|", "g")))
+      for (const [, h] of headings.matchAll(/"([^"]+)"/g)) {
+        named++
+        assert.ok(new RegExp("^#{2,3} " + h + "$", "m").test(text), file + ".md: " + h)
+      }
+  assert.ok(named >= 15, String(named))
 })
