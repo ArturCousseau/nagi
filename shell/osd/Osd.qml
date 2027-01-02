@@ -322,9 +322,10 @@ Singleton {
   on_BtPresentChanged: _hush()
 
   // Audio.shown: the real volume, or the demo value (`nagi demoVolume`)
-  readonly property real _volume: Audio.ready ? Audio.shown : -1
+  // the node itself, not Audio.ready: when PipeWire ends, volume and mute change before it does
+  readonly property real _volume: Audio.sink?.audio ? Audio.shown : -1
   readonly property bool _muted: Audio.muted
-  readonly property real _micVolume: Audio.sourceReady ? Audio.sourceVolume : -1
+  readonly property real _micVolume: Audio.source?.audio ? Audio.sourceVolume : -1
   readonly property bool _micMuted: Audio.sourceMuted
   readonly property real _brightness: Brightness.ready ? Brightness.value : -1
   // only with osd.capsLock on: the lock screen also polls the LED (CapsLock.lockWatch)
@@ -348,9 +349,9 @@ Singleton {
   }
 
   on_VolumeChanged: if (_audioLive() && _volume >= 0) volume()
-  on_MutedChanged: if (_audioLive() && Audio.ready) volume()
+  on_MutedChanged: if (_audioLive() && Audio.sink?.audio) volume()
   on_MicVolumeChanged: if (_audioLive() && _micVolume >= 0) mic()
-  on_MicMutedChanged: if (_audioLive() && Audio.sourceReady) micMute()
+  on_MicMutedChanged: if (_audioLive() && Audio.source?.audio) micMute()
   on_BrightnessChanged: if (_live() && _brightness >= 0) brightness()
   on_CapsChanged: if (_live()) caps()
   on_WifiOnChanged: {
