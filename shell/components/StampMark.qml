@@ -16,7 +16,8 @@ Rectangle {
   border.width: hollow ? Theme.size.dividerWidth : 0
   border.color: Theme.color.offMuted
 
-  layer.enabled: glowing
+  // (not where it is drawn by software, with no effects: the stamp would go too)
+  layer.enabled: glowing && GraphicsInfo.api !== GraphicsInfo.Software
   layer.effect: MultiEffect {
     autoPaddingEnabled: true
     shadowEnabled: true

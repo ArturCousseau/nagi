@@ -103,8 +103,8 @@ export function brush(theme, assets) {
       "line-height": 1.15, ...extra } })
 
   const symbol = (size, tone) => `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" stroke="${tone}" stroke-width="4" stroke-linecap="square"><path d="M13 54 L19 14 H43 V46 L49 52 H56 V45"/><path d="M25 38 H37"/></svg>`
-  const icon = (name, size = n("size", "icon"), tone = c.fg, stroke = n("size", "iconStroke")) =>
-    `<svg width="${+size}" height="${+size}" viewBox="0 0 24 24" fill="none" stroke="${tone}" stroke-width="${+stroke}" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="${escape(assets.icons[name] || "")}"/></svg>`
+  const icon = (name, size = n("size", "icon"), tone = c.fg, stroke = n("size", "iconStroke"), path = assets.icons[name] || "") =>
+    `<svg width="${+size}" height="${+size}" viewBox="0 0 24 24" fill="none" stroke="${tone}" stroke-width="${+stroke}" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="${escape(path)}"/></svg>`
   const battery = (level, tone) => `<svg width="22" height="12" viewBox="0 0 26 14" style="flex:none"><rect x="0.75" y="0.75" width="21.5" height="12.5" rx="3.5" fill="none" stroke="${tone}" stroke-width="1.3"/><rect x="3" y="3" width="${17 * level}" height="8" rx="1.6" fill="${tone}"/><rect x="23.5" y="4.5" width="1.8" height="5" rx="0.9" fill="${tone}"/></svg>`
 
   const border = (tone = c.line) => `inset 0 0 0 ${n("border", "surface")}px ${tone}`

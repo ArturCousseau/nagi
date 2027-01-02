@@ -28,7 +28,7 @@ const VARIANTS = ["normal", "primary", "destructive", "warning"]
 
 // every piece and the kind of each of its fields. A row is of the first of ROWS whose key it has
 export const PIECES = {
-  draft: { name: "text", bar: "object", panel: "object" },
+  draft: { name: "text", icons: "drawings", bar: "object", panel: "object" },
   bar: { icon: "icon", text: "text", tone: TONES, section: SECTIONS },
   panel: { title: "text", kanji: "text", status: "text", switch: "boolean", sections: "list", action: "text", footer: "text" },
   section: { label: "text", divider: "boolean", rows: "list" },
@@ -42,13 +42,40 @@ export const ROWS = {
   meter: { meter: "level", settable: "boolean", tone: TONES },
 }
 
+// A drawing of the draft's own: SVG path data and nothing else. → what is wrong with it, "" with nothing
+const PATH_MOST = 4000
+const TAKES = { m: 2, l: 2, h: 1, v: 1, c: 6, s: 4, q: 4, t: 2, a: 7, z: 0 }
+export function pathProblem(d) {
+  if (typeof d !== "string") return `${show(d)} is not a text with a drawing ("M5 12 H19")`
+  if (d.length > PATH_MOST) return `too long: ${d.length} characters, ${PATH_MOST} at most`
+  if (!/^[MmLlHhVvCcSsQqTtAaZz0-9eE+\-.,\s]*$/.test(d)) return `${show(d)} is not a drawing: only a path's commands and numbers`
+  const parts = d.trim().split(/(?=[MmLlHhVvCcSsQqTtAaZz])/)
+  if (!/^[Mm]/.test(parts[0])) return `${show(d)} is not a drawing: a path begins with M`
+  for (const part of parts) {
+    const takes = TAKES[part[0].toLowerCase()]
+    const number = /^[\s,]*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d{1,2})?)/, flag = /^[\s,]*([01])/
+    let rest = part.slice(1), count = 0
+    while (rest.replace(/^[\s,]+/, "") !== "") {
+      // an arc's 4th and 5th are flags, which may touch what follows
+      const got = rest.match(takes === 7 && [3, 4].includes(count % 7) ? flag : number)
+      if (!got || Math.abs(got[1]) > 10000) return `${show(part.trim())} is not a command with its numbers`
+      rest = rest.slice(got[0].length)
+      count++
+    }
+    if (takes ? !count || count % takes : count) return `${show(part.trim())}: ${part[0]} takes ${takes || "no"} number${takes === 1 ? "" : "s"}`
+  }
+  return ""
+}
+
 const isObject = v => v !== null && typeof v === "object" && !Array.isArray(v)
 const show = v => { const s = JSON.stringify(v) ?? String(v); return s.length > 60 ? s.slice(0, 57) + "…" : s }
 
 // a draft → only what can be drawn, each field of its kind; what can't goes to `warnings`
 export function readDraft(raw, icons, warnings) {
   const say = (at, m) => warnings.push((at ? at + ": " : "") + m)
-  const known = name => Object.hasOwn(icons, name) && !name.startsWith("_") && typeof icons[name] === "string"
+  // the draft's own drawings first: every other piece may name them
+  const own = new Map()
+  const known = name => own.has(name) || Object.hasOwn(icons, name) && !name.startsWith("_") && typeof icons[name] === "string"
   const kinds = {
     text: v => typeof v === "string" ? v : undefined,
     boolean: v => typeof v === "boolean" ? v : undefined,
@@ -71,6 +98,15 @@ export function readDraft(raw, icons, warnings) {
       if (typeof v !== "string") return void say(at, `${show(v)} is not an icon's name`)
       if (!known(v)) return void say(at, `no icon ${show(v)} (the names are in shell/icons/icons.json)`)
       return v
+    }
+    if (kind === "drawings") {
+      if (!isObject(v)) return void say(at, `${show(v)} is not an object of drawings`)
+      for (const [name, d] of Object.entries(v)) {
+        const problem = pathProblem(d)
+        if (problem) say(`${at}.${name}`, problem)
+        else own.set(name, d)
+      }
+      return own
     }
     if (kind === "icons") {
       if (!Array.isArray(v)) return void say(at, `${show(v)} is not a list of icons`)
@@ -110,7 +146,8 @@ export function readDraft(raw, icons, warnings) {
     return { kind, ...made }
   }
 
-  const draft = piece(raw, PIECES.draft, "", "a draft")
+  const draft = piece(Object.hasOwn(raw, "icons") ? { icons: raw.icons, ...raw } : raw, PIECES.draft, "", "a draft")
+  if (!draft.icons) draft.icons = own
   if (!draft.bar) {
     if (!Object.hasOwn(raw, "bar")) say("bar", "missing: an applet always shows something on the bar")
     draft.bar = {}
@@ -149,7 +186,8 @@ function open(file, icons) {
 
 function drawing({ draft }, theme, assets) {
   const b = brush(theme, assets)
-  const { c, hex, n, layout, fonts, weights, icon, row, column, spacer, stamp, divider, meter, toggle, panelWidth, padX, inner } = b
+  const { c, hex, n, layout, fonts, weights, row, column, spacer, stamp, divider, meter, toggle, panelWidth, padX, inner } = b
+  const icon = (name, size, tone) => b.icon(name, size, tone, undefined, draft.icons.get(name))
   // as tall as its font makes it, as in the shell
   const text = (str, o = {}) => b.text(str, { ...o, style: { "line-height": "normal", ...o.style } })
   const cut = { overflow: "hidden", "text-overflow": "ellipsis", "min-width": 0 }

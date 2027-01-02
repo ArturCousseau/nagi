@@ -77,7 +77,8 @@ An applet is a folder. Its name is the applet's id (lowercase letters, digits an
 - The bar's file, `~/.config/nagi/bar.json`, says which applets show and where. `nagi applet`
   edits it: a folder alone changes nothing on the bar.
 - An entry there may carry settings of yours, over the manifest's `settings`:
-  `{ "id": "my-load", "collapsible": false }`. The QML reads them as `settings`.
+  `{ "id": "my-load", "collapsible": false }`. The QML reads them as `settings`, and `backend.sh` in
+  `NAGI_APPLET_SETTINGS` ("none, poll or stream"). Saved, the applet starts again with them.
 - An applet of yours with the id of one of Nagi's takes its place. Use an id of your own.
 - An applet is a program: it runs with your user's permissions, outside any sandbox. Read one
   somebody else made before you enable it.
@@ -130,7 +131,8 @@ Every field may be left out. Without `panel`, only the bar is drawn.
 | In | Field | Is | In the applet |
 |---|---|---|---|
 | draft | `name` | the drawing's title | `name` in the manifest |
-| `bar` | `icon` | a name of `../shell/icons/icons.json` | `Icon` |
+| | `icons` | icons of your own: `{ "sun": "M12 8 A4…" }` | `Icon { path: "M12 8 A4…" }` |
+| `bar` | `icon` | a name of `icons`, or of `../shell/icons/icons.json` | `Icon` |
 | | `text` | the value beside it | `Label` in `font.display` |
 | | `tone` | `off`, `active`, `warning` or `danger` | `color.off`, `activeText`, `warning`, `dangerText` |
 | | `section` | `left`, `center` or `right` (the default) | `section` in the manifest |
@@ -148,7 +150,7 @@ A row is one of these, told by its first field:
 
 | Row | Its other fields | In the applet |
 |---|---|---|
-| `value`: a big number | `unit`, `meter`, `caption`, `settable`, `tone` | `VolumeRow`, `interactive: false` unless `settable` |
+| `value`: a big number | `unit`, `meter`, `caption`, `settable`, `tone` | with a `meter`, `VolumeRow`, `interactive: false` unless `settable`; without one, `ValueText` |
 | `text`: an item | `meta` (right), `below` (second line), `icon`, `chosen`, `tone`, `switch`, `icons` (a list), `button`, `meter` (under the name) | `PanelItem`: `leading`, `chosen`, `tint`; inside it a small `PixelSwitch`, `IconButton`s, a `Button`; `BlockMeter` in `below` |
 | `note`: a line of text | `error` | `PanelNote` |
 | `buttons`: a list of them | none | a `Row` of `Button`s |
@@ -157,8 +159,17 @@ A row is one of these, told by its first field:
 - `meter` goes from 0 to 1. `switch`, `chosen`, `settable` and `error` are `true` or `false`.
 - A button is a text, or `{ "text": "Delete", "variant": "destructive" }` (`normal`, `primary`,
   `destructive`, `warning`).
-- `VolumeRow` writes the level itself, 0 to 100. For another number ("12.4 GB") use a `Label` in
-  `font.display` over a `BlockMeter`.
+- **An icon of your own** is an SVG path in a 24×24 box: lines only, drawn with Nagi's stroke and
+  never filled, 2 units or more from the edges. Only a path's commands and numbers, up to 4000
+  characters. It wins over Nagi's icon of the same name, in that draft alone. In the applet, give
+  the same text to `Icon`'s `path`, in the place of `name`.
+- `VolumeRow` writes the level itself, 0 to 100. Any other number ("1.06", "12.4 GB") is a
+  `ValueText`, over a `BlockMeter` if it has a level. The draft draws it as the "last answer kept"
+  recipe does: in a `stacked` theme with the theme's gradient and the section's label at its right.
+  `ValueText` has neither a unit nor a label: that recipe's `Panel.qml` adds the label.
+- **Columns** at an item's right are `Label`s of one `width` each, `horizontalAlignment: Text.AlignRight`,
+  inside the `PanelItem` (the same recipe). In the draft write them in `meta`, in one text
+  ("6.05  +0.7%"): it is drawn against the right edge, but only the applet lines up each column.
 - In a theme with `layout.headline` `stacked`, the section's label moves beside its first number.
   In the applet: `labelInHeadline: true` on the section and the same text as the `VolumeRow`'s
   `caption`. From the second number on, `secondary: true`.
@@ -178,16 +189,15 @@ A row is one of these, told by its first field:
 Start with `poll`, with the longest `interval` that still feels right: 5 s for a level, 60 s or
 more for the network. `"settings": { "batteryFactor": 3 }` makes it three times longer on battery.
 
-Run a backend by itself before it goes on the bar. A `poll` prints one JSON object and ends well:
-
-```sh
-cd ~/.config/nagi/applets/my-load && bash backend.sh | jq .
-```
+A `poll` prints one JSON object and ends well. `nagi applet check` runs it once ("Check").
 
 - It runs with `bash`, from the applet's folder: `./other.sh` and `data.txt` are found there.
 - `~/.local/bin` counts for `requires` but may not be in the backend's `PATH`: call such a tool
   by its full path, `"$HOME/.local/bin/tool"`.
 - Build JSON that holds text from elsewhere with `jq`, never by pasting strings together.
+- The network: always with a deadline (`curl --max-time 10`), the last good answer kept in a file of
+  `~/.cache`, and a text that says so when it fails. End well (0) then too: after three failures in
+  a row the bar hides the applet. The "last answer kept" recipe does all of it.
 - A `stream` prints one object per line, and must **end with the shell**. One that only writes now
   and then would stay behind when the shell ends. Begin it with this line:
 
@@ -195,8 +205,19 @@ cd ~/.config/nagi/applets/my-load && bash backend.sh | jq .
 [[ ${1:-} == run ]] || exec setpriv --pdeathsig TERM -- bash "$0" run
 ```
 
-**Secrets** (a token, a password) never go in `bar.json`, the manifest, the JSON a backend prints
-or a message: the first two end up in dotfiles and the others may end up in the shell's log. Use
+**The person's options** reach `backend.sh` in `NAGI_APPLET_SETTINGS`: one JSON object, the
+manifest's `settings` with the applet's entry of `bar.json` over them. Run by hand there is no such
+variable, so fall back on the manifest's:
+
+```sh
+settings=${NAGI_APPLET_SETTINGS:-$(jq -c .settings manifest.json)}
+city=$(jq -r '.city // "Lisbon"' <<<"$settings")
+```
+
+It is the person's text: check it before it goes into an address or a command.
+
+**Secrets** (a token, a password) never go in `bar.json`, so never in an option, nor in the manifest, the JSON a backend prints
+or a message: `bar.json` and the manifest end up in dotfiles and the others may end up in the shell's log. Use
 the tool's own sign-in (`gh auth login`) or the keyring (`secret-tool lookup …`) inside
 `backend.sh`, and print only the result.
 
@@ -556,6 +577,229 @@ AppletPanel {
 }
 ```
 
+### The last answer kept
+
+Exchange rates from the network, with an icon of its own, a big number, columns and two options. They
+come from frankfurter.dev: public, with no account or key. `nagi applet new my-rates`.
+
+```json
+{
+  "name": "Exchange rates",
+  "icons": { "coin": "M12 4 A8 8 0 1 0 12 20 A8 8 0 1 0 12 4 M9 10 H15 M9 14 H15" },
+  "bar": { "icon": "coin", "text": "1.06" },
+  "panel": {
+    "title": "Rates", "kanji": "両", "status": "31 Dec",
+    "sections": [
+      { "label": "1 EUR in USD", "rows": [{ "value": "1.06" }] },
+      { "rows": [
+        { "text": "GBP", "meta": "0.83  -0.2%" },
+        { "text": "JPY", "meta": "172  -0.1%" },
+        { "text": "BRL", "meta": "6.05  +0.7%" }
+      ] }
+    ],
+    "footer": "About the rates"
+  }
+}
+```
+
+`my-rates/manifest.json`
+
+```json
+{
+  "id": "my-rates",
+  "name": "Exchange rates",
+  "description": "What one currency is worth in others",
+  "icon": "swap",
+  "tint": "green",
+  "version": "0.1.0",
+  "requires": ["curl", "jq", "xdg-open"],
+  "mode": "poll",
+  "interval": 3600,
+  "section": "right",
+  "collapsible": true,
+  "settings": { "base": "EUR", "codes": ["USD", "GBP", "JPY", "BRL"], "batteryFactor": 3 }
+}
+```
+
+Other currencies go in its entry of `bar.json` (`nagi bar edit`); the first of `codes` is the big one:
+`{ "id": "my-rates", "base": "BRL", "codes": ["EUR", "USD"] }`.
+
+`my-rates/backend.sh`
+
+```bash
+#!/usr/bin/env bash
+# {"base": "EUR", "day": "31 Dec", "rates": [{"code": "USD", "rate": 1.0585, "change": -0.1}], "error": ""}
+# `change`: per cent since the day before. `error`: why this is an old answer, or none
+set -euo pipefail
+export LC_ALL=C   # the month in English
+
+settings=${NAGI_APPLET_SETTINGS:-$(jq -c .settings manifest.json)}   # by hand: the manifest's
+# they go into an address: three letters each, and nothing else
+if ! query=$(jq -er '[.base] + .codes | select(length > 1 and all(test("^[A-Z]{3}$")))
+    | "base=\(.[0])&symbols=\(.[1:] | join(","))"' <<<"$settings" 2>/dev/null); then
+  jq -nc '{rates: [], error: "base and codes take codes as \"EUR\" and [\"USD\", \"GBP\"]"}'
+  exit 0
+fi
+
+kept=${XDG_CACHE_HOME:-$HOME/.cache}/nagi-rates-${query//[^A-Z]/}.json
+error=""
+if new=$(curl -fs --max-time 10 "https://api.frankfurter.dev/v1/$(date -d '10 days ago' +%F)..?$query") \
+  && jq -e '.rates | length > 0' <<<"$new" >/dev/null 2>&1; then
+  mkdir -p "${kept%/*}"
+  printf '%s\n' "$new" >"$kept.new" && mv "$kept.new" "$kept"
+else
+  error="No answer from frankfurter.dev"
+fi
+if [[ ! -s $kept ]]; then
+  jq -nc --arg error "$error" '{rates: [], error: $error}'
+  exit 0
+fi
+
+jq -c --arg error "$error" --argjson settings "$settings" '(.rates | to_entries | sort_by(.key)) as $days
+  | $days[-1] as $last | ($days[-2] // $last).value as $before
+  | {base, day: ($last.key | strptime("%Y-%m-%d") | strftime("%-d %b")), error: $error,
+     rates: [$settings.codes[] | $last.value[.] as $rate | select($rate)
+       | {code: ., rate: $rate, change: (100 * ($rate / ($before[.] // $rate) - 1))}]}' "$kept"
+```
+
+`my-rates/Widget.qml`
+
+```qml
+import QtQuick
+import qs.components
+
+AppletWidget {
+  id: root
+  // null until the first answer; empty when there has never been one
+  readonly property var first: backendData && backendData.rates.length > 0 ? backendData.rates[0] : null
+
+  implicitWidth: row.implicitWidth
+  implicitHeight: row.implicitHeight
+
+  Row {
+    id: row
+    spacing: root.theme.bar.iconGap
+
+    Icon {
+      anchors.verticalCenter: parent.verticalCenter
+      path: "M12 4 A8 8 0 1 0 12 20 A8 8 0 1 0 12 4 M9 10 H15 M9 14 H15"
+      color: root.backendData && root.backendData.error ? root.theme.color.warning : root.theme.color.fg
+    }
+
+    Label {
+      anchors.verticalCenter: parent.verticalCenter
+      text: root.first ? root.first.rate.toFixed(root.first.rate < 0.1 ? 4 : root.first.rate < 100 ? 2 : 0) : "–"
+      font.family: root.theme.font.display
+      font.weight: root.theme.font.displayWeight
+    }
+  }
+}
+```
+
+`my-rates/Panel.qml`
+
+```qml
+pragma ComponentBehavior: Bound
+import QtQuick
+import Quickshell
+import qs.components
+
+AppletPanel {
+  id: root
+
+  readonly property var rates: backendData ? backendData.rates : []
+  readonly property string problem: backendData ? backendData.error : ""
+  // where the theme puts a big number's label: at its right (stacked), or above it
+  readonly property bool stacked: theme.layout.headline === "stacked"
+
+  function amount(rate) { return rate.toFixed(rate < 0.1 ? 4 : rate < 100 ? 2 : 0) }
+  function signed(change) { return (change > 0 ? "+" : "") + change.toFixed(1) + "%" }
+
+  title: "Rates"
+  kanji: "両"
+  switchVisible: false
+  externalLabel: "About the rates"
+  onExternalClicked: Quickshell.execDetached(["xdg-open", "https://frankfurter.dev"])
+
+  headerContent: Label {
+    text: root.rates.length > 0 ? root.backendData.day : ""
+    font.pixelSize: root.theme.applet.metaSize
+    color: root.theme.color.fgSubtle
+  }
+
+  PanelNote {
+    text: root.backendData ? "" : "Asking for the rates…"
+  }
+
+  PanelSection {
+    visible: root.rates.length > 0
+    label: root.rates.length > 0 ? "1 " + root.backendData.base + " in " + root.rates[0].code : ""
+    labelInHeadline: true
+
+    Item {
+      width: parent.width
+      implicitHeight: big.implicitHeight
+
+      ValueText {
+        id: big
+        text: root.rates.length > 0 ? root.amount(root.rates[0].rate) : ""
+        weight: root.stacked ? root.theme.font.displayBoldWeight : root.theme.font.displayWeight
+      }
+
+      Label {
+        visible: root.stacked
+        anchors.right: parent.right
+        anchors.baseline: big.baseline
+        text: root.rates.length > 0 ? "1 " + root.backendData.base + " in " + root.rates[0].code : ""
+        font.pixelSize: root.theme.applet.secondarySize
+        color: root.theme.color.off
+      }
+    }
+  }
+
+  PanelSection {
+    visible: root.rates.length > 1
+    divider: true
+
+    Repeater {
+      model: root.rates.slice(1)
+
+      PanelItem {
+        id: item
+        required property var modelData
+        text: modelData.code
+        clickable: false
+
+        // the columns: each of one width, its text against the right edge
+        Repeater {
+          model: [root.amount(item.modelData.rate), root.signed(item.modelData.change)]
+
+          Label {
+            required property string modelData
+            width: 2 * root.theme.applet.columnWidth
+            horizontalAlignment: Text.AlignRight
+            text: modelData
+            font.pixelSize: root.theme.applet.metaSize
+            color: root.theme.color.off
+          }
+        }
+      }
+    }
+  }
+
+  // old numbers stay, and this says they are old
+  PanelSection {
+    visible: root.problem !== ""
+    divider: root.rates.length > 0
+
+    PanelNote {
+      error: true
+      text: root.problem + (root.rates.length > 0 ? ": these are from " + root.backendData.day : "")
+    }
+  }
+}
+```
+
 An action that deletes, ends or sends something asks first: a second click on a button that turns
 into "Sure?" (`variant: "destructive"`) is enough.
 
@@ -565,16 +809,40 @@ The applet follows the person's theme, whatever it is, if it takes everything fr
 
 - **No color, font or size of its own.** `root.theme.color.fg`, `root.theme.applet.metaSize`,
   `root.theme.space.sm`. The names are in `../themes/nagi-shizuka/theme.json`.
-- All text is a `Label`, all icons an `Icon` (a name of `../shell/icons/icons.json`).
+- All text is a `Label`, all icons an `Icon` (a `name` of `../shell/icons/icons.json`, or a `path`).
 - On the bar: the icon, then the number, `bar.iconGap` apart. Short: the bar doesn't cut it.
 - `color.active` is for what is chosen, on, unread or today. `color.danger` is for what deletes,
   ends or failed; `color.warning` for what needs attention. Don't make one stand for the other.
 - In a panel, use the parts of "Draft and preview" and nothing between them: they bring the gaps.
   They follow the theme's arrangement (`layout.headline`, `meter`, `divider`, `focus`) by themselves.
 - The kanji is decoration. Leave it out when none fits.
-- Look at it in a theme of each kind: `--theme nagi-shizuka --theme nagi-akane-light`.
+- Look at it in a theme of each kind: `nagi applet check my-system --theme nagi-shizuka --theme nagi-akane-light`.
 
 ## Check
+
+Before it goes on the bar, and after each change:
+
+```sh
+nagi applet check my-system                                  # an id, or a folder
+nagi applet check my-system --settings '{"batteryFactor": 1}'   # as if its bar.json entry said so
+nagi applet check my-system --data now.json --out look.png   # this data, and the backend doesn't run
+```
+
+It reads the manifest, runs `backend.sh` once (20 s at most; of a `stream`, until the first line) and
+loads the real `Widget.qml` and `Panel.qml` with no screen: first without data, as every applet
+starts, then with the backend's. Each error or warning comes with its file and line, and a PNG shows
+the bar and the panel in both states. It ends with 1 when there is an error.
+
+- **It runs the applet's code**, so read one somebody else made first. It clicks on nothing: try the
+  buttons on the bar.
+- It installs nothing, changes no config, doesn't touch the shell in use, and ends what it started.
+- The backend runs as it would on the bar: with your files, and with the network. The QML gets an empty
+  home and no session: battery, Bluetooth, network and audio have nothing to show there.
+- With no screen there are no effects: a big number's gradient and the glows are drawn plain, and a
+  `MultiEffect` of your own not at all.
+- Without `--settings`, it takes the applet's entry of `bar.json`, if there is one.
+
+Once it is on the bar:
 
 ```sh
 nagi applet list               # your applet: "loaded"
@@ -588,14 +856,14 @@ In the log, look for "applet my-system:" and "panel my-system:", and for the QML
 | `nagi applet list` says | Why | Do |
 |---|---|---|
 | `loaded` | it is fine, unless its widget sets `hidden` | |
-| `error` | `Widget.qml` didn't load, or `manifest.json` isn't valid JSON | the log has the file and the line |
+| `error` | `Widget.qml` didn't load, or `manifest.json` isn't valid JSON | `nagi applet check <id>` has the file and the line |
 | `requires` | a command of `requires` isn't installed; the detail says which | install it, then save `manifest.json` again |
-| `backend-dead` | a `poll` failed 3 times in a row, or a `stream` ended more than 3 times in a minute | run `bash backend.sh` by hand; it comes back when the backend answers |
+| `backend-dead` | a `poll` failed 3 times in a row, or a `stream` ended more than 3 times in a minute | `nagi applet check <id>`; it comes back when the backend answers |
 | `missing` | the bar names it, but it has no `manifest.json` | the folder's name, or `nagi applet disable <id>` |
 | `disabled` | it isn't on the bar | `nagi applet enable <id> right` |
 
 An applet that fails hides only itself: the rest of the bar stays. A `Panel.qml` that fails closes
-at once, and the applet still says `loaded`: the reason is in the log.
+at once, and the applet still says `loaded`: `nagi applet check` and the log have the reason.
 
 ## Undo
 
@@ -610,20 +878,20 @@ at once, and the applet still says `loaded`: the reason is in the log.
 | You see | Why |
 |---|---|
 | Nothing on the bar | not enabled; or behind the `‹` (`nagi applet collapsible <id> off`); else `nagi applet list` |
-| `–` and never a value | the backend prints nothing, or no valid JSON: the log says "invalid JSON from backend" |
-| The widget is there but takes no room, or is over its neighbor | no `implicitWidth` / `implicitHeight` |
-| "Cannot override FINAL property" in the log | a property of yours has the name of one every item has (`left`, `top`, `data`, `state`…): call it something else |
+| "Cannot override FINAL property" | a property of yours has the name of one every item has (`left`, `top`, `data`, `state`…): call it something else |
 | "Cannot read property … of null" | `backendData` is null until the first answer: test it first |
 | "File name case mismatch" in the log | a `.qml` added to an applet already on the bar: `nagi shell restart` |
 | "… is not a type" | a `.qml` of your own without `import "." as Own` |
 | A change in `js/` does nothing | see "How an applet works": `nagi shell restart` |
 | A click on the applet doesn't open its panel | a `MouseArea` of the widget takes it |
 | The colors are wrong in a light theme | a color written by hand |
-| The backend works in a terminal, not on the bar | another `PATH`; or it asks something: it has no terminal |
+| The backend works in a terminal and in the check, not on the bar | another `PATH`; or it asks something: it has no terminal |
 
 ## Limits today
 
-- The preview doesn't run or check the applet: it draws the draft.
+- The preview draws the draft, not the applet; the check loads the applet, but clicks on nothing.
+- The manifest's `icon`, which Settings shows, is a name of Nagi's: a drawing of your own goes only in
+  the applet's `Icon`s.
 - An applet has no settings page. Its options are in its entry of `bar.json` (`nagi bar edit`).
 - One panel is open at a time, and it has one width.
 - It can't open a dialog of Nagi's or add a page, a shortcut or an IPC command.

@@ -1,6 +1,7 @@
 // The applets of kit/applets.md on a nested bar (task 65a): "In 5 minutes" and each recipe, as the
 // guide has them, load and do what they say; an edited backend.sh reloads a `poll` and a `stream`
-// applet, with no old process left, and runs in the applet's folder. Everything goes in the nested
+// applet, with no old process left, and runs in the applet's folder; so does an option changed in bar.json
+// (66a). The network is the fake system's. Everything goes in the nested
 // session's test config and data folders, never ~/.config. Opt-in: `dev/bin/nagi-dev nested start
 // --fake-system`, then `NAGI_TEST_NESTED=1 node --test tests/nested/kit-applets.test.mjs`.
 import "../env-guard.mjs"
@@ -39,6 +40,17 @@ function write(id, files) {
   for (const [name, text] of Object.entries(files)) writeFileSync(join(applets, id, name), text)
 }
 
+// the fake curl's answer for the rates recipe
+const state_ = join(nestedDir, "fake-system/state.json")
+function rates(base, codes, days) {
+  const since = new Date(Date.now() - 10 * 864e5), day = [since.getFullYear(), since.getMonth() + 1, since.getDate()].map(n => String(n).padStart(2, "0")).join("-")
+  const url = `https://api.frankfurter.dev/v1/${day}..?base=${base}&symbols=${codes.join(",")}`
+  const st = JSON.parse(readFileSync(state_, "utf8"))
+  st.web = { ...st.web, [url]: { body: JSON.stringify({ base, rates: days }) } }
+  writeFileSync(state_, JSON.stringify(st))
+}
+const EUR = { "2026-12-30": { USD: 1.0597, GBP: 0.8345, JPY: 172.23, BRL: 6.0104 }, "2026-12-31": { USD: 1.0585, GBP: 0.833, JPY: 172.11, BRL: 6.0522 } }
+
 const ids = [...Object.keys(recipes), "my-load", "my-probe"]
 let saved = false
 before(async () => {
@@ -73,6 +85,7 @@ test("In 5 minutes, pasted: on the bar with its value, and off it again", option
 })
 
 test("the recipes load, with their panels, and nothing is said in the log", options, async () => {
+  rates("EUR", ["USD", "GBP", "JPY", "BRL"], EUR)
   const from = log().length
   for (const [id, files] of Object.entries(recipes)) {
     ok(nagi("applet", "new", id))
@@ -82,7 +95,7 @@ test("the recipes load, with their panels, and nothing is said in the log", opti
     await until(id + " loaded", () => state(id)?.status === "loaded")
   }
   await sleep(1500)
-  for (const id of ["my-system", "my-todo"]) {
+  for (const id of ["my-system", "my-todo", "my-rates"]) {
     ok(nagi("panel", "open", id))
     await sleep(900)
     ok(nagi("panel", "close", id))
@@ -151,6 +164,60 @@ for (const [mode, more] of [["poll", { interval: 3600 }], ["stream", {}]])
     await until("the edited backend's answer", () => said("second"))
     await until("the old process to end", () => !running("my-probe").some(p => old.includes(p)))
     assert.equal(running("my-probe").length, mode === "stream" ? 1 : 0)
+    ok(nagi("applet", "disable", "my-probe"))
+    await until("no process after disable", () => running("my-probe").length === 0)
+    assert.deepEqual(complaints(from, "my-probe"), [])
+    rmSync(join(applets, "my-probe"), { recursive: true })
+  })
+
+// the applet's entry in the nested bar.json becomes `entry`
+function setEntry(id, entry) {
+  const b = JSON.parse(readFileSync(bar, "utf8"))
+  b.right = b.right.map(e => (e.id || e) === id ? { id, ...entry } : e)
+  writeFileSync(bar, JSON.stringify(b, null, 2))
+}
+
+test("the rates recipe: another currency in bar.json is asked for at once", options, async () => {
+  const calls = () => readFileSync(join(nestedDir, "fake-system/calls.log"), "utf8")
+  const from = log().length
+  rates("BRL", ["EUR"], { "2026-12-30": { EUR: 0.1664 }, "2026-12-31": { EUR: 0.1652 } })
+  setEntry("my-rates", { base: "BRL", codes: ["EUR"] })
+  await until("the new question", () => calls().includes("base=BRL&symbols=EUR"))
+  const kept = join(nestedDir, "xdg/cache/nagi-rates-BRLEUR.json")
+  await until("the answer kept", () => existsSync(kept))
+  ok(nagi("panel", "open", "my-rates"))
+  await sleep(900)
+  ok(nagi("panel", "close", "my-rates"))
+  assert.deepEqual(complaints(from, "my-rates"), [])
+})
+
+// says in the log the settings its backend was given
+const told = mode => ({ ...probe(mode, mode === "poll" ? { interval: 3600 } : {}), "backend.sh":
+  'printf \'{"say": %s, "pwd": "%s"}\\n\' "$(jq -c .text <<<"$NAGI_APPLET_SETTINGS" | jq -R .)" "$PWD"\n' + (mode === "stream" ? "while :; do sleep 1; done\n" : "") })
+for (const mode of ["poll", "stream"])
+  test(`${mode}: an option changed in bar.json runs the backend with it, with no old process left`, options, async () => {
+    const from = log().length
+    const said = text => log().slice(from).includes("probe: " + JSON.stringify(text) + " in ")
+    const files = told(mode), m = JSON.parse(files["manifest.json"])
+    write("my-probe", { ...files, "manifest.json": JSON.stringify({ ...m, settings: { text: "the manifest's" } }) })
+    ok(nagi("applet", "enable", "my-probe", "right"))
+    await until("the manifest's", () => said("the manifest's"))
+    for (const text of ['one "quoted" \\ $HOME', "ação é 凪"]) {
+      const old = running("my-probe")
+      assert.equal(old.length, mode === "stream" ? 1 : 0)
+      setEntry("my-probe", { text })
+      await until(text, () => said(text))
+      await until("the old process to end", () => !running("my-probe").some(p => old.includes(p)))
+      assert.equal(running("my-probe").length, mode === "stream" ? 1 : 0)
+    }
+    // a run under way ends too
+    if (mode === "poll") {
+      write("my-probe", { "backend.sh": "sleep 30\n" })
+      await until("a slow run", () => running("my-probe").length === 1)
+      const old = running("my-probe")
+      setEntry("my-probe", { text: "after" })
+      await until("the slow run to end", () => !running("my-probe").some(p => old.includes(p)))
+    }
     ok(nagi("applet", "disable", "my-probe"))
     await until("no process after disable", () => running("my-probe").length === 0)
     assert.deepEqual(complaints(from, "my-probe"), [])

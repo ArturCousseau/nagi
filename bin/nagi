@@ -11,6 +11,13 @@
 #                                                 one HTML file that draws an applet from a description of it
 #                                                 (kit/applets.md), before its code: the bar and the panel, in the
 #                                                 theme in use or the ones asked for; nothing is made or changed
+#   nagi applet check <id|folder> [--settings <json>] [--data <file.json>] [--theme <id>]… [--out <file.png>]
+#                                                 is it fit for the bar: the manifest, the backend run once, the
+#                                                 widget and the panel loaded apart from the shell in use, without
+#                                                 data and with it. Each problem with its file and line, and a PNG;
+#                                                 exit 1 with an error. It runs the applet's code, and clicks on
+#                                                 nothing. --settings: as its bar.json entry (default: that entry);
+#                                                 --data: this JSON, and the backend doesn't run
 #   nagi bar edit                                 open bar.json in $EDITOR
 #   nagi docker list|start <name>|stop <name> [--json]   containers; logs <name>: in a terminal
 #   nagi tailscale status|up|down [--json]        exit-node <host|none> · ssh <host> · copy-ip
@@ -298,7 +305,10 @@
 #   nagi kit                                      the kit for making your own themes and applets, by hand or with
 #                                                 an agent: where it is and a line to paste into one
 #   nagi kit setup                                write ~/.config/nagi/AGENTS.md (and CLAUDE.md), which
-#                                                 point an agent at the kit; asks first, keeps what is there
+#                                                 point an agent at the kit; asks first, keeps what is there. An
+#                                                 AGENTS.md as an older Nagi wrote it, with no edit: shows the new
+#                                                 one and asks whether to replace it
+#   nagi kit setup --show                         only print the AGENTS.md it writes
 #   nagi kit preview [on|off|ask]                 whether an agent shows previews before making a theme or an applet
 #   nagi theme accent list|get [--json] | set <id> [--json]
 #                                                 the accent colors the theme in use offers (none: it has
@@ -4401,8 +4411,31 @@ kit_preview_set() {
   mv -- "$tmp" "$to"
 }
 
-# the two files `nagi kit setup` writes
+# the two files `nagi kit setup` writes. kit_agents_text [<version> <Nagi's folder>]: the AGENTS.md it
+# writes today, or the one of a version that wrote another (1.0: themes only). A change to the text
+# keeps the old one here, in KIT_TEXTS too, so that a file nobody edited is still known
+KIT_TEXTS=(today 1.0)
 kit_agents_text() {
+  local NAGI_PATH=${2:-$NAGI_PATH}
+  if [[ ${1:-today} == 1.0 ]]; then
+    cat <<TEXT
+# Nagi: instructions for agents
+
+This folder is the user's Nagi configuration. To change how Nagi looks, read
+$NAGI_PATH/kit/AGENTS.md first and follow it.
+If that path is gone, Nagi has moved: \`nagi kit\` prints the current one.
+
+## Never
+
+- Never edit Nagi's own files ($NAGI_PATH): a theme goes in $CONFIG_DIR/themes/.
+- Never run sudo or a package manager: give the user the command.
+- Never lock the screen, log out, restart, shut down or change monitors, Wi-Fi,
+  Bluetooth or audio.
+- Never ask for, type or store a password.
+- Never delete the user's files. Back up a file before you change it.
+TEXT
+    return
+  fi
   cat <<TEXT
 # Nagi: instructions for agents
 
@@ -4424,11 +4457,53 @@ If that path is gone, Nagi has moved: \`nagi kit\` prints the current one.
 TEXT
 }
 
+# kit_written <file>: is it, byte for byte, a text Nagi wrote, for any folder Nagi was in?
+kit_written() {
+  local at version
+  [[ -f $1 && -r $1 ]] || return 1
+  at=$(sed -n 's|^\(/.*\)/kit/AGENTS\.md first and follow it\.$|\1|p' "$1" 2>/dev/null | head -n 1)
+  [[ -n $at ]] || return 1
+  for version in "${KIT_TEXTS[@]}"; do
+    kit_agents_text "$version" "$at" | cmp -s - "$1" && return 0
+  done
+  return 1
+}
+
+# kit_update <file>: the text of today in the place of one nobody edited, after asking
+kit_update() {
+  local f=$1 to tmp status=0
+  echo "To replace (this one is as Nagi wrote it, and the text has changed):"
+  echo
+  echo "── $f"
+  kit_agents_text
+  echo
+  . "$NAGI_PATH/bin/nagi-ui.sh"
+  ui_confirm "Replace?" Replace || status=$?
+  if ((status)); then
+    ((status != UI_CANCELLED)) || echo "Nothing was done."
+    return "$status"
+  fi
+  # edited while the question was open: the person's now
+  kit_written "$f" || die "kit setup: $f has changed: kept as it is"
+  # through a link (a config kept in a dotfiles repo stays a link)
+  to=$(realpath -- "$f")
+  tmp=$(mktemp "${to%/*}/.AGENTS.XXXXXX") || die "kit setup: can't write in ${to%/*}"
+  if ! kit_agents_text >"$tmp" || ! chmod --reference="$to" "$tmp" || ! mv -- "$tmp" "$to"; then
+    rm -f -- "$tmp"
+    die "kit setup: can't write $f"
+  fi
+  echo "Replaced $f"
+}
+
 kit_setup() {
   local agents=$CONFIG_DIR/AGENTS.md claude=$CONFIG_DIR/CLAUDE.md status=0 f
   local -a make=()
   for f in "$agents" "$claude"; do
-    if [[ -e $f || -L $f ]]; then echo "Kept as it is: $f"; else make+=("$f"); fi
+    if [[ ! -e $f && ! -L $f ]]; then make+=("$f")
+    elif [[ $f != "$agents" ]] || kit_agents_text | cmp -s - "$f"; then echo "Kept as it is: $f"
+    elif kit_written "$f"; then kit_update "$f" || return
+    else echo "Kept as it is: $f (it isn't Nagi's text. Today's: nagi kit setup --show)"
+    fi
   done
   ((${#make[@]})) || return 0
   echo "To create:"
@@ -4456,7 +4531,7 @@ kit_setup() {
 }
 
 cmd_kit() {
-  local usage_line="usage: nagi kit [setup] | preview [on|off|ask]" kit=$NAGI_PATH/kit
+  local usage_line="usage: nagi kit [setup [--show]] | preview [on|off|ask]" kit=$NAGI_PATH/kit
   case ${1:-} in
     '')
       [[ -f $kit/AGENTS.md ]] || die "kit: no $kit"
@@ -4477,8 +4552,11 @@ So that an agent started in $CONFIG_DIR finds it by itself: nagi kit setup
 TEXT
       ;;
     setup)
-      (($# == 1)) || die "$usage_line"
-      kit_setup ;;
+      case $#:${2:-} in
+        1:) kit_setup ;;
+        2:--show) kit_agents_text ;;
+        *) die "$usage_line" ;;
+      esac ;;
     preview)
       need jq
       case $#:${2:-} in
@@ -4536,6 +4614,10 @@ main() {
           shift 2
           need node
           exec env NAGI_PATH="$NAGI_PATH" NAGI_CONFIG_DIR="$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-applet-preview.mjs" "$@" ;;
+        check)
+          shift 2
+          need node
+          exec env NAGI_PATH="$NAGI_PATH" NAGI_CONFIG_DIR="$CONFIG_DIR" node "$NAGI_PATH/bin/nagi-applet-check.mjs" "$@" ;;
         *) usage; exit 1 ;;
       esac
       ;;

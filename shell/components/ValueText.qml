@@ -20,7 +20,8 @@ Item {
   property real letterSpacing: 0
   property color topColor: Theme.color.valueTop
   property color bottomColor: Theme.color.valueBottom
-  readonly property bool graded: !Qt.colorEqual(topColor, bottomColor)
+  // drawn by software (`nagi applet check`, with no screen), there are no effects: the top color alone
+  readonly property bool graded: !Qt.colorEqual(topColor, bottomColor) && GraphicsInfo.api !== GraphicsInfo.Software
 
   implicitWidth: label.width
   implicitHeight: label.implicitHeight
