@@ -239,6 +239,8 @@ Item {
   // ------------------------------------------------------------ backend
 
   readonly property string backendPath: dir + "/backend.sh"
+  // the merged settings, as JSON. A change in bar.json makes a new slot, so a new backend with them
+  readonly property var backendEnv: ({ NAGI_APPLET_SETTINGS: JSON.stringify(slot.settings) })
 
   function accept(text) {
     const line = text.trim()
@@ -278,6 +280,7 @@ Item {
     id: pollProc
     command: ["bash", slot.backendPath]
     workingDirectory: slot.dir
+    environment: slot.backendEnv
     stdout: StdioCollector { id: pollOut }
     onExited: code => {
       if (slot.pollAgain) {
@@ -304,6 +307,7 @@ Item {
     id: streamProc
     command: ["bash", slot.backendPath]
     workingDirectory: slot.dir
+    environment: slot.backendEnv
     stdout: SplitParser { onRead: line => slot.accept(line) }
     onExited: code => {
       if (slot.status === "error" || slot.status === "missing") return
@@ -335,6 +339,7 @@ Item {
     if (hasPanel) Panels.register(appletId, owner, screenName, false)
     pollTimer.stop()
     restartTimer.stop()
+    if (pollProc.running) pollProc.signal(15)
     if (streamProc.running) streamProc.signal(15)
   }
 }
