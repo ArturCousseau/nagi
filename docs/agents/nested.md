@@ -44,6 +44,9 @@ systemd user manager are the real ones.
   `shots.sh` starts a PipeWire of its own (one null sink, "Test Speakers") and restarts the shell
   with `PIPEWIRE_REMOTE` on it (`nested shell-restart` accepts that variable). Before 44e two runs
   differed in the bar's volume text and an OSD popping up whenever the real volume moved.
+- **Quickshell doesn't reconnect to PipeWire with `PIPEWIRE_REMOTE` set** (issue #9), and nested sets it: after the
+  test PipeWire ends, the volume stays hidden until a shell restart. Not so in the real session. To test the way back,
+  `nested shell-restart PIPEWIRE_REMOTE=` (empty; `PIPEWIRE_RUNTIME_DIR` still points at the test one: check it first).
 - `shots.sh` refuses when the nested session shows two bars (44e: a `nested start` right before leaves its shell starting after the script's restart, and a `shell-restart` from another checkout's `nagi-dev` leaves this one's shell running: two shells in every shot). Wait ~15 s after `nested start`; compare against another checkout in a fresh nested of its own.
 - `tests/visual/compare.sh --switch <dir>` (44e): a run started in Shizuka against one started in
   Akane that switches live (`nagi theme set`, twice, with a toast and an OSD open) back to Shizuka.
