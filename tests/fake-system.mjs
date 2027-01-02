@@ -1222,6 +1222,8 @@ function curl() {
   if (args.includes("-fsSI")) process.exit(st.noNetwork ? 6 : 0)
   const page = (st.web || {})[url]
   if (!page) die("curl: (6) Could not resolve host", 6)
+  // no -o: the body alone, as curl does (kit/applets.md's rates)
+  if (!args.includes("-o")) return void process.stdout.write(page.body || "")
   fs.writeFileSync(args[args.indexOf("-o") + 1], page.base64 ? Buffer.from(page.base64, "base64") : page.body || "")
   process.stdout.write(page.to || url)
 }

@@ -55,7 +55,7 @@ const FIELDS = ["collapsible", "description", "icon", "id", "mode", "name", "req
 
 test("the recipes' manifests are valid, and each has the files its mode asks for", () => {
   const all = { ...recipes, ...quick }
-  assert.deepEqual(Object.keys(all).sort(), ["my-emoji", "my-load", "my-system", "my-todo"])
+  assert.deepEqual(Object.keys(all).sort(), ["my-emoji", "my-load", "my-rates", "my-system", "my-todo"])
   for (const [id, files] of Object.entries(all)) {
     const m = JSON.parse(files["manifest.json"])
     assert.deepEqual(Object.keys(m).filter(k => k !== "interval").sort(), FIELDS, id)
@@ -107,6 +107,54 @@ test("the recipes' backends answer by themselves", t => {
   assert.equal(s.sh("bash toggle.sh '1d;2'", todo).status, 2)
   writeFileSync(list, '[ ] "quotes" \\ and <b>\nnot an item\n[x] b\n')
   assert.deepEqual(run()[0].items, [{ line: 1, text: '"quotes" \\ and <b>', done: false }, { line: 3, text: "b", done: true }])
+})
+
+test("the rates recipe: its options, the last answer kept, and why it is old; the network is a fake curl", t => {
+  const s = setup(t)
+  const dir = join(s.dir, "my-rates"), bin = join(s.dir, "bin"), asked = join(s.dir, "asked"), answer = join(s.dir, "answer")
+  mkdirSync(dir); mkdirSync(bin)
+  for (const [name, text] of Object.entries(recipes["my-rates"])) writeFileSync(join(dir, name), text)
+  writeFileSync(join(bin, "curl"), `#!/bin/sh\necho "$@" >>"${asked}"\ncat "${answer}"\n`, { mode: 0o755 })
+  s.env.PATH = bin + ":" + process.env.PATH
+  const run = settings => {
+    if (settings) s.env.NAGI_APPLET_SETTINGS = typeof settings === "string" ? settings : JSON.stringify(settings)
+    else delete s.env.NAGI_APPLET_SETTINGS
+    const r = s.sh("bash backend.sh", dir)
+    assert.equal(r.status, 0, r.stderr)
+    assert.equal(r.stdout.trim().split("\n").length, 1)
+    return JSON.parse(r.stdout)
+  }
+  // never an answer yet
+  assert.deepEqual(run(), { rates: [], error: "No answer from frankfurter.dev" })
+  writeFileSync(answer, JSON.stringify({ base: "EUR", rates: { "2026-12-31": { USD: 1.1, BRL: 6 }, "2026-12-30": { USD: 1, BRL: 6 } } }))
+  const now = run()
+  assert.equal(now.day, "31 Dec"); assert.equal(now.error, "")
+  assert.deepEqual(now.rates.map(r => [r.code, r.rate, Math.round(r.change * 10) / 10]), [["USD", 1.1, 10], ["BRL", 6, 0]])
+  assert.match(readFileSync(asked, "utf8"), /--max-time 10 https:\/\/api\.frankfurter\.dev\/v1\/\d{4}-\d\d-\d\d\.\.\?base=EUR&symbols=USD,GBP,JPY,BRL\n$/)
+  // gone, or not what was asked for: the one kept
+  for (const text of ["", "<html>", '{"message":"not found"}']) {
+    writeFileSync(answer, text)
+    assert.deepEqual(run(), { ...now, error: "No answer from frankfurter.dev" })
+  }
+  // another choice is another answer
+  assert.deepEqual(run({ base: "BRL", codes: ["EUR"] }), { rates: [], error: "No answer from frankfurter.dev" })
+  assert.match(readFileSync(asked, "utf8"), /base=BRL&symbols=EUR\n$/)
+  const calls = readFileSync(asked, "utf8")
+  for (const bad of [{ base: "EUR&x=1", codes: ["USD"] }, { base: "EUR", codes: [] }, { base: "EUR" }, { base: "eur", codes: ["USD"] }, { base: "EUR", codes: ['"; rm'] }, "nope"])
+    assert.match(run(bad).error, /^base and codes take/)
+  assert.equal(readFileSync(asked, "utf8"), calls, "a wrong option goes nowhere")
+})
+
+test("a backend by hand: the guide's way to read the options without the variable", t => {
+  const s = setup(t)
+  s.env.PATH = process.env.PATH
+  const text = guide.match(/```sh\n(settings=\$\{NAGI_APPLET_SETTINGS[\s\S]*?)```/)[1] + 'echo "$city"'
+  writeFileSync(join(s.dir, "manifest.json"), '{"settings": {"city": "Évora"}}')
+  assert.equal(s.sh(text).stdout, "Évora\n")
+  s.env.NAGI_APPLET_SETTINGS = JSON.stringify({ city: 'São "João"' })
+  assert.equal(s.sh(text).stdout, 'São "João"\n')
+  s.env.NAGI_APPLET_SETTINGS = "{}"
+  assert.equal(s.sh(text).stdout, "Lisbon\n")
 })
 
 test("In 5 minutes: pasted, it makes an applet and puts it on the bar; the way back takes both away", t => {

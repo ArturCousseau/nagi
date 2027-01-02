@@ -29,7 +29,8 @@ Paths are in this folder unless they start with `../` or `~`.
 | a theme is wrong or didn't change; undo | `themes.md`: "Check", "Common mistakes", "Undo" |
 | a value not in the guide | the base's file, `../themes/<base>/theme.json` |
 | something new on the bar, a panel | `applets.md`: "How an applet works", "Draft and preview", "Recipes" |
-| where an applet's data comes from, secrets | `applets.md`: "none, poll or stream" |
+| an icon that Nagi doesn't have, a big number, columns | `applets.md`: "Draft and preview", "The last answer kept" |
+| where an applet's data comes from, the person's options, secrets | `applets.md`: "none, poll or stream" |
 | an applet's colors and parts | `applets.md`: "Looks" |
 | an applet is gone, empty or stuck; undo | `applets.md`: "Check", "Common mistakes", "Undo" |
 | a manifest field, the contract | `../applets/README.md` |
@@ -77,12 +78,16 @@ change, draft and show again. Don't install a theme or write an applet's code to
 1. After the choice: `nagi applet new <id>`. It refuses an id that exists: take another, or ask.
 2. Write the manifest, `Widget.qml`, `Panel.qml` and `backend.sh` to match the draft, starting
    from the nearest recipe. Delete the template's files you don't need.
-3. Run `bash backend.sh` by itself, from its folder (a `stream`: under `timeout 5`), and check the JSON.
-4. Say you are about to change the bar and **wait for an ok**, also with previews `off`. Then
+3. `nagi applet check <id> --theme <id> --theme <id>` (the theme in use and one of the other kind, light
+   or dark): no errors. Fix each warning, or say why it stays. **Look at the PNG it draws**: the bar and the
+   panel, without data and with it, against the draft chosen. It runs the applet's code.
+4. Anything to be seen that isn't as chosen (a text, a button, the arrangement): **show it again and
+   wait for an ok before going on**. Don't leave it to be told at the end.
+5. Say you are about to change the bar and **wait for an ok**, also with previews `off`. Then
    `nagi applet enable <id> <left|center|right>`.
-5. `nagi applet list` says `loaded`, and `timeout 2 nagi shell log` has no warning about it. That
+6. `nagi applet list` says `loaded`, and `timeout 2 nagi shell log` has no warning about it. That
    command follows the log and never ends by itself: always give it a `timeout` (exit code 124 is expected).
-6. Say what you made, where it is and how to undo it.
+7. Say what you made, where it is and how to undo it.
 
 ## Never
 
