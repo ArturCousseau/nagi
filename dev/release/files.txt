@@ -19,6 +19,7 @@ packages-dev.txt
 # bin/ is in the PATH of whoever installs Nagi: each by name
 bin/nagi
 bin/nagi-app-mode.mjs
+bin/nagi-applet-preview.mjs
 bin/nagi-apps-lib.mjs
 bin/nagi-apps.mjs
 bin/nagi-binds.lua
@@ -35,6 +36,7 @@ bin/nagi-logind
 bin/nagi-look.mjs
 bin/nagi-monitor.mjs
 bin/nagi-packages
+bin/nagi-preview-lib.mjs
 bin/nagi-settings.mjs
 bin/nagi-setup-lib.mjs
 bin/nagi-shortcuts.mjs
@@ -68,8 +70,9 @@ branding/README.md
 default/wallpapers/README.md
 extras/README.md
 
-# the kit: how a person or an agent makes a theme (`nagi kit`)
+# the kit: how a person or an agent makes a theme or an applet (`nagi kit`)
 kit/AGENTS.md
+kit/applets.md
 kit/themes.md
 
 # the brand

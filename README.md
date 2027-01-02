@@ -85,7 +85,7 @@ system back, choose a snapshot in Limine's menu.
 
 Change it in Settings > Appearance, or with `nagi theme set <id>`. The light and the dark one can take turns at two times
 of the day: turn it on there, or with `nagi theme auto on`. To make your own, by hand or with an agent, see
-[kit/themes.md](kit/themes.md). The login screen keeps its own copy: after a change, run `nagi greeter install`.
+[kit/themes.md](kit/themes.md), and [kit/applets.md](kit/applets.md) for an applet on the bar. The login screen keeps its own copy: after a change, run `nagi greeter install`.
 
 ## Main keys
 

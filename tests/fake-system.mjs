@@ -898,9 +898,11 @@ function snapper() {
   die("fake snapper: not faked: " + args.join(" "), 2)
 }
 
-// df -B1 --output=avail <path>: state.df, bytes by "boot" / "root"
+// df -B1 --output=avail <path>: state.df, bytes by "boot" / "root"; --output=used,avail (the kit's
+// system recipe): state.df.used too
 function df() {
   const free = st.df || {}
+  if (args.includes("--output=used,avail")) return out("         Used        Avail\n" + (free.used ?? 260e9) + " " + (free.root ?? 212e9))
   const boot = args[args.length - 1].endsWith("/boot")
   out("      Avail\n" + (boot ? free.boot ?? 3e9 : free.root ?? 200e9))
 }

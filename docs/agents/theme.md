@@ -1,17 +1,24 @@
-**Read when** the task touches the kit (`kit/`, `nagi kit`), `nagi theme preview`, the icon theme or folder color (`nagi theme icons`), the apps' colors (`nagi theme apps`), the wallpaper (`nagi theme wallpaper`), `theme.json`, or those rows of the Appearance page.
+**Read when** the task touches the kit (`kit/`, `nagi kit`), `nagi theme preview`, `nagi applet preview`, the icon theme or folder color (`nagi theme icons`), the apps' colors (`nagi theme apps`), the wallpaper (`nagi theme wallpaper`), `theme.json`, or those rows of the Appearance page.
 
 # The kit and the preview (54a)
 
-- `kit/` ships in the release: `kit/AGENTS.md` (for an agent, ≤ 80 lines) and `kit/themes.md` (the one guide, for both). Hama
-  (a theme in `~/.config/nagi/themes`) and Oki (code in `shell/`, guide still to come) are its names. **A new token, arrangement
+- `kit/` ships in the release: `kit/AGENTS.md` (for an agent, ≤ 110 lines), `kit/themes.md` and `kit/applets.md` (one guide
+  each, for both). Hama (a theme in `~/.config/nagi/themes`, an applet in `~/.config/nagi/applets`) and Oki (code in `shell/`, guide still to come) are its names. **A new token, arrangement
   value or screen a theme changes goes into `kit/themes.md` too**; `tests/kit/` checks its examples, names and commands.
 - `nagi kit` (where it is, a line for an agent) · `nagi kit setup` (`<config>/AGENTS.md` and `CLAUDE.md`, asks, never
   overwrites; nothing on install) · `nagi kit preview [on|off|ask]` (`settings.json` `kit.preview`: only guides an agent).
 - `nagi theme preview <theme|folder|file.json>… [--out f.html] [--open]` (`bin/nagi-theme-preview.mjs`): one HTML file, no
   network or script, each theme as `themes.js` resolves it with its accent. It draws in its own code, not QML: **a change to
-  how a drawn piece looks, or a new arrangement value (`LAYOUTS`), is made there too**; compare with nested shots
+  how a drawn piece looks, or a new arrangement value (`LAYOUTS`), is made there too** (the pieces it shares with the applet
+  preview, the bar, the fonts and pictures: `bin/nagi-preview-lib.mjs`); compare with nested shots
   (`tests/visual/shots.sh`). Fonts are cut to the characters used (`bin/nagi-theme-font.mjs`; CFF and variable ones whole, up
   to 4 MB). A theme's text is escaped; a font or picture that leads out of the theme's folder is not embedded.
+- `nagi applet preview <draft.json>… [--theme <id>]… [--out f.html] [--open]` (65a, `bin/nagi-applet-preview.mjs`): an applet drawn from
+  a description of it, before its code: the bar near it and its panel, at 1:1, up to 6 drawings (drafts × themes). The draft's
+  fields and rows are the tables `PIECES` and `ROWS` there; the guide's tables name the same ones (tested both ways). **A new
+  part for the panels, or a change to how one looks, goes there and into `kit/applets.md`.** Only writes the HTML.
+- The recipes of `kit/applets.md` are whole applets: `tests/kit/applets.test.mjs` takes them out of the guide and checks them,
+  `tests/nested/kit-applets.test.mjs` (opt-in) puts them on a nested bar.
 
 - 54b: the screens less seen go under "More screens" (a `<details>`). `SCREENS` ties each figure to the rows of the guide's
   table marked "preview" (tested both ways). The login screen is drawn with the theme's own values, and for a draft with a
