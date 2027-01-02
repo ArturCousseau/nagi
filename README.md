@@ -116,8 +116,9 @@ All of them: [docs/keys.md](docs/keys.md). Settings > Shortcuts changes them. Wh
 
 ## What's next
 
-First, real installations on other machines. Then the extra bar applets (Docker, Tailscale, GitHub, LocalSend, Agents,
-Removable media): they are here, unfinished and switched off.
+First, real installations on other machines. Then the extra bar applets (Docker, Tailscale, LocalSend, Agents,
+Removable media): they are here, unfinished and switched off. The first one, GitHub, is done: switch it on in Settings >
+Bar & applets (it needs `gh`, signed in).
 
 ## Developing
 

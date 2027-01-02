@@ -39,12 +39,10 @@ Extras V2 (a notes app and other apps).
 **Out of Extras V1 (48a):** the installers of packages, TUIs and web apps. The Nagi menu opens
 them, so they are shell: `nagi install | remove | update` (`system.md`, "Installers").
 
-## The extra applets (decision pending)
+## The extra applets (decided 2027-01-02, 67a)
 
-Docker, Tailscale, GitHub, LocalSend, Agents and removable media are in `applets/<id>/`
-(and `bin/nagi-extra-applets.mjs`), not in `extras/`, until that is decided: they are optional already (loaded
-only when their tool exists, `requires`), but the shell names them in `bin/nagi` (`nagi
-docker|tailscale|github|localsend|agents|media`), `default/nagi/bar.json`, `nagi doctor`
-(orphan streams) and the fake system. Moving them needs an applet lookup in `extras/<id>/applets/`
-(BarConfig, LockView, `nagi applet`) and their commands as `extras/<id>/bin/nagi-*`. Proposed
-for Extras V1.
+Docker, Tailscale, GitHub, LocalSend, Agents and removable media **stay in `applets/<id>/`**, with
+`bin/nagi-extra-applets.mjs`; they don't move to `extras/`. They are optional already (off by default,
+loaded only when their tool exists: `requires`), and the shell may name them: `bin/nagi` (`nagi
+docker|tailscale|github|localsend|agents|media`), `nagi doctor` (orphan streams), the fake system.
+GitHub is the first one done and the model for the others (`extra-applets.md`).
