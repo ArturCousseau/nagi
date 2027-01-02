@@ -579,8 +579,11 @@ The applet follows the person's theme, whatever it is, if it takes everything fr
 ```sh
 nagi applet list               # your applet: "loaded"
 nagi panel open my-system      # its panel; nagi panel close my-system
-nagi shell log                 # the shell's log; lines that begin with "applet my-system:"
+nagi shell log                 # the shell's log, followed until Ctrl+C
+timeout 2 nagi shell log       # its last lines, then it ends (exit code 124 is expected)
 ```
+
+In the log, look for "applet my-system:" and "panel my-system:", and for the QML error above them.
 
 | `nagi applet list` says | Why | Do |
 |---|---|---|

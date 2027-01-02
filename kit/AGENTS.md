@@ -80,7 +80,8 @@ change, draft and show again. Don't install a theme or write an applet's code to
 3. Run `bash backend.sh` by itself, from its folder (a `stream`: under `timeout 5`), and check the JSON.
 4. Say you are about to change the bar and **wait for an ok**, also with previews `off`. Then
    `nagi applet enable <id> <left|center|right>`.
-5. `nagi applet list` says `loaded`, and `nagi shell log` has no warning about it.
+5. `nagi applet list` says `loaded`, and `timeout 2 nagi shell log` has no warning about it. That
+   command follows the log and never ends by itself: always give it a `timeout` (exit code 124 is expected).
 6. Say what you made, where it is and how to undo it.
 
 ## Never

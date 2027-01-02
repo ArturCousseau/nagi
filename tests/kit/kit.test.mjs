@@ -137,3 +137,11 @@ test("AGENTS.md stays short and names what to read", () => {
       }
   assert.ok(named >= 15, String(named))
 })
+
+// it follows the log and never ends: an agent would be stuck
+test("the kit never has an agent run nagi shell log without a timeout", () => {
+  const all = [...agents.matchAll(/(timeout \d+ )?nagi shell log/g)]
+  assert.ok(all.length > 0)
+  for (const m of all) assert.ok(m[1], agents.slice(Math.max(0, m.index - 60), m.index + 20))
+  assert.match(applets, /^timeout \d+ nagi shell log/m)
+})
