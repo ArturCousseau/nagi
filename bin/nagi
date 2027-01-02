@@ -22,7 +22,10 @@
 #   nagi docker list|start <name>|stop <name> [--json]   containers; logs <name>: in a terminal
 #   nagi tailscale status|up|down [--json]        exit-node <host|none> · ssh <host> · copy-ip
 #   nagi tailscale connections [--json]           what `down` would cut (ss + tailscale status)
-#   nagi github status|read-all [--json]          through `gh` (its sign-in)
+#   nagi github status [--json]                   through `gh` (its sign-in): reviews asked of you, unread,
+#                                                 your pull requests, the issues assigned to you
+#   nagi github read <id> | read-all [--before <ISO date>] [--json]   mark one notification, or all of them (up
+#                                                 to that moment), as read. It can't be undone, and nothing asks
 #   nagi localsend status [--json] | open | folder
 #   nagi agents status [--json]                   Claude Code and Codex, from their local files
 #   nagi media list [--json] | mount|unmount <dev> | eject <dev|--all>   removable media
@@ -2515,7 +2518,7 @@ cmd_tailscale() {
 
 cmd_github() {
   case ${1:-} in
-    read-all) extras_act github "$@" ;;
+    read | read-all) extras_act github "$@" ;;
     *) extras_js github "$@" ;;
   esac
 }

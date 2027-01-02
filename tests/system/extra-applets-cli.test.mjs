@@ -139,22 +139,113 @@ test("tailscale: status, up / down, exit node; access denied says what to run", 
   assert.match(JSON.parse(r.stdout).error, /tailscaled/)
 })
 
-test("github: status, read all; signed out and offline", t => {
-  const { run, json, calls, state } = setup(t)
+test("github: the four lists, whole, and how far the unread ones go", t => {
+  const { json, calls, state, run } = setup(t)
   const s = json("github", "status")
-  assert.equal(s.unread, 1)
+  assert.deepEqual(Object.keys(s), ["review", "notifications", "mine", "issues", "unread", "until", "errors"])
+  assert.equal(s.unread, 3)
+  assert.deepEqual(s.notifications.map(n => [n.id, n.reason, n.url]), [
+    ["1001", "mention", "https://github.com/test/signal-worker/pull/38"],
+    ["1002", "ci_activity", "https://github.com/test/nagi/actions"],
+    ["1003", "comment", "https://github.com/test/nebula-api/pull/7"]])
+  assert.equal(Date.parse(s.until), Date.parse(s.notifications[0].updatedAt) + 1000)
   assert.equal(s.review[0].url, "https://github.com/test/nagi/pull/41")
-  assert.deepEqual(s.mine.map(p => [p.draft, p.checks]), [[false, "pass"], [true, ""]])
-  assert.deepEqual(s.notifications.map(n => n.url), ["https://github.com/test/nagi/actions", "https://github.com/test/nagi/pull/38"])
-  assert.deepEqual(json("github", "read-all"), { ok: true })
-  assert.equal(json("github", "status").unread, 0)
-  assert.ok(!calls("gh").some(c => /auth token/.test(c)))
-  state(st => st.gh.signedIn = false)
+  assert.deepEqual(s.mine.map(p => [p.draft, p.checks]), [[false, "fail"], [false, "pass"], [true, ""]])
+  assert.deepEqual([s.issues[0].number, s.issues[0].url], [88, "https://github.com/test/signal-worker/issues/88"])
+  assert.deepEqual(s.errors, {})
+  assert.ok(calls("gh").includes("api notifications?per_page=50"))
+  assert.ok(!calls("gh").some(c => /auth token|all=true/.test(c)))
+  // more than a query brings: the 50 of it
+  state(st => st.gh.notifications = Array.from({ length: 60 }, (_, i) => ({ id: String(i + 1), title: "n" + i, repo: "nagi", type: "Issue", number: i, reason: "assign", unread: true, hoursAgo: i })))
+  const many = json("github", "status")
+  assert.deepEqual([many.unread, many.notifications.length], [50, 50])
+  assert.match(run("github", "status").stdout, /^50\+ unread\n/)
+  // nothing at all
+  state(st => Object.assign(st.gh, { review: [], notifications: [], mine: [], issues: [] }))
+  const none = run("github", "status", "--json")
+  assert.equal(none.status, 0)
+  assert.deepEqual(JSON.parse(none.stdout), { review: [], notifications: [], mine: [], issues: [], unread: 0, until: "", errors: {} })
+})
+
+test("github: the questions go together", t => {
+  const { env, run, state } = setup(t)
+  state(() => {})
+  // each waits for the four of them: one after the other, none would answer
+  const dir = mkdtempSync(join(tmpdir(), "nagi-gh-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  writeFileSync(join(env.HOME, "bin/gh"), `#!/usr/bin/env bash
+touch "${dir}/$$"
+for _ in {1..200}; do
+  n=("${dir}"/*)
+  ((\${#n[@]} == 4)) && exec "${fakeBin}/gh" "$@"
+  sleep 0.05
+done
+echo "alone" >&2
+exit 1
+`, { mode: 0o755 })
   const r = run("github", "status", "--json")
-  assert.equal(r.status, 1)
-  assert.match(JSON.parse(r.stdout).error, /gh auth login/)
-  state(st => { st.gh.signedIn = true; st.gh.fail = "no network" })
-  assert.equal(run("github", "read-all").status, 1)
+  assert.deepEqual(JSON.parse(r.stdout).errors, {})
+})
+
+test("github: one query fails, all of them fail", t => {
+  const { run, json, state } = setup(t)
+  for (const name of ["review", "notifications", "mine", "issues"]) {
+    state(st => st.gh.failOnly = { [name]: "HTTP 502: Bad Gateway" })
+    const r = run("github", "status", "--json")
+    const s = JSON.parse(r.stdout)
+    assert.equal(r.status, 0, name)
+    assert.deepEqual(s.errors, { [name]: "HTTP 502: Bad Gateway" })
+    assert.equal(s.error, undefined)
+    for (const other of ["review", "notifications", "mine", "issues"]) assert.equal(s[other].length > 0, other !== name, name + " " + other)
+    if (name === "notifications") assert.deepEqual([s.unread, s.until], [0, ""])
+  }
+  const said = run("github", "status")
+  assert.match(said.stderr, /issues: HTTP 502/)
+  assert.match(said.stdout, /^3 unread/)
+  for (const [change, why] of [[{ signedIn: false }, /gh auth login/], [{ signedIn: true, fail: "no network" }, /no network/]]) {
+    state(st => Object.assign(st.gh, { failOnly: {} }, change))
+    const r = run("github", "status", "--json")
+    assert.equal(r.status, 1)
+    assert.match(JSON.parse(r.stdout).error, why)
+    assert.equal(Object.keys(JSON.parse(r.stdout).errors).length, 4)
+    const all = run("github", "read-all", "--json")
+    assert.equal(all.status, 1)
+    assert.match(JSON.parse(all.stdout).error, why)
+  }
+  assert.equal(json("github", "read", "1001").ok, false)
+})
+
+test("github: one notification marked read; only an id is taken", t => {
+  const { run, json, calls, state } = setup(t)
+  assert.deepEqual(json("github", "read", "1002"), { ok: true })
+  assert.deepEqual(json("github", "status").notifications.map(n => n.id), ["1001", "1003"])
+  const before = calls("gh").length
+  for (const bad of [["12a"], ["../1001"], [""], ["-1"], [], ["1001", "1003"]]) assert.equal(run("github", "read", ...bad).status, 1, bad.join(" "))
+  assert.equal(calls("gh").length, before)
+  assert.match(json("github", "read", "99").error, /404/)
+  state(st => st.gh.failOnly = { mark: "HTTP 500" })
+  assert.deepEqual(json("github", "read", "1001"), { ok: false, error: "HTTP 500" })
+  assert.equal(json("github", "status").unread, 2)
+})
+
+test("github: read all, up to a reading; what came after it stays unread", t => {
+  const { run, json, calls, state } = setup(t)
+  const { until } = json("github", "status")
+  state(st => st.gh.notifications.push({ id: "1005", title: "Just in", repo: "nagi", type: "Issue", number: 9, reason: "assign", unread: true,
+    at: new Date(Date.parse(until) + 1000).toISOString() }))
+  const before = calls("gh").length
+  for (const bad of [["--before"], ["--before", ""], ["--before", "yesterday"], ["--before", "2026-02-30T00:00:00Z"], ["--before", "2026-12-05"],
+    ["--before", "2026-12-05T25:00:00Z"], ["--before", "2026-12-05T10:00:00"], ["--befor", until], ["now"], ["--before", until, "x"]]) {
+    assert.equal(run("github", "read-all", ...bad).status, 1, bad.join(" "))
+  }
+  assert.equal(calls("gh").length, before)
+  assert.deepEqual(json("github", "read-all", "--before", until), { ok: true })
+  assert.equal(calls("gh").at(-1), "api --method PUT notifications -f last_read_at=" + until)
+  assert.deepEqual(json("github", "status").notifications.map(n => n.id), ["1005"])
+  // without it: all of them
+  assert.deepEqual(json("github", "read-all"), { ok: true })
+  assert.equal(calls("gh").at(-1), "api --method PUT notifications")
+  assert.equal(json("github", "status").unread, 0)
 })
 
 test("localsend: the app's alias, folder and history; nothing received yet", t => {

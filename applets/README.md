@@ -50,7 +50,7 @@ collapsible applets always sit together left of `‹`, keeping their relative or
 | `section` | suggested section: `left`, `center` or `right` |
 | `collapsible` | `true`: on the right, it sits left of `‹`, which hides and shows these applets |
 | `fixed` | `true`: the bar draws it itself, never from `bar.json`; `nagi applet enable/move/disable/collapsible` refuse it (`system`, the 凪; `recording`, the chip shown first on the right while recording) |
-| `status` | optional, `"wip"`: work in progress. `nagi applet list` and Settings say so; `enable` warns. The extra applets are `wip` and not in the default `bar.json` |
+| `status` | optional, `"wip"`: work in progress. `nagi applet list` and Settings say so; `enable` warns. The extra applets but GitHub are `wip`; none is in the default `bar.json` |
 | `settings` | default settings, merged under the `bar.json` entry's own settings (`{}` with none) |
 
 Every manifest has the same fields: `id`, `name`, `description`, `icon`, `tint`, `version`, `requires`, `mode`, `section`,

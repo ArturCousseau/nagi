@@ -47,17 +47,23 @@ const SEED = {
       { name: "test-box", ip: "100.64.0.3", online: false, exitOption: false, lastSeen: "2026-01-01T10:00:00Z" },
     ],
   },
+  // gh.fail: every call fails with that message; gh.failOnly: { review | notifications | mine |
+  // issues | mark: message }, only that one. gh.markMs: how long marking takes. A notification's `at` (ISO) wins over hoursAgo
   gh: {
-    signedIn: true,
+    signedIn: true, fail: "", failOnly: {},
     review: [{ title: "feat: applet contract", number: 41, repo: "nagi", hoursAgo: 2 }],
+    notifications: [
+      { id: "1001", title: "Retry policy for webhooks", repo: "signal-worker", type: "PullRequest", number: 38, reason: "mention", unread: true, hoursAgo: 1 },
+      { id: "1002", title: "CI failed on main", repo: "nagi", type: "CheckSuite", reason: "ci_activity", unread: true, hoursAgo: 3 },
+      { id: "1003", title: "Add cursor pagination", repo: "nebula-api", type: "PullRequest", number: 7, reason: "comment", unread: true, hoursAgo: 26 },
+      { id: "1004", title: "An old one, read", repo: "nagi", type: "Issue", number: 5, reason: "subscribed", unread: false, hoursAgo: 30 },
+    ],
     mine: [
-      { title: "fix: polkit focus ring", number: 40, repo: "nagi", draft: false, checks: "SUCCESS" },
+      { title: "fix: polkit focus ring", number: 40, repo: "nagi", draft: false, checks: "FAILURE" },
+      { title: "feat: add a version command", number: 19, repo: "taildropper", draft: false, checks: "SUCCESS" },
       { title: "chore: drop old leftovers", number: 12, repo: "dotfiles", draft: true, checks: "" },
     ],
-    notifications: [
-      { title: "CI failed on main", repo: "nagi", type: "CheckSuite", unread: true, hoursAgo: 0 },
-      { title: "New comment on #38", repo: "nagi", type: "PullRequest", number: 38, unread: false, hoursAgo: 26 },
-    ],
+    issues: [{ title: "Expose delivery latency", number: 88, repo: "signal-worker", hoursAgo: 6 }],
   },
   disks: [
     { drive: "sdz", model: "Test Stick", parts: [{ name: "sdz1", label: "TESTSTICK", fstype: "vfat", size: 32000000000, mountpoint: "/run/media/test/TESTSTICK", fsavail: 12000000000 }] },
@@ -1118,25 +1124,49 @@ function ss() {
 }
 
 function gh() {
+  // marking may be slow, and two at once: each saves what it reads after the wait
+  if (args.includes("PATCH") || args.includes("PUT")) { sleep(st.gh.markMs); st = load() }
   const g = st.gh
   if (!g.signedIn) die("To get started with GitHub CLI, please run:  gh auth login", 4)
   if (g.fail) die("error connecting to api.github.com: " + g.fail)
+  const may = what => { if (g.failOnly && g.failOnly[what]) die("gh: " + g.failOnly[what]) }
+  const option = name => { const i = args.indexOf(name); return i < 0 ? "" : String(args[i + 1]) }
   const repo = r => ({ name: r, nameWithOwner: "test/" + r })
-  const url = p => "https://github.com/test/" + p.repo + "/pull/" + p.number
+  const url = (p, kind) => "https://github.com/test/" + p.repo + "/" + kind + "/" + p.number
+  // the same moment in every call (hoursAgo counts from the fake system's first one), in whole
+  // seconds like GitHub's
+  const at = n => n.at || new Date(fs.statSync(dir).birthtimeMs - n.hoursAgo * 3600000).toISOString().replace(/\.\d+Z$/, "Z")
   if (is("api", "--method", "PUT", "notifications")) {
-    g.notifications.forEach(n => n.unread = false)
+    may("mark")
+    const before = option("-f").replace(/^last_read_at=/, "")
+    g.notifications.forEach(n => { if (!before || Date.parse(at(n)) <= Date.parse(before)) n.unread = false })
+    return save()
+  }
+  const thread = /^notifications\/threads\/(.+)$/.exec(args[3] || "")
+  if (is("api", "--method", "PATCH") && thread) {
+    may("mark")
+    const n = g.notifications.find(x => x.id === thread[1])
+    if (!n) die("gh: Not Found (HTTP 404)")
+    n.unread = false
     return save()
   }
   if (is("api") && String(args[1]).startsWith("notifications")) {
-    return out(JSON.stringify(g.notifications.map(n => ({ unread: n.unread, updated_at: ago(n.hoursAgo),
-      subject: { title: n.title, type: n.type, url: n.number ? "https://api.github.com/repos/test/" + n.repo + "/pulls/" + n.number : null },
-      repository: { name: n.repo, full_name: "test/" + n.repo } }))))
+    may("notifications")
+    const query = new URLSearchParams(String(args[1]).split("?")[1])
+    return out(JSON.stringify(g.notifications.filter(n => n.unread || query.get("all") === "true")
+      .sort((a, b) => Date.parse(at(b)) - Date.parse(at(a))).slice(0, Math.min(50, Number(query.get("per_page")) || 50))
+      .map(n => ({ id: n.id, unread: n.unread, reason: n.reason, updated_at: at(n),
+        subject: { title: n.title, type: n.type, url: n.number
+          ? "https://api.github.com/repos/test/" + n.repo + (n.type === "Issue" ? "/issues/" : "/pulls/") + n.number : null },
+        repository: { name: n.repo, full_name: "test/" + n.repo } }))))
   }
-  if (is("search", "prs")) {
-    return out(JSON.stringify(g.review.map(p => ({ title: p.title, number: p.number, repository: repo(p.repo), url: url(p), updatedAt: ago(p.hoursAgo) }))))
-  }
+  const search = (list, kind) => out(JSON.stringify(list.slice(0, Number(option("--limit")) || 30)
+    .map(p => ({ title: p.title, number: p.number, repository: repo(p.repo), url: url(p, kind), updatedAt: ago(p.hoursAgo) }))))
+  if (is("search", "prs") && args.includes("--review-requested=@me")) { may("review"); return search(g.review, "pull") }
+  if (is("search", "issues") && args.includes("--assignee=@me")) { may("issues"); return search(g.issues, "issues") }
   if (is("api", "graphql")) {
-    return out(JSON.stringify({ data: { search: { nodes: g.mine.map(p => ({ title: p.title, number: p.number, url: url(p), isDraft: p.draft,
+    may("mine")
+    return out(JSON.stringify({ data: { search: { nodes: g.mine.map(p => ({ title: p.title, number: p.number, url: url(p, "pull"), isDraft: p.draft,
       repository: { name: p.repo }, commits: { nodes: [{ commit: { statusCheckRollup: p.checks ? { state: p.checks } : null } }] } })) } } }))
   }
   die("fake gh: not faked: " + args.join(" "), 2)

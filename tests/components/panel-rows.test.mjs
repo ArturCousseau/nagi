@@ -119,6 +119,25 @@ test("github pages only on github.com", () => {
   assert.equal(G.pageUrl({ repository: { full_name: "a/b" }, subject: { url: "https://api.github.com/repos/a/b/issues/3" } }), "https://github.com/a/b/issues/3")
 })
 
+test("github: reasons in words, counts, the cut at 5", () => {
+  const G = load("../applets/github/js/data.js")
+  assert.deepEqual(["review_requested", "team_mention", "ci_activity", "assign", "mention", "some_new_reason", "constructor", ""].map(G.reasonText),
+    ["review", "team mention", "workflow", "assigned", "mention", "some new reason", "constructor", ""])
+  assert.deepEqual([[3, 1], [0, 2], [1, 0], [0, 0], [50, 50]].map(([n, r]) => G.summary(n, r)),
+    ["3 unread · 1 review", "2 reviews", "1 unread", "", "50+ unread · 50+ reviews"])
+  assert.deepEqual([0, 5, 6, 49, 50].map(G.more), ["", "", "1 more on GitHub", "44 more on GitHub", "45+ more on GitHub"])
+  for (const url of Object.values(G.PAGES)) assert.ok(G.validUrl(url), url)
+})
+
+test("github: dates in, one form out", () => {
+  const G = load("../applets/github/js/data.js")
+  assert.equal(G.moment("2026-12-05T10:00:00+02:00"), "2026-12-05T08:00:00Z")
+  assert.equal(G.moment("2026-12-05T10:00:00.900Z"), "2026-12-05T10:00:00Z")
+  for (const bad of ["2026-02-30T00:00:00Z", "2026-13-01T00:00:00Z", "2026-12-05T10:60:00Z", "2026-12-05", "x", "", undefined]) assert.equal(G.moment(bad), "", bad)
+  assert.equal(G.reach([{ updatedAt: "2026-12-05T10:00:00Z" }, { updatedAt: "2026-12-05T10:59:59Z" }]), "2026-12-05T11:00:00Z")
+  assert.equal(G.reach([]), "")
+})
+
 // ---- layout.connection headline (44c) ----
 
 test("wifi headline: the connected network, its state in words, nothing connected", () => {

@@ -3,7 +3,7 @@
 // (gh), LocalSend, Agents (Claude Code, Codex) and removable media (lsblk, udisksctl).
 //   nagi-extra-applets.mjs docker list [--json] | start|stop <name> [--json] | watch
 //   nagi-extra-applets.mjs tailscale status|connections|up|down [--json] | exit-node <host|none> [--json]
-//   nagi-extra-applets.mjs github status|read-all [--json]
+//   nagi-extra-applets.mjs github status|read <id>|read-all [--before <ISO>] [--json]
 //   nagi-extra-applets.mjs localsend status [--json] | folder
 //   nagi-extra-applets.mjs agents status [--json]
 //   nagi-extra-applets.mjs media list [--json] | mount|unmount <dev> | eject <dev|--all> | watch
@@ -16,7 +16,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import vm from "node:vm"
-import { spawn, spawnSync } from "node:child_process"
+import { execFile, spawn, spawnSync } from "node:child_process"
 
 const root = process.env.NAGI_PATH || path.resolve(import.meta.dirname, "..")
 const HOME = process.env.HOME || os.homedir()
@@ -195,42 +195,72 @@ function tailscale([verb, target], json) {
 
 // ── github ──────────────────────────────────────────────────────────────
 
-const MINE = `query { search(query: "is:pr is:open author:@me sort:updated-desc", type: ISSUE, first: 20) { nodes { ... on PullRequest {
+const SEARCH = ["--state=open", "--sort=updated", "--json", "title,number,repository,url,updatedAt"]
+const mineQuery = limit => `query { search(query: "is:pr is:open author:@me sort:updated-desc", type: ISSUE, first: ${limit}) { nodes { ... on PullRequest {
   title number url isDraft repository { name } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }`
 
-function githubStatus() {
-  const G = lib("github")
-  const empty = { review: [], mine: [], notifications: [], unread: 0 }
-  const ask = args => {
-    const r = run("gh", args, 30000)
-    const json = r.code === 0 ? parseJson(r.out, null) : null
-    if (json === null) {
-      throw new Error(/auth login|not logged|authentication|HTTP 401/i.test(r.err) ? "gh is not signed in (gh auth login)" : "gh: " + reason(r))
-    }
-    return json
-  }
-  try {
-    const notifications = G.notifications(ask(["api", "notifications?all=true&per_page=15"]))
-    const review = G.reviews(ask(["search", "prs", "--review-requested=@me", "--state=open", "--limit", "20",
-      "--json", "title,number,repository,url,updatedAt"]))
-    const mine = G.mine(ask(["api", "graphql", "-f", "query=" + MINE]))
-    return { review, mine, notifications, unread: notifications.filter(n => n.unread).length }
-  } catch (e) {
-    return { ...empty, error: e.message }
-  }
+const ghReason = why => /auth login|not logged|authentication|HTTP 401/i.test(why) ? "gh is not signed in (gh auth login)" : why.replace(/^gh: /, "")
+
+// → its JSON; rejects with the reason, on one line
+function askGh(args) {
+  return new Promise((resolve, reject) => {
+    const child = execFile("gh", args, { encoding: "utf8", timeout: 30000, maxBuffer: 32 << 20 }, (e, out, err) => {
+      const data = e ? null : parseJson(out, null)
+      if (data !== null) return resolve(data)
+      reject(new Error(!e ? "gh: an answer that isn't JSON" : e.code === "ENOENT" ? "needs 'gh' (not in PATH)"
+        : e.killed ? "gh took too long" : ghReason(reason({ code: e.code, out, err }))))
+    })
+    child.stdin.end()
+  })
 }
 
-function github([verb], json) {
-  if (verb === "status") {
-    return report(githubStatus(), json, d => {
-      console.log(d.unread + " unread")
+// four questions at once, each on its own: `errors` has the ones without an answer ({ mine:
+// "HTTP 502" }); `error` only when none has one. `until`: how far the unread ones go
+// (`read-all --before`)
+async function githubStatus() {
+  const G = lib("github")
+  const limit = G.LIMIT
+  const questions = {
+    review: () => askGh(["search", "prs", "--review-requested=@me", "--limit", String(limit), ...SEARCH]).then(G.found),
+    notifications: () => askGh(["api", "notifications?per_page=" + limit]).then(G.notifications),
+    mine: () => askGh(["api", "graphql", "-f", "query=" + mineQuery(limit)]).then(G.mine),
+    issues: () => askGh(["search", "issues", "--assignee=@me", "--limit", String(limit), ...SEARCH]).then(G.found),
+  }
+  const names = Object.keys(questions)
+  const data = {}, errors = {}
+  const answers = await Promise.allSettled(names.map(n => questions[n]()))
+  answers.forEach((a, i) => {
+    data[names[i]] = a.status === "fulfilled" ? a.value : []
+    if (a.status === "rejected") errors[names[i]] = a.reason.message
+  })
+  const status = { ...data, unread: data.notifications.length, until: G.reach(data.notifications), errors }
+  if (Object.keys(errors).length === names.length) status.error = errors.notifications
+  return status
+}
+
+async function github([verb, ...args], json) {
+  const G = lib("github")
+  if (verb === "status" && !args.length) {
+    return report(await githubStatus(), json, d => {
+      for (const [name, why] of Object.entries(d.errors)) console.error("nagi: " + name + ": " + why)
+      if (!d.errors.notifications) console.log(G.count(d.unread) + " unread")
       for (const p of d.review) console.log("review\t" + p.repo + " #" + p.number + "\t" + p.title)
+      for (const n of d.notifications) console.log("unread\t" + n.repo + "\t" + n.title + "\t" + G.reasonText(n.reason) + "\t" + n.id)
       for (const p of d.mine) console.log("mine\t" + p.repo + " #" + p.number + "\t" + p.title)
-      for (const n of d.notifications) console.log((n.unread ? "new" : "read") + "\t" + n.repo + "\t" + n.title)
+      for (const p of d.issues) console.log("issue\t" + p.repo + " #" + p.number + "\t" + p.title)
     })
   }
-  if (verb === "read-all") return acted(run("gh", ["api", "--method", "PUT", "notifications"], 30000), json, "notifications marked read")
-  fail("usage: nagi github status|read-all [--json]")
+  if (verb === "read" && args.length === 1) {
+    if (!G.validId(args[0])) fail("not a notification's id: " + args[0])
+    return acted(run("gh", ["api", "--method", "PATCH", "notifications/threads/" + args[0]], 30000), json, "notification marked read", ghReason)
+  }
+  if (verb === "read-all" && (!args.length || args[0] === "--before" && args.length === 2)) {
+    const before = args.length ? G.moment(args[1]) : ""
+    if (args.length && !before) fail("not a date (2026-12-05T10:00:00Z): " + args[1])
+    return acted(run("gh", ["api", "--method", "PUT", "notifications", ...(before ? ["-f", "last_read_at=" + before] : [])], 30000), json,
+      "notifications marked read", ghReason)
+  }
+  fail("usage: nagi github status|read <id>|read-all [--before <ISO date>] [--json]")
 }
 
 // ── localsend ───────────────────────────────────────────────────────────
@@ -418,4 +448,4 @@ const json = rest.includes("--json")
 const words = rest.filter(w => w !== "--json")
 const areas = { docker, tailscale, github, localsend, agents, media }
 if (!areas[area]) fail("nagi-extra-applets: unknown command " + area)
-areas[area](words, json)
+await areas[area](words, json)

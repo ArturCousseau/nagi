@@ -48,5 +48,5 @@ With no extra, the list is empty and nothing else changes.
 
 No extra exists yet. (The installers, `nagi install | remove | update`, and
 Nagi's zsh, `nagi login-shell`, are part of the shell.) The extra applets (Docker,
-Tailscale, GitHub, LocalSend, Agents, removable media) are still in `applets/`: see
+Tailscale, GitHub, LocalSend, Agents, removable media) stay in `applets/`: see
 [`docs/agents/extras.md`](https://github.com/ArturCousseau/nagi/blob/main/docs/agents/extras.md).
