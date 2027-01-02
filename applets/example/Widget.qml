@@ -15,7 +15,7 @@ AppletWidget {
 
   Row {
     id: row
-    spacing: root.theme.space.xs
+    spacing: root.theme.bar.iconGap
 
     Icon {
       anchors.verticalCenter: parent.verticalCenter
