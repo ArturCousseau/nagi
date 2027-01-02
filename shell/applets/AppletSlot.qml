@@ -128,6 +128,16 @@ Item {
       BarConfig.reload()
     }
   }
+  // the reload makes a new slot: this one's `stream` process ends with it (Component.onDestruction)
+  FileView {
+    path: slot.dir !== "" ? slot.dir + "/backend.sh" : ""
+    watchChanges: true
+    printErrors: false
+    onFileChanged: {
+      console.info(slot.log("backend.sh changed, reloading"))
+      BarConfig.reload()
+    }
+  }
 
   Process {
     id: requiresCheck
@@ -267,6 +277,7 @@ Item {
   Process {
     id: pollProc
     command: ["bash", slot.backendPath]
+    workingDirectory: slot.dir
     stdout: StdioCollector { id: pollOut }
     onExited: code => {
       if (slot.pollAgain) {
@@ -292,6 +303,7 @@ Item {
   Process {
     id: streamProc
     command: ["bash", slot.backendPath]
+    workingDirectory: slot.dir
     stdout: SplitParser { onRead: line => slot.accept(line) }
     onExited: code => {
       if (slot.status === "error" || slot.status === "missing") return
